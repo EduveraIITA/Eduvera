@@ -582,16 +582,18 @@ describe.runIf(enabled)('canonical offering academic cycle through the isolated 
   it('plans, amends and completes a course practical through the ordinary exam API using frozen canonical learners',async()=>{
     const password=`Academic-Exam-${randomUUID()}!`,passwordHash=await hashPassword(password);
     const f=await createAcademicOfferingFixture(db as DatabaseService,{passwordHash});
-    const campusTimeZone='Asia/Kathmandu';
-    await db.updateTable('schools').set({timezone:campusTimeZone}).where('id','=',f.schoolId).execute();
+    const campusTimeZone='Asia/Kathmandu',institutionTimeZone='UTC',revisedTimeZone='Asia/Tokyo';
+    await db.updateTable('schools').set({timezone:institutionTimeZone}).where('id','=',f.schoolId).execute();
     const duty=await f.member('Practical invigilator');
     await db.insertInto('school_memberships').values({school_id:f.schoolId,user_id:duty.actor.id,role:'staff',is_active:true}).execute();
     await db.updateTable('users').set({password_hash:passwordHash}).where('id','=',duty.actor.id).execute();
     const exam=await prepareOfferingExam(db as DatabaseService,f,'manual','practical',duty);
     const south = await db.insertInto('institution_campuses').values({school_id:f.schoolId,name:'South Academic campus',
-      code:'SOUTH-ACADEMIC',campus_type:'branch',timezone:campusTimeZone,created_by:f.owner.id,updated_by:f.owner.id})
+      code:'SOUTH-ACADEMIC',campus_type:'branch',timezone:revisedTimeZone,created_by:f.owner.id,updated_by:f.owner.id})
       .returning('id').executeTakeFirstOrThrow();
     const { campus_id: north } = await db.selectFrom('campus_spaces').select('campus_id').where('id','=',exam.original.id).executeTakeFirstOrThrow();
+    await db.updateTable('institution_campuses').set({timezone:campusTimeZone}).where('id','=',north).execute();
+    const reviewedInput={...exam.input,reviewed_time_zone:campusTimeZone};
     await db.updateTable('campus_spaces').set({campus_id:south.id}).where('id','=',exam.replacement.id).execute();
     const owner=app.session(),examiner=app.session(),invigilator=app.session(),learner=app.session();
     for(const [session,actor] of [[owner,f.owner],[examiner,f.instructor.actor],[invigilator,duty.actor],[learner,f.learner.actor]] as const) {
@@ -599,14 +601,14 @@ describe.runIf(enabled)('canonical offering academic cycle through the isolated 
     }
     const root=`/api/v1/schools/${f.schoolId}/assessments`;
     expect((await learner.request(`${root}/`,'POST',exam.input)).status).toBe(403);
-    const initial=await owner.json<State&{sitting:{id:string;space_id:string;revision:number}}>(`${root}/`,'POST',exam.input);
+    const initial=await owner.json<State&{sitting:{id:string;space_id:string;revision:number}}>(`${root}/`,'POST',reviewedInput);
     expect(initial).toMatchObject({context_kind:'learning_offering',offering_id:f.source.id,class_section_id:null,sitting:{space_id:exam.original.id,revision:1}});
-    expect(await owner.json(`${root}/`,'POST',exam.input)).toMatchObject({id:initial.id,sitting:{id:initial.sitting.id}});
+    expect(await owner.json(`${root}/`,'POST',reviewedInput)).toMatchObject({id:initial.id,sitting:{id:initial.sitting.id}});
     const assessmentPath=`${root}/${initial.id}`,sittingPath=`${assessmentPath}/sitting`;
     expect((await learner.request(`${sittingPath}/`)).status).toBe(403);
-    expect(await owner.json(`${root}/workspace/?academic_context=offering_v1`)).toMatchObject({time_zone:campusTimeZone});
-    expect(await invigilator.json(`${root}/workspace/`)).toMatchObject({time_zone:campusTimeZone,assessments:[]});
-    expect(await invigilator.json(`${root}/workspace/?academic_context=offering_v1`)).toMatchObject({time_zone:campusTimeZone,assessments:[
+    expect(await owner.json(`${root}/workspace/?academic_context=offering_v1`)).toMatchObject({time_zone:institutionTimeZone});
+    expect(await invigilator.json(`${root}/workspace/`)).toMatchObject({time_zone:institutionTimeZone,assessments:[]});
+    expect(await invigilator.json(`${root}/workspace/?academic_context=offering_v1`)).toMatchObject({time_zone:institutionTimeZone,assessments:[
       expect.objectContaining({id:initial.id,offering_id:f.source.id,viewer_invigilation_assignment:expect.objectContaining({status:'offered'})}),
     ]});
     const launcher=await invigilator.json<WorkspaceManifest>('/api/v1/workspace');
@@ -633,6 +635,7 @@ describe.runIf(enabled)('canonical offering academic cycle through the isolated 
     await acceptDuty();
     const scheduled=await action(owner,initial,'schedule');
     const ready=await invigilator.json<CourseExamDetail>(`${sittingPath}/`);
+    expect(ready).toMatchObject({time_zone:campusTimeZone});
     expect(ready.sitting.state).toBe('ready');
     expect(ready.candidates).toHaveLength(2);
     const frozen=ready.candidates.map(({id,person_id,student_id,offering_id,offering_enrollment_id,offering_enrollment_revision})=>
@@ -665,16 +668,16 @@ describe.runIf(enabled)('canonical offering academic cycle through the isolated 
 
     // The amended instant is still on day two in UTC, but day three at campus.
     const changes={expected_assessment_revision:scheduled.revision,expected_sitting_revision:ready.sitting.revision,
-      scheduled_at:`${f.date(2)}T21:15:00.000Z`,duration_minutes:60,space_id:exam.replacement.id,invigilator_user_ids:[duty.actor.id],
+      scheduled_at:`${f.date(2)}T21:15:00.000Z`,duration_minutes:60,space_id:exam.replacement.id,reviewed_time_zone:revisedTimeZone,invigilator_user_ids:[duty.actor.id],
       reason:'Move the lab practical to the following day.'};
     const amendmentPath=`${sittingPath}/schedule-amendments`;
-    expect(await owner.json(`${amendmentPath}/preview/`,'POST',{...changes,space_id:exam.tooSmall.id})).toMatchObject({
+    expect(await owner.json(`${amendmentPath}/preview/`,'POST',{...changes,space_id:exam.tooSmall.id,reviewed_time_zone:campusTimeZone})).toMatchObject({
       can_publish:false,candidate_count:2,blockers:expect.arrayContaining([expect.objectContaining({code:'capacity'})])});
     const preview=await owner.json<{preview_hash:string}>(`${amendmentPath}/preview/`,'POST',changes);
-    expect(preview).toMatchObject({can_publish:true,candidate_count:2});
+    expect(preview).toMatchObject({can_publish:true,candidate_count:2,previous:{time_zone:campusTimeZone},proposed:{time_zone:revisedTimeZone}});
     const command={...changes,command_id:randomUUID(),preview_hash:preview.preview_hash};
     const changed=await owner.json<CourseExamDetail>(`${amendmentPath}/`,'POST',command);
-    expect(changed).toMatchObject({schedule_state:'awaiting_confirmation',sitting:{id:ready.sitting.id,space_id:exam.replacement.id}});
+    expect(changed).toMatchObject({schedule_state:'awaiting_confirmation',time_zone:revisedTimeZone,sitting:{id:ready.sitting.id,space_id:exam.replacement.id}});
     expect(await owner.json(`${amendmentPath}/`,'POST',command)).toEqual(changed);
     expect(await dutyItems(invigilator, north)).toEqual([]);
     expect(await dutyItems(invigilator, south.id)).toEqual([expect.objectContaining({
@@ -687,9 +690,9 @@ describe.runIf(enabled)('canonical offering academic cycle through the isolated 
     expect(await dutyItems(invigilator, south.id)).toEqual([]);
     const confirmed=await owner.json<CourseExamDetail>(`${amendmentPath}/confirm/`,'POST',{...confirmation,command_id:randomUUID()});
     const current=await invigilator.json<CourseExamDetail>(`${sittingPath}/`);
-    expect(current).toMatchObject({time_zone:campusTimeZone,assessment:{time_zone:campusTimeZone,scheduled_at:changes.scheduled_at},sitting:{starts_at:changes.scheduled_at}});
-    expect(await examiner.json(`${assessmentPath}/`)).toMatchObject({assessment:{time_zone:campusTimeZone,scheduled_at:changes.scheduled_at},
-      exam_operation:{time_zone:campusTimeZone,sitting:{starts_at:changes.scheduled_at}}});
+    expect(current).toMatchObject({time_zone:revisedTimeZone,assessment:{time_zone:revisedTimeZone,scheduled_at:changes.scheduled_at},sitting:{starts_at:changes.scheduled_at}});
+    expect(await examiner.json(`${assessmentPath}/`)).toMatchObject({assessment:{time_zone:revisedTimeZone,scheduled_at:changes.scheduled_at},
+      exam_operation:{time_zone:revisedTimeZone,sitting:{starts_at:changes.scheduled_at}}});
     expect(current.candidates).toEqual(expect.arrayContaining(frozen.map(candidate=>expect.objectContaining(candidate))));
     const calendar=await learner.json<CalendarDates>(`${root}/calendar/?from=${f.date(3)}&to=${f.date(3)}&academic_context=offering_v1`);
     expect(calendar.items).toEqual([expect.objectContaining({id:initial.id,date:f.date(3),offering_id:f.source.id,scheduled_at:changes.scheduled_at})]);

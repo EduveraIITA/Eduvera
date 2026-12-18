@@ -1,3 +1,4 @@
+import { assessmentOperatingZone } from '../assessments/examination-clock.js';
 import { executionNow } from "../campus-model-core/execution-time.runtime.js";
 import { createHash, randomUUID } from "node:crypto";
 import { BadRequestException, ConflictException, ForbiddenException, HttpException, Inject, Injectable, NotFoundException, Optional } from "@nestjs/common";
@@ -626,7 +627,7 @@ export class AcademicReportsService {
     const sources = new Map<string, PublishedSource>();
     for (const assessmentId of assessmentIds) {
       const publication = (await sql<{ id: string; title: string; maximum_marks: string; scheduled_on: string | null }>`SELECT publication.id,assessment.title,assessment.maximum_marks,
-          COALESCE(publication.academic_context->>'assessment_on',(assessment.scheduled_at AT TIME ZONE school.timezone)::date::text) AS scheduled_on FROM assessment_publications publication
+          COALESCE(publication.academic_context->>'assessment_on',(assessment.scheduled_at AT TIME ZONE ${assessmentOperatingZone()})::date::text) AS scheduled_on FROM assessment_publications publication
         JOIN assessments assessment ON assessment.id=publication.assessment_id JOIN schools school ON school.id=assessment.school_id
         WHERE publication.school_id=${schoolId}::uuid AND publication.assessment_id=${assessmentId}::uuid
         ORDER BY publication.sequence DESC LIMIT 1`.execute(db)).rows[0];

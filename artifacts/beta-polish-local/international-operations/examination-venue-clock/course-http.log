@@ -1,0 +1,11 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/academic-offering-http.integration.test.ts (7 tests | 5 skipped) 5795ms
+   ✓ canonical offering academic cycle through the isolated compiled authenticated app > plans, amends and completes a course practical through the ordinary exam API using frozen canonical learners  2829ms
+   ✓ canonical offering academic cycle through the isolated compiled authenticated app > publishes nonempty course rosters and a multi-course GPA report with current authority, legacy opt-in compatibility and own-person privacy  1968ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed | 5 skipped (7)
+   Start at  06:21:39
+   Duration  7.04s (transform 562ms, setup 0ms, collect 1.12s, tests 5.80s, environment 0ms, prepare 41ms)

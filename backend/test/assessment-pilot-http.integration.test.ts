@@ -42,7 +42,7 @@ describe.runIf(process.env.TEST_DATABASE_ISOLATED === 'true')('Assessment pilot 
       attendance_close_after_minutes:60,minimum_invigilators:1,require_all_candidate_attendance:true,post_completion_marking_mode:'manual'});
     const campus=async(name:string,code:string,timezone:string)=>db.insertInto('institution_campuses').values({school_id:f.schoolId,name,code,
       timezone,campus_type:code==='UTC'?'main':'branch',created_by:f.owner.id,updated_by:f.owner.id}).returning('id').executeTakeFirstOrThrow();
-    const examCampus=await campus('UTC examination site','UTC','UTC');
+    const examCampus=await campus('Honolulu examination site','UTC','Pacific/Honolulu');
     const honolulu=await campus('Honolulu teaching site','HNL','Pacific/Honolulu');
     const kathmandu=await campus('Kathmandu teaching site','KTM','Asia/Kathmandu');
     const space=await db.insertInto('campus_spaces').values({school_id:f.schoolId,campus_id:examCampus.id,name:'Exam hall',code:'EXAM',kind:'classroom',
@@ -50,7 +50,7 @@ describe.runIf(process.env.TEST_DATABASE_ISOLATED === 'true')('Assessment pilot 
     const subject=await db.insertInto('subjects').values({school_id:f.schoolId,name:'Systems',short_name:'Systems',code:'SYSTEMS'}).returning('id').executeTakeFirstOrThrow();
     const examDay=teachingDay(f.date,1);
     const cycle=await admin.json<{id:string}>(`${root}/cycles/`,'POST',{term_id:f.termId,name:'Cross-site examination',code:'CROSS',
-      starts_on:f.date,ends_on:teachingDay(examDay,2)});
+      starts_on:f.date,ends_on:f.date});
     const planCommand=()=>({school_id:f.schoolId,idempotency_key:randomUUID()});
     const publishLesson=async(date:string,planning_campus_id:string,starts_at:string,ends_at:string,title:string)=>{
       const draft=await admin.json<{id:string;revision:number}>('/api/v1/day-plans','POST',{...planCommand(),class_section_id:f.classId,date,planning_campus_id});
@@ -61,9 +61,11 @@ describe.runIf(process.env.TEST_DATABASE_ISOLATED === 'true')('Assessment pilot 
     };
     await publishLesson(f.date,honolulu.id,'22:15','22:45','Honolulu late lesson');
     const input={cycle_id:cycle.id,class_section_id:f.classId,subject_id:subject.id,title:'Cross-site systems exam',assessment_kind:'exam',
-      maximum_marks:100,scheduled_at:`${examDay}T08:15:00.000Z`,duration_minutes:30,space_id:space.id,invigilator_user_ids:[f.teacher.id],
+      maximum_marks:100,scheduled_at:`${examDay}T08:15:00.000Z`,duration_minutes:30,space_id:space.id,reviewed_time_zone:'Pacific/Honolulu',invigilator_user_ids:[f.teacher.id],
       examiner_user_id:f.otherTeacher.id,moderator_user_id:f.owner.id,evidence_requirement:'none'};
-    const created=await admin.json<Assessment>(`${root}/`,'POST',input);
+    expect((await admin.request(`${root}/`,'POST',{...input,reviewed_time_zone:'UTC'})).status).toBe(409);
+    const created=await admin.json<Assessment&{operating_timezone:string}>(`${root}/`,'POST',input);
+    expect(created.operating_timezone).toBe('Pacific/Honolulu');
     const sittingPath=`${root}/${created.id}/sitting`;
     const assignment=(await invigilator.json<{viewer_assignment:{id:string;revision:number;status:string}}>(`${sittingPath}/`)).viewer_assignment;
     expect(assignment.status).toBe('offered');
@@ -80,6 +82,9 @@ describe.runIf(process.env.TEST_DATABASE_ISOLATED === 'true')('Assessment pilot 
     const accepted=await invigilator.json(responsePath,'POST',response);
     expect(await invigilator.json(responsePath,'POST',response)).toEqual(accepted);
     const readiness=()=>admin.json<{can_schedule:boolean;blockers:Array<{code:string;message:string}>}>(`${sittingPath}/readiness/`);
+    await db.updateTable('institution_campuses').set({timezone:'Asia/Kathmandu'}).where('id','=',examCampus.id).execute();
+    expect((await readiness()).blockers).toContainEqual(expect.objectContaining({code:'exam_window',message:expect.stringContaining('time zone changed')}));
+    await db.updateTable('institution_campuses').set({timezone:'Pacific/Honolulu'}).where('id','=',examCampus.id).execute();
     const blocked=await readiness();
     expect(blocked.can_schedule).toBe(false);
     expect(blocked.blockers).toContainEqual(expect.objectContaining({code:'invigilator_timetable',message:expect.stringContaining('Pacific/Honolulu')}));
@@ -91,6 +96,14 @@ describe.runIf(process.env.TEST_DATABASE_ISOLATED === 'true')('Assessment pilot 
     expect(await readiness()).toMatchObject({can_schedule:true,blockers:[],accepted_invigilator_count:1});
     const scheduled=await schedule();
     expect(scheduled.ok,await scheduled.clone().text()).toBe(true);
+    const calendar=await admin.json<{items:Array<{id:string;date:string;time_zone:string}>}>(`${root}/calendar/?from=${f.date}&to=${f.date}`);
+    expect(calendar.items).toContainEqual(expect.objectContaining({id:created.id,date:f.date,time_zone:'Pacific/Honolulu'}));
+    const display=await admin.json<{items:Array<{id:string;date:string}>}>(`${root}/calendar/?from=${examDay}&to=${examDay}&view_time_zone=UTC`);
+    expect(display.items).toContainEqual(expect.objectContaining({id:created.id,date:f.date}));
+    await db.updateTable('institution_campuses').set({timezone:'Asia/Kathmandu'}).where('id','=',examCampus.id).execute();
+    expect(await invigilator.json(`${sittingPath}/`)).toMatchObject({time_zone:'Pacific/Honolulu',sitting:{roster_local_date:f.date}});
+    expect((await sql<{timezone:string;local_date:string}>`SELECT timezone,local_date::text FROM schedule_activity_occurrences
+      WHERE school_id=${f.schoolId}::uuid AND context_ref=${created.id}::uuid AND source='examination'`.execute(db)).rows[0]).toEqual({timezone:'Pacific/Honolulu',local_date:f.date});
     const ready=await invigilator.json<{sitting:{revision:number;state:string};candidates:Array<{id:string;attendance_revision:number;student_id:string}>}>(`${sittingPath}/`);
     expect(ready.sitting.state).toBe('ready');
     expect(ready.candidates).toHaveLength(2);
@@ -102,6 +115,14 @@ describe.runIf(process.env.TEST_DATABASE_ISOLATED === 'true')('Assessment pilot 
     expect(await invigilator.json(`${sittingPath}/actions/complete/`,'POST',{expected_revision:attendance.sitting_revision}))
       .toMatchObject({sitting:{state:'completed'}});
     expect(await invigilator.json(`${root}/${created.id}/`)).toMatchObject({viewer_role:'invigilator',results:[],publications:[]});
+    const marking=await admin.json(`${root}/${created.id}/actions/open-marking/`,'POST',{expected_revision:created.revision+1,idempotency_key:randomUUID()});
+    expect(marking).toMatchObject({status:'marking'});
+    expect((await sql<{as_of:string}>`SELECT academic_roster_source->>'as_of' AS as_of FROM assessment_results WHERE assessment_id=${created.id}::uuid`.execute(db)).rows)
+      .toEqual([{as_of:f.date},{as_of:f.date}]);
+    // Emulate the older nullable clock shape in this disposable fixture. The retained
+    // occurrence remains authoritative after the site clock has changed.
+    await db.updateTable('assessments').set({operating_timezone:null}).where('id','=',created.id).execute();
+    expect(await invigilator.json(`${sittingPath}/`)).toMatchObject({time_zone:'Pacific/Honolulu'});
   },60000);
 
   it('requires sole staff authority, records a reviewed result, and switches an open pilot to independent review', async () => {

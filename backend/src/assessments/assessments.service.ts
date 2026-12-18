@@ -1,3 +1,4 @@
+import { assessmentOperatingZone, examVenueClock, readAssessmentOperatingZone } from './examination-clock.js';
 import { academicGradingWindows, gradingWindowSelection, gradingWindowState, reviewedGradingWindow } from "../common/academic-grading-window.js";
 import type { AcademicGradingWindow } from "../../../packages/contracts/src/academic-calendar.js";
 import { assessmentReviewerAccounts, classTestTeachingPairs } from './class-test-scope.js';
@@ -26,8 +27,12 @@ import { offeringAcademicContext, offeringAcademicReferences } from "../learning
 import { ActivityPlanningService } from "../schedule-planning/activity-planning.service.js";
 
 interface AssessmentCalendarDate {
-  id:string;title:string;date:string;scheduled_at:string;duration_minutes:number|null;venue:string;subject_name:string;class_name:string;
+  id:string;title:string;date:string;scheduled_at:string;time_zone?:string|null;duration_minutes:number|null;venue:string;subject_name:string;class_name:string;
   context_kind?:"class_term"|"learning_offering";offering_id?:string|null;subject_id?:string;cancelled?:boolean;
+}
+function calendarAssessmentClock(item:AssessmentCalendarDate):AssessmentCalendarDate {
+  const {time_zone,...record}=item;
+  return time_zone?{...record,time_zone}:record;
 }
 type Db = Kysely<Database> | Transaction<Database>;
 export interface AssessmentUpload { filename: string; mimetype: string; data: Buffer }
@@ -36,9 +41,10 @@ const date = z.iso.date();
 
 /** Both Calendar queries use these aliases. End times are exclusive.
  * A zero/unknown duration is a dated point, so it remains visible at midnight. */
-function calendarAssessmentOverlap(from: string, to: string) {
-  const start = sql`(${from}::date::timestamp AT TIME ZONE school.timezone)`;
-  const end = sql`((${to}::date + 1)::timestamp AT TIME ZONE school.timezone)`;
+function calendarAssessmentOverlap(from: string, to: string, viewZone?:string, aggregated=false) {
+  const zone=viewZone?sql`${viewZone}`:aggregated?sql`school.timezone`:assessmentOperatingZone();
+  const start = sql`(${from}::date::timestamp AT TIME ZONE ${zone})`;
+  const end = sql`((${to}::date + 1)::timestamp AT TIME ZONE ${zone})`;
   return sql`assessment.scheduled_at < ${end} AND (
     assessment.scheduled_at >= ${start}
     OR assessment.scheduled_at + COALESCE(assessment.duration_minutes, 0) * interval '1 minute' > ${start}
@@ -57,7 +63,7 @@ function calendarAssessmentVisibility(includeCancellation: boolean) {
   ))`;
 }
 const cycleInput = z.object({ term_id: uuid, name: z.string().trim().min(2).max(120), code: z.string().trim().min(2).max(32).transform((v) => v.toUpperCase()), starts_on: date, ends_on: date, result_label: z.string().trim().min(2).max(80).default("Result"), grading_window: gradingWindowSelection.optional() });
-const classAssessmentInput = z.object({ cycle_id: uuid, class_section_id: uuid, subject_id: uuid, title: z.string().trim().min(2).max(160), assessment_kind: z.enum(["exam","class_test","quiz","assignment","practical","viva","project","other"]), maximum_marks: z.coerce.number().positive().max(100000).multipleOf(0.01), grading_policy_id: uuid.nullable().default(null), weight_percent: z.coerce.number().positive().max(100).nullable().default(null), scheduled_at: z.iso.datetime().nullable().default(null), duration_minutes: z.coerce.number().int().positive().max(1440).nullable().default(null), venue: z.string().trim().max(160).default(""), instructions: z.string().trim().max(2000).default(""), evidence_requirement: z.enum(["none","optional","required"]).default("optional"), examiner_user_id: uuid, moderator_user_id: uuid.nullable(), pilot_single_reviewer: z.literal(true).optional(), space_id: uuid.nullable().default(null), invigilator_user_ids: z.array(uuid).max(20).default([]) });
+const classAssessmentInput = z.object({ cycle_id: uuid, class_section_id: uuid, subject_id: uuid, title: z.string().trim().min(2).max(160), assessment_kind: z.enum(["exam","class_test","quiz","assignment","practical","viva","project","other"]), maximum_marks: z.coerce.number().positive().max(100000).multipleOf(0.01), grading_policy_id: uuid.nullable().default(null), weight_percent: z.coerce.number().positive().max(100).nullable().default(null), scheduled_at: z.iso.datetime().nullable().default(null), duration_minutes: z.coerce.number().int().positive().max(1440).nullable().default(null), venue: z.string().trim().max(160).default(""), instructions: z.string().trim().max(2000).default(""), evidence_requirement: z.enum(["none","optional","required"]).default("optional"), examiner_user_id: uuid, moderator_user_id: uuid.nullable(), pilot_single_reviewer: z.literal(true).optional(), space_id: uuid.nullable().default(null), reviewed_time_zone:z.string().min(1).max(80).optional(), invigilator_user_ids: z.array(uuid).max(20).default([]) });
 const offeringAssessmentInput = classAssessmentInput.omit({ class_section_id: true, subject_id: true }).extend({
   context_kind: z.literal("learning_offering"), offering_id: uuid, class_section_id: z.null().optional(), subject_id: uuid.optional(), idempotency_key: uuid,
 });
@@ -345,8 +351,8 @@ export class AssessmentsService {
         JOIN learning_offering_enrollments enrollment ON enrollment.school_id=assessment.school_id AND enrollment.offering_id=assessment.offering_id
         WHERE assessment.school_id=${schoolId}::uuid AND assessment.id=${assessmentId}::uuid
           AND assessment.assessment_kind NOT IN ('exam','practical','viva')
-          AND enrollment.starts_on<=(assessment.scheduled_at AT TIME ZONE school.timezone)::date
-          AND(enrollment.ends_on IS NULL OR enrollment.ends_on>(assessment.scheduled_at AT TIME ZONE school.timezone)::date)`.execute(db)).rows;
+          AND enrollment.starts_on<=(assessment.scheduled_at AT TIME ZONE ${assessmentOperatingZone()})::date
+          AND(enrollment.ends_on IS NULL OR enrollment.ends_on>(assessment.scheduled_at AT TIME ZONE ${assessmentOperatingZone()})::date)`.execute(db)).rows;
       const expected = new Set(people.map(row => row.person_id));
       const endpoints = await this.identities.listActingPeople(db, { school_id: schoolId, at: executionNow().toISOString() });
       return [...new Set([...staff, ...endpoints.filter(endpoint => expected.has(endpoint.person_id)).map(endpoint => endpoint.user_id)])];
@@ -366,8 +372,8 @@ export class AssessmentsService {
       JOIN users account ON account.id=student.user_id AND account.is_active
       WHERE assessment.school_id=${schoolId}::uuid AND assessment.id=${assessmentId}::uuid
         AND enrollment.is_active
-        AND enrollment.enrolled_on<=COALESCE((assessment.scheduled_at AT TIME ZONE (SELECT timezone FROM schools WHERE id=assessment.school_id))::date,current_date)
-        AND (enrollment.inactive_from IS NULL OR enrollment.inactive_from>COALESCE((assessment.scheduled_at AT TIME ZONE (SELECT timezone FROM schools WHERE id=assessment.school_id))::date,current_date))
+        AND enrollment.enrolled_on<=COALESCE((assessment.scheduled_at AT TIME ZONE ${assessmentOperatingZone(sql`assessment`,sql`(SELECT timezone FROM schools WHERE id=assessment.school_id)`)})::date,current_date)
+        AND (enrollment.inactive_from IS NULL OR enrollment.inactive_from>COALESCE((assessment.scheduled_at AT TIME ZONE ${assessmentOperatingZone(sql`assessment`,sql`(SELECT timezone FROM schools WHERE id=assessment.school_id)`)})::date,current_date))
       UNION
       SELECT parent.user_id FROM assessments assessment JOIN assessment_cycles cycle ON cycle.id=assessment.cycle_id
       JOIN enrollments enrollment ON enrollment.class_section_id=assessment.class_section_id AND enrollment.term_id=cycle.term_id
@@ -377,8 +383,8 @@ export class AssessmentsService {
       JOIN users account ON account.id=parent.user_id AND account.is_active
       WHERE assessment.school_id=${schoolId}::uuid AND assessment.id=${assessmentId}::uuid
         AND enrollment.is_active
-        AND enrollment.enrolled_on<=COALESCE((assessment.scheduled_at AT TIME ZONE (SELECT timezone FROM schools WHERE id=assessment.school_id))::date,current_date)
-        AND (enrollment.inactive_from IS NULL OR enrollment.inactive_from>COALESCE((assessment.scheduled_at AT TIME ZONE (SELECT timezone FROM schools WHERE id=assessment.school_id))::date,current_date))
+        AND enrollment.enrolled_on<=COALESCE((assessment.scheduled_at AT TIME ZONE ${assessmentOperatingZone(sql`assessment`,sql`(SELECT timezone FROM schools WHERE id=assessment.school_id)`)})::date,current_date)
+        AND (enrollment.inactive_from IS NULL OR enrollment.inactive_from>COALESCE((assessment.scheduled_at AT TIME ZONE ${assessmentOperatingZone(sql`assessment`,sql`(SELECT timezone FROM schools WHERE id=assessment.school_id)`)})::date,current_date))
       UNION
       SELECT parent.user_id FROM assessment_results result
       JOIN guardian_relationships relationship ON relationship.school_id=result.school_id AND relationship.student_id=result.student_id
@@ -489,7 +495,7 @@ export class AssessmentsService {
       LEFT JOIN academic_calendars calendar ON calendar.school_id=term.school_id AND calendar.id=term.calendar_id
       LEFT JOIN assessments assessment ON assessment.cycle_id=cycle.id AND (${includeOfferings} OR assessment.context_kind='class_term')
       WHERE cycle.school_id=${schoolId}::uuid GROUP BY cycle.id,term.id,calendar.school_id,calendar.id ORDER BY cycle.starts_on DESC,cycle.id`.execute(this.db);
-    const assessments = await sql`SELECT assessment.*,COALESCE(space.name,assessment.venue) AS venue,cycle.name AS cycle_name,subject.name AS subject_name,subject.color,subject.icon,
+    const assessments = await sql`SELECT assessment.*,${assessmentOperatingZone(sql`assessment`,sql`(SELECT timezone FROM schools WHERE id=assessment.school_id)`)} AS time_zone,COALESCE(space.name,assessment.venue) AS venue,cycle.name AS cycle_name,subject.name AS subject_name,subject.color,subject.icon,
       COALESCE(offering.name,'Class '||section.grade||section.section) AS class_name,
       examiner.user_id AS examiner_user_id,COALESCE(NULLIF(BTRIM(examiner_user.first_name||' '||examiner_user.last_name),''),'Examiner') AS examiner_name,
       moderator.user_id AS moderator_user_id,CASE WHEN assessment.pilot_single_reviewer THEN 'Single-reviewer pilot' ELSE COALESCE(NULLIF(BTRIM(moderator_user.first_name||' '||moderator_user.last_name),''),'Moderator') END AS moderator_name,
@@ -557,17 +563,18 @@ export class AssessmentsService {
       LEFT JOIN school_people person ON person.school_id=profile.school_id AND person.id=profile.person_id
       WHERE membership.school_id=${schoolId}::uuid AND membership.role IN ('staff','admin') AND membership.is_active AND u.is_active
       ORDER BY first_name,last_name`.execute(this.db);
-    const spaces = await assessmentRooms(this.db, schoolId).where('space.status', '=', 'active').where('space.is_bookable', '=', true)
+    const spaces = await assessmentRooms(this.db, schoolId).where('space.status', '=', 'active').where('space.is_bookable', '=', true).where('campus.status','=','active')
       .orderBy('campus.name').orderBy('location_label').orderBy('space.code').orderBy('space.id').execute();
     return { mode: "admin", time_zone: membership.time_zone, pilot_single_reviewer_available: await this.soleStaff(this.db, schoolId, user.id), cycles: cycles.rows, assessments: assessments.rows, references: { ...(includeOfferings ? { offerings } : {}), terms: terms.rows, grading_windows: gradingWindows, classes: classes.rows, subjects: subjects.rows, staff: staff.rows, spaces, grading_policies: gradingPolicies } };
   }
 
-  async calendar(user:AuthUser,schoolId:string,from:string,to:string,studentId?:string,academicContext?:string,personId?:string,calendarStatus?:string):Promise<{items:AssessmentCalendarDate[]}> {
+  async calendar(user:AuthUser,schoolId:string,from:string,to:string,studentId?:string,academicContext?:string,personId?:string,calendarStatus?:string,viewTimeZone?:string):Promise<{items:AssessmentCalendarDate[]}> {
     uuid.parse(schoolId);date.parse(from);date.parse(to);
     if(from>to||Date.parse(to)-Date.parse(from)>92*86400000)throw new BadRequestException('Choose a calendar range of up to 93 days.');
+    if(viewTimeZone!==undefined){try{new Intl.DateTimeFormat('en',{timeZone:viewTimeZone});}catch{throw new BadRequestException('Choose a valid calendar time zone.');}}
     const includeOfferings=z.literal('offering_v1').optional().parse(academicContext)==='offering_v1';
     const includeCancellation = z.literal('1').optional().parse(calendarStatus) === '1';
-    if(includeOfferings)return this.offeringCalendar(user,schoolId,from,to,studentId,personId,calendarStatus);
+    if(includeOfferings)return this.offeringCalendar(user,schoolId,from,to,studentId,personId,calendarStatus,viewTimeZone);
     if(personId)throw new BadRequestException('A person calendar requires the current course view.');
     let admin=false;
     if(studentId) { uuid.parse(studentId);await this.familyResults(user,schoolId,studentId); }
@@ -577,19 +584,19 @@ export class AssessmentsService {
       admin=access.role==='admin';
     }
     const items=await sql<AssessmentCalendarDate>`
-      SELECT assessment.id,assessment.title,assessment.scheduled_at,(assessment.scheduled_at AT TIME ZONE school.timezone)::date::text AS date,COALESCE(space.name,assessment.venue) AS venue,s.name AS subject_name,'Class '||c.grade||c.section AS class_name,assessment.duration_minutes
+      SELECT assessment.id,assessment.title,assessment.scheduled_at,(assessment.scheduled_at AT TIME ZONE ${assessmentOperatingZone()})::date::text AS date,CASE WHEN assessment.assessment_kind IN ('exam','practical','viva') THEN ${assessmentOperatingZone()} END AS time_zone,COALESCE(space.name,assessment.venue) AS venue,s.name AS subject_name,'Class '||c.grade||c.section AS class_name,assessment.duration_minutes
         ${includeCancellation ? sql`, assessment.status = 'cancelled' AS cancelled` : sql``}
       FROM assessments assessment JOIN schools school ON school.id=assessment.school_id JOIN subjects s ON s.id=assessment.subject_id JOIN class_sections c ON c.id=assessment.class_section_id JOIN assessment_cycles cycle ON cycle.id=assessment.cycle_id LEFT JOIN assessment_sittings sitting ON sitting.assessment_id=assessment.id LEFT JOIN campus_spaces space ON space.id=sitting.space_id
-      WHERE assessment.school_id=${schoolId}::uuid AND ${calendarAssessmentVisibility(includeCancellation)} AND ${calendarAssessmentOverlap(from, to)}
-      AND (${admin} OR (${studentId??null}::uuid IS NOT NULL AND EXISTS(SELECT 1 FROM enrollments e WHERE e.student_id=${studentId??null}::uuid AND e.class_section_id=assessment.class_section_id AND e.term_id=cycle.term_id AND e.is_active AND e.enrolled_on<=(assessment.scheduled_at AT TIME ZONE school.timezone)::date)) OR (${studentId??null}::uuid IS NULL AND (staff_has_resource_permission(${schoolId}::uuid,${user.id}::uuid,'assessments.view','assessment',assessment.id) OR EXISTS(SELECT 1 FROM assessment_sitting_invigilators invigilator JOIN assessment_sittings invigilator_sitting ON invigilator_sitting.id=invigilator.sitting_id WHERE invigilator_sitting.assessment_id=assessment.id AND invigilator.user_id=${user.id}::uuid AND invigilator.status IN ('offered','accepted')))))
+      WHERE assessment.school_id=${schoolId}::uuid AND ${calendarAssessmentVisibility(includeCancellation)} AND ${calendarAssessmentOverlap(from, to,viewTimeZone,includeCancellation)}
+      AND (${admin} OR (${studentId??null}::uuid IS NOT NULL AND EXISTS(SELECT 1 FROM enrollments e WHERE e.student_id=${studentId??null}::uuid AND e.class_section_id=assessment.class_section_id AND e.term_id=cycle.term_id AND e.is_active AND e.enrolled_on<=(assessment.scheduled_at AT TIME ZONE ${assessmentOperatingZone()})::date)) OR (${studentId??null}::uuid IS NULL AND (staff_has_resource_permission(${schoolId}::uuid,${user.id}::uuid,'assessments.view','assessment',assessment.id) OR EXISTS(SELECT 1 FROM assessment_sitting_invigilators invigilator JOIN assessment_sittings invigilator_sitting ON invigilator_sitting.id=invigilator.sitting_id WHERE invigilator_sitting.assessment_id=assessment.id AND invigilator.user_id=${user.id}::uuid AND invigilator.status IN ('offered','accepted')))))
       ORDER BY assessment.scheduled_at,assessment.title`.execute(this.db);
-    return {items:items.rows};
+    return {items:items.rows.map(calendarAssessmentClock)};
   }
 
   /** Safe course date projection, composed with the retained legacy calendar.
    * Scope is current canonical self/family or the existing assigned staff floor;
    * a course option or teaching appointment is not a general assessment grant. */
-  private async offeringCalendar(user:AuthUser,schoolId:string,from:string,to:string,studentId?:string,personId?:string,calendarStatus?:string):Promise<{items:AssessmentCalendarDate[]}>{
+  private async offeringCalendar(user:AuthUser,schoolId:string,from:string,to:string,studentId?:string,personId?:string,calendarStatus?:string,viewTimeZone?:string):Promise<{items:AssessmentCalendarDate[]}>{
     const includeCancellation = calendarStatus === "1";
     if(user.active_school_id!==schoolId)throw new ForbiddenException("Choose this campus before opening its course calendar.");
     if(personId)uuid.parse(personId);if(studentId)uuid.parse(studentId);
@@ -599,7 +606,7 @@ export class AssessmentsService {
       .where("school_memberships.role","in",["admin","staff"]).orderBy(sql`CASE WHEN school_memberships.role='admin' THEN 0 ELSE 1 END`).executeTakeFirst();
     let ownPerson:string|null=null;
     const legacy = studentId || membership && !personId
-      ? await this.calendar(user, schoolId, from, to, studentId, undefined, undefined, calendarStatus) : { items: [] };
+      ? await this.calendar(user, schoolId, from, to, studentId, undefined, undefined, calendarStatus,viewTimeZone) : { items: [] };
     if(studentId){
       if(!await currentFamilyCourseAccess(this.db,schoolId,user.id,studentId))return legacy;
       ownPerson=(await this.db.selectFrom("students").select("person_id").where("school_id","=",schoolId).where("id","=",studentId).executeTakeFirstOrThrow()).person_id;
@@ -613,29 +620,29 @@ export class AssessmentsService {
     }
     const admin=!personId&&!studentId&&membership?.role==='admin',staff=!personId&&!studentId&&membership?.role==='staff';
     const courses=(await sql<AssessmentCalendarDate>`
-      SELECT assessment.id,assessment.title,assessment.scheduled_at,(assessment.scheduled_at AT TIME ZONE school.timezone)::date::text AS date,assessment.venue,
+      SELECT assessment.id,assessment.title,assessment.scheduled_at,(assessment.scheduled_at AT TIME ZONE ${assessmentOperatingZone()})::date::text AS date,CASE WHEN assessment.assessment_kind IN ('exam','practical','viva') THEN ${assessmentOperatingZone()} END AS time_zone,assessment.venue,
         subject.name AS subject_name,offering.name AS class_name,assessment.duration_minutes,assessment.context_kind,assessment.offering_id,assessment.subject_id
         ${includeCancellation ? sql`, assessment.status = 'cancelled' AS cancelled` : sql``}
       FROM assessments assessment JOIN schools school ON school.id=assessment.school_id
       JOIN subjects subject ON subject.school_id=assessment.school_id AND subject.id=assessment.subject_id
       JOIN learning_offerings offering ON offering.school_id=assessment.school_id AND offering.id=assessment.offering_id
       WHERE assessment.school_id=${schoolId}::uuid AND assessment.context_kind='learning_offering' AND ${calendarAssessmentVisibility(includeCancellation)}
-        AND ${calendarAssessmentOverlap(from, to)}
+        AND ${calendarAssessmentOverlap(from, to,viewTimeZone,includeCancellation)}
         AND(${admin} OR(${staff} AND staff_has_resource_permission(${schoolId}::uuid,${user.id}::uuid,'assessments.view','assessment',assessment.id))
           OR EXISTS(SELECT 1 FROM assessment_sitting_candidates candidate WHERE candidate.school_id=assessment.school_id
             AND candidate.assessment_id=assessment.id AND candidate.person_id=${ownPerson}::uuid)
           OR (assessment.assessment_kind NOT IN ('exam','practical','viva') AND EXISTS(SELECT 1 FROM learning_offering_enrollments enrollment WHERE enrollment.school_id=assessment.school_id AND enrollment.offering_id=assessment.offering_id
-            AND enrollment.person_id=${ownPerson}::uuid AND enrollment.starts_on<=(assessment.scheduled_at AT TIME ZONE school.timezone)::date
-            AND(enrollment.ends_on IS NULL OR enrollment.ends_on>(assessment.scheduled_at AT TIME ZONE school.timezone)::date))))
+            AND enrollment.person_id=${ownPerson}::uuid AND enrollment.starts_on<=(assessment.scheduled_at AT TIME ZONE ${assessmentOperatingZone()})::date
+            AND(enrollment.ends_on IS NULL OR enrollment.ends_on>(assessment.scheduled_at AT TIME ZONE ${assessmentOperatingZone()})::date))))
       ORDER BY assessment.scheduled_at,assessment.title`.execute(this.db)).rows;
-    return{items:[...legacy.items,...courses].sort((left,right)=>new Date(left.scheduled_at).getTime()-new Date(right.scheduled_at).getTime()||left.title.localeCompare(right.title))};
+    return{items:[...legacy.items,...courses.map(calendarAssessmentClock)].sort((left,right)=>new Date(left.scheduled_at).getTime()-new Date(right.scheduled_at).getTime()||left.title.localeCompare(right.title))};
   }
 
   async detail(user: AuthUser, schoolId: string, assessmentId: string, projectionOnly = false) {
     const access = await this.assigned(user,schoolId,assessmentId);
     const canReadResults = await this.canReadResults(user, schoolId, assessmentId);
     if (!canReadResults && access.role !== "invigilator") throw new ForbiddenException("You cannot view this assessment's private results.");
-    const assessment = (await sql<Record<string, unknown>>`SELECT assessment.*,school.timezone AS time_zone,COALESCE(space.name,assessment.venue) AS venue,cycle.name AS cycle_name,cycle.term_id,cycle.grading_window,subject.name AS subject_name,subject.color,subject.icon,COALESCE(offering.name,'Class '||section.grade||section.section) AS class_name,
+    const assessment = (await sql<Record<string, unknown>>`SELECT assessment.*,${assessmentOperatingZone()} AS time_zone,COALESCE(space.name,assessment.venue) AS venue,cycle.name AS cycle_name,cycle.term_id,cycle.grading_window,subject.name AS subject_name,subject.color,subject.icon,COALESCE(offering.name,'Class '||section.grade||section.section) AS class_name,
       examiner.user_id AS examiner_user_id,COALESCE(NULLIF(BTRIM(examiner_user.first_name||' '||examiner_user.last_name),''),'Examiner') AS examiner_name,
       moderator.user_id AS moderator_user_id,CASE WHEN assessment.pilot_single_reviewer THEN 'Single-reviewer pilot' ELSE COALESCE(NULLIF(BTRIM(moderator_user.first_name||' '||moderator_user.last_name),''),'Moderator') END AS moderator_name
       FROM assessments assessment JOIN schools school ON school.id=assessment.school_id
@@ -657,7 +664,7 @@ export class AssessmentsService {
     const examOperation=this.examOperations?await this.examOperations.projection(schoolId,assessmentId,undefined,user.id,projectionOnly):null;
     let rosterPreview: { count: number; as_of: string; source: "dated_enrollment" | "learning_offering"; frozen: boolean } | undefined;
     if (canReadResults && assessment.offering_id && typeof assessment.offering_id === "string" && !examOperation) {
-      const context = (await sql<{ date: string; term_id: string }>`SELECT (assessment.scheduled_at AT TIME ZONE school.timezone)::date::text AS date,cycle.term_id
+      const context = (await sql<{ date: string; term_id: string }>`SELECT (assessment.scheduled_at AT TIME ZONE ${assessmentOperatingZone()})::date::text AS date,cycle.term_id
         FROM assessments assessment JOIN schools school ON school.id=assessment.school_id JOIN assessment_cycles cycle ON cycle.school_id=assessment.school_id AND cycle.id=assessment.cycle_id
         WHERE assessment.school_id=${schoolId}::uuid AND assessment.id=${assessmentId}::uuid`.execute(this.db)).rows[0];
       if (context?.date) rosterPreview = { count: results.rows.length || (await datedOfferingRoster(this.db, schoolId, assessment.offering_id, context.term_id, context.date)).length,
@@ -749,10 +756,11 @@ export class AssessmentsService {
       const prior = (await sql<{ request_hash: string; result: Record<string, unknown> }>`SELECT request_hash,result FROM day_plan_commands
         WHERE school_id=${schoolId}::uuid AND actor_id=${user.id}::uuid AND command_key=${key}::uuid`.execute(db)).rows[0];
       if (prior) { if (prior.request_hash !== hash) throw new ConflictException("This request key belongs to different assessment work."); return { ...offeringAssessmentReceipt.parse(prior.result), replayed: true }; }
-      if (!physical && (data.space_id || data.invigilator_user_ids.length))
+      if (!physical && (data.space_id || data.invigilator_user_ids.length || data.reviewed_time_zone))
         throw new BadRequestException("A campus space and invigilators can be assigned only to an exam, practical or viva.");
       if (!data.scheduled_at) throw new BadRequestException("Choose the dated assessment before creating it.");
       let venue = data.venue;
+      let operatingTimezone:string|null=null;
       if (physical) {
         if (!data.space_id || !data.invigilator_user_ids.length || !data.duration_minutes)
           throw new BadRequestException("Choose a campus space, duration and at least one invigilator.");
@@ -761,13 +769,14 @@ export class AssessmentsService {
           .where("id", "=", data.space_id).where("status", "=", "active").where("is_bookable", "=", true).forShare().executeTakeFirst();
         if (!room) throw new BadRequestException("Choose an active bookable campus space.");
         venue = room.name;
+        operatingTimezone=await examVenueClock(db,schoolId,data.space_id,data.reviewed_time_zone,true);
       }
       const offering = await db.selectFrom("learning_offerings").select(["id", "revision"]).where("school_id", "=", schoolId).where("id", "=", data.offering_id).where("state", "=", "active").forShare().executeTakeFirst();
       const binding = await offeringAcademicContext(db, schoolId, data.offering_id);
       const cycle = await db.selectFrom("assessment_cycles").selectAll().where("school_id", "=", schoolId).where("id", "=", data.cycle_id).forShare().executeTakeFirst();
       if (!offering || !binding || !cycle || binding.term_id !== cycle.term_id || data.subject_id && data.subject_id !== binding.subject_id)
         throw new BadRequestException("Choose a configured course and its own subject and assessment term.");
-      const on = (await sql<{ date: string }>`SELECT (${data.scheduled_at}::timestamptz AT TIME ZONE timezone)::date::text AS date FROM schools WHERE id=${schoolId}::uuid`.execute(db)).rows[0]!.date;
+      const on = (await sql<{ date: string }>`SELECT (${data.scheduled_at}::timestamptz AT TIME ZONE COALESCE(${operatingTimezone},timezone))::date::text AS date FROM schools WHERE id=${schoolId}::uuid`.execute(db)).rows[0]!.date;
       if (on < cycle.starts_on || on > cycle.ends_on || on < binding.starts_on || on > binding.ends_on) throw new BadRequestException("Keep the assessment date inside its course term and assessment cycle.");
       await this.assessmentReviewers(db, user, schoolId, data);
       let resultPolicy: unknown = null;
@@ -791,7 +800,7 @@ export class AssessmentsService {
       const created = await db.insertInto("assessments").values({ id, school_id: schoolId, context_kind: "learning_offering", offering_id: offering.id,
         class_section_id: null, subject_id: binding.subject_id, cycle_id: cycle.id, title: data.title, assessment_kind: data.assessment_kind,
         maximum_marks: String(data.maximum_marks), grading_policy_id: data.grading_policy_id, result_policy: resultPolicy,
-        weight_percent: data.weight_percent === null ? null : String(data.weight_percent), scheduled_at: new Date(data.scheduled_at), duration_minutes: data.duration_minutes,
+        weight_percent: data.weight_percent === null ? null : String(data.weight_percent), scheduled_at: new Date(data.scheduled_at), operating_timezone:operatingTimezone, duration_minutes: data.duration_minutes,
         venue, instructions: data.instructions, evidence_requirement: data.evidence_requirement, pilot_single_reviewer: data.pilot_single_reviewer === true, created_by: user.id, updated_by: user.id }).returningAll().executeTakeFirstOrThrow();
       await this.assignAssessmentReviewers(db, schoolId, id, user.id, data.examiner_user_id, data.moderator_user_id);
       await this.audit(db, user, schoolId, id, "assessment.created", null, "draft", {
@@ -801,7 +810,7 @@ export class AssessmentsService {
       if (physical) {
         if (!this.examOperations) throw new ConflictException("Physical examination operations are unavailable.");
         const sitting = await this.examOperations.createForAssessment(db, user, created, {
-          space_id: data.space_id!, invigilator_user_ids: data.invigilator_user_ids,
+          space_id: data.space_id!, invigilator_user_ids: data.invigilator_user_ids,reviewed_time_zone:data.reviewed_time_zone,
         });
         sittingReceipt = { id: sitting.id, assessment_id: id, school_id: schoolId, space_id: sitting.space_id,
           revision: sitting.revision, starts_at: new Date(sitting.starts_at).toISOString() };
@@ -822,7 +831,7 @@ export class AssessmentsService {
     const data=assessmentInput.parse(body);
     if (data.context_kind === "learning_offering") return this.createOfferingAssessment(user, schoolId, data);
     const physicalAssessment=isPhysicalAssessment(data.assessment_kind);
-    const requestsPhysicalSitting=data.space_id!==null||data.invigilator_user_ids.length>0;
+    const requestsPhysicalSitting=data.space_id!==null||data.invigilator_user_ids.length>0||data.reviewed_time_zone!==undefined;
     return this.db.transaction().execute(async(db)=>{
       const membership=await db.selectFrom("school_memberships").select("role").where("school_id","=",schoolId).where("user_id","=",user.id).where("is_active","=",true).where("role","in",["admin","staff"])
         .orderBy(sql`CASE WHEN role='admin' THEN 0 ELSE 1 END`).executeTakeFirst();
@@ -865,7 +874,8 @@ export class AssessmentsService {
         const configuration = gradingPolicyConfigurationSchema.parse(policy.configuration);
         resultPolicy = { policy_id: policy.id, code: policy.code, name: policy.name, version: policy.version, configuration, semantic_fingerprint: policySemanticFingerprint(configuration) };
       }
-      const assessment=await db.insertInto("assessments").values({school_id:schoolId,cycle_id:data.cycle_id,class_section_id:data.class_section_id,subject_id:data.subject_id,title:data.title,assessment_kind:data.assessment_kind,maximum_marks:String(data.maximum_marks),grading_policy_id:data.grading_policy_id,result_policy:resultPolicy,weight_percent:data.weight_percent===null?null:String(data.weight_percent),scheduled_at:data.scheduled_at?new Date(data.scheduled_at):null,duration_minutes:data.duration_minutes,venue:data.venue,instructions:data.instructions,evidence_requirement:data.evidence_requirement,pilot_single_reviewer:data.pilot_single_reviewer === true,created_by:user.id,updated_by:user.id}).returningAll().executeTakeFirstOrThrow();
+      const operatingTimezone=requestsPhysicalSitting?await examVenueClock(db,schoolId,data.space_id!,data.reviewed_time_zone,true):null;
+      const assessment=await db.insertInto("assessments").values({school_id:schoolId,cycle_id:data.cycle_id,class_section_id:data.class_section_id,subject_id:data.subject_id,title:data.title,assessment_kind:data.assessment_kind,maximum_marks:String(data.maximum_marks),grading_policy_id:data.grading_policy_id,result_policy:resultPolicy,weight_percent:data.weight_percent===null?null:String(data.weight_percent),scheduled_at:data.scheduled_at?new Date(data.scheduled_at):null,operating_timezone:operatingTimezone,duration_minutes:data.duration_minutes,venue:data.venue,instructions:data.instructions,evidence_requirement:data.evidence_requirement,pilot_single_reviewer:data.pilot_single_reviewer === true,created_by:user.id,updated_by:user.id}).returningAll().executeTakeFirstOrThrow();
       await this.assignAssessmentReviewers(db, schoolId, assessment.id, user.id, data.examiner_user_id, data.moderator_user_id);
       await this.audit(db,user,schoolId,assessment.id,"assessment.created",null,"draft",{
         examiner_user_id:data.examiner_user_id, moderator_user_id:data.moderator_user_id, grading_policy_id:data.grading_policy_id,
@@ -873,7 +883,7 @@ export class AssessmentsService {
       });
       if(requestsPhysicalSitting){
         if(!this.examOperations) throw new BadRequestException("Examination operations are temporarily unavailable.");
-        const sitting=await this.examOperations.createForAssessment(db,user,assessment,{space_id:data.space_id!,invigilator_user_ids:data.invigilator_user_ids});
+        const sitting=await this.examOperations.createForAssessment(db,user,assessment,{space_id:data.space_id!,invigilator_user_ids:data.invigilator_user_ids,reviewed_time_zone:data.reviewed_time_zone});
         return {...assessment,sitting};
       }
       return assessment;
@@ -1055,8 +1065,8 @@ export class AssessmentsService {
         if(data.note.length<3) throw new BadRequestException("Add a publication note.");
         const previousPublication=await db.selectFrom("assessment_publications").select("academic_context").where("assessment_id","=",assessmentId).orderBy("sequence","desc").executeTakeFirst();
         const term=await db.selectFrom("assessment_cycles").select("term_id").where("school_id","=",schoolId).where("id","=",current.cycle_id).executeTakeFirstOrThrow();
-        const assessmentOn=(await sql<{ as_of:string }>`SELECT (${current.scheduled_at}::timestamptz AT TIME ZONE timezone)::date::text AS as_of
-          FROM schools WHERE id=${schoolId}::uuid`.execute(db)).rows[0]?.as_of;
+        const assessmentZone=await readAssessmentOperatingZone(db,schoolId,assessmentId);
+        const assessmentOn=(await sql<{ as_of:string }>`SELECT (${current.scheduled_at}::timestamptz AT TIME ZONE ${assessmentZone})::date::text AS as_of`.execute(db)).rows[0]?.as_of;
         const academicContext=retainedAcademicContext(previousPublication?.academic_context)
           ?? (current.offering_id ? await captureOfferingAcademicContext(db,schoolId,current.offering_id,assessmentOn)
             : { ...await captureAcademicContext(db,schoolId,current.class_section_id!,term.term_id),...(assessmentOn?{assessment_on:assessmentOn}:{}) });

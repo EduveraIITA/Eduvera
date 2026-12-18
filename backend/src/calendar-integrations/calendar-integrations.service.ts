@@ -206,7 +206,7 @@ export class CalendarIntegrationsService {
 
   private async assessmentEvents(scope:Scope,user:AuthUser,from:string,to:string):Promise<ICalendarEvent[]>{
     const items:Array<{id:string;title:string;scheduled_at:string;venue:string;subject_name:string;class_name:string;duration_minutes?:number|null}>=[];
-    for(let cursor=from;cursor<=to;){const end=[plusDays(cursor,92),to].sort()[0]!;const page=await this.assessments.calendar(user,scope.schoolId,cursor,end,scope.studentId??undefined);items.push(...page.items);cursor=plusDays(end,1);}
+    for(let cursor=from;cursor<=to;){const end=[plusDays(cursor,92),to].sort()[0]!;const page=await this.assessments.calendar(user,scope.schoolId,cursor,end,scope.studentId??undefined,undefined,undefined,undefined,scope.timezone);items.push(...page.items);cursor=plusDays(end,1);}
     return items.map(item=>{const start=new Date(item.scheduled_at);const end=new Date(start.getTime()+(item.duration_minutes??60)*60_000);return {
       uid:`assessment-${item.id}@edura`,title:`${item.subject_name} · ${item.title}`,description:`${item.class_name}. Open ThatCampus for assessment details.`,
       location:item.venue,start,end,

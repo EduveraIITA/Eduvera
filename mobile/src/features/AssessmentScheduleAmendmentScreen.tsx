@@ -1,5 +1,5 @@
 import { assessmentTimeRange } from '../lib/assessment-presentation';
-import { examRoomCapacityLabel, examRoomChoice, examRoomLocationLabel } from '../lib/assessment-authoring';
+import { examRoomChoice, examRoomLocationLabel } from '../lib/assessment-authoring';
 import { useEffect, useState } from 'react';
 import { Switch, Text, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
@@ -56,6 +56,7 @@ function ScheduleForm({href,schoolId,detail,workspace,confirm,refresh}:Props&{de
   const timeZone = op.time_zone ?? workspace.time_zone ?? 'UTC';
   const when = (value: string) => formatCampusDateTime(value, timeZone);
   const selectedRoom = workspace.references?.spaces?.find(room => room.id === draft.space);
+  const revisedZone=selectedRoom?.time_zone??timeZone;
   return <Page title={confirm?'Confirm revised schedule':'Change examination schedule'} subtitle={source.assessment.title}>
     <ScreenBack fallbackHref={owner(href)} title="Assessment" disabled={writer.busy||reading}/>
     {error||writer.error?<Notice tone="danger" message={error||writer.error}/>:null}
@@ -71,7 +72,7 @@ function ScheduleForm({href,schoolId,detail,workspace,confirm,refresh}:Props&{de
       <Notice message="Confirmation rechecks current staff acceptances and all schedule conflicts. The frozen candidate roster and earlier schedule history stay unchanged."/>
       <Button title="Confirm revised schedule" disabled={locked||!op.readiness?.can_schedule} busy={writer.busy}
         onPress={()=>{setError('');try{void writer.run(examScheduleConfirmationInput(source,schoolId));}catch(cause){setError(message(cause));}}}/></Section>
-      :review?<Section title="Review the schedule revision"><Facts items={[{label:'New time',value:assessmentTimeRange(review.preview.proposed.scheduled_at, review.preview.proposed.ends_at, timeZone)},
+      :review?<Section title="Review the schedule revision"><Facts items={[{label:'New time',value:assessmentTimeRange(review.preview.proposed.scheduled_at, review.preview.proposed.ends_at, review.preview.proposed.time_zone??revisedZone)},
         {label:'New place',value:examRoomLocationLabel({
           name:review.preview.proposed.space_name,code:review.preview.proposed.space_code,location_label:review.preview.proposed.space_location_label,
         })},{label:'Candidates retained',value:review.preview.candidate_count},
@@ -80,10 +81,11 @@ function ScheduleForm({href,schoolId,detail,workspace,confirm,refresh}:Props&{de
         <Notice tone="warning" message={review.preview.confirmation_message}/><Button title="Publish revised arrangements" busy={writer.busy} disabled={locked||!review.preview.can_publish}
           onPress={()=>{setError('');try{void writer.run(examScheduleAmendmentInput(source,schoolId,review.payload,review.preview));}catch(cause){setError(message(cause));}}}/>
         <ControlButton title="Keep editing" disabled={writer.locked} onPress={()=>setReview(null)}/></Section>
-      :<Section title="Revised arrangements"><TemporalField label={`New date and time · ${timeZone}`} mode="datetime" timeZone={timeZone} value={draft.scheduled} onChange={scheduled=>change({scheduled})} disabled={locked} minimumDate={new Date(now)}/>
+      :<Section title="Revised arrangements">
+        <ChoiceMenu showLabel wrapSelectedLabel label="Room or hall" value={draft.space} options={(workspace.references?.spaces??[]).map(examRoomChoice)} onChange={space=>change({space})} disabled={locked}/>
+        {selectedRoom?.av_notes ? <Notice message={selectedRoom.av_notes} /> : null}
+<TemporalField label={`New date and time · ${revisedZone}`} mode="datetime" precision="minute" timeZone={revisedZone} value={draft.scheduled} onChange={scheduled=>change({scheduled})} disabled={locked||!selectedRoom} minimumDate={new Date(now)}/>
         <Field label="Duration in minutes" value={draft.duration} onChangeText={duration=>change({duration})} keyboardType="number-pad" maxLength={4} editable={!locked}/>
-        <ChoiceMenu showLabel label="Room or hall" value={draft.space} options={(workspace.references?.spaces??[]).map(examRoomChoice)} onChange={space=>change({space})} disabled={locked}/>
-        {selectedRoom ? <Notice message={[examRoomLocationLabel(selectedRoom), examRoomCapacityLabel(selectedRoom), selectedRoom.av_notes].filter(Boolean).join('\n')} /> : null}
         <Disclosure title={`Invigilators · ${draft.invigilators.length}`}><Notice message="Changing the time or room asks each affected invigilator to confirm again."/>
           {(workspace.references?.staff??[]).map(person=><View key={person.id} style={{flexDirection:'row',alignItems:'center',gap:12,minHeight:44}}><Switch accessibilityLabel={`Invigilator: ${person.first_name} ${person.last_name}`} disabled={locked} value={draft.invigilators.includes(person.id)}
             onValueChange={selected=>change({invigilators:selected?[...draft.invigilators,person.id]:draft.invigilators.filter(id=>id!==person.id)})}/><Text style={{flex:1,color:colors.ink,fontSize:16}}>{person.first_name} {person.last_name}</Text></View>)}</Disclosure>

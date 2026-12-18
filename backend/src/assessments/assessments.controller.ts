@@ -31,8 +31,8 @@ export class AssessmentsController {
   saveExamPolicy(@Req() req:AuthenticatedRequest,@Param("schoolId") schoolId:string,@Body() body:unknown){ return this.examOperations.savePolicy(req.authUser,schoolId,body); }
 
   @Get('calendar/')
-  calendar(@Req() req:AuthenticatedRequest,@Param('schoolId') schoolId:string,@Query('from') from:string,@Query('to') to:string,@Query('student_id') student?:string,@Query('academic_context') academicContext?:string,@Query('person_id') personId?:string,@Query('calendar_status') calendarStatus?:string) {
-    return this.assessments.calendar(req.authUser,schoolId,from,to,student,academicContext,personId,calendarStatus);
+  calendar(@Req() req:AuthenticatedRequest,@Param('schoolId') schoolId:string,@Query('from') from:string,@Query('to') to:string,@Query('student_id') student?:string,@Query('academic_context') academicContext?:string,@Query('person_id') personId?:string,@Query('calendar_status') calendarStatus?:string,@Query('view_time_zone') viewTimeZone?:string) {
+    return this.assessments.calendar(req.authUser,schoolId,from,to,student,academicContext,personId,calendarStatus,viewTimeZone);
   }
 
   @Get("workspace/")

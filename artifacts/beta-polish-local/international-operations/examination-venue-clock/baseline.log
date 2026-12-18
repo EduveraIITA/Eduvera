@@ -1,0 +1,36 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ❯ test/assessment-pilot-http.integration.test.ts (4 tests | 1 failed | 3 skipped) 2116ms
+   × Assessment pilot through compiled HTTP > creates a physical exam, routes the actual invitation and reviews teaching conflicts by retained campus instants 911ms
+     → expected 201 to be 409 // Object.is equality
+   ↓ Assessment pilot through compiled HTTP > requires sole staff authority, records a reviewed result, and switches an open pilot to independent review
+   ↓ Assessment pilot through compiled HTTP > lets an appointed teacher plan their first class test through the ordinary Assessments entry
+   ↓ Assessment pilot through compiled HTTP > revises a draft with scoped authority, shows scheduled work separately from results, and discards a draft
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/assessment-pilot-http.integration.test.ts > Assessment pilot through compiled HTTP > creates a physical exam, routes the actual invitation and reviews teaching conflicts by retained campus instants
+AssertionError: expected 201 to be 409 // Object.is equality
+
+- Expected
++ Received
+
+- 409
++ 201
+
+ ❯ test/assessment-pilot-http.integration.test.ts:66:97
+     64|       maximum_marks:100,scheduled_at:`${examDay}T08:15:00.000Z`,durati…
+     65|       examiner_user_id:f.otherTeacher.id,moderator_user_id:f.owner.id,…
+     66|     expect((await admin.request(`${root}/`,'POST',{...input,reviewed_t…
+       |                                                                                                 ^
+     67|     const created=await admin.json<Assessment&{operating_timezone:stri…
+     68|     expect(created.operating_timezone).toBe('Pacific/Honolulu');
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 3 skipped (4)
+   Start at  06:14:53
+   Duration  3.13s (transform 388ms, setup 0ms, collect 864ms, tests 2.12s, environment 0ms, prepare 70ms)

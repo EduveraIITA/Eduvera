@@ -1,3 +1,4 @@
+import { assessmentOperatingZone, examVenueClock, readAssessmentOperatingZone } from './examination-clock.js';
 import { assessmentRooms } from './assessment-rooms.js';
 import { executionNow } from "../campus-model-core/execution-time.runtime.js";
 import { OwnedParticipationBridge, type OwnedParticipationContext, type OwnedParticipationPerson } from "../attendance/owned-participation-bridge.service.js";
@@ -28,7 +29,7 @@ type AssessmentKind = PhysicalKind|"class_test"|"quiz"|"assignment"|"project"|"o
 type AssessmentStatus = "draft"|"scheduled"|"marking"|"submitted"|"moderated"|"published"|"cancelled";
 type AssessmentRecord = {
   id:string; school_id:string; cycle_id:string; class_section_id:string|null; offering_id:string|null; subject_id:string;
-  assessment_kind:AssessmentKind; scheduled_at:Date|string|null;
+  assessment_kind:AssessmentKind; scheduled_at:Date|string|null; operating_timezone?:string|null;
   duration_minutes:number|null; status:AssessmentStatus; revision:number;
 };
 type ExamReadinessBlocker = {
@@ -57,13 +58,14 @@ export const examPolicyInput=z.object({
   post_completion_marking_mode:z.enum(["manual","automatic"]),
   expected_revision:z.coerce.number().int().positive(),
 });
-export const sittingInput=z.object({space_id:uuid,invigilator_user_ids:z.array(uuid).min(1).max(20)});
+export const sittingInput=z.object({space_id:uuid,reviewed_time_zone:z.string().min(1).max(80).optional(),invigilator_user_ids:z.array(uuid).min(1).max(20)});
 export const sittingArrangementInput=z.object({
   expected_assessment_revision:z.coerce.number().int().positive(),
   expected_sitting_revision:z.coerce.number().int().positive(),
   scheduled_at:z.iso.datetime(),
   duration_minutes:z.coerce.number().int().positive().max(1440),
   space_id:uuid,
+  reviewed_time_zone:z.string().min(1).max(80).optional(),
   invigilator_user_ids:z.array(uuid).min(1).max(20),
 }).superRefine((value,context)=>{
   if(new Set(value.invigilator_user_ids).size!==value.invigilator_user_ids.length){
@@ -72,7 +74,7 @@ export const sittingArrangementInput=z.object({
 });
 export const scheduleAmendmentInput=z.object({
   command_id:uuid,expected_assessment_revision:z.number().int().positive(),expected_sitting_revision:z.number().int().positive(),
-  scheduled_at:z.iso.datetime(),duration_minutes:z.number().int().positive().max(1440),space_id:uuid,
+  scheduled_at:z.iso.datetime(),duration_minutes:z.number().int().positive().max(1440),space_id:uuid,reviewed_time_zone:z.string().min(1).max(80).optional(),
   invigilator_user_ids:z.array(uuid).min(1).max(20),reason:z.string().trim().min(3).max(1000),preview_hash:z.string().regex(/^[a-f0-9]{64}$/),
 }).strict();
 export const scheduleAmendmentPreviewInput=scheduleAmendmentInput.omit({command_id:true,preview_hash:true});
@@ -156,8 +158,8 @@ export class ExamOperationsService {
         'assessment_sittings.revision','assessment_sittings.state','assessment_sittings.space_id','assessment_sittings.completed_by',
         'assessment_sittings.completed_at','assessment_sittings.policy_snapshot','assessments.title'])
       .where('assessment_sittings.school_id','=',schoolId).where('assessment_sittings.id','=',sittingId).executeTakeFirstOrThrow();
-    const local=(await sql<{date:string;timezone:string}>`SELECT (${sitting.starts_at}::timestamptz AT TIME ZONE timezone)::date::text AS date,
-      timezone FROM schools WHERE id=${schoolId}::uuid`.execute(tx)).rows[0]!;
+    const timezone=await readAssessmentOperatingZone(tx,schoolId,sitting.assessment_id);
+    const local={timezone,date:(await sql<{date:string}>`SELECT (${sitting.starts_at}::timestamptz AT TIME ZONE ${timezone})::date::text AS date`.execute(tx)).rows[0]!.date};
     const policy=sitting.policy_snapshot as ReturnType<ExamOperationsService['policyProjection']>;
     const people=(await sql<OwnedParticipationPerson>`SELECT candidate.student_id,person.id AS person_id,
         concat_ws(' ',person.first_name,person.last_name) AS label,person.revision AS person_revision,
@@ -307,7 +309,7 @@ export class ExamOperationsService {
     };
   }
 
-  async createForAssessment(db:Transaction<Database>,user:AuthUser,assessment:AssessmentRecord,input:{space_id:string;invigilator_user_ids:string[]}){
+  async createForAssessment(db:Transaction<Database>,user:AuthUser,assessment:AssessmentRecord,input:{space_id:string;invigilator_user_ids:string[];reviewed_time_zone?:string|undefined}){
     if(!isPhysicalAssessment(assessment.assessment_kind)) throw new BadRequestException("A physical sitting is available only for an exam, practical or viva.");
     if(!assessment.scheduled_at||!assessment.duration_minutes) throw new BadRequestException("Choose the examination date, start time and duration before placing it in a campus space.");
     const invigilators=[...new Set(input.invigilator_user_ids)];
@@ -317,6 +319,9 @@ export class ExamOperationsService {
     if(!space||space.status!=="active"||!space.is_bookable) throw new BadRequestException("Choose an active bookable campus space.");
     const eligible=(await sql<{count:number}>`SELECT count(DISTINCT membership.user_id)::int AS count FROM school_memberships membership JOIN users account ON account.id=membership.user_id AND account.is_active WHERE membership.school_id=${assessment.school_id}::uuid AND membership.user_id=ANY(${invigilators}::uuid[]) AND membership.role IN ('staff','admin') AND membership.is_active`.execute(db)).rows[0]?.count??0;
     if(eligible!==invigilators.length) throw new BadRequestException("Every invigilator must have active staff access to this institution.");
+    const timezone=await examVenueClock(db,assessment.school_id,space.id,input.reviewed_time_zone??assessment.operating_timezone??undefined,true);
+    if(!assessment.operating_timezone) await db.updateTable('assessments').set({operating_timezone:timezone})
+      .where('school_id','=',assessment.school_id).where('id','=',assessment.id).execute();
     const policy=await this.policyRow(db,assessment.school_id,true);
     const startsAt=assertFutureExamStart(assessment.scheduled_at);
     const endsAt=new Date(startsAt.getTime()+assessment.duration_minutes*60_000);
@@ -371,9 +376,11 @@ export class ExamOperationsService {
           AND membership.role IN ('staff','admin') AND membership.is_active`.execute(db)).rows[0]?.count??0;
       if(eligible!==data.invigilator_user_ids.length) throw new BadRequestException("Every invigilator must have active staff access to this institution.");
 
+      const previousZone=assessment.operating_timezone??await readAssessmentOperatingZone(db,schoolId,assessmentId);
+      const timezone=await examVenueClock(db,schoolId,space.id,data.reviewed_time_zone,true);
       const startsAt=assertFutureExamStart(data.scheduled_at);
       const endsAt=new Date(startsAt.getTime()+data.duration_minutes*60_000);
-      const timingOrSpaceChanged=new Date(sitting.starts_at).getTime()!==startsAt.getTime()
+      const timingOrSpaceChanged=previousZone!==timezone||new Date(sitting.starts_at).getTime()!==startsAt.getTime()
         || new Date(sitting.ends_at).getTime()!==endsAt.getTime()
         || sitting.space_id!==space.id;
       const existing=await db.selectFrom("assessment_sitting_invigilators").selectAll().where("sitting_id","=",sitting.id).forUpdate().execute();
@@ -412,8 +419,9 @@ export class ExamOperationsService {
       const added=data.invigilator_user_ids.filter(id=>!existingIds.has(id));
       if(added.length) offersToPublish.push(...await db.insertInto("assessment_sitting_invigilators").values(added.map(userId=>({school_id:schoolId,sitting_id:sitting.id,assessment_id:assessmentId,user_id:userId,assigned_by:user.id}))).returningAll().execute());
 
-      const updatedAssessment=await db.updateTable("assessments").set({scheduled_at:startsAt,duration_minutes:data.duration_minutes,venue:space.name,revision:assessment.revision+1,updated_by:user.id,updated_at:now}).where("id","=",assessment.id).where("revision","=",assessment.revision).returningAll().executeTakeFirst();
-      const updatedSitting=await db.updateTable("assessment_sittings").set({...(amendment?{state:"planning" as const}:{}),campus_id:space.campus_id,space_id:space.id,starts_at:startsAt,ends_at:endsAt,revision:sitting.revision+1,updated_by:user.id,updated_at:now}).where("id","=",sitting.id).where("revision","=",sitting.revision).returningAll().executeTakeFirst();
+      const rosterDate=sitting.roster_local_date??(sitting.roster_frozen_at?(await sql<{date:string}>`SELECT (${sitting.starts_at}::timestamptz AT TIME ZONE ${previousZone})::date::text AS date`.execute(db)).rows[0]!.date:null);
+      const updatedAssessment=await db.updateTable("assessments").set({scheduled_at:startsAt,operating_timezone:timezone,duration_minutes:data.duration_minutes,venue:space.name,revision:assessment.revision+1,updated_by:user.id,updated_at:now}).where("id","=",assessment.id).where("revision","=",assessment.revision).returningAll().executeTakeFirst();
+      const updatedSitting=await db.updateTable("assessment_sittings").set({...(amendment?{state:"planning" as const}:{}),campus_id:space.campus_id,space_id:space.id,starts_at:startsAt,ends_at:endsAt,roster_local_date:rosterDate,revision:sitting.revision+1,updated_by:user.id,updated_at:now}).where("id","=",sitting.id).where("revision","=",sitting.revision).returningAll().executeTakeFirst();
       if(!updatedAssessment||!updatedSitting) throw new ConflictException("These exam arrangements changed. Refresh before saving.");
       for(const assignment of offersToPublish) await this.invigilationOffers.publishOffer(db,{
         school_id:schoolId,
@@ -422,13 +430,13 @@ export class ExamOperationsService {
         source_assignment_revision:assignment.revision,
       });
       await this.audit(db,user,schoolId,assessmentId,sitting.id,amendment?"assessment.sitting.schedule_amended":"assessment.sitting.arrangements_updated",sitting.state,updatedSitting.state,{
-        previous:{scheduled_at:new Date(sitting.starts_at).toISOString(),ends_at:new Date(sitting.ends_at).toISOString(),space_id:sitting.space_id,invigilator_user_ids:existing.filter(item=>item.status!=="revoked").map(item=>item.user_id)},
-        current:{scheduled_at:startsAt.toISOString(),ends_at:endsAt.toISOString(),space_id:space.id,invigilator_user_ids:data.invigilator_user_ids},
+        previous:{scheduled_at:new Date(sitting.starts_at).toISOString(),ends_at:new Date(sitting.ends_at).toISOString(),time_zone:previousZone,space_id:sitting.space_id,invigilator_user_ids:existing.filter(item=>item.status!=="revoked").map(item=>item.user_id)},
+        current:{scheduled_at:startsAt.toISOString(),ends_at:endsAt.toISOString(),time_zone:timezone,space_id:space.id,invigilator_user_ids:data.invigilator_user_ids},
         confirmations_reset:timingOrSpaceChanged,...(amendment?{reason:amendment.reason,command_id:amendment.commandId}:{}),
       });
       if(amendment){
         await this.projectPlan(db,user,updatedSitting,amendment.correlationId,'cancelled',{commandId:amendment.commandId,expectedRevision:sitting.revision});
-        const previous=await this.scheduleSnapshot(db,assessment,sitting,existing.filter(row=>row.status!=='revoked').map(row=>row.user_id));
+        const previous=await this.scheduleSnapshot(db,{...assessment,operating_timezone:previousZone},sitting,existing.filter(row=>row.status!=='revoked').map(row=>row.user_id));
         const current=await this.scheduleSnapshot(db,updatedAssessment,updatedSitting,data.invigilator_user_ids);
         await sql`INSERT INTO assessment_schedule_revisions(school_id,assessment_id,sitting_id,revision,actor_user_id,command_id,command_key,action,reason,previous_snapshot,snapshot,recorded_at)
           VALUES(${schoolId}::uuid,${assessmentId}::uuid,${sitting.id}::uuid,${updatedSitting.revision},${user.id}::uuid,${amendment.commandId}::uuid,
@@ -436,7 +444,7 @@ export class ExamOperationsService {
       }
       const eventId=await this.emit(db,schoolId,sitting.id,assessmentId,amendment?'schedule':"sitting.arrangements_updated",updatedSitting.revision,
         amendment?'schedule.amended':"sitting.arrangements_updated",existing.filter(item=>item.status!=="revoked").map(item=>item.user_id));
-      return {assessment:updatedAssessment,sitting:updatedSitting,...(amendment?{command_id:amendment.commandKey,event_id:eventId,schedule_state:"awaiting_confirmation"}:{} )};
+      return {assessment:updatedAssessment,sitting:updatedSitting,time_zone:timezone,...(amendment?{command_id:amendment.commandKey,event_id:eventId,schedule_state:"awaiting_confirmation"}:{} )};
   }
 
   private async assertAmendable(db:Db,current:AssessmentRecord,sitting:Selectable<AssessmentSittingTable>){
@@ -457,6 +465,7 @@ export class ExamOperationsService {
       .where('sitting_id','=',sitting.id).where('status','!=','revoked').execute()).map(row=>row.user_id);
     return {assessment_id:current.id,sitting_id:sitting.id,assessment_revision:current.revision,revision:sitting.revision,
       scheduled_at:new Date(sitting.starts_at).toISOString(),ends_at:new Date(sitting.ends_at).toISOString(),space_id:sitting.space_id,
+      time_zone:current.operating_timezone??await readAssessmentOperatingZone(db,current.school_id,current.id),
       duration_minutes:current.duration_minutes,invigilator_user_ids:[...staff].sort(),state:sitting.state,
       candidate_ids:(await db.selectFrom('assessment_sitting_candidates').select('id').where('school_id','=',current.school_id)
         .where('sitting_id','=',sitting.id).orderBy('id').execute()).map(row=>row.id)};
@@ -477,16 +486,17 @@ export class ExamOperationsService {
     const room = await (lockRoom ? roomQuery.forShare('space') : roomQuery).executeTakeFirst();
     if(!room)throw new BadRequestException('Choose a current bookable examination room.');
     const previous=await this.scheduleSnapshot(db,current,sitting);
-    const material=new Date(sitting.starts_at).getTime()!==starts.getTime()||new Date(sitting.ends_at).getTime()!==ends.getTime()||sitting.space_id!==room.id;
+    const timezone=await examVenueClock(db,current.school_id,room.id,data.reviewed_time_zone,lockRoom);
+    const material=previous.time_zone!==timezone||new Date(sitting.starts_at).getTime()!==starts.getTime()||new Date(sitting.ends_at).getTime()!==ends.getTime()||sitting.space_id!==room.id;
     const assignments=await db.selectFrom('assessment_sitting_invigilators').select(['id','user_id','status','revision']).where('school_id','=',current.school_id)
       .where('sitting_id','=',sitting.id).orderBy('id').execute();
     if(!material&&JSON.stringify(previous.invigilator_user_ids)===JSON.stringify(selected)
       &&assignments.every(row=>row.status==='accepted'||row.status==='revoked'))throw new BadRequestException('Change the time, room or invigilation duty before publishing a revision.');
     const proposed={...sitting,space_id:room.id,campus_id:room.campus_id,starts_at:starts,ends_at:ends};
-    const readiness=await this.readinessSnapshot(db,{...current,scheduled_at:starts,duration_minutes:data.duration_minutes},proposed,
+    const readiness=await this.readinessSnapshot(db,{...current,scheduled_at:starts,operating_timezone:timezone,duration_minutes:data.duration_minutes},proposed,
       {invigilatorIds:selected,resetAcceptances:material});
     const changedInvigilators=selected.filter(id=>material||!assignments.some(row=>row.user_id===id&&row.status==='accepted'));
-    const result={previous,proposed:{scheduled_at:starts.toISOString(),ends_at:ends.toISOString(),duration_minutes:data.duration_minutes,
+    const result={previous,proposed:{scheduled_at:starts.toISOString(),ends_at:ends.toISOString(),time_zone:timezone,duration_minutes:data.duration_minutes,
       space_id:room.id,space_name:room.name,space_code:room.code,space_location_label:room.location_label,
       invigilator_user_ids:selected},candidate_count:previous.candidate_ids.length,
       reissued_invigilator_user_ids:changedInvigilators,removed_invigilator_user_ids:previous.invigilator_user_ids.filter(id=>!selected.includes(id)),
@@ -626,8 +636,9 @@ export class ExamOperationsService {
     const startsAt=new Date(current.scheduled_at??sitting.starts_at);
     const endsAt=new Date(startsAt.getTime()+(current.duration_minutes??0)*60_000);
     const policy=sitting.policy_snapshot as ReturnType<ExamOperationsService["policyProjection"]>;
+    const timezone=current.operating_timezone??await readAssessmentOperatingZone(db,current.school_id,current.id);
     const context=(await sql<{exam_date:string;cycle_start:string;cycle_end:string;term_id:string}>`
-      SELECT (${startsAt}::timestamptz AT TIME ZONE school.timezone)::date::text AS exam_date,
+      SELECT (${startsAt}::timestamptz AT TIME ZONE ${timezone})::date::text AS exam_date,
         cycle.starts_on::text AS cycle_start,cycle.ends_on::text AS cycle_end,cycle.term_id
       FROM schools school
       JOIN assessment_cycles cycle ON cycle.school_id=school.id AND cycle.id=${current.cycle_id}::uuid
@@ -720,8 +731,13 @@ export class ExamOperationsService {
     if(!candidateCount) add({code:"roster",message:"No learners are enrolled in the selected group on the examination date.",source:"assessment",source_id:current.offering_id??current.class_section_id});
     const examCapacity = space?.exam_capacity ?? space?.capacity ?? null;
     if(!space||space.status!=="active"||!space.is_bookable) add({code:"space",message:"The selected examination space is not currently bookable.",source:"exam_sitting",source_id:sitting.space_id});
-    else if(examCapacity===null) add({code:"capacity",message:`Add a capacity for ${space.name} before scheduling.`,source:"exam_sitting",source_id:sitting.space_id});
-    else if(examCapacity<candidateCount) add({code:"capacity",message:`${space.name} has ${examCapacity} exam ${examCapacity === 1 ? "seat" : "seats"}, but ${candidateCount} candidates are enrolled.`,source:"exam_sitting",source_id:sitting.space_id});
+    else if(sitting.state==='planning') {
+      try {await examVenueClock(db,current.school_id,sitting.space_id,timezone,options?.lockRoom??false);}
+      catch(error){if(!(error instanceof BadRequestException||error instanceof ConflictException))throw error;
+        add({code:'exam_window',message:error.message,source:'exam_sitting',source_id:sitting.id});}
+    }
+    if(space&&space.status==="active"&&space.is_bookable&&examCapacity===null) add({code:"capacity",message:`Add a capacity for ${space.name} before scheduling.`,source:"exam_sitting",source_id:sitting.space_id});
+    else if(space&&space.status==="active"&&space.is_bookable&&examCapacity!==null&&examCapacity<candidateCount) add({code:"capacity",message:`${space.name} has ${examCapacity} exam ${examCapacity === 1 ? "seat" : "seats"}, but ${candidateCount} candidates are enrolled.`,source:"exam_sitting",source_id:sitting.space_id});
     if(acceptedCount<policy.minimum_invigilators) add({code:"invigilators",message:`${policy.minimum_invigilators-acceptedCount} more invigilator acceptance${policy.minimum_invigilators-acceptedCount===1?" is":"s are"} needed.`,source:"exam_sitting",source_id:sitting.id});
     for(const conflict of otherExams){
       const scope=conflict.room_conflict&&conflict.class_conflict?"room and class":conflict.room_conflict?"room":"class";
@@ -854,7 +870,8 @@ export class ExamOperationsService {
     if(sitting.state!=="planning") throw new ConflictException(`The examination sitting cannot be scheduled while it is ${sitting.state}.`);
     if(!current.scheduled_at||!current.duration_minutes) throw new BadRequestException("Add the examination date, start time and duration before scheduling.");
     const startsAt=new Date(current.scheduled_at); const endsAt=new Date(startsAt.getTime()+current.duration_minutes*60_000);
-    const context=(await sql<{exam_date:string;cycle_start:string;cycle_end:string;term_id:string}>`SELECT (${startsAt}::timestamptz AT TIME ZONE school.timezone)::date::text AS exam_date,cycle.starts_on::text AS cycle_start,cycle.ends_on::text AS cycle_end,cycle.term_id FROM schools school JOIN assessment_cycles cycle ON cycle.school_id=school.id AND cycle.id=${current.cycle_id}::uuid WHERE school.id=${current.school_id}::uuid`.execute(db)).rows[0];
+    const timezone=current.operating_timezone??await readAssessmentOperatingZone(db,current.school_id,current.id);
+    const context=(await sql<{exam_date:string;cycle_start:string;cycle_end:string;term_id:string}>`SELECT (${startsAt}::timestamptz AT TIME ZONE ${timezone})::date::text AS exam_date,cycle.starts_on::text AS cycle_start,cycle.ends_on::text AS cycle_end,cycle.term_id FROM schools school JOIN assessment_cycles cycle ON cycle.school_id=school.id AND cycle.id=${current.cycle_id}::uuid WHERE school.id=${current.school_id}::uuid`.execute(db)).rows[0];
     if(!context) throw new BadRequestException("The examination cycle is no longer available.");
     // Serialize the readiness evaluation and the state transition. The same
     // projection is shown to the operator, but scheduling re-evaluates it
@@ -868,9 +885,10 @@ export class ExamOperationsService {
         : `Resolve ${readiness.blockers.length} readiness issues before scheduling. ${first!.message}`);
     }
     const roster=await this.datedCandidates(db,current,context.term_id,context.exam_date);
+    if(!current.operating_timezone)await db.updateTable('assessments').set({operating_timezone:timezone}).where('school_id','=',current.school_id).where('id','=',current.id).execute();
     const frozenAt=executionNow();
     await db.insertInto("assessment_sitting_candidates").values(roster.map(row=>({school_id:current.school_id,sitting_id:sitting.id,assessment_id:current.id,...row,frozen_at:frozenAt}))).execute();
-    const updated=await db.updateTable("assessment_sittings").set({state:"ready",starts_at:startsAt,ends_at:endsAt,roster_frozen_at:frozenAt,revision:sitting.revision+1,updated_by:user.id,updated_at:frozenAt}).where("id","=",sitting.id).returningAll().executeTakeFirstOrThrow();
+    const updated=await db.updateTable("assessment_sittings").set({state:"ready",starts_at:startsAt,ends_at:endsAt,roster_frozen_at:frozenAt,roster_local_date:context.exam_date,revision:sitting.revision+1,updated_by:user.id,updated_at:frozenAt}).where("id","=",sitting.id).returningAll().executeTakeFirstOrThrow();
     const temporal=await this.projectPlan(db,user,updated,identity.correlation_id,'expected');
     await this.audit(db,user,current.school_id,current.id,sitting.id,"assessment.sitting.ready","planning","ready",{candidate_count:roster.length,accepted_invigilator_count:readiness.accepted_invigilator_count,space_id:sitting.space_id,exam_capacity:readiness.room_capacity,timetable_contract:readiness.timetable_contract,readiness_checked_at:readiness.checked_at});
     const domainEventId=await this.emit(db,current.school_id,sitting.id,current.id,"sitting.ready",updated.revision);
@@ -909,7 +927,7 @@ export class ExamOperationsService {
   async projection(schoolId:string,assessmentId:string,knownSitting?:Selectable<AssessmentSittingTable>,viewerUserId?:string,projectionOnly=false){
     const sitting=knownSitting??await this.db.selectFrom("assessment_sittings").selectAll().where("school_id","=",schoolId).where("assessment_id","=",assessmentId).executeTakeFirst();
     if(!sitting) return null;
-    const assessment=(await sql<AssessmentRecord&{subject_name:string;class_name:string;time_zone:string}>`SELECT assessment.*,school.timezone AS time_zone,subject.name AS subject_name,COALESCE(offering.name,'Class '||section.grade||section.section) AS class_name FROM assessments assessment JOIN schools school ON school.id=assessment.school_id JOIN subjects subject ON subject.id=assessment.subject_id LEFT JOIN class_sections section ON section.id=assessment.class_section_id LEFT JOIN learning_offerings offering ON offering.school_id=assessment.school_id AND offering.id=assessment.offering_id WHERE assessment.school_id=${schoolId}::uuid AND assessment.id=${assessmentId}::uuid`.execute(this.db)).rows[0];
+    const assessment=(await sql<AssessmentRecord&{subject_name:string;class_name:string;time_zone:string}>`SELECT assessment.*,${assessmentOperatingZone()} AS time_zone,subject.name AS subject_name,COALESCE(offering.name,'Class '||section.grade||section.section) AS class_name FROM assessments assessment JOIN schools school ON school.id=assessment.school_id JOIN subjects subject ON subject.id=assessment.subject_id LEFT JOIN class_sections section ON section.id=assessment.class_section_id LEFT JOIN learning_offerings offering ON offering.school_id=assessment.school_id AND offering.id=assessment.offering_id WHERE assessment.school_id=${schoolId}::uuid AND assessment.id=${assessmentId}::uuid`.execute(this.db)).rows[0];
     if(!assessment) throw new NotFoundException("Assessment not found.");
     const space = await assessmentRooms(this.db, schoolId).where('space.id', '=', sitting.space_id).executeTakeFirstOrThrow();
     const invitationRows=(await sql<Selectable<AssessmentSittingInvigilatorTable>&{username:string;name:string;avatar_url:string|null}>`SELECT assignment.*,account.username,
@@ -1017,9 +1035,10 @@ export class ExamOperationsService {
     await sql`INSERT INTO assessment_results(school_id,assessment_id,student_id,academic_roster_source)
       SELECT candidate.school_id,candidate.assessment_id,candidate.student_id,jsonb_build_object('schema_version',1,'kind','physical_candidate',
         'enrollment_id',candidate.enrollment_id,'enrollment_revision',enrollment.revision,'roll_number',candidate.roll_number_snapshot,
-        'as_of',(sitting.starts_at AT TIME ZONE school.timezone)::date::text,'candidate_id',candidate.id,'sitting_id',candidate.sitting_id)
+        'as_of',COALESCE(sitting.roster_local_date,(sitting.starts_at AT TIME ZONE ${assessmentOperatingZone()})::date)::text,'candidate_id',candidate.id,'sitting_id',candidate.sitting_id)
       FROM assessment_sitting_candidates candidate JOIN enrollments enrollment ON enrollment.id=candidate.enrollment_id AND enrollment.student_id=candidate.student_id
       JOIN schools school ON school.id=candidate.school_id
+      JOIN assessments assessment ON assessment.school_id=candidate.school_id AND assessment.id=candidate.assessment_id
       JOIN assessment_sittings sitting ON sitting.school_id=candidate.school_id AND sitting.id=candidate.sitting_id
       WHERE candidate.school_id=${schoolId}::uuid AND candidate.assessment_id=${assessmentId}::uuid AND sitting.state='completed'
       ON CONFLICT(assessment_id,student_id) DO NOTHING`.execute(db);

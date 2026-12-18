@@ -1050,6 +1050,29 @@ and presentation for a venue with a different clock, rendered and native
 runtime checks, and broader cross-role acceptance remain open. No production
 or device installation was performed. [Verification receipt](../artifacts/beta-polish-local/international-operations/exam-readiness-invitations/verification.json).
 
+### Examination venue clock authoring and retained history
+
+The preceding compiled API accepted an incorrect reviewed room clock (201).
+Migration 377 adds nullable operating-clock and frozen roster-date columns.
+The class physical examination journey checks a Honolulu venue under a UTC
+institution, with the venue date inside the selected one-day cycle despite the
+next UTC date. It rejects a stale clock, freezes the venue-local roster date,
+compares teaching conflicts by actual instants, retains the clock and roster
+after a campus clock change, and recovers the date through the legacy retained
+footprint. The course practical journey uses Kathmandu then a reviewed Tokyo
+amendment, while keeping the exact prior clock and invitation evidence. Calendar
+reads can select their own view clock without changing the exam's saved instant.
+The isolated migration applied once and repeat applied zero changes.
+
+Thirty-one distinct focused backend tests and all 2,418 mobile tests passed.
+Both type checks, the backend build, web/iOS/Android exports and production
+web-export verification passed. The [receipt and captures](../artifacts/beta-polish-local/international-operations/examination-venue-clock/) retain the exact logs.
+The browser edits a Kathmandu room arrangement from a London device and
+recovers the reviewed wall time and UTC instant. Complete rendered creation,
+native runtime and the wider cross-role acceptance remain open. Simulation and
+translation remain outside the current scope. Production and the tester preview
+were left unchanged.
+
 ### Programme eligibility in elective selection
 
 The current checkpoint reran five university and report cases. They retained

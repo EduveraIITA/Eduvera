@@ -299,7 +299,7 @@ export async function loadNativeCalendarSource(category: CalendarCategory, scope
   }
   if (category === 'assessments') {
     contributedSource(scope, category);
-    const params = new URLSearchParams({ from, to: until, academic_context: 'offering_v1', calendar_status: '1' });
+    const params = new URLSearchParams({ from, to: until, academic_context: 'offering_v1', calendar_status: '1', view_time_zone: scope.timeZone });
     if (scope.studentId) params.set('student_id', scope.studentId); else if (scope.personId) params.set('person_id', scope.personId);
     const result = await read<{ items: CalendarAssessmentDate[] }>(`/api/v1/schools/${encodeURIComponent(scope.schoolId)}/assessments/calendar/?${params}`);
     if (!result || !Array.isArray(result.items)) invalid('Assessments returned an incomplete response.');

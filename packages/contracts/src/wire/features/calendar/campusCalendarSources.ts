@@ -40,6 +40,7 @@ export interface CalendarSourceResult {
 }
 
 export interface CalendarAssessmentDate {
+  time_zone?: string;
   context_kind?: "class_term" | "learning_offering";
   offering_id?: string | null;
   subject_id?: string;

@@ -269,8 +269,11 @@ verification](../VERIFICATION.md#physical-examination-invitation-and-readiness)
 checks authenticated institution policy approval, invited staff Work and response,
 refusal before roster freeze, neighboring-date teaching conflicts and exam-day
 completion for a class, plus the existing course practical amendment and
-completion. The physical exam venue clock where it differs from institution
-time, rendered exam journey and wider cross-role acceptance remain open. [Event venue clock authoring](../VERIFICATION.md#event-venue-clock-authoring)
+completion. [Examination venue clock authoring and retained history](../VERIFICATION.md#examination-venue-clock-authoring-and-retained-history)
+verifies the exact room clock, stale review, local roster date, course amendment,
+Calendar range, legacy fallback and rendered arrangement edit. Native runtime,
+complete rendered exam creation and wider cross-role acceptance remain open.
+[Event venue clock authoring](../VERIFICATION.md#event-venue-clock-authoring)
 verified the actual editor, local date and time validation, independent
 session sites, named locations and retained publication time zones.
 

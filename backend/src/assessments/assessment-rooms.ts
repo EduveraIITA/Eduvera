@@ -12,5 +12,5 @@ export function assessmentRooms(db: Kysely<Database>, schoolId: string) {
       .onRef('campus.school_id', '=', 'space.school_id'))
     .where('space.school_id', '=', schoolId)
     .select(['space.id', 'space.name', 'space.code', 'space.kind', 'space.capacity', 'space.exam_capacity',
-      'space.av_notes', 'campus.name as campus_name', assessmentRoomLocation.as('location_label')]);
+      'space.av_notes', 'campus.name as campus_name', 'campus.timezone as time_zone', assessmentRoomLocation.as('location_label')]);
 }

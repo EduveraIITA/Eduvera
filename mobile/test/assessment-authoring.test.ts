@@ -15,6 +15,18 @@ const body = () => assessmentPlanPayload(workspace,plan,actor!,now,'Asia/Kolkata
 function action(kind: string, endpoint: string, values: object, revision = 0, sourceId = school!): NativePendingAction {return {version:1,domain:'assessments',scope,clientId:command!,ownerHref:'/areas/assessments/manage?create=assessment',endpoint,refreshPath:`${root}/workspace/`,method:'POST',payload:{kind:'json',body:JSON.stringify(values)},source:{kind,sourceId,revision,...(kind === 'assessment_arrangements' ? {fingerprint:sitting} : {})},phase:'unknown',replayPolicy:'inspect_only',createdAt:now};}
 const creationReceipt = () => ({id:assessment,school_id:school,revision:1,status:'draft',...body(),maximum_marks:'100.25',sitting:{id:sitting,school_id:school,assessment_id:assessment,revision:1,space_id:space}});
 
+test('physical assessment authoring carries the selected venue clock in the exact review',()=>{
+  const venue={...workspace,references:{...workspace.references,spaces:[{id:space!,name:'Hall',time_zone:'Pacific/Honolulu'}]}};
+  const planned=assessmentPlanPayload(venue,plan,actor!,now,'Asia/Kathmandu');
+  assert.equal(planned.reviewed_time_zone,'Pacific/Honolulu');
+  assert.equal(planned.scheduled_at,plan.scheduled);
+  assert.equal(assessmentArrangementsPayload(venue,details,plan,now).reviewed_time_zone,'Pacific/Honolulu');
+  const journalAction=action('assessment_creation',`${root}/`,planned);
+  assert.equal(assessmentAuthoringActionAllowed(journalAction,scope),true);
+  const invalid={...venue,references:{...venue.references,spaces:[{id:space!,name:'Hall',time_zone:'Unknown/Place'}]}};
+  assert.throws(()=>assessmentPlanPayload(invalid,plan,actor!,now,'Asia/Kathmandu'));
+});
+
 test('assessment planning binds class year, independent reviewers and exact physical arrangements',()=>{
   const value=body(); assert.equal(value.class_section_id,classId); assert.equal(value.title,'Science paper'); assert.equal(value.maximum_marks,100.25); assert.equal(value.venue,'Hall'); assert.equal(value.weight_percent,null); assert.deepEqual(value.invigilator_user_ids,[invigilator]); assert.deepEqual(assessmentAuthoringChoices(workspace,cycle!,classId!).classes.map(value=>value.id),[classId]);
   assert.throws(()=>assessmentPlanPayload(workspace,{...plan,cycle:''},actor!,now,'Asia/Kolkata'), /Choose a cycle and a course, or a class and subject\./);

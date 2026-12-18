@@ -28,6 +28,18 @@ test('new scheduled amendment is exactly replayable while legacy authoring remai
  for(const patch of [{scope:{...scope,schoolId:id(99)}},{endpoint:path+'sitting/arrangements/'},{replayPolicy:'inspect_only' as const},{clientId:id(99)},{source:{...value.source!,fingerprint:undefined}}])assert.equal(validateNativePendingAction({...value,...patch},scope,'assessments'),false);
  assert.throws(()=>examScheduleAmendmentInput(detail,school,examSchedulePreviewPayload(detail,workspace,draft,now),{...preview,can_publish:false}));
 });
+test('schedule amendment captures the destination clock and rejects a mismatched preview',()=>{
+  const venue={...workspace,references:{...workspace.references!,spaces:[{id:room,name:'Old hall',time_zone:'Pacific/Honolulu'},{id:otherRoom,name:'Systems hall',time_zone:'Asia/Kathmandu'}]}} as AssessmentWorkspace;
+  const payload=examSchedulePreviewPayload(detail,venue,draft,now);
+  assert.equal(payload.reviewed_time_zone,'Asia/Kathmandu');
+  const value={...preview,previous:{scheduled_at:detail.exam_operation!.sitting.starts_at,ends_at:detail.exam_operation!.sitting.ends_at,space_id:room,invigilator_user_ids:[staff]},
+    proposed:{scheduled_at:payload.scheduled_at,ends_at:'2026-11-10T12:30:00.000Z',space_id:otherRoom,space_name:'Systems hall',duration_minutes:90,invigilator_user_ids:[staff],time_zone:'Asia/Kathmandu'},
+    candidate_count:1,reissued_invigilator_user_ids:[staff],removed_invigilator_user_ids:[],blockers:[],reason:draft.reason,confirmation_message:'Changed duties need confirmation.'};
+  assert.equal(readExamSchedulePreview(value,detail,payload),value);
+  assert.throws(()=>readExamSchedulePreview({...value,proposed:{...value.proposed,time_zone:'UTC'}},detail,payload));
+  const pending=action();
+  assert.equal(validateNativePendingAction({...pending,payload:{kind:'json',body:JSON.stringify({...JSON.parse((pending.payload as {body:string}).body),reviewed_time_zone:payload.reviewed_time_zone})}},scope,'assessments'),true);
+});
 test('impact review rejects a mismatched old sitting, new time, frozen cohort or affected duty',()=>{
  const payload=examSchedulePreviewPayload(detail,workspace,draft,now),value={...preview,
   previous:{scheduled_at:detail.exam_operation!.sitting.starts_at,ends_at:detail.exam_operation!.sitting.ends_at,space_id:room,invigilator_user_ids:[staff]},

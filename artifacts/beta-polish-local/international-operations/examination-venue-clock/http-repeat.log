@@ -1,0 +1,18 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/assessment-pilot-http.integration.test.ts (4 tests) 4709ms
+   ✓ Assessment pilot through compiled HTTP > creates a physical exam, routes the actual invitation and reviews teaching conflicts by retained campus instants  1739ms
+   ✓ Assessment pilot through compiled HTTP > requires sole staff authority, records a reviewed result, and switches an open pilot to independent review  467ms
+   ✓ Assessment pilot through compiled HTTP > lets an appointed teacher plan their first class test through the ordinary Assessments entry  892ms
+   ✓ Assessment pilot through compiled HTTP > revises a draft with scoped authority, shows scheduled work separately from results, and discards a draft  405ms
+ ✓ test/calendar-governance-http.integration.test.ts (6 tests | 1 skipped) 3065ms
+   ✓ Calendar export and Governance over compiled HTTP > exports published campus dates and visible timetable slots while denying unsupported scopes  307ms
+   ✓ Calendar export and Governance over compiled HTTP > exports the accepted room clock across midnight and after a campus clock change  749ms
+   ✓ Calendar export and Governance over compiled HTTP > publishes and removes an exact campus teaching closure with scoped effects and replay  406ms
+   ✓ Calendar export and Governance over compiled HTTP > activates applicable school templates from a fresh profile and counts the exact reviewed publication  533ms
+
+ Test Files  2 passed (2)
+      Tests  9 passed | 1 skipped (10)
+   Start at  06:22:21
+   Duration  9.45s (transform 791ms, setup 0ms, collect 1.47s, tests 7.77s, environment 0ms, prepare 60ms)

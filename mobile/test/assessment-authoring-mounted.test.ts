@@ -22,7 +22,7 @@ const workspace = {
   mode: 'admin', assessments: [], cycles: [{ id: cycle, term_id: term, name: 'Semester examinations', academic_year: '2026', ...dates }],
   references: {
     classes: [{ id: classSection, name: 'Year 2 A', academic_year: '2026' }], subjects: [{ id: classSubject, name: 'Mathematics' }],
-    terms: [{ id: term, ...dates }], spaces: [{ id: room, name: 'East Examination Hall', capacity: 40 }],
+    terms: [{ id: term, ...dates }], spaces: [{ id: room, name: 'East Examination Hall', capacity: 40, time_zone:'Asia/Kathmandu' }],
     staff: [{ id: examiner, first_name: 'Ananya', last_name: 'Sen' }, { id: moderator, first_name: 'Kabir', last_name: 'Bose' }],
     offerings: [{ id: offering, name: 'Distributed Systems', learner_count: 24, academic_context: { term_id: term, subject_id: subject, course_code: 'CS511', ...dates } }],
   },
@@ -91,14 +91,14 @@ test('mounted assessment editor independently reviews and creates physical cours
     await enter('Assessment type', 'exam');
     assert.match(text(), /candidate list uses enrollment on the exam date and is frozen when you schedule/);
     await enter('Title', 'Distributed systems final');
-    await enter('Date and time · Asia/Kolkata', scheduled);
     await click('Review assessment');
-    assert.match(text(), /future examination time.*current bookable space/);
+    assert.match(text(), /Choose the assessment date and time\./);
     const reviewButton = [...dom.window.document.querySelectorAll('button')].find(value => value.textContent === 'Review assessment')!;
-    assert.match(reviewButton.previousElementSibling?.textContent ?? '', /future examination time.*current bookable space/);
-    assert.equal([...dom.window.document.querySelectorAll('p')].filter(value => /future examination time.*current bookable space/.test(value.textContent ?? '')).length, 1);
+    assert.match(reviewButton.previousElementSibling?.textContent ?? '', /Choose the assessment date and time\./);
+    assert.equal([...dom.window.document.querySelectorAll('p')].filter(value => /Choose the assessment date and time\./.test(value.textContent ?? '')).length, 1);
     await enter('Room or hall', room!);
-    assert.doesNotMatch(text(), /future examination time.*current bookable space/);
+    await enter('Date and time · Asia/Kathmandu', scheduled);
+    assert.doesNotMatch(text(), /Choose the assessment date and time\./);
     await click('Review assessment');
     assert.match(text(), /Choose between 1 and 20 distinct current invigilators/);
     await click('Invigilator: Ananya Sen');
@@ -112,6 +112,7 @@ test('mounted assessment editor independently reviews and creates physical cours
     assert.equal(sent[0]?.body?.offering_id, offering);
     assert.equal(sent[0]?.body?.class_section_id, null);
     assert.equal(sent[0]?.body?.space_id, room);
+    assert.equal(sent[0]?.body?.reviewed_time_zone, 'Asia/Kathmandu');
     assert.equal(sent[0]?.body?.scheduled_at, scheduled);
     assert.deepEqual(sent[0]?.body?.invigilator_user_ids, [examiner]);
 
@@ -124,8 +125,8 @@ test('mounted assessment editor independently reviews and creates physical cours
         if (participants === 'class') for (const label of ['Class', 'Subject']) assert.equal(inputProps.get(label)?.showLabel, true, label);
         await enter('Assessment type', kind);
         await enter('Title', `${participants} ${kind}`);
-        await enter('Date and time · Asia/Kolkata', scheduled);
         await enter('Room or hall', room!);
+        await enter('Date and time · Asia/Kathmandu', scheduled);
         await click('Invigilator: Ananya Sen');
         const beforeReview: number = sent.length;
         await click('Review assessment');

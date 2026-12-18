@@ -1,3 +1,4 @@
+import { validReviewedExamClock } from './assessment-clock';
 import type { AssessmentDetail, AssessmentWorkspace, ExamReadinessBlocker } from '../../../packages/contracts/src/assessments';
 import type { NativePendingAction, NativePendingInput, NativePendingScope } from './native-pending-action';
 const object=(value:unknown):Record<string,unknown>|null=>value&&typeof value==='object'&&!Array.isArray(value)?value as Record<string,unknown>:null;
@@ -6,8 +7,8 @@ const positive=(value:unknown)=>Number.isSafeInteger(value)&&Number(value)>0;
 const root=(school:string,assessment:string)=>`/api/v1/schools/${encodeURIComponent(school)}/assessments/${assessment}/`;
 export interface ExamScheduleDraft {scheduled:string;duration:string;space:string;invigilators:string[];reason:string}
 export interface ExamSchedulePreview {
-  previous:{scheduled_at:string;ends_at:string;space_id:string;invigilator_user_ids:string[]};
-  proposed:{scheduled_at:string;ends_at:string;space_id:string;space_name:string;space_code?:string;space_location_label?:string;duration_minutes:number;invigilator_user_ids:string[]};
+  previous:{time_zone?:string;scheduled_at:string;ends_at:string;space_id:string;invigilator_user_ids:string[]};
+  proposed:{time_zone?:string;scheduled_at:string;ends_at:string;space_id:string;space_name:string;space_code?:string;space_location_label?:string;duration_minutes:number;invigilator_user_ids:string[]};
   candidate_count:number;reissued_invigilator_user_ids:string[];removed_invigilator_user_ids:string[];
   blockers:ExamReadinessBlocker[];confirmation_message:string;reason:string;can_publish:boolean;preview_hash:string;
 }
@@ -29,8 +30,10 @@ export function examSchedulePreviewPayload(detail:AssessmentDetail,workspace:Ass
   if(!draft.invigilators.length||draft.invigilators.length>20||new Set(draft.invigilators).size!==draft.invigilators.length
     ||draft.invigilators.some(id=>!workspace.references.staff.some(row=>row.id===id)))throw new Error('Choose current distinct invigilators.');
   if(draft.reason.trim().length<3||draft.reason.trim().length>1000)throw new Error('Explain why the published examination arrangements need to change.');
+  const clock=workspace.references.spaces?.find(room=>room.id===draft.space)?.time_zone;
+  if(!validReviewedExamClock(clock))throw new Error('Refresh the examination room and review its time zone.');
   return {expected_assessment_revision:detail.assessment.revision,expected_sitting_revision:detail.exam_operation!.sitting.revision,
-    scheduled_at:new Date(draft.scheduled).toISOString(),duration_minutes:Number(draft.duration),space_id:draft.space,
+    ...(clock?{reviewed_time_zone:clock}:{}),scheduled_at:new Date(draft.scheduled).toISOString(),duration_minutes:Number(draft.duration),space_id:draft.space,
     invigilator_user_ids:[...draft.invigilators].sort(),reason:draft.reason.trim()};
 }
 export function readExamSchedulePreview(value:unknown,detail:AssessmentDetail,payload:ReturnType<typeof examSchedulePreviewPayload>):ExamSchedulePreview{
@@ -40,7 +43,7 @@ export function readExamSchedulePreview(value:unknown,detail:AssessmentDetail,pa
   const selected=[...payload.invigilator_user_ids].sort(),old=op?.invigilators.filter(row=>row.status!=='revoked').map(row=>row.user_id).sort();
   if(!row||!previous||!proposed||!op||!same(previous.scheduled_at,op.sitting.starts_at)||!same(previous.ends_at,op.sitting.ends_at)||previous.space_id!==op.space.id
     ||!ids(previous.invigilator_user_ids)||JSON.stringify([...(previous.invigilator_user_ids as string[])].sort())!==JSON.stringify(old)
-    ||!same(proposed.scheduled_at,payload.scheduled_at)||proposed.duration_minutes!==payload.duration_minutes||proposed.space_id!==payload.space_id
+    ||!same(proposed.scheduled_at,payload.scheduled_at)||proposed.duration_minutes!==payload.duration_minutes||proposed.space_id!==payload.space_id||(payload.reviewed_time_zone!==undefined&&proposed.time_zone!==payload.reviewed_time_zone)
     ||!same(proposed.ends_at,new Date(Date.parse(payload.scheduled_at)+payload.duration_minutes*60000).toISOString())
     ||typeof proposed.space_name!=='string'||!proposed.space_name.trim()
     ||(proposed.space_code!==undefined&&(typeof proposed.space_code!=='string'||!proposed.space_code.trim()))
@@ -79,8 +82,8 @@ export function examScheduleActionAllowed(action:NativePendingAction,scope:Nativ
     if(action.refreshPath!==base||action.endpoint!==base+'sitting/schedule-amendments/'+(confirm?'confirm/':''))return false;
     const keys=['command_id','expected_assessment_revision','expected_sitting_revision','reason'];
     if(confirm)return Object.keys(body).every(key=>keys.includes(key));
-    return Object.keys(body).every(key=>[...keys,'scheduled_at','duration_minutes','space_id','invigilator_user_ids','preview_hash'].includes(key))
-      &&typeof body.scheduled_at==='string'&&Number.isFinite(Date.parse(body.scheduled_at))&&positive(body.duration_minutes)&&Number(body.duration_minutes)<=1440
+    return Object.keys(body).every(key=>[...keys,'scheduled_at','duration_minutes','space_id','invigilator_user_ids','preview_hash','reviewed_time_zone'].includes(key))
+      &&validReviewedExamClock(body.reviewed_time_zone)&&typeof body.scheduled_at==='string'&&Number.isFinite(Date.parse(body.scheduled_at))&&positive(body.duration_minutes)&&Number(body.duration_minutes)<=1440
       &&uuid(body.space_id)&&Array.isArray(body.invigilator_user_ids)&&body.invigilator_user_ids.length>0&&body.invigilator_user_ids.length<=20
       &&new Set(body.invigilator_user_ids).size===body.invigilator_user_ids.length&&body.invigilator_user_ids.every(uuid)
       &&typeof body.preview_hash==='string'&&/^[a-f0-9]{64}$/.test(body.preview_hash);
@@ -96,7 +99,7 @@ export function examScheduleRefreshPath(value:unknown,action:NativePendingAction
     ||sitting.school_id!==action.scope.schoolId||sitting.assessment_id!==source.sourceId||sitting.revision!==Number(body.expected_sitting_revision)+1
     ||sitting.state!==(confirm?'ready':'planning')||receipt.schedule_state!==(confirm?'ready':'awaiting_confirmation'))throw new Error('The schedule receipt did not match the exact reviewed command.');
   if(!confirm&&(sitting.space_id!==body.space_id||Date.parse(String(sitting.starts_at))!==Date.parse(String(body.scheduled_at))
-    ||assessment.duration_minutes!==body.duration_minutes))throw new Error('The revised schedule did not match the reviewed time and room.');
+    ||assessment.duration_minutes!==body.duration_minutes||(body.reviewed_time_zone!==undefined&&receipt.time_zone!==body.reviewed_time_zone)))throw new Error('The revised schedule did not match the reviewed time and room.');
   return root(action.scope.schoolId,source.sourceId);
 }
 export function assertExamScheduleAccepted(value:AssessmentDetail,action:NativePendingAction){

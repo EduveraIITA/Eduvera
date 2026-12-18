@@ -1,0 +1,43 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/owned-event-exam-participation.integration.test.ts (6 tests) 5805ms
+   ✓ event and examination owning contexts use one accepted participation writer > prepares event authority before audience mutations, retains semantic refusals and rolls back unexpected projection failure  1087ms
+   ✓ event and examination owning contexts use one accepted participation writer > keeps event consent/readiness, check-in/out and lock/reopen rules while accepting only in the kernel  951ms
+   ✓ event and examination owning contexts use one accepted participation writer > keeps one examiner per person despite multiple memberships and requires an independent moderator  632ms
+   ✓ event and examination owning contexts use one accepted participation writer > prepares examination scheduling before candidate freeze and shares conflicts without making invigilators candidates  1851ms
+   ✓ event and examination owning contexts use one accepted participation writer > uses frozen examination candidates, preserves left-early and rejects offered-only invigilators and future observations  715ms
+   ✓ event and examination owning contexts use one accepted participation writer > imports an existing accepted event source without inventing an observation and retains the old signer/history  569ms
+ ✓ test/calendar-governance-http.integration.test.ts (6 tests | 1 skipped) 4350ms
+   ✓ Calendar export and Governance over compiled HTTP > exports published campus dates and visible timetable slots while denying unsupported scopes  384ms
+   ✓ Calendar export and Governance over compiled HTTP > exports the accepted room clock across midnight and after a campus clock change  860ms
+   ✓ Calendar export and Governance over compiled HTTP > publishes and removes an exact campus teaching closure with scoped effects and replay  500ms
+   ✓ Calendar export and Governance over compiled HTTP > activates applicable school templates from a fresh profile and counts the exact reviewed publication  541ms
+ ✓ test/assessment-pilot-http.integration.test.ts (4 tests) 4466ms
+   ✓ Assessment pilot through compiled HTTP > creates a physical exam, routes the actual invitation and reviews teaching conflicts by retained campus instants  1915ms
+   ✓ Assessment pilot through compiled HTTP > requires sole staff authority, records a reviewed result, and switches an open pilot to independent review  507ms
+   ✓ Assessment pilot through compiled HTTP > lets an appointed teacher plan their first class test through the ordinary Assessments entry  916ms
+   ✓ Assessment pilot through compiled HTTP > revises a draft with scoped authority, shows scheduled work separately from results, and discards a draft  438ms
+ ✓ test/academic-offering-cycle.integration.test.ts (5 tests) 8197ms
+   ✓ canonical-person college learning cycle through actual domain owners > carries nonzero parallel/elective enrollments through teaching, attendance, moderated results and all configured report formats  2046ms
+   ✓ canonical-person college learning cycle through actual domain owners > retains exact accepted assessment intent, dated frozen membership and current authority after a lost response  940ms
+   ✓ canonical-person college learning cycle through actual domain owners > projects exact campus-day overlap and only previously visible cancellations for class and course assessments  806ms
+   ✓ canonical-person college learning cycle through actual domain owners > freezes current term enrollment eligibility, makes a late elective's missing whole publication incomplete and excludes an early withdrawn course without marks  1840ms
+   ✓ canonical-person college learning cycle through actual domain owners > keeps two selected offerings of one subject distinct and calculates GPA using their actual different credits  2565ms
+ ✓ test/exam-schedule-amendments.integration.test.ts (4 tests | 1 skipped) 8103ms
+   ✓ future scheduled examination amendments with actual source/Core/attendance > replaces same-day arrangements explicitly, preserves frozen candidates and exact history, replays a lost response and confirms only after new acceptances  3644ms
+   ✓ future scheduled examination amendments with actual source/Core/attendance > rejects stale preview, timetable conflicts, wrong actor and started evidence without rewriting source history  2690ms
+   ✓ future scheduled examination amendments with actual source/Core/attendance > authorizes frozen-cohort refresh only for the current canonical student and linked guardian endpoints  1768ms
+ ✓ test/exam-operations.integration.test.ts (2 tests) 3211ms
+   ✓ physical examination-day operations > freezes the roster, records factual attendance and opens marking without deriving outcomes  1390ms
+   ✓ physical examination-day operations > explains and enforces class, room and invigilator conflicts from the effective timetable  748ms
+ ✓ test/invigilation-invitation-policy.integration.test.ts (4 tests) 3110ms
+   ✓ explicit institution-owned invitation configuration with real PostgreSQL > evaluates future virtual grants on execution time and rejects exact expiry, revocation and inactive membership  1321ms
+   ✓ explicit institution-owned invitation configuration with real PostgreSQL > requires current approval and exact eligible recipients, preserves replay, and disables without operational grants  593ms
+   ✓ explicit institution-owned invitation configuration with real PostgreSQL > rejects nonadministrators and accounts that cease to be eligible without silently repairing authority  516ms
+   ✓ explicit institution-owned invitation configuration with real PostgreSQL > rolls back configuration, grants, policy, command outcomes and outbox on failure, then safely retries  679ms
+
+ Test Files  7 passed (7)
+      Tests  29 passed | 2 skipped (31)
+   Start at  06:19:12
+   Duration  41.25s (transform 1.29s, setup 0ms, collect 3.12s, tests 37.24s, environment 0ms, prepare 195ms)

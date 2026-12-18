@@ -283,8 +283,14 @@ The conflict identifies the lesson's local date, wall time and time zone. A
 Honolulu lesson from the prior civil day can therefore block the examination,
 while an earlier Kathmandu lesson with the same wall time does not. Scheduling
 reruns the readiness check under the owning publication lock before freezing
-candidates. Physical examination date authoring still requires a separate
-venue-clock review where the site's zone differs from the institution.
+candidates. Physical examination authoring and schedule amendments use the
+selected room's campus clock. The reviewed clock is checked against the current
+room and campus under the owning transaction, and stored alongside the accepted
+instant. Changes to venue settings do not change accepted instants or historical
+clock labels. The roster freezes its local date when scheduled. For older
+records, use the retained examination footprint where available, then the
+selected campus for a legacy draft or the institution fallback. Calendar
+aggregates can request a view clock independently of the examination clock.
 
 For physical sittings, room capacity means the configured exam seating limit,
 or general capacity when the exam limit is blank. The planning and revision

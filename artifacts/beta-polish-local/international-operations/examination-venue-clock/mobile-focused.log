@@ -1,0 +1,39 @@
+✔ mounted assessment editor independently reviews and creates physical course and class assessments in one workspace (203.284917ms)
+✔ physical assessment authoring carries the selected venue clock in the exact review (8.43525ms)
+✔ assessment planning binds class year, independent reviewers and exact physical arrangements (0.53925ms)
+✔ staff class tests keep the owning teacher and only their actual class subjects (0.406ms)
+✔ class test cycle date uses campus civil time across the UTC date boundary (0.165541ms)
+✔ cycle setup stays inside the actual term and preserves its explicit result label (0.202166ms)
+✔ a reviewed marking window requires the exact calendar and the window-aware endpoint and receipt (0.385541ms)
+✔ arrangement edits carry both exact revisions and stop when current authority or state ends (0.075583ms)
+✔ creation success verifies direct school/source receipt before binding the exact new detail (0.184333ms)
+✔ physical course creation retains the exact offered duties and verifies the sitting before continuing (1.075875ms)
+✔ cycle success retains its server ID in the owning workspace read (0.152833ms)
+✔ arrangement success verifies both next revisions and exact physical time and place (0.17475ms)
+✔ accepted read checks the actual selected assessment and independent staff authority (0.147292ms)
+✔ authoring journal accepts exact legacy owners and refuses operational or cross-campus paths (0.226042ms)
+✔ lost legacy creation response is inspected after relaunch without a duplicate assessment (0.561292ms)
+✔ accepted creation whose source read failed resumes reads only with the original returned ID (0.291958ms)
+✔ mounted schedule editor requires an impact review before dispatching the exact revised time and room (97.95125ms)
+✔ mounted review shows a conflict and cannot publish while the source denies readiness (23.191583ms)
+✔ mounted stale review requires an explicit saved-source read before a new review (23.677791ms)
+✔ mounted durable refusal offers review/refetch and never silently starts another command (18.103417ms)
+✔ scheduled revision review binds exact future sitting, roster evidence, room and current administrator (1.39375ms)
+✔ new scheduled amendment is exactly replayable while legacy authoring remains separate (1.073709ms)
+✔ schedule amendment captures the destination clock and rejects a mismatched preview (7.044125ms)
+✔ impact review rejects a mismatched old sitting, new time, frozen cohort or affected duty (0.174208ms)
+✔ changing only invigilators still protects unsent arrangements on leaving the editor (0.081583ms)
+✔ accepted schedule receipt and later read require exact source, command identity and immutable history (0.279917ms)
+✔ only an exact source-owned durable refusal releases a retained unknown command (0.098042ms)
+✔ lost schedule response reuses original command after relaunch and clears only on exact accepted history (0.626833ms)
+✔ confirmation is a separate exact command and requires current readiness rather than an old acceptance (0.093875ms)
+✔ a durable source refusal clears an unknown journal after relaunch despite the first screen having no obsolete callback (0.294833ms)
+✔ foreign command, actor or source refusal never clears an unknown schedule journal (0.346583ms)
+ℹ tests 31
+ℹ suites 0
+ℹ pass 31
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 9256.497459
