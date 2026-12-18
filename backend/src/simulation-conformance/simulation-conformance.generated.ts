@@ -4,16 +4,16 @@
  * in simulation-conformance.registry.ts and reviewing the reported drift.
  */
 export const SIMULATION_CONFORMANCE_BUILD = Object.freeze({
-  revision: 686,
-  fingerprint: "sha256:bf8d5f7ce5917f6752e161c3f867d3ac2cab9ce453436f569ed23f4ee55692ac",
+  revision: 687,
+  fingerprint: "sha256:6ce72eac9e3fdae2c9efb75ba3448226f75d03d7fe747b852deaf95a3267c22f",
   components: Object.freeze({
     conformance_verifier: "sha256:d8d2b1637cc305beb3580f9e4a52a664607260542411268e567a37b78e2f9203",
     effects: "sha256:691416da87ae2f81cbd22e278c5ca993b76d090947f3a502257469005d0bcc32",
-    evidence_tests: "sha256:86de050a5fe87609e86e6b497b4671b5ac9709ad22f32fcefb5d11db47ee8c6f",
-    frontend_environment: "sha256:c38dd3252211bc3afc135ad879f17cbc9239f35d0a2796ecf9f9ec33b63878c0",
-    module_graph: "sha256:b831e62643c384cfc18d1f88a82b3d2d078745132e7fbe38349c231a26e37c1d",
+    evidence_tests: "sha256:d57cba679d2145dcc65c2464cbd2d26aa139c58101432a8b451ef64f4ea38365",
+    frontend_environment: "sha256:508501c4d2deba13f1ca578aa7fc91236f8ee2c5ad077169113e5d86dc25a7d8",
+    module_graph: "sha256:f178f9cc28c096a7929ec02b3c35c7489a6e7f21910c847bdb5e0017a9fff933",
     operational_sources: "sha256:fd2550effde89bfa82784da662e61e365fe509470e09aa52502a24bcbf20434e",
-    platform_runtime_sources: "sha256:152d5a0d361fba5a4a0aad9ea78dc5eab5f7e183718f502840aeb91e5cc9c2b6",
+    platform_runtime_sources: "sha256:a146cee6ca5216cbae1e7448b822b9b86f967ef4304c0bfcfffc4e3817109c41",
     schema: "sha256:4a7342bc284c951cd051a6bc494cae8e5ab3ee756164d8c30d2356e9e88b6d4d",
     shared_contracts: "sha256:e265b1f13f13d16174c0cb964691fb8164694837dfe34f408f29f2d0c9da57e5",
     shared_material: "sha256:cdc44e934b1ae9224e279673ad5a477cdde5527a126de1fd531e4b13aec0a7ef",

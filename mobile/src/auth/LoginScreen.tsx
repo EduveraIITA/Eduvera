@@ -124,7 +124,7 @@ export function LoginScreen({ resetToken, resetContinuation, initialMode = 'logi
               <Text style={[styles.serverOptionLabel, { color: colors.link }]}>ThatCampus</Text>
             </View>
             <Link href={SALES_DEMO_LOGIN_URL} asChild>
-              <Pressable accessibilityRole="link" style={({ pressed }) => [styles.serverOption, { opacity: pressed ? .65 : 1 }]}>
+              <Pressable accessibilityRole="link" style={styles.serverOption}>
                 <Text style={[styles.serverOptionLabel, { color: colors.muted }]}>Sales demo</Text>
               </Pressable>
             </Link>
