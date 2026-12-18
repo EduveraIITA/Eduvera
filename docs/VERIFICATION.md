@@ -7,6 +7,18 @@ cleanup itself did not run product tests, change data, deploy code or certify a
 device. Use the [contract map](blueprint/README.md) for the owning requirements and
 the [implementation plan](blueprint/IMPLEMENTATION_PLAN.md) for current priorities.
 
+## Pilot audit release and iPhone build
+
+Release `b2a8d9e0abcdc5456f95faab75a2905075d511b6` passed CI and is serving
+app2. The [release receipt](../artifacts/pilot-readiness-audit/deployment/digital-twin-release-50324137461-1/release.json)
+records the candidate and public checks and the single successful migration
+execution. Public `/releasez` and `/readyz` were rechecked after promotion.
+Release build 49 was installed on the paired iPhone 15 and CoreDevice reported
+a successful launch before the phone became unavailable. Authenticated use
+and the installed app’s connection after promotion remain unverified until the
+phone is available again. The earlier browser and backend receipts describe
+synthetic tests and do not establish physical-device acceptance.
+
 ## Ordinary app reliability and usability audit
 
 The [audit receipt](../artifacts/pilot-readiness-audit/verification.json) records
