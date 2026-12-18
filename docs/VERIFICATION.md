@@ -988,6 +988,33 @@ were required. The local preview remained available (HTTP 200). No Simulation
 runtime, native runtime or production deployment was performed.
 [Verification receipt](../artifacts/beta-polish-local/international-operations/legacy-event-duty/verification.json).
 
+### Daily Plan Event and Examination conflict recovery
+
+Three regressions on the preceding source checkpoint demonstrate that a Daily
+Plan could publish over a staff Event, an accepted Examination invigilator, or
+only part of an earlier class test. The current shared conflict engine refuses
+those changed periods and continues to allow the contained same-class,
+same-subject legacy test. The Event fixture compares a Kathmandu lesson with a
+Honolulu commitment from the preceding civil date. The Examination fixture uses
+an accepted invigilation assignment and the real Assessment publication owner.
+The refused Daily Plan retains its previous published version and editable
+draft. Cancellation releases the conflicting commitment. A new command can
+then publish, and the original rejected command remains rejected.
+
+The compiled authenticated HTTP test replays the exact saved 409 after the Event
+is cancelled, refuses the same key with different input, and publishes through
+a fresh command. The mobile journal test restores a lost response with the
+original key and releases the lock only for matching actor, school, plan,
+revision and operation. The adjacent run passed 63 backend tests with one
+out-of-scope test skipped. All 2,416 mobile tests, both type checks, backend build,
+three Expo exports and the production web-export verifier passed. The regular
+build lock is revision 647. Synthetic fixtures were isolated. The standard
+web preparation includes the repository font license and excludes the local
+attendance preview link from the temporary production export. No schema
+migration, browser interaction, native runtime or production deployment was
+required for this focused check. Simulation runtime remains outside current
+acceptance. [Verification receipt](../artifacts/beta-polish-local/international-operations/daily-plan-owned-conflicts/verification.json).
+
 ### Programme eligibility in elective selection
 
 The current checkpoint reran five university and report cases. They retained

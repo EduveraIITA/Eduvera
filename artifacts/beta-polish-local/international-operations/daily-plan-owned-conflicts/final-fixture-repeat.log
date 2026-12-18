@@ -1,0 +1,19 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/owned-event-exam-participation.integration.test.ts (6 tests) 5465ms
+   ✓ event and examination owning contexts use one accepted participation writer > prepares event authority before audience mutations, retains semantic refusals and rolls back unexpected projection failure  957ms
+   ✓ event and examination owning contexts use one accepted participation writer > keeps event consent/readiness, check-in/out and lock/reopen rules while accepting only in the kernel  939ms
+   ✓ event and examination owning contexts use one accepted participation writer > keeps one examiner per person despite multiple memberships and requires an independent moderator  544ms
+   ✓ event and examination owning contexts use one accepted participation writer > prepares examination scheduling before candidate freeze and shares conflicts without making invigilators candidates  1794ms
+   ✓ event and examination owning contexts use one accepted participation writer > uses frozen examination candidates, preserves left-early and rejects offered-only invigilators and future observations  629ms
+   ✓ event and examination owning contexts use one accepted participation writer > imports an existing accepted event source without inventing an observation and retains the old signer/history  601ms
+ ✓ test/day-plan-publication-revision.integration.test.ts (4 tests | 1 skipped) 3589ms
+   ✓ published day-plan identity under accepted teaching cover > refuses a dated lesson that overlaps a published duty across campus dates and preserves the editable draft  2497ms
+   ✓ published day-plan identity under accepted teaching cover > allows a contained class test in its own subject lesson while refusing a partially overlapping dated period  651ms
+   ✓ published day-plan identity under accepted teaching cover > retains the chosen one-day clock and protects an already started period  440ms
+
+ Test Files  2 passed (2)
+      Tests  9 passed | 1 skipped (10)
+   Start at  05:58:22
+   Duration  11.59s (transform 854ms, setup 0ms, collect 2.30s, tests 9.05s, environment 0ms, prepare 66ms)

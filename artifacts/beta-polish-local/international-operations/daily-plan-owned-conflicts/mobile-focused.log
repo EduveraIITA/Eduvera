@@ -1,0 +1,28 @@
+✔ exact refused Daily Plan publication releases the retained command after a lost response (2.979209ms)
+✔ no dispatch occurs before secure preparation and unknown-phase commits (0.290583ms)
+✔ secure journal failure blocks mutation and new commands (0.118958ms)
+✔ relaunch hydrates exact body, attempt and client ID; replay never invents new intent (0.58875ms)
+✔ accepted command plus failed refresh resumes with reads only after relaunch (0.163625ms)
+✔ UI refresh failure after accepted source read also stays read-only (0.118792ms)
+✔ legacy departure unknown outcomes remain inspect-only across relaunch (0.137625ms)
+✔ only first definitive refusal or exact owning obsolete proof may release intent (0.229541ms)
+✔ only a first typed Simulation capacity refusal releases a rejected intent (0.074084ms)
+✔ actor, campus, world, server, endpoint and client-key drift fail closed on hydration (0.202583ms)
+✔ a context change during secure writes prevents dispatch; another screen cannot recover it (0.096958ms)
+✔ transport binding is captured before storage and retained across same-identity credential changes (0.252625ms)
+✔ context drift after accepted read prevents callback and clearing without resubmitting (0.163375ms)
+✔ backgrounding during final journal clear suppresses follow-up without resurrecting accepted intent (0.113792ms)
+✔ multipart URI, hash, fields and stable file ID survive relaunch unchanged (0.252333ms)
+✔ chunked Keychain commits preserve Unicode and the preceding action on partial failure (0.538708ms)
+✔ scope loss before secure preparation removes only the new private upload copy (0.128917ms)
+✔ invalid upload preparation sends nothing and never deletes the original picker file (0.2145ms)
+✔ uncertain secure commit preserves its referenced upload and blocks replacement (0.173458ms)
+✔ staff intake recovery reads only the exact command receipt from the same school (0.527458ms)
+ℹ tests 20
+ℹ suites 0
+ℹ pass 20
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 242.498333

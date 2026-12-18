@@ -16,6 +16,8 @@ import { createAcceptedTeachingCover, createTeachingSessionFixture, teachingDay,
 import { resourceLoanServices } from "./resource-loans.test-support.js";
 import { classPracticeServices } from "./class-practice.test-support.js";
 import { createStaffCoverageReconciliationTestDouble } from "./staff-coverage-reconciliation.test-support.js";
+import { hashPassword } from "../src/auth/password.js";
+import { IsolatedAppHttp } from "./isolated-app-http.test-support.js";
 import { requireIsolatedTestDatabaseUrl } from "./test-database.js";
 import { SimulationSnapshotStore } from "../src/database/simulation-snapshot-store.js";
 import { createSimulationBranch, SimulationBranchDriver } from "../src/database/simulation-branch.driver.js";
@@ -40,6 +42,100 @@ afterAll(() => db.destroy());
 const hash = (rows: PlanPeriod[]) => createHash("sha256").update(JSON.stringify([...rows].sort((a, b) => a.period_number - b.period_number).map(comparable))).digest("hex");
 
 describe.skipIf(!enabled)("published day-plan identity under accepted teaching cover", () => {
+  it("refuses a dated lesson that overlaps a published duty across campus dates and preserves the editable draft", async () => {
+    const password=`Daily-plan-${randomUUID()}`;
+    const f = await createTeachingSessionFixture(db,{passwordHash:await hashPassword(password)});
+    const events = campusOperationsServices(db).events;
+    const topology = resourceLoanServices(db).topology;
+    const campus = await topology.createCampus(f.owner, f.schoolId, {
+      name: "Kathmandu teaching site", code: "KTM-DAY", campus_type: "branch", timezone: "Asia/Kathmandu",
+    }, teachingRequest(f.owner));
+    const eventCampus = await topology.createCampus(f.owner, f.schoolId, {
+      name: "Honolulu duty site", code: "HNL-DAY", campus_type: "branch", timezone: "Pacific/Honolulu",
+    }, teachingRequest(f.owner));
+    const space = (await sql<{id:string}>`INSERT INTO campus_spaces(school_id,campus_id,name,code,kind,created_by,updated_by)
+      VALUES(${f.schoolId}::uuid,${eventCampus.id}::uuid,'Duty room','DUTY','classroom',${f.owner.id}::uuid,${f.owner.id}::uuid) RETURNING id`.execute(db)).rows[0]!.id;
+    const request = () => teachingRequest(f.owner);
+    const command = () => ({school_id:f.schoolId,idempotency_key:randomUUID()});
+    const starts_at = `${f.date}T08:15:00.000Z`, ends_at = `${f.date}T08:45:00.000Z`;
+    const event = await events.create(request(), {...command(),event_type:"workshop",title:"Honolulu staff duty",
+      space_id:space,starts_at,ends_at,audience:{mode:"school"},participation_requirement:"mandatory",
+      requires_rsvp:false,requires_guardian_consent:false,payment_required:false,
+      sessions:[{title:"Duty",session_type:"activity",starts_at,ends_at,use_event_space:true,attendance_mode:"none"}],
+      staff:[{user_id:f.teacher.id,role:"duty_staff"}]});
+    // Use an adjacent academic period before the Event publishes.
+    const draft = await f.dayPlans.start(request(),{...command(),class_section_id:f.classId,date:f.date,planning_campus_id:campus.id});
+    const period:PlanPeriod={subject_id:null,period_number:1,starts_at:"14:00",ends_at:"14:30",title:"Kathmandu lesson",
+      slot_type:"class",room:"",teacher_user_id:f.teacher.id,cancelled:false,materials:[]};
+    // The older base lesson uses UTC at 08:00–09:00; move it outside the commitment first.
+    const adjacent=await f.dayPlans.save(request(),draft.id,{...command(),expected_revision:draft.revision,
+      periods:[{...period,starts_at:"14:45",ends_at:"15:15"}],notice:"",reason:"Move the lesson for the duty"});
+    const published=await f.dayPlans.publish(request(),draft.id,{...command(),expected_revision:adjacent.revision});
+    await events.publish(request(),event.id,{...command(),expected_revision:event.revision});
+    const duty=(await sql<{revision:number}>`SELECT revision FROM campus_events WHERE id=${event.id}::uuid`.execute(db)).rows[0]!;
+    const revised=await f.dayPlans.start(request(),{...command(),class_section_id:f.classId,date:f.date,planning_campus_id:campus.id});
+    const saved=await f.dayPlans.save(request(),revised.id,{...command(),expected_revision:revised.revision,
+      periods:[period],notice:"",reason:"Retiming the lesson"});
+    const before=(await sql<{published_version:number|null;draft_version:number|null;revision:number}>`SELECT published_version,draft_version,revision FROM day_plans WHERE id=${revised.id}::uuid`.execute(db)).rows[0]!;
+    expect(before.published_version).toBe(published.version);
+    const refused={...command(),expected_revision:saved.revision};
+    const refusal={response:{code:"day_plan_publication_refused",message:expect.stringContaining("Honolulu staff duty"),fields:{
+      school_id:f.schoolId,actor_user_id:f.owner.id,plan_id:revised.id,command_id:refused.idempotency_key,expected_revision:saved.revision,operation:"publish",
+    }}};
+    await expect(f.dayPlans.publish(request(),revised.id,refused)).rejects.toMatchObject(refusal);
+    expect((await sql<{published_version:number|null;draft_version:number|null;revision:number}>`SELECT published_version,draft_version,revision FROM day_plans WHERE id=${revised.id}::uuid`.execute(db)).rows[0]!).toEqual(before);
+    await events.cancel(request(),event.id,{...command(),expected_revision:duty.revision,
+      internal_reason:"The duty has moved to another day.",audience_notice:"The workshop is cancelled."});
+    // A lost rejection response can be replayed after the competing duty is
+    // cancelled. The same command never turns into an accepted publication.
+    await expect(f.dayPlans.publish(request(),revised.id,refused)).rejects.toMatchObject(refusal);
+    const app=new IsolatedAppHttp();
+    try {
+      await app.start(source);
+      const client=app.session();
+      await client.login(f.owner.username,password,f.schoolId);
+      const path=`/api/v1/day-plans/${revised.id}/publish`;
+      const response=await client.request(path,"POST",refused);
+      expect(response.status).toBe(409);
+      expect(await response.json()).toMatchObject({error:{status:409,code:refusal.response.code,
+        detail:refusal.response.message,fields:refusal.response.fields}});
+      const mismatch=await client.request(path,"POST",{...refused,expected_revision:refused.expected_revision+1});
+      expect(mismatch.status).toBe(409);
+      expect(await mismatch.json()).toMatchObject({error:{code:"request_error",detail:"This retry key belongs to a different action."}});
+      expect(await client.json(path,"POST",{...command(),expected_revision:saved.revision})).toMatchObject({version:before.draft_version});
+    } finally { await app.stop(); }
+
+  },60000);
+
+  it("allows a contained class test in its own subject lesson while refusing a partially overlapping dated period",async()=>{
+    const f=await createTeachingSessionFixture(db);
+    const events=campusOperationsServices(db).events;
+    const subject=await db.insertInto("subjects").values({school_id:f.schoolId,name:"Computing",code:"TEST-DAY",short_name:"Computing"}).returning("id").executeTakeFirstOrThrow();
+    await db.updateTable("timetable_slots").set({subject_id:subject.id}).where("id","=",f.slotId).execute();
+    const request=()=>teachingRequest(f.owner);
+    const command=()=>({school_id:f.schoolId,idempotency_key:randomUUID()});
+    const starts_at=`${f.date}T08:15:00.000Z`,ends_at=`${f.date}T08:45:00.000Z`;
+    // Legacy Event class tests remain publishable; new assessments use their own editor.
+    const test=(await sql<{id:string;revision:number}>`INSERT INTO campus_events(school_id,event_type,subject_id,title,starts_at,ends_at,
+      audience_mode,participation_requirement,created_by) VALUES(${f.schoolId}::uuid,'class_test',${subject.id}::uuid,'Computing check',
+      ${starts_at}::timestamptz,${ends_at}::timestamptz,'class_sections','mandatory',${f.owner.id}::uuid) RETURNING id,revision`.execute(db)).rows[0]!;
+    await sql`INSERT INTO campus_event_class_sections(school_id,event_id,class_section_id)
+      VALUES(${f.schoolId}::uuid,${test.id}::uuid,${f.classId}::uuid)`.execute(db);
+    await sql`INSERT INTO campus_event_sessions(school_id,event_id,title,session_type,starts_at,ends_at,attendance_mode)
+      VALUES(${f.schoolId}::uuid,${test.id}::uuid,'Check','general',${starts_at}::timestamptz,${ends_at}::timestamptz,'none')`.execute(db);
+    await events.publish(request(),test.id,{...command(),expected_revision:test.revision});
+    const start=()=>f.dayPlans.start(request(),{...command(),class_section_id:f.classId,date:f.date});
+    const period:PlanPeriod={subject_id:subject.id,period_number:1,starts_at:"08:10",ends_at:"09:10",title:"Computing lesson",
+      slot_type:"class",room:"",teacher_user_id:f.teacher.id,cancelled:false,materials:[]};
+    const save=(draft:Awaited<ReturnType<typeof start>>,value:PlanPeriod)=>f.dayPlans.save(request(),draft.id,{...command(),expected_revision:draft.revision,
+      periods:[value],notice:"",reason:"Retiming the class"});
+    const publish=(draft:Awaited<ReturnType<typeof save>>)=>f.dayPlans.publish(request(),draft.id,{...command(),expected_revision:draft.revision});
+    const first=await save(await start(),period);
+    expect(await publish(first)).toMatchObject({id:first.id});
+    const partial=await save(await start(),{...period,starts_at:"08:30",ends_at:"09:30"});
+    await expect(publish(partial)).rejects.toThrow("Computing check");
+  },60000);
+
   it("retains the chosen one-day clock and protects an already started period", async () => {
     const f = await createTeachingSessionFixture(db);
     const date = teachingDay(f.date, 1);

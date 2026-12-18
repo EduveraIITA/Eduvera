@@ -1,0 +1,45 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/unified-activity-planning.integration.test.ts (23 tests) 13559ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > keeps a class’s exact teaching roster when the same class is also selected as a group  471ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > publishes no-account overnight activity, replays commands, rejects person conflicts and preserves cancelled history  931ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > prepares a dated replacement and publishes atomically without changing the earlier plan or occurrence  1100ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > uses the same person conflict engine against the existing academic effective timetable  499ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > does not erase an ongoing overnight occurrence when a dated change starts the following day  1244ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > publishes disjoint temporary windows on a resumed recurring base without overlapping or erasing earlier lineage  1570ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > hydrates a retained horizon in bounded reads without changing its roster, appointments or core replay  340ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > routes the original academic editor through the gateway and the shared cross-purpose conflict engine  3055ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > filters retained cancelled occurrences before calendar totals and stable page boundaries  738ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > checks a full weekly cycle when a frozen group member joins beyond the persisted month  411ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > cancels all retained future expectations including an independently extended occurrence500 days away  436ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > supersedes a retained far-future expectation without erasing its original publication basis  608ms
+ ✓ test/staff-operations.integration.test.ts (19 tests) 14575ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > onboards an existing account only after exact-person invitation acceptance without creating another account  957ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > submits, exposes timetable impact, approves and updates the balance  398ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > offers scoped responsibilities and closes the leave coverage loop  676ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > withdraws offers when a linked profile leaves active service and preserves an exact revocation outcome  659ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > creates a genuine custom role, grants scoped access and updates/revokes it  405ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > checks replacement conflicts on both sides of campus midnight when offering and accepting cover  5624ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > delivers a configured cover offer to the available staff account and records its exact response  3078ms
+ ✓ test/owned-event-exam-participation.integration.test.ts (6 tests) 17486ms
+   ✓ event and examination owning contexts use one accepted participation writer > prepares event authority before audience mutations, retains semantic refusals and rolls back unexpected projection failure  3592ms
+   ✓ event and examination owning contexts use one accepted participation writer > keeps event consent/readiness, check-in/out and lock/reopen rules while accepting only in the kernel  4287ms
+   ✓ event and examination owning contexts use one accepted participation writer > keeps one examiner per person despite multiple memberships and requires an independent moderator  2368ms
+   ✓ event and examination owning contexts use one accepted participation writer > prepares examination scheduling before candidate freeze and shares conflicts without making invigilators candidates  3959ms
+   ✓ event and examination owning contexts use one accepted participation writer > uses frozen examination candidates, preserves left-early and rejects offered-only invigilators and future observations  2145ms
+   ✓ event and examination owning contexts use one accepted participation writer > imports an existing accepted event source without inventing an observation and retains the old signer/history  1134ms
+ ✓ test/campus-event-window-http.integration.test.ts (2 tests) 6712ms
+   ✓ Campus event attendance windows through authenticated HTTP > applies the exact appointment, event location and saved window to permission and Work  4764ms
+   ✓ Campus event attendance windows through authenticated HTTP > delegates observation timing alone and revokes replay with the campus appointment  1264ms
+ ✓ test/day-plan-publication-revision.integration.test.ts (4 tests | 1 skipped) 5864ms
+   ✓ published day-plan identity under accepted teaching cover > refuses a dated lesson that overlaps a published duty across campus dates and preserves the editable draft  2597ms
+   ✓ published day-plan identity under accepted teaching cover > allows a contained class test in its own subject lesson while refusing a partially overlapping dated period  1875ms
+   ✓ published day-plan identity under accepted teaching cover > retains the chosen one-day clock and protects an already started period  1392ms
+ ✓ test/unified-activity-planning.test.ts (6 tests) 8ms
+ ✓ test/activity-occurrence-source.test.ts (4 tests) 4ms
+
+ Test Files  7 passed (7)
+      Tests  63 passed | 1 skipped (64)
+   Start at  05:55:15
+   Duration  64.55s (transform 4.38s, setup 0ms, collect 5.70s, tests 58.21s, environment 0ms, prepare 142ms)

@@ -24,3 +24,19 @@ export function validateDayPeriods(periods: PeriodInput[], options: PlanOptions)
   }
   return periods.map(cleanDayPeriod);
 }
+
+export function definitiveDayPlanPublicationRefusal(error: unknown, action: NativePendingAction): boolean {
+  const object = (value: unknown): Record<string, unknown> | null =>
+    value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
+  const outer = object(error), refusal = object(object(outer?.details)?.error), fields = object(refusal?.fields);
+  const path = /^\/api\/v1\/day-plans\/([0-9a-f-]{36})\/publish\/?$/i.exec(action.endpoint);
+  if (!path || action.method !== 'POST' || action.replayPolicy !== 'same_request' || action.payload.kind !== 'json' ||
+    action.source?.kind !== 'day_plan' || action.source.sourceId !== path[1] || outer?.status !== 409 || refusal?.status !== 409 ||
+    refusal.code !== 'day_plan_publication_refused' || fields?.school_id !== action.scope.schoolId || fields.actor_user_id !== action.scope.actorId ||
+    fields.plan_id !== path[1] || fields.operation !== 'publish' || fields.command_id !== action.clientId) return false;
+  try {
+    const body = object(JSON.parse(action.payload.body));
+    return !!body && body.school_id === action.scope.schoolId && body.idempotency_key === action.clientId &&
+      body.expected_revision === action.source.revision && fields.expected_revision === action.source.revision;
+  } catch { return false; }
+}

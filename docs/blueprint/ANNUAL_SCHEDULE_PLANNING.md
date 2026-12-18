@@ -24,7 +24,9 @@ person selection preserve it on the existing period where compatible.
   have their own drafts and scheduled occurrences. Only academic versions can
   replace a recurring timetable. Academic and activity publication check for
   clashes in both directions. A Daily Plan also checks its changed periods
-  against published activities before committing. Simultaneous admin edits use revisions.
+  against published activities, Event duties and Examination commitments before
+  committing, comparing their actual instants across campus dates. Simultaneous
+  admin edits use revisions.
 - Existing baselines are frozen before the first publication for that class/term.
   Past dates cannot be changed through the new publication flow.
 - Effective schedule precedence: closure, published dated daily plan, applicable
@@ -264,7 +266,15 @@ publication evidence and attendance remain unchanged. An unknown historical zone
 uses UTC for the transient comparison, with overlap determined by the saved
 instants. Cancelling the Event releases its commitment. Publication checks commitments on nearby civil
 dates according to exact time overlap. The same check applies to physical
-examinations using their accepted invigilators. The venue, roster and authority
+examinations using their accepted invigilators. A retained legacy Event class
+test may overlap only its own effective academic class and subject lesson when
+the lesson contains the entire test. This exception applies to either booking
+order and to the individual pair of occurrences. New class tests continue to
+use the Assessment owner. A refused Daily Plan publication caused by the common
+conflict validator rolls back its attempted schedule and retains the exact
+refusal with the existing command. A retry returns the original outcome,
+including after the competing commitment is cancelled. A new reviewed command
+may then publish. The venue, roster and authority
 continue to belong to the Event or Examination owner. A rejected Event lifecycle
 command that was durably recorded returns the exact account, institution,
 record, operation, request key and revision. The client can release its pending

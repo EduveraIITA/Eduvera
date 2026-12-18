@@ -1367,9 +1367,7 @@ export class CampusEventsService {
     if(state==='expected'){
       const from = new Date(event.starts_at).toISOString().slice(0, 10);
       const until = new Date(event.ends_at).toISOString().slice(0, 10);
-      const overlay=event.event_type==='class_test'&&event.subject_id?{subject_id:event.subject_id,
-        class_ids:(await sql<{id:string}>`SELECT class_section_id AS id FROM campus_event_class_sections WHERE event_id=${event.id}::uuid`.execute(db)).rows.map(row=>row.id)}:undefined;
-      await this.planning.validateOwnedPublication(db,event.school_id,'event',event.id,from,until,overlay);
+      await this.planning.validateOwnedPublication(db,event.school_id,'event',event.id,from,until);
       for(const session of sessions.filter(item=>item.attendance_mode!=='none')){
         const participation=await this.participationContext(db,req.authUser,event.school_id,event.id,session.id);
         await this.participation.prepare(db,req.authUser,participation.context,participation.people);

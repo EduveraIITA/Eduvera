@@ -12,6 +12,34 @@ function memory(initial: string | null = null) { let raw = initial; const writes
 const input = { endpoint: '/api/v1/learning/assignments/source/people/learner/submit/', body: { expected_revision: 7, attempt_id: 'fixed-attempt' }, serverKey: 'command_id' as const };
 function journal(store: NativePendingStorage, overrides: { send?: (action: NativePendingAction, assertActive: () => void) => Promise<unknown>; read?: (action: NativePendingAction) => Promise<unknown>; domain?: NativePendingDomain; obsolete?: (error: unknown, action: NativePendingAction) => boolean; captureContext?: () => Readonly<{ assertCurrent(): void }> } = {}) { return new NativePendingActionJournal({ scope, domain: overrides.domain ?? 'learning', storage: store, randomId: id, send: overrides.send ?? (async () => ({ revision: 8 })), read: overrides.read ?? (async () => ({ current: true })), obsolete: overrides.obsolete, captureContext: overrides.captureContext }); }
 
+test('exact refused Daily Plan publication releases the retained command after a lost response', async () => {
+  const schoolId=id(),actorId=id(),planId=id(),key=id(), revision=4;
+  const selected:NativePendingScope={...scope,schoolId,actorId};
+  const endpoint=`/api/v1/day-plans/${planId}/publish`;
+  const request={endpoint,body:{school_id:schoolId,expected_revision:revision},serverKey:'idempotency_key' as const,
+    source:{kind:'day_plan',sourceId:planId,revision}};
+  const owner={ownerHref:`/areas/timetable/planning/daily?plan=${planId}`,refreshPath:`/api/v1/day-plans/${planId}?school_id=${schoolId}`,assertActive(){}};
+  const exact={school_id:schoolId,actor_user_id:actorId,plan_id:planId,command_id:key,expected_revision:revision,operation:'publish'};
+  const variants=[exact,{...exact,school_id:id()},{...exact,actor_user_id:id()},{...exact,plan_id:id()},
+    {...exact,command_id:id()},{...exact,expected_revision:revision+1},{...exact,operation:'save'}];
+  for (const [index,fields] of variants.entries()) {
+    const store=memory();
+    const first=new NativePendingActionJournal({scope:selected,domain:'schedule',storage:store.storage,randomId:()=>key,
+      send:async()=>{throw Error('Response lost');},read:async()=>{throw Error('Unexpected read');}});
+    await first.hydrate();
+    assert.equal(await first.run(request,owner),false);
+    assert.equal(first.snapshot().action?.phase,'unknown');
+    const retained=store.raw;
+    const resumed=new NativePendingActionJournal({scope:selected,domain:'schedule',storage:store.storage,randomId:()=>{throw Error('Unexpected new key');},
+      send:async action=>{assert.equal(action.clientId,key);throw Object.assign(Error('The lesson conflicts with an Event.'),
+        {status:409,details:{error:{status:409,code:'day_plan_publication_refused',fields}}});},read:async()=>{throw Error('Unexpected read');}});
+    await resumed.hydrate();
+    assert.equal(await resumed.recover(owner),false);
+    assert.equal(store.raw,index===0?null:retained);
+    assert.match(resumed.snapshot().error,/lesson conflicts/);
+  }
+});
+
 test('no dispatch occurs before secure preparation and unknown-phase commits', async () => {
   const store = memory(); const controller = journal(store.storage, { send: async action => { assert.equal(store.writes.length, 2); assert.equal(JSON.parse(store.writes[0]!).phase, 'prepared'); assert.equal(JSON.parse(store.raw!).phase, 'unknown'); assert.equal(action.clientId, JSON.parse(store.raw!).clientId); return {}; } });
   assert.equal(await controller.run(input, context), false);

@@ -15,6 +15,10 @@ import { AssessmentInvigilationOfferBridgeService } from '../src/assessments/ass
 import { SchoolEventService } from '../src/school/school-event.service.js';
 import { createLiveExecutionEnvironment } from '../src/campus-model-core/execution-environment.runtime.js';
 import { executionEnvironmentStorage } from '../src/campus-model-core/execution-time.runtime.js';
+import { DayPlanService } from '../src/day-plans/day-plan.service.js';
+import { comparable } from '../src/day-plans/contracts.js';
+import { classPracticeServices } from './class-practice.test-support.js';
+import { createStaffCoverageReconciliationTestDouble } from './staff-coverage-reconciliation.test-support.js';
 import { ownedParticipationTestServices } from './owned-participation.test-support.js';
 import { requireIsolatedTestDatabaseUrl } from './test-database.js';
 
@@ -231,9 +235,23 @@ describe.skipIf(!enabled)('event and examination owning contexts use one accepte
       expect(accepted.count).toBe(1);expect(accepted.event).toBeTruthy();
       const later=await f.shared.planning.create(request(f.user),f.schoolId,{...duty,idempotency_key:randomUUID(),title:'Overlapping later duty'});
       await expect(f.shared.planning.publish(request(f.user),f.schoolId,later.id,{idempotency_key:randomUUID(),expected_revision:1})).rejects.toThrow('conflicts');
+      const plans=new DayPlanService(applicationDb,new SchoolEventService(applicationDb,f.shared.core),classPracticeServices(applicationDb).school,
+        createStaffCoverageReconciliationTestDouble(),f.shared.planning,f.shared.core);
+      const planCommand=()=>({school_id:f.schoolId,idempotency_key:randomUUID()});
+      const daily=await plans.start(request(f.user),{...planCommand(),class_section_id:resource.class_section_id,date:f.day});
+      const current=await plans.detail(f.user,daily.id,f.schoolId);
+      const saved=await plans.save(request(f.user),daily.id,{...planCommand(),expected_revision:daily.revision,notice:'',reason:'An additional lesson',
+        periods:[...current.periods.map(comparable),{period_number:Math.max(0,...current.periods.map(row=>row.period_number))+1,
+          subject_id:subject.id,starts_at:'09:30',ends_at:'10:30',title:'Additional teaching',slot_type:'class',room:'',
+          teacher_user_id:f.user.id,cancelled:false,materials:[]}]});
+      const publishDaily=()=>plans.publish(request(f.user),daily.id,{...planCommand(),expected_revision:saved.revision});
+      await expect(publishDaily()).rejects.toThrow('Conflict checked examination');
+      expect((await sql<{published_version:number|null;revision:number}>`SELECT published_version,revision FROM day_plans WHERE id=${daily.id}::uuid`.execute(db)).rows[0]!)
+        .toEqual({published_version:null,revision:saved.revision});
       const cancellation={idempotency_key:randomUUID(),expected_revision:2,note:'The examination has been rescheduled by its owner.'};
       expect(await service.action(f.user,f.schoolId,assessment.id,'cancel',cancellation)).toMatchObject({status:'cancelled'});
       expect(await service.action(f.user,f.schoolId,assessment.id,'cancel',cancellation)).toMatchObject({status:'cancelled'});
+      expect(await publishDaily()).toMatchObject({id:daily.id});
       expect((await db.selectFrom('assessment_sitting_candidates').select('id').where('sitting_id','=',sitting.id).execute()).length).toBe(1);
       const cancelled=(await sql<{state:string;basis:string;change:string}>`SELECT occurrence.state,occurrence.basis_event_id AS basis,occurrence.change_event_id AS change
         FROM campus_model_schedule_occurrences occurrence JOIN campus_model_entities plan ON plan.id=occurrence.schedule_entity_id

@@ -1,0 +1,49 @@
+{
+  "feature": "Daily Plan Event and Examination conflict recovery",
+  "baseline": "1531f9b",
+  "baseline_failures": 3,
+  "verified": {
+    "daily_event_conflict_across_civil_dates": true,
+    "daily_examination_conflict": true,
+    "legacy_class_test_contained_lesson": true,
+    "legacy_class_test_partial_overlap_refused": true,
+    "published_plan_and_draft_retained_on_refusal": true,
+    "exact_refusal_after_cancellation_http": 409,
+    "same_key_different_input_http": 409,
+    "fresh_reviewed_publish_after_cancellation": true,
+    "mobile_relaunch_matching_proof_releases_lock": true,
+    "mobile_mismatched_proof_preserves_lock": true
+  },
+  "backend": {
+    "passed": 63,
+    "skipped": 1,
+    "typecheck": "passed",
+    "build": "passed",
+    "standard_lock_revision": 647,
+    "compiled_http_repeat": "passed"
+  },
+  "mobile": {
+    "passed": 2416,
+    "focused_journal": 20,
+    "typecheck": "passed",
+    "exports": [
+      "web",
+      "ios",
+      "android"
+    ],
+    "production_web_verifier": "passed"
+  },
+  "scope": {
+    "migration": "none",
+    "preview_http": 200,
+    "browser_interaction": "not run",
+    "native_runtime": "not run",
+    "simulation_runtime": "out of scope",
+    "production_deployment": "not performed"
+  },
+  "remaining": [
+    "Full physical examination setup through live invigilation invitation and response",
+    "Configured-cover rule activation and expiry",
+    "Wider returning and restricted role acceptance"
+  ]
+}

@@ -47,7 +47,8 @@ export function occurrenceConflict(a: ActivityOccurrence, b: ActivityOccurrence)
 }
 
 /** Check only concurrent canonical claims, not every date against every date. */
-export function firstOccurrenceConflict(proposed: ActivityOccurrence[], existing: ActivityOccurrence[]) {
+export function firstOccurrenceConflict(proposed: ActivityOccurrence[], existing: ActivityOccurrence[],
+  allowsOverlap?: (left: ActivityOccurrence, right: ActivityOccurrence) => boolean) {
   const changed=new Set(proposed.map(occurrence=>occurrence.id));
   const combined=new Map([...existing,...proposed].filter(occurrence=>occurrence.state==='expected').map(occurrence=>[occurrence.id,occurrence]));
   const ordered=[...combined.values()].sort((left,right)=>left.starts_at.localeCompare(right.starts_at)||left.id.localeCompare(right.id));
@@ -64,6 +65,7 @@ export function firstOccurrenceConflict(proposed: ActivityOccurrence[], existing
     for(const key of keys(occurrence))for(const other of claims.get(key)??[]){
       if(!changed.has(occurrence.id)&&!changed.has(other.id))continue;
       const target=changed.has(occurrence.id)?occurrence:other,previous=target===occurrence?other:occurrence;
+      if(allowsOverlap?.(target,previous))continue;
       const conflict=occurrenceConflict(target,previous);
       if(conflict)return {occurrence:target,other:previous,conflict};
     }

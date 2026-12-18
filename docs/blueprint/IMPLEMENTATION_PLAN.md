@@ -260,9 +260,12 @@ venue dates, cancellation, exact refusal recovery, and physical Examination
 scheduling against an invigilator's neighboring-date duty. [Legacy Event duty
 availability](../VERIFICATION.md#legacy-event-duty-availability) checks active
 published sessions with missing duty claims or no schedule footprint, including
-cover acceptance, activity publication and cancellation. Complete physical Exam
-authoring with live invigilation invitations and wider cross-role acceptance
-remain open. [Event venue clock authoring](../VERIFICATION.md#event-venue-clock-authoring)
+cover acceptance, activity publication and cancellation. [Daily Plan conflict
+and recovery](../VERIFICATION.md#daily-plan-event-and-examination-conflict-recovery)
+verifies a changed lesson against a Honolulu Event and scheduled Examination,
+legacy class-test containment, exact refusal replay through compiled HTTP and
+the native pending action journal. Complete physical Exam authoring with live
+invigilation invitations and wider cross-role acceptance remain open. [Event venue clock authoring](../VERIFICATION.md#event-venue-clock-authoring)
 verified the actual editor, local date and time validation, independent
 session sites, named locations and retained publication time zones.
 

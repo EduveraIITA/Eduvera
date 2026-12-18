@@ -1,0 +1,10 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/day-plan-publication-revision.integration.test.ts (4 tests | 3 skipped) 2593ms
+   ✓ published day-plan identity under accepted teaching cover > refuses a dated lesson that overlaps a published duty across campus dates and preserves the editable draft  2593ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 3 skipped (4)
+   Start at  05:55:13
+   Duration  4.45s (transform 921ms, setup 0ms, collect 1.68s, tests 2.59s, environment 0ms, prepare 79ms)

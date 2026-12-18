@@ -19,6 +19,7 @@ import { HUMAN_AGENT_IDENTITY_PORT, type HumanAgentIdentityPort } from '../campu
 import { RESPONSIBILITY_PROJECTION_PORT, type ResponsibilityProjectionPort } from '../campus-model-core/responsibility-projection.port.js';
 import { SchoolEventService } from '../school/school-event.service.js';
 import { activityActionInput, activityPlanInput, activityPlanRangeInput, activityOccurrenceRangeInput, activityRevisionInput, type ActivityOccurrence, type ActivityPlanInput } from './activity.contracts.js';
+import { eventClassTestOverlap } from '../campus-events/event-class-test-overlap.js';
 import { ActivityOccurrenceEngine, activityOccurrenceId, firstOccurrenceConflict, timezoneTransitionDates, type ActivityOccurrenceQuery, type PlanningDb } from './activity-occurrence.engine.js';
 import { campusPlaceCaption, planningPlaces } from '../common/campus-place-trail.js';
 import { assertClassCampusTermWindow, campusTermConflict, campusTermConflictMessage } from './campus-term-windows.js';
@@ -871,8 +872,9 @@ export class ActivityPlanningService {
       { draftDates: { from, until }, includeEventDutyAvailability: true });
   }
 
-  private assertOccurrenceConflicts(proposed: ActivityOccurrence[], existing: ActivityOccurrence[]) {
-    const found = firstOccurrenceConflict(proposed, existing);
+  private async assertOccurrenceConflicts(db: PlanningDb, schoolId: string, proposed: ActivityOccurrence[], existing: ActivityOccurrence[]) {
+    const allowsOverlap = await eventClassTestOverlap(db, schoolId, [...proposed, ...existing]);
+    const found = firstOccurrenceConflict(proposed, existing, allowsOverlap);
     if (!found) return;
     const { conflict, other } = found;
     throw new ActivityPlanRuleConflict({
@@ -883,7 +885,7 @@ export class ActivityPlanningService {
 
   private async checkConflicts(db: PlanningDb, schoolId: string, proposed: ActivityOccurrence[], existing: ActivityOccurrence[]) {
     await assertSpacesNotResidential(db,schoolId,proposed.filter(item=>item.state==='expected').flatMap(item=>item.space_id?[item.space_id]:[]));
-    this.assertOccurrenceConflicts(proposed, existing);
+    await this.assertOccurrenceConflicts(db, schoolId, proposed, existing);
     const expected = proposed.filter(occurrence => occurrence.state === 'expected');
     const required = (occurrence: ActivityOccurrence) => occurrence.participants.filter(person => person.requirement === 'required');
     const personIds = [...new Set(expected.flatMap(occurrence => required(occurrence).map(person => person.person_id)))];
@@ -1130,21 +1132,18 @@ export class ActivityPlanningService {
   /** Validate changed periods after the dated plan is selected inside its publication transaction. */
   async validateDailyPlanPublication(db: Transaction<Database>, schoolId: string, date: string, planId: string, periodIds: ReadonlySet<string>) {
     if (!periodIds.size) return;
-    const all = await this.engine.expand(db, schoolId, addDays(date, -conflictDateMargin), addDays(date, conflictDateMargin));
+    const all = await this.engine.expand(db, schoolId, addDays(date, -conflictDateMargin), addDays(date, conflictDateMargin), undefined, {includeEventDutyAvailability:true});
     const proposed = all.filter(occurrence => occurrence.source === 'academic' && occurrence.activity_id === planId
       && occurrence.local_date === date && periodIds.has(occurrence.period_id));
-    this.assertOccurrenceConflicts(proposed, all.filter(occurrence => occurrence.source === 'activity'));
+    await this.assertOccurrenceConflicts(db, schoolId, proposed, all.filter(occurrence => occurrence.source !== 'academic'));
   }
 
   /** Owning event/exam publication, never an alternate authoring endpoint. */
-  async validateOwnedPublication(db:Transaction<Database>,schoolId:string,source:'event'|'examination',contextId:string,from:string,until:string,
-    overlay?:{class_ids:string[];subject_id:string}){
+  async validateOwnedPublication(db:Transaction<Database>,schoolId:string,source:'event'|'examination',contextId:string,from:string,until:string){
     // A lesson or standalone activity can overlap on a neighboring civil date.
     const all = await this.engine.expand(db, schoolId, addDays(from, -conflictDateMargin), addDays(until, conflictDateMargin), undefined, {includeEventDutyAvailability:true});
     const proposed=all.filter(occurrence=>occurrence.source===source&&occurrence.context_ref===contextId);
-    const existing=all.filter(occurrence=>!(occurrence.source===source&&occurrence.context_ref===contextId))
-      .filter(occurrence=>!overlay||occurrence.source!=='academic'||!occurrence.context_ref||!overlay.class_ids.includes(occurrence.context_ref)
-        ||occurrence.subject_id!==overlay.subject_id||!proposed.some(test=>test.starts_at>=occurrence.starts_at&&test.ends_at<=occurrence.ends_at));
+    const existing=all.filter(occurrence=>!(occurrence.source===source&&occurrence.context_ref===contextId));
     await this.checkConflicts(db,schoolId,proposed,existing);
   }
 }

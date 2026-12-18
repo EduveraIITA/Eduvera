@@ -58,10 +58,21 @@ import {
   adminSummary,
 } from "./day-plan.queries.js";
 import { dayPlanTermIssues } from "./campus-term-impact.js";
-import { ActivityPlanningService } from "../schedule-planning/activity-planning.service.js";
+import { ActivityPlanningService, ActivityPlanRuleConflict } from "../schedule-planning/activity-planning.service.js";
 import { campusTeachingClosureIssue } from "./operating-clocks.js";
 import { planEvent } from "./events.js";
 import { assertSpacesNotResidential } from "../common/campus-space-use.js";
+
+interface DayPlanPublicationRefusal {
+  day_plan_refusal: {
+    message: string;
+    code: 'day_plan_publication_refused';
+    fields: { school_id: string; actor_user_id: string; plan_id: string; command_id: string; expected_revision: number; operation: 'publish'; conflicts?: unknown };
+  };
+}
+function isDayPlanPublicationRefusal(value: unknown): value is DayPlanPublicationRefusal {
+  return Boolean(value && typeof value === 'object' && 'day_plan_refusal' in value);
+}
 
 interface DayPlanProjectionRow {
   id:string; period_number:number; starts_at:string; ends_at:string; title:string;
@@ -162,7 +173,7 @@ export class DayPlanService {
   private async command<T>(
     req: AuthenticatedRequest,
     input: { school_id: string; idempotency_key: string },
-    identity: unknown,
+    identity: {action:string;id?:string;expected_revision?:number;[key:string]:unknown},
     role: "staff" | "admin",
     run: (db: Transaction<Database>) => Promise<T>,
   ): Promise<T> {
@@ -170,7 +181,7 @@ export class DayPlanService {
       .update(JSON.stringify(identity))
       .digest("hex");
     try {
-      return await this.db.transaction().execute(async (db) => {
+      const outcome = await this.db.transaction().execute(async (db) => {
         await sql`SET LOCAL lock_timeout='5s'`.execute(db);
         await sql`SET LOCAL statement_timeout='20s'`.execute(db);
         await lockSchedule(db, input.school_id);
@@ -178,7 +189,7 @@ export class DayPlanService {
         const previous = (
           await sql<{
             request_hash: string;
-            result: T;
+            result: T | DayPlanPublicationRefusal;
           }>`SELECT request_hash,result FROM day_plan_commands WHERE school_id=${input.school_id}::uuid AND actor_id=${req.authUser.id}::uuid AND command_key=${input.idempotency_key}::uuid`.execute(
             db,
           )
@@ -190,12 +201,29 @@ export class DayPlanService {
             );
           return previous.result;
         }
-        const result = await run(db);
+        let result: T | DayPlanPublicationRefusal;
+        const publication = identity.action === 'publish' && identity.id && identity.expected_revision !== undefined;
+        if (publication) await sql`SAVEPOINT day_plan_publication_effects`.execute(db);
+        try {
+          result = await run(db);
+        } catch (error) {
+          if (!publication || !(error instanceof ActivityPlanRuleConflict)) throw error;
+          await sql`ROLLBACK TO SAVEPOINT day_plan_publication_effects`.execute(db);
+          const detail = error.getResponse();
+          result = { day_plan_refusal: { message: error.message, code: 'day_plan_publication_refused', fields: {
+            school_id: input.school_id, actor_user_id: req.authUser.id, plan_id: identity.id!,
+            command_id: input.idempotency_key, expected_revision: identity.expected_revision!, operation: 'publish',
+            ...(typeof detail === 'object' && 'conflicts' in detail ? {conflicts:detail.conflicts} : {}),
+          } } };
+        }
+        if (publication) await sql`RELEASE SAVEPOINT day_plan_publication_effects`.execute(db);
         await sql`INSERT INTO day_plan_commands(school_id,actor_id,command_key,request_hash,result) VALUES(${input.school_id}::uuid,${req.authUser.id}::uuid,${input.idempotency_key}::uuid,${hash},${JSON.stringify(result)}::jsonb)`.execute(
           db,
         );
         return result;
       });
+      if (isDayPlanPublicationRefusal(outcome)) throw new ConflictException(outcome.day_plan_refusal);
+      return outcome;
     } catch (error) {
       if (
         error &&
