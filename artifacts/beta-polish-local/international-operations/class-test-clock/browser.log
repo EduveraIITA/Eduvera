@@ -1,0 +1,10 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/class-test-clock-local-browser.test.ts (1 test) 14978ms
+   ✓ isolated actual class-test-clock browser  14978ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  07:49:01
+   Duration  15.08s (transform 309ms, setup 0ms, collect 8ms, tests 14.98s, environment 0ms, prepare 22ms)

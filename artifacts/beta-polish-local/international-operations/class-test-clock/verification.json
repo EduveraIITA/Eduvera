@@ -1,0 +1,62 @@
+{
+  "baseline": "6fbe09f2efb2",
+  "date": "2026-12-18",
+  "scope": "Ordinary assessment API and Expo application, isolated synthetic PostgreSQL; Simulation runtime excluded.",
+  "changes": [
+    "Shared exact effective teaching-period instants govern class test draft timing and scheduling. A reviewed clock is rechecked and retained; cycle boundaries and marking roster use the teaching date.",
+    "Teacher planning and administrator draft-time correction use the same class/subject/cycle date and period picker. Calendar returns the retained clock.",
+    "Existing class-only records and legacy creation/edit payloads without the optional reviewed clock remain accepted when unambiguous.",
+    "Institution-wide non-teaching dates remain excluded even when a previously published daily period exists. The compiled HTTP regression verifies refusal and recovery."
+  ],
+  "verification": {
+    "backend": {
+      "passes": 10,
+      "files": [
+        "assessment-pilot-http.integration.test.ts",
+        "assessments.integration.test.ts"
+      ],
+      "log": "backend-final.log",
+      "firstAttempt": "New fixture appointment started in the future; scoped read correctly refused 403. Fixed fixture dates, with authority unchanged. See backend-first.log.",
+      "typecheck": "passed",
+      "build": "passed",
+      "standardBuildRevision": 656
+    },
+    "mobile": {
+      "passes": 2423,
+      "log": "mobile-tests-summary.log",
+      "typecheck": "passed",
+      "exports": [
+        "web",
+        "ios",
+        "android"
+      ],
+      "webVerification": "web-verification.json"
+    },
+    "browser": {
+      "receipt": "browser/browser-receipt.json",
+      "actualControls": [
+        "teacher chooses date and Honolulu period, edits time, reviews and sends",
+        "administrator edits the draft time and saves"
+      ],
+      "ownerApi": [
+        "schedule",
+        "open marking",
+        "read exact one-person frozen roster"
+      ],
+      "viewports": [
+        320,
+        393,
+        1024
+      ],
+      "screenshotsInspected": true,
+      "consoleErrors": 0,
+      "externalOrigins": 0
+    },
+    "preview8082": "HTTP 200; isolated testing used another origin; no publication or device update."
+  },
+  "remaining": [
+    "Source-map candidate disposition, including company provisioning's implicit Kolkata clock and India-only initial regulatory pack, and fixed-format Gate visits.",
+    "Remaining operational presentation audit and final acceptance reconciliation.",
+    "iOS runtime unavailable on this Mac; export passed."
+  ]
+}

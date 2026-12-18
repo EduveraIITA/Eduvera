@@ -294,9 +294,11 @@ the eight international setup cases has concrete evidence. The subsequent [regio
 closes the rendered coaching register, verifies format changes in a current
 Android QA client, and fixes explicit and inherited campus clocks plus the
 class activity feed date window. It also applies the approved format to Today,
-Insights, learner results and leave. Remaining work includes exact operating
-period checks for class tests, remaining regional and source-candidate audits,
-and final acceptance reconciliation. iOS runtime is unavailable locally. Simulation development, runtime and acceptance
+Insights, learner results and leave. [Class-test operating period and dated roster](../VERIFICATION.md#class-test-operating-period-and-dated-roster)
+closes the exact operating period check, teacher authoring, administrator
+draft correction, Calendar clock and dated marking roster across civil dates.
+Remaining work includes company-managed provisioning, Gate presentation,
+remaining source-candidate audits and final acceptance reconciliation. iOS runtime is unavailable locally. Simulation development, runtime and acceptance
 are deferred by owner direction. Interface translation, independent credit
 schemes and awards, connector certification, country-specific compliance and
 cross-institution legal entities remain separately scoped. The app stays English.

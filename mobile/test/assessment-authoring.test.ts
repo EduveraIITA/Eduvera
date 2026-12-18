@@ -42,6 +42,13 @@ test('class test cycle date uses campus civil time across the UTC date boundary'
   const staff={...workspace,mode:'staff',can_plan_class_test:true,planner_user_id:actor,cycles:[{...workspace.cycles[0],starts_on:'2026-10-30',ends_on:'2026-10-30'}],references:{...workspace.references!,subjects:[{id:subject,name:'Science',class_section_ids:[classId]}]}} as unknown as AssessmentWorkspace;
   assert.doesNotThrow(()=>assessmentPlanPayload(staff,{...plan,kind:'class_test',scheduled:'2026-10-29T20:00:00Z'},actor!,now,'Asia/Kolkata'));
   assert.throws(()=>assessmentPlanPayload(staff,{...plan,kind:'class_test',scheduled:'2026-10-29T17:00:00Z'},actor!,now,'Asia/Kolkata'));
+  const reviewed = assessmentPlanPayload(staff,{...plan,kind:'class_test',scheduled:'2026-10-31T08:00:00Z',reviewedTimeZone:'Pacific/Honolulu'},actor!,now,'UTC');
+  assert.equal(reviewed.reviewed_time_zone,'Pacific/Honolulu');
+  assert.throws(()=>assessmentPlanPayload(staff,{...plan,kind:'class_test',scheduled:'2026-10-31T08:00:00Z',reviewedTimeZone:'UTC'},actor!,now,'UTC'));
+  const pending=action('assessment_creation',`${root}/`,reviewed);
+  const receipt={...reviewed,id:assessment,school_id:school,revision:1,status:'draft',operating_timezone:'Pacific/Honolulu'};
+  assert.equal(assessmentAuthoringRefreshPath(receipt,pending),`${root}/${assessment}/`);
+  assert.throws(()=>assessmentAuthoringRefreshPath({...receipt,operating_timezone:'UTC'},pending),/time zone/);
 });
 const cycleInput={term:term!,name:' Autumn exams ',code:' au-26 ',label:' Result ',start:'2026-10-01',end:'2026-10-31'};
 test('cycle setup stays inside the actual term and preserves its explicit result label',()=>{

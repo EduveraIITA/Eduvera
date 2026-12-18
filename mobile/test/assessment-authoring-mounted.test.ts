@@ -66,6 +66,7 @@ test('mounted assessment editor independently reviews and creates physical cours
     '../ui/BackNavigation': { ScreenBack: () => null, useCampusNavigation: () => ({}), useScreenExitGuard() {} },
     '../ui/components': { Button, Page: TitledBox, Section: TitledBox, Field: Input, Notice: ({ message }: any) => React.createElement('p', null, message), Row: TitledBox },
     '../ui/DomainControls': { LabeledSwitch: ({ label, value, onChange, disabled }: any) => React.createElement('button', { onClick: () => onChange(!value), disabled }, label), ControlButton: Button, Disclosure: TitledBox, ChoiceMenu: Input, Facts: ({ items }: any) => React.createElement('dl', null, items.map((item: any) => React.createElement('div', { key: item.label }, item.label, ' ', item.value))) },
+    './assessments/ClassTestTimingFields': { ClassTestTimingFields: ({onChange,value}:any) => React.createElement(Input,{label:'Class test time',value,onChange:(next:string)=>onChange(next,'Asia/Kolkata')}) },
     '../ui/TemporalField': { TemporalField: Input },
     '../ui/theme': { useTheme: () => ({ colors: { ink: '#111' } }) },
   };
@@ -196,12 +197,13 @@ test('mounted assessment editor independently reviews and creates physical cours
     assert.equal(inputProps.get('Module')?.showLabel, true);
     assert.equal(inputs.has('Subject'), false);
     await enter('Title', 'Staff course progress check');
-    await enter('Date and time · Asia/Kolkata', scheduled);
+    await enter('Class test time', scheduled);
     await click('Review assessment');
     assert.match(text(), /Review before saving.*Nov 12, 2026/s);
     await click('Send class test for scheduling');
     assert.equal(sent.at(-1)?.body?.subject_id, classSubject);
     assert.equal(sent.at(-1)?.body?.scheduled_at, scheduled);
+    assert.equal(sent.at(-1)?.body?.reviewed_time_zone, 'Asia/Kolkata');
   } finally {
     await act(async () => renderer.unmount());
     Object.assign(globalThis, { ...previous, IS_REACT_ACT_ENVIRONMENT: false });

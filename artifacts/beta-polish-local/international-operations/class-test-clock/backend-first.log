@@ -1,0 +1,34 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ❯ test/assessment-pilot-http.integration.test.ts (5 tests | 1 failed) 17293ms
+   ✓ Assessment pilot through compiled HTTP > creates a physical exam, routes the actual invitation and reviews teaching conflicts by retained campus instants  10256ms
+   ✓ Assessment pilot through compiled HTTP > requires sole staff authority, records a reviewed result, and switches an open pilot to independent review  650ms
+   ✓ Assessment pilot through compiled HTTP > lets an appointed teacher plan their first class test through the ordinary Assessments entry  977ms
+   × Assessment pilot through compiled HTTP > uses a published class test period and roster date across the institution date boundary 589ms
+     → GET /api/v1/schools/74116d41-0c64-4817-bab5-014f4caf37da/assessments/class-test-day/?class_section_id=43b83311-aa41-4f12-aeba-cc6cf6d3ce20&subject_id=ee949823-d55d-40f8-be01-658c8936927d&cycle_id=3ee9db0b-059b-443f-844b-a980e7fc26eb&date=2026-12-22: 403 {"error":{"status":403,"code":"permission_denied","detail":"This class test is outside your assigned class or subject.","request_id":"148bcfdf-3494-4f96-9a4d-3bc8cd325266"}}
+   ✓ Assessment pilot through compiled HTTP > revises a draft with scoped authority, shows scheduled work separately from results, and discards a draft  529ms
+ ✓ test/assessments.integration.test.ts (5 tests) 1661ms
+   ✓ offline assessment and result lifecycle > opens marking against a reviewed grading window and preserves the teaching roster through release  733ms
+   ✓ offline assessment and result lifecycle > keeps marking, moderation, publication and correction as separate states  557ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/assessment-pilot-http.integration.test.ts > Assessment pilot through compiled HTTP > uses a published class test period and roster date across the institution date boundary
+Error: GET /api/v1/schools/74116d41-0c64-4817-bab5-014f4caf37da/assessments/class-test-day/?class_section_id=43b83311-aa41-4f12-aeba-cc6cf6d3ce20&subject_id=ee949823-d55d-40f8-be01-658c8936927d&cycle_id=3ee9db0b-059b-443f-844b-a980e7fc26eb&date=2026-12-22: 403 {"error":{"status":403,"code":"permission_denied","detail":"This class test is outside your assigned class or subject.","request_id":"148bcfdf-3494-4f96-9a4d-3bc8cd325266"}}
+ ❯ IsolatedHttpSession.json test/isolated-app-http.test-support.ts:134:29
+    132|   async json<T>(path: string, method = "GET", body?: unknown): Promise…
+    133|     const response = await this.request(path, method, body), content =…
+    134|     if (!response.ok) throw new Error(`${method} ${path}: ${response.s…
+       |                             ^
+    135|     return JSON.parse(content) as T;
+    136|   }
+ ❯ test/assessment-pilot-http.integration.test.ts:293:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  1 failed | 9 passed (10)
+   Start at  07:42:30
+   Duration  24.46s (transform 3.50s, setup 0ms, collect 5.23s, tests 18.95s, environment 0ms, prepare 100ms)

@@ -45,10 +45,34 @@ predates the final Today-only refinement; the final Today behavior was checked
 in the Android runtime and mounted test. iOS runtime remains unavailable.
 [Receipt, screenshots and logs](../artifacts/beta-polish-local/international-operations/regional-presentation-final/verification.json).
 
-The source audit also found that class-test scheduling still compares a planned
-instant with institution-wall-clock timetable slots. Exact retained period
-instants, affected authoring and the remaining regional consumers require a
-follow-up before final goal closure. Product Simulation remains deferred.
+### Class-test operating period and dated roster
+
+The class-test owner now checks the exact published teaching period's retained
+instants and zone, including daily and recurring plans. A draft can still be
+created before a timetable exists using the dated class clock. Publication
+requires a matching future period, a reviewed clock and the local cycle date.
+Older payloads without the optional reviewed clock retain their supported
+path. The current class test detail previews the dated learner roster; opening
+marking freezes that roster in the accepted clock. Calendar returns the same
+clock and source date, even when viewing the next UTC day.
+
+The ordinary browser teacher chose a Honolulu late-evening teaching period
+while the institution operated on UTC and the device on London time. The
+teacher sent a 22:15 draft on the local cycle end date, the administrator
+reopened and edited it to 22:20, and the API scheduled and opened marking.
+One learner was included; the learner enrolled on the next UTC date was
+excluded. The compiled HTTP cases also refuse a wrong clock, excess duration,
+unrelated staff access, unauthorized scheduling and an institution teaching
+closure on the exact local date. The accepted clock
+survived a subsequent campus zone change. Screenshots at 320, 393 and 1,024
+pixels were inspected, including the review action and draft editor. Ten
+backend and 2,423 mobile tests, both type checks, the backend build, the
+standard compatibility revision 656, three exports and web verification
+passed. [Receipt and captures](../artifacts/beta-polish-local/international-operations/class-test-clock/verification.json).
+
+Remaining source audit includes company-managed provisioning and Gate
+presentation, followed by reconciliation of the full acceptance matrix.
+Simulation development and runtime remain deferred.
 
 ### Current acceptance checkpoint, 18 December 2026
 

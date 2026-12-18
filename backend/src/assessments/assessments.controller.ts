@@ -40,6 +40,11 @@ export class AssessmentsController {
     return this.assessments.workspace(req.authUser, schoolId, academicContext);
   }
 
+  @Get("class-test-day/")
+  classTestDay(@Req() req:AuthenticatedRequest,@Param("schoolId") schoolId:string,@Query() query:unknown) {
+    return this.assessments.classTestDay(req.authUser,schoolId,query);
+  }
+
   @Get("family/")
   family(@Req() req: AuthenticatedRequest, @Param("schoolId") schoolId: string, @Query("student_id") studentId: string) {
     return this.assessments.familyResults(req.authUser, schoolId, studentId);

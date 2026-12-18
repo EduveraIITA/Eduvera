@@ -86,9 +86,10 @@
         "../london-perth-closures/browser-receipt.json",
         "../workspace-clocks/",
         "../recurring-operating-clock/",
-        "backend-aggregate.log"
+        "backend-aggregate.log",
+        "../class-test-clock/verification.json"
       ],
-      "coverage": "Earlier live cross-midnight browser fixture and closure isolation, current recurrence and scope tests."
+      "coverage": "Earlier live cross-midnight browser fixture and closure isolation, current recurrence and scope tests. Subsequent ordinary app and compiled HTTP class test uses exact late Honolulu teaching time, edit, local cycle boundary, Calendar and dated roster."
     },
     "H": {
       "evidence": [
@@ -109,12 +110,12 @@
     "ios": "Runtime unavailable: xcrun simctl absent. Prior iOS export passed."
   },
   "remaining": [
-    "Finish source-candidate disposition and review remaining regional presentation in reports, attendance leave, and Insights.",
-    "Complete applicable full current native runtime trial where available and retain platform limits.",
-    "Record outcome and close all applicable acceptance requirements only after the remaining checks."
+    "Complete source-candidate disposition, including company provisioning and fixed Gate date formats.",
+    "Reconcile current acceptance and recorded native runtime limitations."
   ],
   "preview8082": "HTTP 200 observed; separate from isolated checks. No deployment performed.",
   "subsequentEvidence": [
-    "../regional-presentation-final/verification.json"
+    "../regional-presentation-final/verification.json",
+    "../class-test-clock/verification.json"
   ]
 }

@@ -8,6 +8,7 @@ import { iconForDestination } from '../ui/icon-semantics';
 import { useOperationContext } from '../lib/use-operation-context';
 import { assessmentWorkspacePath, examRoomLocationLabel } from '../lib/assessment-authoring';
 import { TemporalField } from '../ui/TemporalField';
+import { ClassTestTimingFields } from './assessments/ClassTestTimingFields';
 import { ScreenBack, useScreenExitGuard } from '../ui/BackNavigation';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Text, View } from 'react-native';
@@ -216,7 +217,7 @@ function AssessmentDetail({ href, onNavigate, schoolId, initial, staff, refresh,
   const root = `/api/v1/schools/${encodeURIComponent(schoolId)}/assessments/${encodeURIComponent(item.id)}`;
   const [drafts, setDrafts] = useState<ResultDraft[]>(baseline.results.map(result => ({ result_id: result.id, outcome: result.outcome, marks: result.marks ?? '', grade: result.grade, feedback: result.feedback, expected_revision: result.revision, reason: '' })));
   const [search, setSearch] = useState(''), [page, setPage] = useState(1), [note, setNote] = useState(''), [reading, setReading] = useState(false), [error, setError] = useState('');
-  const [draftTime, setDraftTime] = useState<{ scheduled: string; duration: string } | null>(null);
+  const [draftTime, setDraftTime] = useState<{ scheduled: string; duration: string; reviewedTimeZone?: string | undefined } | null>(null);
   const [discarding, setDiscarding] = useState(false);
   const [moderator, setModerator] = useState('');
   const [correcting,setCorrecting] = useState(false);
@@ -238,11 +239,12 @@ function AssessmentDetail({ href, onNavigate, schoolId, initial, staff, refresh,
 
   const mayEditDraftTime = canCoordinate && item.status === 'draft' && item.context_kind === 'class_term'
     && !['exam', 'practical', 'viva'].includes(item.assessment_kind) && !!timeZone;
+  const classTest = item.assessment_kind === 'class_test' && !!item.class_section_id;
   const saveDraftTime = () => {
-    if (!draftTime || locked || !mayEditDraftTime) return;
+    if (!draftTime || locked || !mayEditDraftTime || classTest && !draftTime.reviewedTimeZone) return;
     setError('');
     try {
-      void writer.run(assessmentDraftTimeInput(baseline, schoolId, draftTime.scheduled, Number(draftTime.duration)));
+      void writer.run(assessmentDraftTimeInput(baseline, schoolId, draftTime.scheduled, Number(draftTime.duration), draftTime.reviewedTimeZone));
     } catch (cause) {
       setError(errorText(cause));
     }
@@ -308,11 +310,11 @@ function AssessmentDetail({ href, onNavigate, schoolId, initial, staff, refresh,
     {pending ? <><Notice message="The earlier action is saved for recovery. Confirm its outcome before making another change." tone="warning" /><Button title={pending.phase === 'accepted' ? 'Refresh saved record' : pending.replayPolicy === 'inspect_only' ? 'Inspect saved record' : 'Retry identical request'} busy={busy} onPress={() => void writer.recover()} /><Button title="Load saved record" kind="secondary" disabled={busy} onPress={loadSaved} /></> : null}
     {draftTime && mayEditDraftTime && timeZone ? <Section title="Edit draft time">
       {item.assessment_kind === 'class_test' ? <Notice message="Choose a future school day and a period for this class and subject." /> : null}
-      <TemporalField label={`Date and time · ${timeZone}`} mode="datetime" timeZone={timeZone} value={draftTime.scheduled}
-        onChange={scheduled => setDraftTime(value => value && { ...value, scheduled })} disabled={locked} />
+      {classTest && item.class_section_id ? <ClassTestTimingFields schoolId={schoolId} classId={item.class_section_id} subjectId={item.subject_id} cycleId={item.cycle_id} value={draftTime.scheduled} reviewedZone={draftTime.reviewedTimeZone} fallbackZone={item.time_zone??timeZone} disabled={locked} onChange={(scheduled,reviewedTimeZone)=>setDraftTime(value=>value&&{...value,scheduled,reviewedTimeZone})} /> : <TemporalField label={`Date and time · ${timeZone}`} mode="datetime" timeZone={timeZone} value={draftTime.scheduled}
+        onChange={scheduled => setDraftTime(value => value && { ...value, scheduled })} disabled={locked} />}
       <Field label="Duration in minutes" value={draftTime.duration}
         onChangeText={duration => setDraftTime(value => value && { ...value, duration })} keyboardType="number-pad" maxLength={4} editable={!locked} />
-      <Button title="Save draft time" disabled={locked || !draftTime.scheduled || !/^\d+$/.test(draftTime.duration) || Number(draftTime.duration) < 1 || Number(draftTime.duration) > 1440} onPress={saveDraftTime} />
+      <Button title="Save draft time" disabled={locked || classTest && !draftTime.reviewedTimeZone || !draftTime.scheduled || !/^\d+$/.test(draftTime.duration) || Number(draftTime.duration) < 1 || Number(draftTime.duration) > 1440} onPress={saveDraftTime} />
       <ControlButton title="Cancel time edits" disabled={busy || !!pending} onPress={() => { setDraftTime(null); setError(''); }} />
     </Section> : null}
     {discarding && canCoordinate && item.status === 'draft' ? <Section title="Discard draft">

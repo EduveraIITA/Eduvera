@@ -93,6 +93,7 @@ async function withMounted(variant: 'staff' | 'manage' | 'family' | 'self', exer
     '../lib/back-policy': { sameCampusHref: (left: string, right: string) => left === right },
     '../lib/use-operation-context': { useOperationContext: () => () => () => {} },
     '../lib/native-pending-action': { useNativePendingAction: () => ({ locked: false, run: () => assert.fail('Browse cannot dispatch a write') }) },
+    './assessments/ClassTestTimingFields': { ClassTestTimingFields: 'ClassTestTimingFields' },
     '../ui/TemporalField': { TemporalField: box }, '../lib/browser-temporal': {}, '../lib/assessment-schedule-amendments': {}, '../lib/assessment-operations': {},
     '../lib/assessment-authoring': { assessmentWorkspacePath: (id: string) => '/api/v1/schools/' + id + '/assessments/workspace/?academic_context=offering_v1' },
     '../lib/academic-report-context': reportContext, '../lib/academic-report-policy': reportPolicy, '../lib/report-attention': attention,

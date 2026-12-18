@@ -1,0 +1,35 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "width": 320,
+      "horizontalOverflow": false
+    },
+    {
+      "width": 393,
+      "horizontalOverflow": false
+    },
+    {
+      "width": 1024,
+      "horizontalOverflow": false
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "classTest": {
+    "deviceZone": "Europe/London",
+    "institutionZone": "UTC",
+    "campusZone": "Pacific/Honolulu",
+    "localDate": "2026-12-22",
+    "localTime": "22:15",
+    "savedInstant": "2026-12-23T08:15:00.000Z",
+    "revisedInstant": "2026-12-23T08:20:00.000Z",
+    "roster": {
+      "count": 1,
+      "as_of": "2026-12-22",
+      "source": "dated_enrollment",
+      "frozen": true
+    }
+  }
+}

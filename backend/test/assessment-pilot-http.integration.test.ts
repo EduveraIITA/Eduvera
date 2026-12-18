@@ -267,6 +267,61 @@ describe.runIf(process.env.TEST_DATABASE_ISOLATED === 'true')('Assessment pilot 
       .toMatchObject({ id: planned.id, status: 'scheduled' });
   }, 30_000);
 
+  it('uses a published class test period and roster date across the institution date boundary', async () => {
+    const password = 'Synthetic-Cross-Campus-Class-Test-' + randomUUID();
+    const f = await createTeachingSessionFixture(db,{passwordHash:await hashPassword(password)});
+    const admin=app.session(),teacher=app.session(),unrelated=app.session();
+    await admin.login(f.owner.username,password,f.schoolId);
+    await teacher.login(f.teacher.username,password,f.schoolId);
+    await unrelated.login(f.otherTeacher.username,password,f.schoolId);
+    const date=teachingDay(f.date,2),nextDate=teachingDay(date,1),root=`/api/v1/schools/${f.schoolId}/assessments`;
+    const campus=await db.insertInto('institution_campuses').values({school_id:f.schoolId,name:'Honolulu teaching site',code:'HNL',
+      timezone:'Pacific/Honolulu',campus_type:'main',created_by:f.owner.id,updated_by:f.owner.id}).returning('id').executeTakeFirstOrThrow();
+    const subject=await db.insertInto('subjects').values({school_id:f.schoolId,name:'Cross campus science',short_name:'Science',code:'SCI'}).returning('id').executeTakeFirstOrThrow();
+    await db.insertInto('class_section_staff_assignments').values({school_id:f.schoolId,class_section_id:f.classId,user_id:f.teacher.id,
+      role:'subject_teacher',subject_id:subject.id,valid_from:teachingDay(f.date,-5),valid_until:nextDate,assigned_by:f.owner.id}).execute();
+    await db.updateTable('enrollments').set({enrolled_on:nextDate}).where('student_id','=',f.secondLearner.id).execute();
+    const cycle=await admin.json<{id:string}>(`${root}/cycles/`,'POST',{term_id:f.termId,name:'Local date cycle',code:'LOCAL',
+      starts_on:date,ends_on:date});
+    const planCommand=()=>({school_id:f.schoolId,idempotency_key:randomUUID()});
+    const draft=await admin.json<{id:string;revision:number}>('/api/v1/day-plans','POST',{...planCommand(),class_section_id:f.classId,date,planning_campus_id:campus.id});
+    const saved=await admin.json<{id:string;revision:number}>(`/api/v1/day-plans/${draft.id}/save`,'POST',{...planCommand(),expected_revision:draft.revision,
+      reason:'Reviewed late teaching period.',notice:'',periods:[{period_number:1,subject_id:subject.id,starts_at:'22:00',ends_at:'23:00',
+        title:'Honolulu science',slot_type:'class',room:'',teacher_user_id:f.teacher.id,cancelled:false,materials:[]}]});
+    await admin.json(`/api/v1/day-plans/${draft.id}/publish`,'POST',{...planCommand(),expected_revision:saved.revision});
+    const dayPath=`${root}/class-test-day/?${new URLSearchParams({class_section_id:f.classId,subject_id:subject.id,cycle_id:cycle.id,date})}`;
+    expect(await teacher.json(dayPath)).toMatchObject({date,cycle_id:cycle.id,periods:[{title:'Honolulu science',date,
+      starts_at:`${nextDate}T08:00:00.000Z`,ends_at:`${nextDate}T09:00:00.000Z`,time_zone:'Pacific/Honolulu'}]});
+    expect((await unrelated.request(dayPath)).status).toBe(403);
+    const input={cycle_id:cycle.id,class_section_id:f.classId,subject_id:subject.id,title:'Honolulu science test',assessment_kind:'class_test',
+      maximum_marks:20,scheduled_at:`${nextDate}T08:00:00.000Z`,duration_minutes:30,reviewed_time_zone:'Pacific/Honolulu',
+      examiner_user_id:f.teacher.id,moderator_user_id:f.owner.id,evidence_requirement:'none'};
+    expect((await teacher.request(`${root}/`,'POST',{...input,reviewed_time_zone:'UTC'})).status).toBe(409);
+    const created=await teacher.json<Assessment&{operating_timezone:string}>(`${root}/`,'POST',input);
+    expect(created.operating_timezone).toBe('Pacific/Honolulu');
+    const endpoint=`${root}/${created.id}/`;
+    expect(await admin.json(endpoint)).toMatchObject({assessment:{time_zone:'Pacific/Honolulu'},roster_preview:{count:1,as_of:date}});
+    const closure=await db.insertInto('school_calendar_days').values({school_id:f.schoolId,date,label:'Institution teaching closure',is_instructional:false}).returning('id').executeTakeFirstOrThrow();
+    expect(await admin.json(dayPath)).toMatchObject({periods:[]});
+    expect((await admin.request(endpoint+'actions/schedule/','POST',{expected_revision:created.revision})).status).toBe(400);
+    await db.deleteFrom('school_calendar_days').where('id','=',closure.id).execute();
+    const revisedInput={expected_revision:created.revision,scheduled_at:`${nextDate}T08:15:00.000Z`,duration_minutes:30,reviewed_time_zone:'Pacific/Honolulu'};
+    expect((await admin.request(endpoint+'actions/revise-draft-time/','POST',{...revisedInput,reviewed_time_zone:'UTC'})).status).toBe(409);
+    expect((await admin.request(endpoint+'actions/revise-draft-time/','POST',{...revisedInput,duration_minutes:60})).status).toBe(400);
+    const revised=await admin.json<Assessment>(endpoint+'actions/revise-draft-time/','POST',revisedInput);
+    expect((await teacher.request(endpoint+'actions/schedule/','POST',{expected_revision:revised.revision})).status).toBe(403);
+    const scheduled=await admin.json<Assessment>(endpoint+'actions/schedule/','POST',{expected_revision:revised.revision});
+    expect(scheduled.status).toBe('scheduled');
+    const calendar=await admin.json<{items:Array<{id:string;date:string;time_zone:string}>}>(`${root}/calendar/?from=${date}&to=${date}`);
+    expect(calendar.items).toContainEqual(expect.objectContaining({id:created.id,date,time_zone:'Pacific/Honolulu'}));
+    const utcCalendar=await admin.json<{items:Array<{id:string;date:string;time_zone:string}>}>(`${root}/calendar/?from=${nextDate}&to=${nextDate}&view_time_zone=UTC`);
+    expect(utcCalendar.items).toContainEqual(expect.objectContaining({id:created.id,date,time_zone:'Pacific/Honolulu'}));
+    await db.updateTable('institution_campuses').set({timezone:'Asia/Kathmandu'}).where('id','=',campus.id).execute();
+    await admin.json(endpoint+'actions/open-marking/','POST',{expected_revision:scheduled.revision});
+    expect(await teacher.json(endpoint)).toMatchObject({assessment:{status:'marking',time_zone:'Pacific/Honolulu'},
+      results:[{student_id:f.learner.id}],roster_preview:{count:1,as_of:date,frozen:true}});
+  },30_000);
+
   it('revises a draft with scoped authority, shows scheduled work separately from results, and discards a draft', async () => {
     const password = 'Synthetic-Draft-' + randomUUID();
     const f = await createClassPracticeFixture(db, { passwordHash: await hashPassword(password) });

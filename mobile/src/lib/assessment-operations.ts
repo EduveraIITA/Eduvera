@@ -1,3 +1,4 @@
+import { validReviewedExamClock } from './assessment-clock';
 import type { AssessmentDetail,ExamCandidateStatus } from '../../../packages/contracts/src/assessments';
 import type { NativePendingAction,NativePendingInput,NativePendingScope,NativePendingFile } from './native-pending-action';
 const uuid = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
@@ -28,13 +29,14 @@ export function assessmentLifecycleInput(detail: AssessmentDetail,schoolId: stri
   const durable = ['submit','approve','return','publish','assign-moderator'].includes(action) || ['schedule','cancel'].includes(action) && ['exam','practical','viva'].includes(detail.assessment.assessment_kind);
   return {endpoint: `${assessmentDetailPath(schoolId,detail.assessment.id)}actions/${action}/`,body: {expected_revision: detail.assessment.revision,note: note.trim(), ...(action === 'assign-moderator' ? { moderator_user_id: moderator } : {}), ...(action === 'open-marking' && lateMarkingReason ? { late_marking_reason: lateMarkingReason.trim() } : {})},serverKey: durable ? 'idempotency_key' : null,replayPolicy: durable ? 'same_request' : 'inspect_only',source: {kind: 'assessment_lifecycle',sourceId: detail.assessment.id,revision: detail.assessment.revision,fingerprint: JSON.stringify(snapshot(detail,schoolId))}};
 }
-export function assessmentDraftTimeInput(detail: AssessmentDetail, schoolId: string, scheduledAt: string, durationMinutes: number): NativePendingInput {
+export function assessmentDraftTimeInput(detail: AssessmentDetail, schoolId: string, scheduledAt: string, durationMinutes: number, reviewedTimeZone?: string): NativePendingInput {
   if (detail.viewer_role !== 'admin' || detail.assessment.status !== 'draft' || detail.assessment.context_kind !== 'class_term' || ['exam','practical','viva'].includes(detail.assessment.assessment_kind)
+    || (reviewedTimeZone !== undefined && (detail.assessment.assessment_kind !== 'class_test' || !validReviewedExamClock(reviewedTimeZone)))
     || !instant(scheduledAt) || !Number.isInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > 1440) {
     throw new Error('Choose a valid draft assessment time and duration.');
   }
   const action = assessmentLifecycleInput(detail, schoolId, 'revise-draft-time', 'Updated draft assessment time');
-  return { ...action, body: { ...action.body, scheduled_at: scheduledAt, duration_minutes: durationMinutes } };
+  return { ...action, body: { ...action.body, scheduled_at: scheduledAt, duration_minutes: durationMinutes, ...(reviewedTimeZone ? {reviewed_time_zone: reviewedTimeZone} : {}) } };
 }
 export function examSittingInput(detail: AssessmentDetail,schoolId: string,action: 'start'|'complete'): NativePendingInput {const op = operation(detail);if (!mayOperate(detail) || op.sitting.state !== (action === 'start' ? 'ready' : 'in_progress')) throw new Error('This sitting transition is not currently available.');return {endpoint: `${assessmentDetailPath(schoolId,detail.assessment.id)}sitting/actions/${action}/`,body: {expected_revision: op.sitting.revision},replayPolicy: 'inspect_only',source: {kind: 'exam_sitting',sourceId: op.sitting.id,revision: op.sitting.revision,fingerprint: JSON.stringify(snapshot(detail,schoolId))}};}
 export function examInvigilationInput(detail: AssessmentDetail,schoolId: string,actorId: string,decision: 'accepted'|'declined',note: string): NativePendingInput {const op = operation(detail),assignment = op.viewer_assignment;if (!assignment || assignment.user_id !== actorId || assignment.status !== 'offered' || assignment.invitation_status?.can_respond === false || !text(note,500,decision === 'declined' ? 3 : 0)) throw new Error('This exact invigilation offer is not currently open for your response.');return {endpoint: `${assessmentDetailPath(schoolId,detail.assessment.id)}sitting/invigilators/${assignment.id}/response/`,body: {expected_revision: assignment.revision,decision,note: note.trim()},serverKey: 'command_id',source: {kind: 'assessment_invigilation',sourceId: assignment.id,revision: assignment.revision,fingerprint: JSON.stringify({...snapshot(detail,schoolId),actorId})}};}
@@ -88,7 +90,7 @@ export function assessmentOperationsActionAllowed(record: NativePendingAction,sc
     if (source.kind === 'assessment_lifecycle' && record.endpoint === `${root}actions/revise-draft-time/`) {
       return source.sourceId === meta.assessmentId && meta.status === 'draft' && !['exam','practical','viva'].includes(meta.kind)
         && record.replayPolicy === 'inspect_only' && body.expected_revision === source.revision
-        && only(body,['expected_revision','note','scheduled_at','duration_minutes']) && text(body.note,1000)
+        && only(body,['expected_revision','note','scheduled_at','duration_minutes','reviewed_time_zone']) && (body.reviewed_time_zone === undefined || meta.kind === 'class_test' && validReviewedExamClock(body.reviewed_time_zone)) && text(body.note,1000)
         && instant(body.scheduled_at) && positive(body.duration_minutes) && Number(body.duration_minutes) <= 1440;
     }
     if (source.kind === 'assessment_lifecycle') {const action = record.endpoint.slice(`${root}actions/`.length).replace(/\/$/,'');const durable = ['submit','approve','return','publish','assign-moderator'].includes(action) || ['schedule','cancel'].includes(action) && ['exam','practical','viva'].includes(meta.kind);return source.sourceId === meta.assessmentId && record.endpoint === `${root}actions/${action}/` && ['schedule','open-marking','submit','approve','return','publish','cancel','assign-moderator'].includes(action) && (action !== 'assign-moderator' || uuid(body.moderator_user_id)) && body.expected_revision === source.revision && text(body.note,1000) && (body.late_marking_reason === undefined || action === 'open-marking' && text(body.late_marking_reason,1000,3)) && only(body,['expected_revision','note',...(action === 'open-marking' ? ['late_marking_reason'] : []),...(action === 'assign-moderator' ? ['moderator_user_id'] : []),...(durable ? ['idempotency_key'] : [])]) && (durable ? record.replayPolicy === 'same_request' && body.idempotency_key === record.clientId : record.replayPolicy === 'inspect_only');}
@@ -119,7 +121,7 @@ export function assessmentOperationAcceptedPath(value: unknown,action: NativePen
   if (source.kind === 'assessment_lifecycle' && action.endpoint.endsWith('/revise-draft-time/')) {
     if (item.id !== meta.assessmentId || item.school_id !== meta.schoolId || item.revision !== source.revision + 1
       || item.status !== 'draft' || Date.parse(String(item.scheduled_at)) !== Date.parse(String(body.scheduled_at))
-      || item.duration_minutes !== body.duration_minutes) fail();
+      || item.duration_minutes !== body.duration_minutes || body.reviewed_time_zone !== undefined && item.operating_timezone !== body.reviewed_time_zone) fail();
     return root;
   }
   if (source.kind === 'assessment_lifecycle' && action.endpoint.endsWith('/assign-moderator/')) {
@@ -147,7 +149,7 @@ export function assessmentOperationSaved(value: unknown,action: NativePendingAct
     const expected = assigned ? meta.status : lifecycleStatus[action.endpoint.split('/').filter(Boolean).at(-1)!];
     if (assessment.revision < source.revision + 1 || assessment.revision === source.revision + 1 && assessment.status !== expected ||
       action.endpoint.endsWith('/revise-draft-time/') && assessment.revision === source.revision + 1
-        && (Date.parse(String(assessment.scheduled_at)) !== Date.parse(String(body.scheduled_at)) || assessment.duration_minutes !== body.duration_minutes) ||
+        && (Date.parse(String(assessment.scheduled_at)) !== Date.parse(String(body.scheduled_at)) || assessment.duration_minutes !== body.duration_minutes || body.reviewed_time_zone !== undefined && assessment.time_zone !== body.reviewed_time_zone) ||
       assigned && (assessment.pilot_single_reviewer !== false || assessment.moderator_user_id !== body.moderator_user_id)) {
       throw new Error('The saved assessment has not reached the accepted transition.');
     }
