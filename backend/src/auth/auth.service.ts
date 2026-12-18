@@ -10,7 +10,8 @@ import { accountEmailMode } from "../common/account-email.js";
 import { assertLiveAccountMailControl, prepareAccountMail } from '../common/account-email-queue.js';
 import type { AuthenticatedRequest, AuthUser } from "../common/request.js";
 import { accountProfileChangeSchema } from "./account-profile.contracts.js";
-import { availableSalesDemoSelections, configuredSalesDemoSelections, issueSalesDemoGrant, publicSalesDemoCatalogue, readSalesDemoGrantScope, salesDemoGrantScopeCurrent, salesDemoLoginInput, salesDemoUnlockInput, validSalesDemoPin, type SalesDemoTransport } from "./sales-demo-auth.js";
+import { salesDemoClientAddress } from "./sales-demo-client.js";
+import { admitSalesDemoPin, availableSalesDemoSelections, configuredSalesDemoSelections, issueSalesDemoGrant, publicSalesDemoCatalogue, readSalesDemoGrantScope, salesDemoGrantScopeCurrent, salesDemoLoginInput, type SalesDemoTransport } from "./sales-demo-auth.js";
 import { executionEnvironmentStorage } from "../campus-model-core/execution-time.runtime.js";
 import {
   TRANSIENT_EXECUTION_RUN_CATALOG,
@@ -453,15 +454,22 @@ export class AuthService {
   async unlockSalesDemo(body: unknown, request: FastifyRequest, transport: SalesDemoTransport) {
     const settings = config(), access = settings.salesDemoAccess;
     if (!access) throw new NotFoundException();
-    const input = salesDemoUnlockInput.safeParse(body);
-    if (!input.success || !validSalesDemoPin(input.data.pin, access.pin)) {
-      await this.audit.record({ action: "auth.sales_demo.unlock_failed", request });
-      throw new UnauthorizedException("Invalid sales demo PIN.");
+    const client = salesDemoClientAddress(request, settings.DEPLOYMENT_ENVIRONMENT === "production");
+    const admission = await admitSalesDemoPin(this.db, body, access.pin, client);
+    if (!admission.accepted) {
+      await this.audit.record({ action: "auth.sales_demo.unlock_failed", request, metadata: { locked: admission.retryAfterSeconds !== null } });
+      if (admission.retryAfterSeconds !== null) {
+        const minutes = Math.ceil(admission.retryAfterSeconds / 60);
+        throw new HttpException({ message: `Too many incorrect PIN attempts. Try again in ${minutes} ${minutes === 1 ? "minute" : "minutes"}.`, code: "sales_pin_locked",
+          retry_after_seconds: admission.retryAfterSeconds, fields: { retry_after_seconds: admission.retryAfterSeconds } }, 429);
+      }
+      throw new UnauthorizedException({ message: `Invalid sales demo PIN. ${admission.remaining} ${admission.remaining === 1 ? "attempt" : "attempts"} remaining.`,
+        fields: { attempts_remaining: admission.remaining } });
     }
     const at = new Date();
     const available = await availableSalesDemoSelections(this.db, access.catalogue, at);
     const demos = publicSalesDemoCatalogue(available);
-    const grant = issueSalesDemoGrant(access, settings.COOKIE_SECRET, available, transport, request.ip, at);
+    const grant = issueSalesDemoGrant(access, settings.COOKIE_SECRET, available, transport, client, at);
     await this.audit.record({ action: "auth.sales_demo.unlocked", request, metadata: { available_demos: demos.filter(demo => demo.available).length, transport } });
     return { ...grant, demos };
   }
@@ -469,13 +477,14 @@ export class AuthService {
   async loginSalesDemo(body: unknown, request: FastifyRequest, transport: SalesDemoTransport) {
     const settings = config(), access = settings.salesDemoAccess;
     if (!access) throw new NotFoundException();
+    const client = salesDemoClientAddress(request, settings.DEPLOYMENT_ENVIRONMENT === "production");
     const input = salesDemoLoginInput.safeParse(body);
     const invalid = () => new UnauthorizedException("This sales demo selection is unavailable. Unlock the demo again.");
     try {
       if (!input.success) throw invalid();
       const data = input.data;
       const configured = configuredSalesDemoSelections(access.catalogue).find(selection => selection.demo_id === data.demo_id && selection.account_id === data.account_id);
-      if (!configured || !readSalesDemoGrantScope(data.grant, access, settings.COOKIE_SECRET, transport, request.ip, new Date())) throw invalid();
+      if (!configured || !readSalesDemoGrantScope(data.grant, access, settings.COOKIE_SECRET, transport, client, new Date())) throw invalid();
       return await this.db.transaction().execute(async db => {
         // Lock the account before a membership or factor recheck, as ordinary
         // auth does. A concurrent new membership cannot slip through its FK,
@@ -484,7 +493,7 @@ export class AuthService {
         if (!account?.is_active) throw invalid();
         await db.selectFrom("school_memberships").select("id").where("user_id", "=", account.id).forUpdate().execute();
         const at = new Date();
-        const scope = readSalesDemoGrantScope(data.grant, access, settings.COOKIE_SECRET, transport, request.ip, at);
+        const scope = readSalesDemoGrantScope(data.grant, access, settings.COOKIE_SECRET, transport, client, at);
         const available = await availableSalesDemoSelections(db, access.catalogue, at);
         if (!scope || !salesDemoGrantScopeCurrent(scope, access, settings.COOKIE_SECRET, available) ||
             !available.some(selection => selection.demo_id === configured.demo_id && selection.account_id === configured.account_id)) throw invalid();

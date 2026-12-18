@@ -2,6 +2,8 @@ import { randomUUID } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { salesDemoAccessConfig, salesDemoOrigin, type SalesDemoCatalogue } from "../src/auth/sales-demo.config.js";
 import { configuredSalesDemoSelections, issueSalesDemoGrant, publicSalesDemoCatalogue, readSalesDemoGrantScope, salesDemoGrantScopeCurrent, validSalesDemoPin } from "../src/auth/sales-demo-auth.js";
+import { salesDemoClientAddress } from "../src/auth/sales-demo-client.js";
+import type { FastifyRequest } from "fastify";
 
 const catalogue: SalesDemoCatalogue = [{ id: "coaching", institution_id: randomUUID(), accounts: [
   { id: "owner", user_id: randomUUID(), label: "Owner", role: "admin" },
@@ -45,6 +47,18 @@ describe("sales demo configuration and signed unlock grant", () => {
     ]);
     for (const selection of selections) expect(JSON.stringify(choices)).not.toContain(selection.user_id);
     expect(JSON.stringify(choices)).not.toContain(catalogue[0]!.institution_id);
+  });
+
+  it("uses the validated managed ingress tail and direct local socket, never the caller-controlled forwarded prefix", () => {
+    const request = (forwarded: string, ip: string) => ({ headers: { "x-forwarded-for": forwarded }, ip,
+      raw: { socket: { remoteAddress: "::ffff:192.0.2.81" } } }) as unknown as FastifyRequest;
+    expect(salesDemoClientAddress(request("198.51.100.2, 203.0.113.15", "198.51.100.2"), true)).toBe("203.0.113.15");
+    expect(salesDemoClientAddress(request("198.51.100.4, spoof, 203.0.113.15", "198.51.100.4"), true)).toBe("203.0.113.15");
+    expect(salesDemoClientAddress(request("198.51.100.4, unknown", "198.51.100.4"), true)).toBe("192.0.2.81");
+    expect(salesDemoClientAddress(request("198.51.100.4, fe80::1%eth0", "198.51.100.4"), true)).toBe("192.0.2.81");
+    expect(salesDemoClientAddress(request("198.51.100.4, ::ffff:c000:251", "198.51.100.4"), true)).toBe("192.0.2.81");
+    expect(salesDemoClientAddress(request("198.51.100.4", "198.51.100.4"), false)).toBe("192.0.2.81");
+    expect(salesDemoClientAddress(request("198.51.100.4, 2001:0DB8:0:0:0:0:0:01", "198.51.100.4"), true)).toBe("2001:db8::1");
   });
 
   it("rejects malformed/wrong PINs and tampered, expired, swapped-transport or changed-scope grants", () => {

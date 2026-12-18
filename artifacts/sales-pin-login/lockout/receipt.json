@@ -1,0 +1,35 @@
+{
+  "origin": "http://localhost:8086",
+  "at": "2026-12-18T21:19:52.132Z",
+  "attempts": [
+    {
+      "number": 1,
+      "status": 401,
+      "code": "request_error",
+      "remaining": 2,
+      "retryAfter": null
+    },
+    {
+      "number": 2,
+      "status": 401,
+      "code": "request_error",
+      "remaining": 1,
+      "retryAfter": null
+    },
+    {
+      "number": 3,
+      "status": 429,
+      "code": "sales_pin_locked",
+      "remaining": null,
+      "retryAfter": 900
+    }
+  ],
+  "unexpectedOrigins": [],
+  "errors": [],
+  "correctNativeDuringLock": {
+    "status": 429,
+    "code": "sales_pin_locked",
+    "retryAfter": 900
+  },
+  "passed": true
+}

@@ -4,7 +4,7 @@ import { sql } from "kysely";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import * as appConfig from "../src/config.js";
 import { AuthService } from "../src/auth/auth.service.js";
-import { availableSalesDemoSelections, issueSalesDemoGrant } from "../src/auth/sales-demo-auth.js";
+import { availableSalesDemoSelections, issueSalesDemoGrant, salesDemoPinFailureBucket } from "../src/auth/sales-demo-auth.js";
 import type { SalesDemoAccessConfig } from "../src/auth/sales-demo.config.js";
 import { AuditService } from "../src/common/audit.service.js";
 import { DatabaseService } from "../src/database/database.service.js";
@@ -19,7 +19,8 @@ describe.runIf(enabled)("Sales PIN issues ordinary writable sessions only for cu
   let access: SalesDemoAccessConfig | null, seedAccess: SalesDemoAccessConfig;
   let otherInstitution: string;
   const requestId = randomUUID();
-  const request = { ip: "192.0.2.80", headers: { "user-agent": "Isolated synthetic sales login" }, requestId } as unknown as FastifyRequest;
+  const syntheticIp = () => `2001:db8:${randomUUID().slice(0,4)}:${randomUUID().slice(0,4)}::1`;
+  const request = { ip: syntheticIp(), headers: { "user-agent": "Isolated synthetic sales login" }, requestId } as unknown as FastifyRequest;
   const unlock = (transport: "cookie" | "native" = "cookie") => auth.unlockSalesDemo({ pin: seedAccess.pin }, request, transport);
   const choose = (grant: string, account_id: string, transport: "cookie" | "native" = "cookie", demo_id = "coaching") =>
     auth.loginSalesDemo({ grant,account_id,demo_id }, request, transport);
@@ -117,5 +118,40 @@ describe.runIf(enabled)("Sales PIN issues ordinary writable sessions only for cu
     try { await expect(choose(fifth.grant,"member")).rejects.toMatchObject({status:401}); }
     finally { await db.updateTable("school_memberships").set({is_active:true}).where("school_id","=",school).where("user_id","=",member).execute(); }
     expect(await db.selectFrom("auth_sessions").select("token_hash").where("user_id","=",member).execute()).toHaveLength(0);
+  });
+
+  it("locks the shared web/native PIN after three failures and allows reset only before the cap or after expiry", async () => {
+    const ip = { ...request, ip: syntheticIp() } as FastifyRequest;
+    const tryPin = (pin: string, transport: "cookie" | "native") => auth.unlockSalesDemo({ pin }, ip, transport);
+    const bucket = () => db.selectFrom("api_rate_limit_buckets").selectAll().where("bucket_key", "=", salesDemoPinFailureBucket(ip.ip)).executeTakeFirst();
+    await expect(tryPin("1111","cookie")).rejects.toMatchObject({ status:401, response:{fields:{attempts_remaining:2}} });
+    await expect(tryPin("1111","native")).rejects.toMatchObject({ status:401, response:{fields:{attempts_remaining:1}} });
+    await expect(tryPin("1111","cookie")).rejects.toMatchObject({ status:429, response:{code:"sales_pin_locked",fields:{retry_after_seconds:900}} });
+    const locked = await bucket();
+    expect(locked).toMatchObject({ hits:3 });
+    await expect(tryPin(seedAccess.pin,"native")).rejects.toMatchObject({ status:429, response:{code:"sales_pin_locked"} });
+    await expect(tryPin("1111","cookie")).rejects.toMatchObject({ status:429 });
+    expect(await bucket()).toEqual(locked);
+    await db.updateTable("api_rate_limit_buckets").set({expires_at:new Date(Date.now()-1000)}).where("bucket_key","=",salesDemoPinFailureBucket(ip.ip)).execute();
+    expect((await tryPin(seedAccess.pin,"native")).demos[0]?.available).toBe(true);
+    expect(await bucket()).toBeUndefined();
+    await expect(tryPin("1111","native")).rejects.toMatchObject({status:401,response:{fields:{attempts_remaining:2}}});
+    await expect(tryPin("1111","cookie")).rejects.toMatchObject({status:401,response:{fields:{attempts_remaining:1}}});
+    expect((await tryPin(seedAccess.pin,"cookie")).demos[0]?.available).toBe(true);
+    await expect(tryPin("1111","native")).rejects.toMatchObject({status:401,response:{fields:{attempts_remaining:2}}});
+    expect(await bucket()).toMatchObject({hits:1});
+  });
+
+  it("serializes concurrent incorrect PINs across separate transports, including a missing bucket", async () => {
+    const ip = {...request, ip:syntheticIp()} as FastifyRequest;
+    const attempts=await Promise.allSettled(Array.from({length:5},(_,index)=>auth.unlockSalesDemo({pin:"1111"},ip,index%2?"cookie":"native")));
+    expect(attempts.every(result=>result.status==="rejected")).toBe(true);
+    const statuses=attempts.flatMap(result=>result.status==="rejected"?[result.reason.status]:[]).sort((a,b)=>a-b);
+    expect(statuses).toEqual([401,401,429,429,429]);
+    const key=salesDemoPinFailureBucket(ip.ip);
+    const bucket=await db.selectFrom("api_rate_limit_buckets").selectAll().where("bucket_key","=",key).executeTakeFirstOrThrow();
+    expect(bucket.hits).toBe(3);
+    await expect(auth.unlockSalesDemo({pin:seedAccess.pin},ip,"native")).rejects.toMatchObject({status:429,response:{code:"sales_pin_locked"}});
+    expect(await db.selectFrom("api_rate_limit_buckets").selectAll().where("bucket_key","=",key).executeTakeFirst()).toEqual(bucket);
   });
 });

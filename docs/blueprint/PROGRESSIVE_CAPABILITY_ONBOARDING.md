@@ -199,13 +199,15 @@ unprovisioned institutions as Coming soon. The user approved activating the
 coaching option now, while school and engineering data remain to be provisioned.
 
 The PIN is a deployment-owned secret. The server enforces service/database
-isolation, attempt limits, a short-lived transport/IP/catalogue-bound grant, the
+isolation, three consecutive incorrect PIN attempts per client before a 15-minute
+lockout, a shared service-wide abuse limit, a short-lived transport/client/catalogue-bound grant, the
 current configured account's membership, active identity and MFA eligibility.
 The app holds the PIN and grant only for the sign-in interaction and commits the
-ordinary cookie or native bearer session through its existing lifecycle. The
-ordinary institution sign-in flow and public read-only demo retain their existing
+ordinary cookie or native bearer session through its existing lifecycle. A correct
+PIN before the third failure resets the failed-attempt count. The ordinary institution sign-in flow and public read-only demo retain their existing
 identity rules. Assigned account credentials remain a discreet recovery option for
 the fictional sales service.
+
 
 ## 5. Progressive-campus diagram
 

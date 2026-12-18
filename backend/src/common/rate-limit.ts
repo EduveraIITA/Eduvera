@@ -3,6 +3,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { sql } from "kysely";
 import type { DatabaseService } from "../database/database.service.js";
 import { config } from "../config.js";
+import { salesDemoClientAddress } from "../auth/sales-demo-client.js";
 import { isDatabasePoolAcquisitionFailure } from "../database/pool-telemetry.js";
 import { sendDatabaseUnavailable } from "./errors.js";
 import type { RequestWithContext } from "./request.js";
@@ -68,7 +69,10 @@ export function rateLimitHook(db: DatabaseService) {
     const ceremonyPath = authCeremonyPath(path);
     const { limit, windowMs } = normalizedRateLimitRule(ceremonyPath, request.method);
     const normalizedPath = ceremonyPath.replace(/\/agent\/threads\/[^/]+\/messages\/?$/, '/agent/messages');
-    const bucketKey = createHash("sha256").update(`${request.ip}:${request.method}:${normalizedPath}`).digest("hex");
+    const client = ceremonyPath.startsWith("/api/v1/auth/sales-demo/")
+      ? salesDemoClientAddress(request, config().DEPLOYMENT_ENVIRONMENT === "production")
+      : request.ip;
+    const bucketKey = createHash("sha256").update(`${client}:${request.method}:${normalizedPath}`).digest("hex");
     const hit = async (key: string, duration: number) => {
       if (config().rateLimitStore === "memory") return memoryHit(key, duration);
       const expiresAt = new Date(Date.now() + duration);

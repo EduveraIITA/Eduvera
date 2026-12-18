@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import type { Kysely } from "kysely";
 import { sql } from "kysely";
 import { z } from "zod";
@@ -7,6 +7,8 @@ import { salesDemoAccountId, salesDemoId, salesDemoSlots, type SalesDemoAccessCo
 
 export type SalesDemoTransport = "cookie" | "native";
 const grantLifetimeMs = 5 * 60_000;
+const pinFailureLimit = 3;
+const pinLockoutSeconds = 15 * 60;
 
 export const salesDemoUnlockInput = z.object({ pin: z.string().regex(/^\d{4}$/u) }).strict();
 export const salesDemoLoginInput = z.object({
@@ -17,6 +19,43 @@ export const salesDemoLoginInput = z.object({
 
 export function validSalesDemoPin(pin: string, expected: string): boolean {
   return /^\d{4}$/u.test(pin) && /^\d{4}$/u.test(expected) && timingSafeEqual(Buffer.from(pin), Buffer.from(expected));
+}
+
+export function salesDemoPinFailureBucket(ip: string): string {
+  return createHash("sha256").update("sales-demo:unlock:failures:v1\0").update(ip).digest("hex");
+}
+
+type PinAdmission = { accepted: true } | { accepted: false; remaining: number; retryAfterSeconds: number | null };
+
+/** Serialize validation before comparing the PIN. An advisory transaction lock
+ * also covers the absent-counter case, so simultaneous wrong/correct requests
+ * across Cloud Run processes or web/native transports cannot exceed the cap.
+ * The durable counter commits before AuthService sends an error response. */
+export async function admitSalesDemoPin(db: Kysely<Database>, body: unknown, expected: string, ip: string): Promise<PinAdmission> {
+  const key = salesDemoPinFailureBucket(ip);
+  return db.transaction().execute(async tx => {
+    await sql`SELECT pg_advisory_xact_lock(hashtextextended(${key},0))`.execute(tx);
+    const bucket = await tx.selectFrom("api_rate_limit_buckets").select(["hits", "expires_at"])
+      .where("bucket_key", "=", key).forUpdate().executeTakeFirst();
+    // Compare against statement wall time after acquiring the lock; transaction
+    // start time could precede another caller's final PIN failure.
+    const now = (await sql<{ at: Date }>`SELECT clock_timestamp() AS at`.execute(tx)).rows[0]!.at;
+    const expiry = bucket ? new Date(bucket.expires_at).getTime() : 0;
+    const failures = bucket && expiry > now.getTime() ? bucket.hits : 0;
+    if (failures >= pinFailureLimit) {
+      return { accepted: false, remaining: 0, retryAfterSeconds: Math.max(1, Math.ceil((expiry - now.getTime()) / 1000)) };
+    }
+    const input = salesDemoUnlockInput.safeParse(body);
+    if (input.success && validSalesDemoPin(input.data.pin, expected)) {
+      if (bucket) await tx.deleteFrom("api_rate_limit_buckets").where("bucket_key", "=", key).execute();
+      return { accepted: true };
+    }
+    const hits = failures + 1;
+    const expires_at = new Date(now.getTime() + pinLockoutSeconds * 1000);
+    await tx.insertInto("api_rate_limit_buckets").values({ bucket_key: key, hits, expires_at })
+      .onConflict(conflict => conflict.column("bucket_key").doUpdateSet({ hits, expires_at })).execute();
+    return { accepted: false, remaining: pinFailureLimit - hits, retryAfterSeconds: hits === pinFailureLimit ? pinLockoutSeconds : null };
+  });
 }
 
 type Selection = {

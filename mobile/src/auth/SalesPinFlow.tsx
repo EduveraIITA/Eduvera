@@ -21,8 +21,24 @@ const demoIcon: Record<SalesDemoId, string> = { coaching: 'learning', school: 'c
 
 function failure(cause: unknown, stage: 'pin' | 'account'): string {
   if (cause instanceof ApiError) {
-    if (cause.status === 429) return 'Too many attempts. Wait a little before trying again.';
-    if (cause.status === 401 || cause.status === 403) return stage === 'pin' ? 'The PIN did not match. Try again.' : 'This demo selection is no longer available. Enter your PIN again.';
+    const envelope = (cause.details as { error?: { code?: unknown; fields?: { attempts_remaining?: unknown; retry_after_seconds?: unknown } } } | undefined)?.error;
+    if (cause.status === 429) {
+      if (stage !== 'pin') return 'Too many attempts. Wait a little before trying again.';
+      const seconds = envelope?.fields?.retry_after_seconds;
+      if (envelope?.code === 'sales_pin_locked' && typeof seconds === 'number' && Number.isSafeInteger(seconds) && seconds > 0) {
+        const minutes = Math.ceil(seconds / 60);
+        return `Too many PIN attempts. Try again in ${minutes} ${minutes === 1 ? 'minute' : 'minutes'}.`;
+      }
+      return 'Too many PIN attempts. Try again later.';
+    }
+    if (cause.status === 401 || cause.status === 403) {
+      if (stage !== 'pin') return 'This demo selection is no longer available. Enter your PIN again.';
+      const remaining = envelope?.fields?.attempts_remaining;
+      if (cause.status === 401 && typeof remaining === 'number' && Number.isSafeInteger(remaining) && remaining > 0 && remaining <= 2) {
+        return `The PIN did not match. ${remaining} ${remaining === 1 ? 'attempt' : 'attempts'} remaining.`;
+      }
+      return 'The PIN did not match. Try again.';
+    }
     if (cause.status === 404) return 'PIN sign-in is currently unavailable. You can use an assigned account.';
   }
   return stage === 'pin' ? 'The demo could not be unlocked. Try again.' : 'The sign-in could not be confirmed. Enter your PIN again.';

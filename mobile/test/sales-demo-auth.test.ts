@@ -114,6 +114,7 @@ test('mounted sales flow waits for a PIN, exposes unavailable slots, signs selec
   let background: ((status: string) => void) | undefined;
   let configReads = 0, manual = 0;
   let delayedUnlock: Promise<ReturnType<typeof confirmedSalesDemoUnlock>> | null = null;
+  let refusal: ApiError | null = null;
   const Box = ({ children }: React.PropsWithChildren) => React.createElement('div', null, children);
   const Button = ({ title, onPress, disabled, busy }: { title: string; onPress: () => void; disabled?: boolean; busy?: boolean }) => React.createElement('button', { onClick: onPress, disabled: disabled || busy }, title);
   const moduleFile = join(dirname(fileURLToPath(import.meta.url)), '../src/auth/SalesPinFlow.tsx');
@@ -126,13 +127,13 @@ test('mounted sales flow waits for a PIN, exposes unavailable slots, signs selec
       StyleSheet: { create: (s: unknown) => s, hairlineWidth: 1 }, Text: Box, View: Box,
     },
     '../lib/api': { apiFetch: async (pathname: string) => { assert.equal(pathname, '/api/v1/auth/sales-demo-config/'); configReads++; return { enabled: true }; } },
-    '../lib/api-client': { ApiError }, '../ui/components': { Button, Field: (props: typeof pinField) => { pinField = props; return React.createElement('span', null, 'Sales PIN'); }, Notice: Box },
+    '../lib/api-client': { ApiError }, '../ui/components': { Button, Field: (props: typeof pinField) => { pinField = props; return React.createElement('span', null, 'Sales PIN'); }, Notice: ({message}:{message:string}) => React.createElement('p',null,message) },
     '../ui/Icon': { Icon: () => null }, '../ui/theme': { useTheme: () => ({ colors: {} }) },
     './public-form-operation': { createPublicFormLease }, './sales-demo-auth': { salesPinInput, salesDemoRoleLabels },
   };
   runInNewContext(code, { exports, Date, Error, setTimeout, clearTimeout, require(name: string) { assert.ok(name in dependencies, name); return dependencies[name]; } }, { filename: moduleFile });
   const Flow = exports.SalesPinFlow as React.ComponentType<Record<string, unknown>>, root = createRoot(dom.window.document.getElementById('root'));
-  const props = { entryKey: 'scope', focused: true, unlock: async (pin: string, assertCurrent: () => void) => { assertCurrent(); pins.push(pin); return delayedUnlock ?? confirmedSalesDemoUnlock(candidate()); },
+  const props = { entryKey: 'scope', focused: true, unlock: async (pin: string, assertCurrent: () => void) => { assertCurrent(); pins.push(pin); if(refusal) throw refusal; return delayedUnlock ?? confirmedSalesDemoUnlock(candidate()); },
     enter: async (value: SalesDemoSelection, assertCurrent: () => void) => { assertCurrent(); reached.push(value); }, onManual: () => { manual++; }, onUnavailable: () => { throw Error('Expected enabled config'); }, onBusyChange: () => {} };
   const button = (title: string) => [...dom.window.document.querySelectorAll('button')].find(node => node.textContent === title || node.getAttribute('aria-label') === title);
   const click = async (title: string) => { const node = button(title); assert.ok(node, title); assert.equal(node.disabled, false); await act(async () => node.click()); };
@@ -140,8 +141,24 @@ test('mounted sales flow waits for a PIN, exposes unavailable slots, signs selec
     await act(async () => root.render(React.createElement(Flow, props)));
     assert.equal(configReads, 1); assert.equal(pinField?.secureTextEntry, true); assert.equal(pinField?.autoComplete, 'off');
     assert.equal(button('Continue')?.disabled, true);
+    for (const remaining of [2, 1]) {
+      refusal = new ApiError('Invalid PIN', 401, {error:{fields:{attempts_remaining:remaining}}});
+      await act(async () => pinField?.onChangeText('1111')); await click('Continue');
+      assert.ok(dom.window.document.body.textContent?.includes(`The PIN did not match. ${remaining} ${remaining === 1 ? 'attempt' : 'attempts'} remaining.`));
+      assert.equal(pinField?.value, '');
+      assert.equal(button('Coaching centre'), undefined);
+    }
+    refusal = new ApiError('Locked',429,{error:{code:'sales_pin_locked',fields:{retry_after_seconds:899}}});
+    await act(async () => pinField?.onChangeText('1111')); await click('Continue');
+    assert.match(dom.window.document.body.textContent ?? '', /Too many PIN attempts\. Try again in 15 minutes\./);
+    assert.equal(pinField?.value, '');
+    assert.equal(button('Coaching centre'), undefined);
+    refusal = new ApiError('Too many requests',429);
     await act(async () => pinField?.onChangeText('0012')); await click('Continue');
-    assert.deepEqual(pins, ['0012']); assert.equal(reached.length, 0);
+    assert.match(dom.window.document.body.textContent ?? '', /Too many PIN attempts\. Try again later\./);
+    refusal = null;
+    await act(async () => pinField?.onChangeText('0012')); await click('Continue');
+    assert.deepEqual(pins, ['1111', '1111', '1111', '0012', '0012']); assert.equal(reached.length, 0);
     assert.equal(button('School, Coming soon')?.disabled, true); assert.equal(button('Engineering institute, Coming soon')?.disabled, true);
     await click('Coaching centre'); assert.equal(reached.length, 0); assert.ok(button('Demo teacher, Staff'));
     assert.equal(button('Student')?.textContent, 'Student');

@@ -359,6 +359,10 @@ account session. The PIN and short-lived grant are never shipped in client
 source, persisted in browser storage, or logged. The managed backend gate
 requires the actual dedicated service, public origin and database binding.
 The existing server limiter shares attempts across the cookie and native paths.
+At the owner’s direction, three consecutive incorrect PIN attempts cause a 15-minute
+lockout enforced by a serialized durable counter, with no PIN comparison during
+the lockout. The browser shows attempts remaining and the confirmed lockout time;
+a successful PIN before the third failure resets the counter.
 
 - [Backend auth regressions](../artifacts/sales-pin-login/backend-auth-regressions.log)
   passed 44 cases, including config isolation, wrong PIN, grant tampering/expiry,
@@ -379,6 +383,16 @@ The existing server limiter shares attempts across the cookie and native paths.
   were captured and inspected. No unexpected origin/mutation or horizontal overflow
   was observed in this acceptance run. An initial strict test locator exposed a
   duplicate Student role label, which was removed before the final flow pass.
+- The [three-attempt lockout receipt](../artifacts/sales-pin-login/lockout/receipt.json)
+  proves two wrong PINs return the remaining counts, the third returns 429
+  with a 900-second retry window, and a correct PIN on the native transport
+  remains blocked by the same client bucket. The [dark-mode lockout screen](../artifacts/sales-pin-login/lockout/locked-mobile-dark.png)
+  shows the actual server-confirmed 15-minute lockout. The stricter security
+  requirement superseded the first zero-traffic candidate before promotion.
+  [Final backend regressions](../artifacts/sales-pin-login/backend-three-attempt-regressions.log)
+  passed 47 tests, including simultaneous attempts, expiry, reset, shared web/native
+  counters and validated managed ingress-address binding that ignores a supplied
+  forwarding prefix. The service-wide attempt budget also applies.
 
 ## Sales demo web sign-in, 19 December 2026
 

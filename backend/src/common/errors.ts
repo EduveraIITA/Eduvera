@@ -59,6 +59,11 @@ export class ApiExceptionFilter implements ExceptionFilter {
         else if (Array.isArray(message)) detail = message.join(" ");
         if (payload.fields) fields = payload.fields;
         if (typeof payload.code === "string") code = payload.code;
+        if (status === HttpStatus.TOO_MANY_REQUESTS && payload.code === "sales_pin_locked" &&
+          typeof payload.retry_after_seconds === "number" && Number.isSafeInteger(payload.retry_after_seconds) &&
+          payload.retry_after_seconds > 0 && payload.retry_after_seconds <= 900) {
+          reply.header("Retry-After", String(payload.retry_after_seconds));
+        }
         // Only the native, bounded Simulation admission exception may expose
         // these public recovery hints. Never forward arbitrary exception data.
         if (exception instanceof SimulationCapacityException
