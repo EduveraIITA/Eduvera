@@ -1,5 +1,6 @@
 import { visitPlaceCaption } from '../lib/visit-place-presentation';
 import { useEffect, useRef, useState } from 'react';
+import { useInstitutionCalendarPreferences } from '../lib/use-institution-calendar-preferences';
 import { gateSharedVisitTime } from './GateSharedVisitPolicy';
 import { View } from 'react-native';
 import * as Crypto from 'expo-crypto';
@@ -29,6 +30,7 @@ export function GateVisitEditor({href,root,initial:incoming,write,onClose}:{href
  const [boundZone, setBoundZone] = useState(''), [clockNotice, setClockNotice] = useState('');
  const clock=useOperationClock(`${root}/edit/${initial?.id??'new'}`),capture=useOperationContext(`${root}/edit/${initial?.id??'new'}`),[current,setCurrent]=useState(initial),[mode,setMode]=useState<'person'|'guest'>(initial?.person?'person':'guest'),[person,setPerson]=useState(initial?.person??null),[guest,setGuest]=useState(initial?.guest_name??''),[party,setParty]=useState(String(initial?.party_size??1)),[title,setTitle]=useState(initial?.title??''),[start,setStart]=useState(''),[end,setEnd]=useState(''),[startFold,setStartFold]=useState(''),[endFold,setEndFold]=useState(''),[place,setPlace]=useState(initial?.place??null),[contact,setContact]=useState(initial?.contact??null),[choosing,setChoosing]=useState<'person'|'contact'|'place'|null>(null),[error,setError]=useState(''),[preparing,setPreparing]=useState(false),pending=useRef(false);
  const params=new URLSearchParams({...person?{person_id:person.id}:{},...contact?{contact_person_id:contact.id}:{},...place?{[place.kind==='campus'?'campus_id':'place_id']:place.id}:{}}),options=useApi<VisitOptions>(`${root}/options/?${params}`),responsible=contact??(options.data?.actor?{id:options.data.actor.person_id,label:options.data.actor.label,revision:options.data.actor.revision}:null),zone=place ? options.data?.destination_clock?.timezone ?? options.data?.timezone ?? '' : '';
+ const { locale } = useInstitutionCalendarPreferences(schoolId,options.data?.destination_clock?.campus_id);
  const timingReady = !!zone && zone === boundZone && !options.error;
  const noPlaces = options.isSuccess && !options.error && !place && !options.data.places.length && !options.data.pagination.places_has_more;
  const setup = useApi<InstitutionSetup>(noPlaces && schoolId ? `/api/v1/schools/${encodeURIComponent(schoolId)}/institution-setup/` : null);
@@ -130,7 +132,7 @@ export function GateVisitEditor({href,root,initial:incoming,write,onClose}:{href
   {current&&current.revision!==initial?.revision?<Section title="Current saved plan"><Notice message="Another change was saved while you were editing. Compare this saved plan with your entries below before saving your reviewed changes."/><Facts items={[
    {label:'Visitors',value:current.person?.label??current.guest_name??current.guest_label},
    {label:'Purpose',value:current.title},{label:'People expected',value:String(current.party_size)},
-   {label:'Starts',value:gateSharedVisitTime(current.starts_at,current.schedule_timezone ?? options.data.timezone)},{label:'Ends',value:gateSharedVisitTime(current.ends_at,current.schedule_timezone ?? options.data.timezone)},
+   {label:'Starts',value:gateSharedVisitTime(current.starts_at,current.schedule_timezone ?? options.data.timezone,locale)},{label:'Ends',value:gateSharedVisitTime(current.ends_at,current.schedule_timezone ?? options.data.timezone,locale)},
    {label:'Destination',value:visitPlaceCaption(current.place)},{label:'Campus contact',value:current.contact.label},
   ]}/></Section>:null}
   <Section title="Visitors"><ChoiceMenu label="Visitor identity" showLabel value={mode} options={[{value:'guest',label:'Guest or group'},{value:'person',label:'Campus person'}]} disabled={locked||identityLocked} onChange={value=>setMode(value as typeof mode)}/>

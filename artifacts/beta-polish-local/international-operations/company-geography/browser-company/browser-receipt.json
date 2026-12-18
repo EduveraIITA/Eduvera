@@ -1,0 +1,31 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "width": 320,
+      "horizontalOverflow": false
+    },
+    {
+      "width": 393,
+      "horizontalOverflow": false
+    },
+    {
+      "width": 1024,
+      "horizontalOverflow": false
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "duplicateReview": true,
+  "institution": {
+    "timezone": "Australia/Perth",
+    "country": "AU",
+    "format": "en-AU",
+    "governance": {
+      "institution_kind": "unspecified",
+      "capability_packs": []
+    },
+    "operatorMembership": false
+  }
+}

@@ -297,8 +297,13 @@ class activity feed date window. It also applies the approved format to Today,
 Insights, learner results and leave. [Class-test operating period and dated roster](../VERIFICATION.md#class-test-operating-period-and-dated-roster)
 closes the exact operating period check, teacher authoring, administrator
 draft correction, Calendar clock and dated marking roster across civil dates.
-Remaining work includes company-managed provisioning, Gate presentation,
-remaining source-candidate audits and final acceptance reconciliation. iOS runtime is unavailable locally. Simulation development, runtime and acceptance
+[Company geography and Gate visit formats](../VERIFICATION.md#company-geography-and-gate-visit-formats)
+closes the company initial country and timezone path, neutral foreign governance,
+the foreign INR gate, exact duplicate-review recovery and the Gate destination
+format projection. The browser verified the first administrator's inherited
+geography and a cross-zone visit. Remaining work includes interval and print
+presentation, the remaining source-candidate audits and final acceptance
+reconciliation. iOS runtime is unavailable locally. Simulation development, runtime and acceptance
 are deferred by owner direction. Interface translation, independent credit
 schemes and awards, connector certification, country-specific compliance and
 cross-institution legal entities remain separately scoped. The app stays English.

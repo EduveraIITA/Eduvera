@@ -1,3 +1,4 @@
+import { gateVisitClockParts } from './GateSharedVisitPolicy';
 import { visitPlaceCaption } from '../lib/visit-place-presentation';
 import { personInitials } from '../lib/workspace-labels';
 import type { ReactNode } from 'react';
@@ -37,20 +38,6 @@ export function VisitDetailHeader({ visit }: { visit: Visit }) {
   </View>;
 }
 
-/** These are owning-server instants in an explicit campus zone, never device-local dates. */
-function campusTime(value: string, timezone: string): { date: string; time: string; zone: string } | null {
-  const zone = timezone.trim();
-  if (!zone || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/i.test(value) || !Number.isFinite(Date.parse(value))) return null;
-  try {
-    const instant = new Date(value);
-    return {
-      date: new Intl.DateTimeFormat('en-GB', { timeZone: zone, day: 'numeric', month: 'short', year: 'numeric' }).format(instant),
-      time: new Intl.DateTimeFormat('en-US', { timeZone: zone, hour: 'numeric', minute: '2-digit', hour12: true }).format(instant),
-      zone,
-    };
-  } catch { return null; }
-}
-
 function DetailRow({ label, value, marker, children, separator = false, onPress, spokenValue = value }: { label: string; value: string; marker: ReactNode; children?: ReactNode; separator?: boolean; onPress?: () => void; spokenValue?: string }) {
   const { colors } = useTheme();
   const content = <><View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">{marker}</View><View style={styles.rowBody}><Text style={[styles.rowLabel, { color: colors.muted }]}>{label}</Text>{children ?? <Text style={[styles.rowValue, { color: colors.ink }]}>{value}</Text>}</View>{onPress ? <View accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants"><CaretRightIcon size={20} color={colors.muted} /></View> : null}</>;
@@ -58,11 +45,11 @@ function DetailRow({ label, value, marker, children, separator = false, onPress,
   return onPress ? <Pressable accessibilityRole="button" accessibilityLabel={`${label}, ${spokenValue}`} onPress={onPress} style={({ pressed }) => [...rowStyle, { opacity: pressed ? .65 : 1 }]}>{content}</Pressable> : <View accessible accessibilityLabel={`${label}, ${spokenValue}`} style={rowStyle}>{content}</View>;
 }
 
-export function VisitDetailCard({ visit, timezone, onContactPress, onPlacePress }: { visit: { starts_at: string; ends_at: string; place: { label: string; location_label?: string; campus_label?: string | null }; contact?: { label: string } }; timezone: string; onContactPress?: () => void; onPlacePress?: () => void }) {
+export function VisitDetailCard({ visit, timezone, locale, onContactPress, onPlacePress }: { visit: { starts_at: string; ends_at: string; place: { label: string; location_label?: string; campus_label?: string | null }; contact?: { label: string } }; timezone: string; locale?: string | null; onContactPress?: () => void; onPlacePress?: () => void }) {
   const { colors, dark } = useTheme(), plan = productIconAppearance('gate', colors, dark), contact = productIconAppearance('people', colors, dark);
   const contactInitials = personInitials(visit.contact?.label ?? '');
   const timeRow = (label: string, value: string, separator: boolean) => {
-    const timing = campusTime(value, timezone), unavailable = 'Campus time unavailable';
+    const timing = gateVisitClockParts(value, timezone, locale), unavailable = 'Campus time unavailable';
     const TimingIcon = separator ? SignOutIcon : SignInIcon;
     return <DetailRow label={label} value={timing?.date ?? unavailable} spokenValue={timing ? `${timing.date}, ${timing.time}, ${timing.zone}` : unavailable} separator={separator} marker={<View style={styles.marker}><TimingIcon size={24} color={plan.ink} weight="regular" /></View>}>
       <View style={styles.dateLine}><Text style={[styles.date, { color: colors.ink }]}>{timing?.date ?? unavailable}</Text>{timing ? <Text style={[styles.time, { color: colors.muted }]}>{separator ? timing.time : `${timing.time} · ${timing.zone}`}</Text> : null}</View>

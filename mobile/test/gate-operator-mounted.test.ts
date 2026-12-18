@@ -52,7 +52,7 @@ async function harness(initialHref: string, run: (h: any) => Promise<void>, opti
     'expo-camera': { useCameraPermissions: () => [{ granted: true }, async () => ({ granted: true })], CameraView: ({ onBarcodeScanned }: any) => { scan = onBarcodeScanned; return React.createElement('div', null, 'Camera'); } }, 'expo-crypto': { randomUUID: () => 'new-command' },
     '../../../packages/contracts/src/workspace-normalizer': { normalizeWorkspaceManifest: (value: unknown) => value, assertWorkspaceManifestContext() {} }, '../auth/SessionProvider': { useSession }, '../lib/api': api,
     '../lib/gate-command': { nativeGateAcceptedResult() {}, useGateCommand: (commandOptions: unknown) => { latestCommandOptions = commandOptions; return { locked: !!options.retained, busy: false, pending: options.retained ? { phase: 'unknown', label: 'Retained synthetic gate action' } : null, error: '', run: async (input: unknown) => { writes.push(input); } }; } },
-    '../ui/icon-semantics': iconSemantics, '../lib/scoped-read-policy': scopedRead, '../lib/query': { useApi: (url: string | null) => {
+    '../ui/icon-semantics': iconSemantics, '../lib/scoped-read-policy': scopedRead, '../lib/use-institution-calendar-preferences': {useInstitutionCalendarPreferences: () => ({locale:'en-GB',weekStart:1})},'../lib/query': { useApi: (url: string | null) => {
       if (url) reads.push(url);
       if (url === '/api/v1/workspace') return result({ context: { time_zone: 'Asia/Kolkata' }, areas: [{ surfaces: [{ href: '/areas/in-out/operate' }] }] });
       if (url === '/api/v1/gate/visitor-approvals/') return result([visitor]);

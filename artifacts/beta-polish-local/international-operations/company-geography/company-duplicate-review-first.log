@@ -1,0 +1,33 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ❯ test/company-geography-local-browser.test.ts (1 test | 1 failed) 3430ms
+   × isolated company initial geography and visit format browser 3430ms
+     → {"error":{"status":409,"code":"probable_duplicate","detail":"Possible existing institutions found. Review before creating another account.","fields":{"duplicates":[{"id":"e8600af2-1321-4d60-b0a5-df21a810dab1","name":"Perth Learning Institute 497d70","institution_type":"college","source":"MANUAL","source_code":null,"state":"","district":"","city":"Perth","address":"15 Example Avenue","is_verified":false,"is_onboarded":true,"eduera_institution_id":"54f1cd8d-2f0c-4308-aa89-cea8b5bd106f","onboarding_status":"setup_in_progress","action":"continue_setup"}]},"request_id":"688df412-c7fb-4e09-b19e-2e14a761e20c"}}
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/company-geography-local-browser.test.ts > isolated company initial geography and visit format browser
+AssertionError: {"error":{"status":409,"code":"probable_duplicate","detail":"Possible existing institutions found. Review before creating another account.","fields":{"duplicates":[{"id":"e8600af2-1321-4d60-b0a5-df21a810dab1","name":"Perth Learning Institute 497d70","institution_type":"college","source":"MANUAL","source_code":null,"state":"","district":"","city":"Perth","address":"15 Example Avenue","is_verified":false,"is_onboarded":true,"eduera_institution_id":"54f1cd8d-2f0c-4308-aa89-cea8b5bd106f","onboarding_status":"setup_in_progress","action":"continue_setup"}]},"request_id":"688df412-c7fb-4e09-b19e-2e14a761e20c"}}
+
+- Expected
++ Received
+
+- true
++ false
+
+ ❯ ../.runtime/elective-verification/acceptance-company-geography/company-browser.mts:143:33
+    139|   if(page) await page.screenshot({path:resolve(evidence,"diagnostic.pn…
+    140|   throw error;
+    141| } finally {await browser?.close(); await api.stop(); server.close(); a…
+       |                                                                                          ^
+    142|
+ ❯ test/company-geography-local-browser.test.ts:3:3
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  08:03:53
+   Duration  3.53s (transform 32ms, setup 0ms, collect 7ms, tests 3.43s, environment 0ms, prepare 22ms)

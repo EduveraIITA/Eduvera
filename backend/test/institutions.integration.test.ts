@@ -25,7 +25,7 @@ class Browser {
     let endpoint = `/api/v1/institutions${path}`;
     if (path === '/' && payload) {
       endpoint = '/api/v1/company/institutions/';
-      payload = { name: 'Directory selection', code: `dir-${randomUUID().slice(0,16)}`, institution_kind: 'school', admin_email: `invited-${run}@example.test`, ...payload };
+      payload = { name: 'Directory selection', code: `dir-${randomUUID().slice(0,16)}`, institution_kind: 'school', admin_email: `invited-${run}@example.test`, ...((payload as {manual?: unknown}).manual ? {timezone:'Asia/Kolkata',country_code:'IN'} : {}), ...payload };
     } else if (path.includes('/admin-invitations/')) endpoint = `/api/v1/company/institutions${path}`;
     else if (path === '/accept-invitation/') endpoint = '/api/v1/invitations/accept/';
     const response = await fetch(`${base}${endpoint}`, { headers, ...(payload ? { method: "POST", body: JSON.stringify(payload) } : {}) });
@@ -165,7 +165,7 @@ describe("Institution directory API and PostgreSQL invariants", () => {
   });
 
   it("manual duplicates require reviewed acknowledgement; no-results manual creation is unverified", async () => {
-    const manual = { name: `Manual ${run} Academy`, institution_type: "college", state: "Delhi", city: "Delhi", address: "Campus Road" };
+    const manual = { name: `Manual ${run} Academy`, institution_type: "college", state: "Delhi", city: `Fixture city ${run}`, address: "Campus Road" };
     const first = await operator.request("/", { manual }); expect(first.status).toBe(201);
     const institution = await first.json() as DirectoryResult; directoryIds.push(institution.id); schoolIds.push(institution.eduera_institution_id!);
     expect(institution).toMatchObject({ source: "MANUAL", source_code: null, is_verified: false });

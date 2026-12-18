@@ -70,9 +70,42 @@ backend and 2,423 mobile tests, both type checks, the backend build, the
 standard compatibility revision 656, three exports and web verification
 passed. [Receipt and captures](../artifacts/beta-polish-local/international-operations/class-test-clock/verification.json).
 
-Remaining source audit includes company-managed provisioning and Gate
-presentation, followed by reconciliation of the full acceptance matrix.
-Simulation development and runtime remain deferred.
+### Company geography and Gate visit formats
+
+Company-managed creation now collects country and named operating time zone
+through the shared geography controls. Migration 378 adds nullable initial
+country metadata without changing historical institution records. The confirmed
+administrator settings profile takes precedence. Only the known India
+directory source supplies the legacy omitted clock. Foreign and unknown
+provisioning starts with a neutral governance profile. A known foreign company
+origin prevents new INR charges, including when the administrator subsequently
+clears the country. Existing accepted charges and receipt paths keep their
+currency and settlement rules.
+
+An Australian institution was created through the actual Company console,
+with no operator campus membership. Its first administrator accepted the
+invitation, read the Australian format, and opened the first campus form
+with the saved Perth clock and country. Repeated creation of a similarly
+named test institution exposed a real disabled duplicate-review action:
+the explicit server refusal had been classified as an uncertain write. The
+current browser reviews the exact matching tenant, acknowledges the conflict
+and creates the new institution. Unknown conflict outcomes remain locked.
+
+Gate visit detail, sharing, history and registration use approved formats
+while retaining the exact scheduled site clock. The ordinary manager browser
+exposed that previously projected destinations omitted the campus ID. The
+manager projection now includes the owning campus reference; shared and
+registered visitor reads retain their minimized scope. A Honolulu visit
+was arranged by switching to and from Kathmandu, recorded exact instants,
+and reopened using the site's British format on a US-region London device.
+The native browser's date/time editing widgets retain platform formatting;
+the review and saved detail use the approved locale.
+
+[Receipt and captures](../artifacts/beta-polish-local/international-operations/company-geography/verification.json).
+The partial [source candidate disposition](../artifacts/beta-polish-local/international-operations/company-geography/source-map-disposition.json)
+classifies the India-clock, locale and safety/payment matches. Remaining
+operational time-range and print presentation, other source-candidate rules
+and final acceptance reconciliation are still open. Simulation remains deferred.
 
 ### Current acceptance checkpoint, 18 December 2026
 

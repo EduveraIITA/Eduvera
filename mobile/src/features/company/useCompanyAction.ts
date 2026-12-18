@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { useSession } from '../../auth/SessionProvider';
 import { apiFetch, captureApiContext, getApiOrigin } from '../../lib/api';
 import { ApiError } from '../../lib/api-client';
+import { companyCreationRefused } from '../../lib/company-policy';
 
 type State = { busy: boolean; phase: 'unknown' | 'accepted' | null; error: string; label: string; details?: unknown };
 const stores = new Map<string, { value: State; listeners: Set<() => void> }>();
@@ -33,7 +34,7 @@ export function useCompanyAction(refresh: () => Promise<unknown>) {
       }
       return result;
     }
-    catch (cause) { const uncertain = sent && (!(cause instanceof ApiError) || cause.status >= 500 || [408, 409, 429].includes(cause.status)); change({ phase: current.value.phase === 'accepted' ? 'accepted' : uncertain ? 'unknown' : null, details: cause instanceof ApiError ? cause.details : undefined, error: cause instanceof Error ? cause.message : 'The company action could not be confirmed.' }); return null; }
+    catch (cause) { const uncertain = sent && (!(cause instanceof ApiError) || cause.status >= 500 || [408, 409, 429].includes(cause.status) && !companyCreationRefused(endpoint,cause.status,cause.details)); change({ phase: current.value.phase === 'accepted' ? 'accepted' : uncertain ? 'unknown' : null, details: cause instanceof ApiError ? cause.details : undefined, error: cause instanceof Error ? cause.message : 'The company action could not be confirmed.' }); return null; }
     finally { change({ busy: false }); }
   }
   return { ...state, locked: state.busy || state.phase !== null, run, check };

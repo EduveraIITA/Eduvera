@@ -6,6 +6,7 @@ import { hashPassword } from '../src/auth/password.js';
 import { TestApiSession, startManagedTestApi, type ManagedTestApi } from './http-api.test-support.js';
 import { requireIsolatedTestDatabaseUrl } from './test-database.js';
 import { DatabaseService } from '../src/database/database.service.js';
+import { readFeeRegion } from '../src/operations/fee-region.js';
 import { linkFixtureStaffIdentity } from './fixture-human-identity.test-support.js';
 const isolated=process.env.TEST_DATABASE_ISOLATED==='true';
 const suite=isolated?describe:describe.skip;
@@ -89,7 +90,7 @@ suite('company provisioning and delegated onboarding against PostgreSQL',()=>{
   });
 
   it('creates a college and first admin invitation atomically without membership for company',async()=>{
-    const payload={name:`Lotus Test College ${suffix.slice(0,8)}`,code:'college-'+suffix.slice(0,10),institution_kind:'college',admin_email:firstEmail};
+    const payload={name:`Lotus Test College ${suffix.slice(0,8)}`,code:'college-'+suffix.slice(0,10),institution_kind:'college',country_code:'IN',timezone:'Asia/Kolkata',admin_email:firstEmail};
     expect((await request('company','company/institutions/',payload,'POST',false)).status).toBe(403);
     let result=await request('company','company/institutions/',payload);
     if(result.status===409 && result.data.error.code==='probable_duplicate') {
@@ -105,6 +106,48 @@ suite('company provisioning and delegated onboarding against PostgreSQL',()=>{
     expect((await request('company','company/institutions/',payload)).status).toBe(409);
     expect((await request('admin','company/institutions/',{...payload,code:'other-'+suffix.slice(0,8)})).status).toBe(403);
   });
+  it('provisions a foreign institution with the reviewed clock, a neutral governance profile and no operator membership',async()=>{
+    const foreignEmail=`foreign.${suffix}@example.test`, payload={name:`Perth Learning College ${suffix}`,code:'perth-'+suffix.slice(0,10),
+      institution_kind:'college',country_code:'AU',timezone:'Australia/Perth',admin_email:foreignEmail};
+    const invalid=await request('company','company/institutions/',{...payload,country_code:'ZZ'});
+    expect(invalid.status).toBe(400);
+    expect((await request('company','company/institutions/',{...payload,timezone:undefined})).status).toBe(400);
+    expect((await pool.query('SELECT id FROM schools WHERE code=$1',[payload.code])).rowCount).toBe(0);
+    const result=await request('company','company/institutions/',payload);
+    expect(result.status).toBe(201);
+    const id=result.data.school.id;
+    expect(result.data.school).toMatchObject({initial_country_code:'AU',timezone:'Australia/Perth',institution_kind:'college'});
+    expect((await pool.query('SELECT institution_kind,capability_packs,education_levels FROM institution_regulatory_profiles WHERE school_id=$1',[id])).rows[0])
+      .toEqual({institution_kind:'unspecified',capability_packs:[],education_levels:[]});
+    expect((await pool.query('SELECT 1 FROM school_memberships WHERE school_id=$1',[id])).rowCount).toBe(0);
+    const foreignAdmin=new TestApiSession(base);
+    await foreignAdmin.request('auth/csrf/');
+    expect((await foreignAdmin.request('invitations/accept/',{...join(result.data.invitation.token,foreignEmail),confirm_admin_person:true})).status).toBe(200);
+    expect((await foreignAdmin.request('auth/login/',{identifier:foreignEmail,password})).status).toBe(200);
+    expect((await foreignAdmin.request('auth/active-school/',{school_id:id})).status).toBe(200);
+    const preferences=await foreignAdmin.request(`schools/${id}/institution-setup/preferences/`);
+    expect(preferences.status).toBe(200);
+    expect(preferences.data).toMatchObject({school_id:id,locale:'en-AU',locale_source:'country_default'});
+    const setup=await foreignAdmin.request(`schools/${id}/institution-setup/`);
+    expect(setup.status).toBe(200);
+    expect(setup.data.school).toMatchObject({id,timezone:'Australia/Perth',starting_country_code:'AU'});
+    expect((await request('company',`schools/${id}/institution-setup/preferences/`)).status).toBe(403);
+    const regionDb=new DatabaseService();
+    try { expect(await readFeeRegion(regionDb,id)).toEqual({inrChargesAvailable:false,sandboxCheckoutAvailable:false}); } finally { await regionDb.destroy(); }
+    const starting=await foreignAdmin.request('onboarding/workspace/');
+    expect(starting.status).toBe(200);
+    expect(starting.data.first_setup).toMatchObject({country_code:'AU',offer_onboarding:false});
+    const saved=await foreignAdmin.request('onboarding/workspace-profile/',{request_id:randomUUID(),workspace_id:id,action:'complete',
+      expected_revision:starting.data.first_setup.revision,profile:{country_code:null,subdivision_code:null,locale:'en-GB',
+        delivery:null,campus_id:null,confirmed_timezone:null,education_modes:['higher_education'],education_levels:[],terminology:{}}},'PATCH');
+    expect(saved.status).toBe(200);
+    const reviewed=await foreignAdmin.request(`schools/${id}/institution-setup/preferences/`);
+    expect(reviewed.data).toMatchObject({locale:'en-GB',locale_source:'explicit'});
+    expect((await foreignAdmin.request(`schools/${id}/institution-setup/`)).data.school).toMatchObject({starting_country_code:null,timezone:'Australia/Perth'});
+    const retainedRegionDb=new DatabaseService();
+    try { expect(await readFeeRegion(retainedRegionDb,id)).toEqual({inrChargesAvailable:false,sandboxCheckoutAvailable:false}); } finally { await retainedRegionDb.destroy(); }
+  });
+
   it('activates first admin once with a matching email without reinstating the retired universal setup gate',async()=>{
     expect((await request('public','invitations/accept/',join(firstCode,'wrong@example.test'))).status).toBe(400);
     expect((await request('public','invitations/accept/',{...join(firstCode,firstEmail),first_name:'   ',confirm_admin_person:true})).status).toBe(400);

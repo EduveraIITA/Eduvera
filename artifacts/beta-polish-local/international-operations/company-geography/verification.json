@@ -1,0 +1,65 @@
+{
+  "baseline": "444e3599e133",
+  "date": "2026-12-18",
+  "scope": "Current ordinary application and isolated PostgreSQL; Simulation development/runtime and production deployment excluded.",
+  "changes": [
+    "Company country and operating time zone use existing geography controls. Manual provisioning requires explicit clock; India-only directory legacy fallback is preserved. Migration 378 stores nullable initial country without backfilling existing institutions.",
+    "Administrator settings take precedence over initial company geography. A foreign or unknown company-created institution has a neutral regulatory profile; known foreign company geography cannot silently enable new INR charges when country is cleared.",
+    "Exact company creation duplicate, linked identity and code conflicts can release editor for a reviewed correction; uncertain mutations remain inspect-only.",
+    "Gate manager projections include the owning campus ID, giving the current destination format to the visit reader without broadening shared visitor data; signed-in visitor, sharing and history formatting uses approved regional preferences and retained clocks."
+  ],
+  "verification": {
+    "migration": {
+      "applied": 1,
+      "repeatApplied": 0,
+      "logs": [
+        "migration.log",
+        "migration-repeat.log"
+      ]
+    },
+    "backend": {
+      "distinctPassed": 79,
+      "skipped": 3,
+      "skippedScope": "Simulation-only selected-world tests",
+      "finalCompanyDirectoryRerun": 31,
+      "log": "backend-aggregate.log",
+      "finalCompanyLog": "company-final.log",
+      "typecheck": "passed",
+      "build": "passed",
+      "standardBuildRevision": 660,
+      "notes": [
+        "The first repeated directory fixture matched earlier synthetic data, yielding expected duplicate refusal. The test now uses a unique fixture city; all directory cases passed.",
+        "The aggregate records a SchoolEventService notification task encountering a destroyed driver during teardown and a sandbox email acceptance warning. All owner test assertions passed. No real delivery acceptance inferred.",
+        "Initial typecheck overlapped removal of a temporary browser harness; the final typecheck passed after removal."
+      ]
+    },
+    "mobile": {
+      "passed": 2426,
+      "typecheck": "passed",
+      "exports": [
+        "web",
+        "ios",
+        "android"
+      ],
+      "webVerification": "web-verification.json"
+    },
+    "browser": {
+      "company": "browser-company/browser-receipt.json",
+      "gate": "browser-gate/browser-receipt.json",
+      "companyFinal": "company-browser.log",
+      "gateFinal": "gate-browser.log",
+      "screenshotsInspected": true,
+      "notes": [
+        "The company workflow initially succeeded. A fresh similarly named synthetic institution then triggered the actual duplicate-review defect: all controls stayed locked. The final browser explicitly acknowledged the exact matching tenant and completed creation, accepted the first admin invitation and reopened the first campus with country AU and Australia/Perth.",
+        "Gate first browser showed AM because manager destination projection lacked campus_id; the final Gate renderer selected the saved en-GB campus format on a US-region London device. Its source was unchanged by the later company-only refusal fix. Platform-native editor widgets retain platform time/date presentation."
+      ]
+    },
+    "nativeRuntime": "No new iOS or Android runtime trial in this increment; current exports passed. Earlier scoped Android QA evidence remains.",
+    "preview8082": "HTTP 200, separate tester preview. No deploy or phone install."
+  },
+  "remaining": [
+    "Operational time-range presentation for physical exams and residential outings; review published print footer semantics.",
+    "Remaining source-map rule disposition and complete final acceptance matrix."
+  ],
+  "sourceAudit": "source-map-disposition.json"
+}

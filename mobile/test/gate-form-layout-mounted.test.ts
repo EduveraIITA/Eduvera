@@ -71,7 +71,7 @@ async function harness(kind: 'visit' | 'sharing', run: (h: any) => Promise<void>
   const dependencies: Record<string, unknown> = {
     react: featureReact, 'react/jsx-runtime': require('react/jsx-runtime'), 'react-native': native,
     'expo-crypto': { randomUUID: () => 'command-a' }, '../../../packages/contracts/src/dining-time': diningTime,
-    '../lib/api': { apiFetch: async (path: string) => pendingRead ?? (path.endsWith(`/${visit.id}/`) ? {visit:latestVisit,can_edit:true} : options) }, '../lib/query': { useApi }, '../lib/visit-editor': editorPolicy,
+    '../lib/api': { apiFetch: async (path: string) => pendingRead ?? (path.endsWith(`/${visit.id}/`) ? {visit:latestVisit,can_edit:true} : options) }, '../lib/use-institution-calendar-preferences': {useInstitutionCalendarPreferences: () => ({locale:'en-GB',weekStart:1})},'../lib/query': { useApi }, '../lib/visit-editor': editorPolicy,
     '../lib/visit-place-presentation': placePresentation,
     '../lib/use-operation-context': operation,
     '../lib/use-operation-clock': { useOperationClock: () => ({ now: '2026-10-29T09:00:00Z', read: async () => '2026-10-29T09:00:00Z', error: '' }) },

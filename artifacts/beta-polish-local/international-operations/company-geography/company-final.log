@@ -1,0 +1,20 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/campus-catalogue-release.TjrERu/backend
+
+[Nest] 6673  - 12/18/2026, 8:09:20 AM   ERROR [SchoolEventService] Event broker notification handling failed
+Error: driver has already been destroyed
+    at RuntimeDriver.acquireConnection (file:///Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/node_modules/kysely/dist/esm/driver/runtime-driver.js:39:19)
+    at DefaultConnectionProvider.provideConnection (file:///Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/node_modules/kysely/dist/esm/driver/default-connection-provider.js:8:47)
+    at DefaultQueryExecutor.provideConnection (file:///Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/node_modules/kysely/dist/esm/query-executor/default-query-executor.js:20:41)
+    at DefaultQueryExecutor.executeQuery (file:///Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/node_modules/kysely/dist/esm/query-executor/query-executor-base.js:34:27)
+    at RawBuilderImpl.execute (file:///Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/node_modules/kysely/dist/esm/raw-builder/raw-builder.js:43:25)
+    at SchoolEventService.drainPublishedEvents (file:///private/tmp/thatcampus-visit-onboarding-build-s2HgKz/dist/school/school-event.service.js:1151:9)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async file:///private/tmp/thatcampus-visit-onboarding-build-s2HgKz/dist/school/school-event.service.js:1097:17
+ ✓ test/company-provisioning.integration.test.ts (20 tests) 4049ms
+ ✓ test/institutions.integration.test.ts (11 tests) 1308ms
+
+ Test Files  2 passed (2)
+      Tests  31 passed (31)
+   Start at  08:09:15
+   Duration  6.12s (transform 182ms, setup 0ms, collect 552ms, tests 5.36s, environment 0ms, prepare 61ms)

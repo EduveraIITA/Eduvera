@@ -10,7 +10,7 @@ export const searchSchema = z.object({
 export const manualSchema = z.object({
   name: z.string().trim().min(2).max(180),
   institution_type: institutionType,
-  state: z.string().trim().min(1).max(120),
+  state: z.string().trim().max(120).default(""),
   district: z.string().trim().max(120).default(""),
   city: z.string().trim().max(120).default(""),
   address: z.string().trim().min(1).max(1000),

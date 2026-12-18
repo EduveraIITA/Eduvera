@@ -1,0 +1,10 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/company-geography-local-browser.test.ts (1 test) 6201ms
+   ✓ isolated company initial geography and visit format browser  6201ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  08:02:56
+   Duration  6.31s (transform 284ms, setup 0ms, collect 8ms, tests 6.20s, environment 0ms, prepare 24ms)

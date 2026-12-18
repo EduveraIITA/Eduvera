@@ -1,5 +1,5 @@
 import type { SharedVisitChange } from '../../../packages/contracts/src/wire/features/gate/visitSharingApi';
-import { workspaceEvidenceTimestampLabel } from '../lib/workspace-labels';
+import { workspaceDateLabel, workspaceClockLabel, workspaceEvidenceTimestampLabel } from '../lib/workspace-labels';
 const object=(value:unknown):value is Record<string,unknown>=>!!value&&typeof value==='object'&&!Array.isArray(value);
 const text=(value:unknown):value is string=>typeof value==='string';
 const instant=(value:unknown):value is string=>text(value)&&Number.isFinite(Date.parse(value));
@@ -18,17 +18,26 @@ export function readGateSharedChanges(value:unknown):{changes:SharedVisitChange[
   });
   return {changes,hasMore:value.changes_has_more};
 }
-export function gateSharedVisitTime(value:string,timezone:string) {
+export function gateSharedVisitTime(value:string,timezone:string,locale?:string|null) {
   if(!Number.isFinite(Date.parse(value)))return 'Time unavailable';
-  try{return new Intl.DateTimeFormat(undefined,{dateStyle:'medium',timeStyle:'short',timeZone:timezone}).format(new Date(value));}
+  try{return new Intl.DateTimeFormat(locale ?? undefined,{dateStyle:'medium',timeStyle:'short',timeZone:timezone}).format(new Date(value));}
   catch{return new Date(value).toISOString();}
 }
 
 /** A sharing expiry must never silently fall back to the device's time zone. */
-export function gateSharingExpiryTime(value: string, timezone?: string) {
+export function gateSharingExpiryTime(value: string, timezone?: string, locale?: string|null) {
   const zone = timezone?.trim();
   if (!zone) return 'Campus time unavailable';
   try { new Intl.DateTimeFormat('en-IN', {timeZone: zone}).format(new Date(0)); }
   catch { return 'Campus time unavailable'; }
-  return workspaceEvidenceTimestampLabel(value.replace(/\.0+(?=Z|[+-]\d{2}:\d{2}$)/i, ''), zone);
+  return workspaceEvidenceTimestampLabel(value.replace(/\.0+(?=Z|[+-]\d{2}:\d{2}$)/i, ''), zone, locale);
+}
+
+/** Separate calendar and clock labels for a visit without shifting its accepted instant. */
+export function gateVisitClockParts(value: string, timezone: string, locale?: string | null) {
+  const zone = timezone.trim();
+  if (!zone || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/i.test(value) || !Number.isFinite(Date.parse(value))) return null;
+  const time = workspaceClockLabel(value, zone, locale ?? 'en-US');
+  if (!time) return null;
+  return { date: workspaceDateLabel(value, {timeZone: zone, locale: locale ?? 'en-GB'}), time, zone };
 }

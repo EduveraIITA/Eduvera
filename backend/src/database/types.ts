@@ -35,7 +35,7 @@ export interface UserTable {
   updated_at: Timestamp;
 }
 
-export interface SchoolTable { id: Generated<string>; name: string; code: string; timezone: Generated<string>; attendance_submission_cutoff: Generated<string>; institution_kind: Generated<"unspecified" | "school" | "college" | "coaching" | "hybrid">; onboarding_model: Generated<"progressive_private" | "company_managed" | "company_verified" | "self_service_coaching">; verification_status: Generated<"not_verified" | "not_required" | "pending" | "approved" | "rejected">; created_by_user_id: string | null; created_at: Timestamp }
+export interface SchoolTable { id: Generated<string>; name: string; code: string; timezone: Generated<string>; initial_country_code: Generated<string | null>; attendance_submission_cutoff: Generated<string>; institution_kind: Generated<"unspecified" | "school" | "college" | "coaching" | "hybrid">; onboarding_model: Generated<"progressive_private" | "company_managed" | "company_verified" | "self_service_coaching">; verification_status: Generated<"not_verified" | "not_required" | "pending" | "approved" | "rejected">; created_by_user_id: string | null; created_at: Timestamp }
 export interface MembershipTable { id: Generated<string>; user_id: string; school_id: string; role: "member" | "student" | "guardian" | "staff" | "admin"; access_scope: Generated<"campus" | "assigned_work">; is_active: Generated<boolean>; created_at: Timestamp }
 export interface SchoolInvitationTable {
   id: Generated<string>; school_id: string; email: string;

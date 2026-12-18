@@ -125,7 +125,7 @@ describe.skipIf(!enabled)("Arranged visits remain separate from identity, author
     const beforeTopology=await topology();
     const input=f.input({place_id:null,campus_id:f.campusId});
     const saved=await f.run(()=>f.visits.create(f.user,f.schoolId,input));
-    expect(saved.visit.place).toMatchObject({id:f.campusId,kind:'campus'});
+    expect(saved.visit.place).toMatchObject({id:f.campusId,kind:'campus',campus_id:f.campusId});
     expect(saved.history[0]).toMatchObject({place_id:null,campus_id:f.campusId,place_label:saved.visit.place.label});
     expect((await f.run(()=>f.visits.create(f.user,f.schoolId,input))).visit).toEqual(saved.visit);
     await expect(f.run(()=>f.visits.create(f.user,f.schoolId,f.input({place_id:null,campus_id:foreign.campusId})))).rejects.toThrow();

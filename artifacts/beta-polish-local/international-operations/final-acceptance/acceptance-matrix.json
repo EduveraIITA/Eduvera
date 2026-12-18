@@ -77,9 +77,10 @@
         "returning/returning-browser-receipt.json",
         "mixed-presentation/browser-receipt.json",
         "basic/basic-receipt.json",
-        "../android-geography/verification.json"
+        "../android-geography/verification.json",
+        "../company-geography/verification.json"
       ],
-      "coverage": "Mixed founder, US/AU/UK profiles, original-script names, approved staff terms, learner access and scoped format reset."
+      "coverage": "Mixed founder, US/AU/UK profiles, original-script names, approved staff terms, learner access and scoped format reset. Subsequent company operator creation, confirmed invitation and exact country/format handoff tested as well."
     },
     "G": {
       "evidence": [
@@ -87,7 +88,8 @@
         "../workspace-clocks/",
         "../recurring-operating-clock/",
         "backend-aggregate.log",
-        "../class-test-clock/verification.json"
+        "../class-test-clock/verification.json",
+        "../company-geography/browser-gate/browser-receipt.json"
       ],
       "coverage": "Earlier live cross-midnight browser fixture and closure isolation, current recurrence and scope tests. Subsequent ordinary app and compiled HTTP class test uses exact late Honolulu teaching time, edit, local cycle boundary, Calendar and dated roster."
     },
@@ -110,12 +112,13 @@
     "ios": "Runtime unavailable: xcrun simctl absent. Prior iOS export passed."
   },
   "remaining": [
-    "Complete source-candidate disposition, including company provisioning and fixed Gate date formats.",
-    "Reconcile current acceptance and recorded native runtime limitations."
+    "Complete operational time-range and published print presentation review, and remaining source-map rule disposition.",
+    "Reconcile current acceptance and recorded native-runtime limitations."
   ],
   "preview8082": "HTTP 200 observed; separate from isolated checks. No deployment performed.",
   "subsequentEvidence": [
     "../regional-presentation-final/verification.json",
-    "../class-test-clock/verification.json"
+    "../class-test-clock/verification.json",
+    "../company-geography/verification.json"
   ]
 }

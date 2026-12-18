@@ -1,0 +1,61 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ❯ test/company-geography-local-browser.test.ts (1 test | 1 failed) 26986ms
+   × isolated company initial geography and visit format browser 26985ms
+     → locator.click: Timeout 20000ms exceeded.
+Call log:
+  - waiting for getByRole('button', { name: 'Confirm: I reviewed these accounts; this is a different institution', exact: true })
+    - locator resolved to <button disabled role="button" tabindex="-1" type="button" aria-disabled="true" class="css-g5y9jx r-12vffkv r-1awozwy r-1867qdf r-18u37iz r-ojf8lh r-1777fci r-dnmrzs r-peo1c r-1ps3wis r-11f147o r-3o4zer">…</button>
+  - attempting click action
+    2 × waiting for element to be visible, enabled and stable
+      - element is not enabled
+    - retrying click action
+    - waiting 20ms
+    2 × waiting for element to be visible, enabled and stable
+      - element is not enabled
+    - retrying click action
+      - waiting 100ms
+    39 × waiting for element to be visible, enabled and stable
+       - element is not enabled
+     - retrying click action
+       - waiting 500ms
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/company-geography-local-browser.test.ts > isolated company initial geography and visit format browser
+TimeoutError: locator.click: Timeout 20000ms exceeded.
+Call log:
+  - waiting for getByRole('button', { name: 'Confirm: I reviewed these accounts; this is a different institution', exact: true })
+    - locator resolved to <button disabled role="button" tabindex="-1" type="button" aria-disabled="true" class="css-g5y9jx r-12vffkv r-1awozwy r-1867qdf r-18u37iz r-ojf8lh r-1777fci r-dnmrzs r-peo1c r-1ps3wis r-11f147o r-3o4zer">…</button>
+  - attempting click action
+    2 × waiting for element to be visible, enabled and stable
+      - element is not enabled
+    - retrying click action
+    - waiting 20ms
+    2 × waiting for element to be visible, enabled and stable
+      - element is not enabled
+    - retrying click action
+      - waiting 100ms
+    39 × waiting for element to be visible, enabled and stable
+       - element is not enabled
+     - retrying click action
+       - waiting 500ms
+
+ ❯ ../.runtime/elective-verification/acceptance-company-geography/company-browser.mts:144:130
+    143|   receipt.institution={timezone:created.school.timezone,country:create…
+    144|   assert.deepEqual(receipt.consoleErrors,[]);assert.deepEqual(receipt.…
+    145|   await writeFile(resolve(evidence,'browser-receipt.json'),JSON.string…
+       |                                       ^
+    146| } catch(error) {
+    147|   if(page) await page.screenshot({path:resolve(evidence,"diagnostic.pn…
+ ❯ test/company-geography-local-browser.test.ts:3:3
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  08:06:55
+   Duration  27.11s (transform 42ms, setup 0ms, collect 8ms, tests 26.99s, environment 0ms, prepare 23ms)

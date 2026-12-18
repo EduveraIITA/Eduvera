@@ -1,0 +1,33 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ❯ test/company-geography-local-browser.test.ts (1 test | 1 failed) 25647ms
+   × isolated company initial geography and visit format browser 25647ms
+     → locator.waitFor: Timeout 20000ms exceeded.
+Call log:
+  - waiting for getByText(/(?:0?9:00) · Pacific\/Honolulu/).first() to be visible
+
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/company-geography-local-browser.test.ts > isolated company initial geography and visit format browser
+TimeoutError: locator.waitFor: Timeout 20000ms exceeded.
+Call log:
+  - waiting for getByText(/(?:0?9:00) · Pacific\/Honolulu/).first() to be visible
+
+ ❯ ../.runtime/elective-verification/acceptance-company-geography/gate-format-browser.mts:155:66
+    156|   await browser?.close();
+    157|   await api.stop();
+    158|   server.close();
+       |        ^
+    159|   await db.destroy();
+    160| }
+ ❯ test/company-geography-local-browser.test.ts:3:3
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  07:59:25
+   Duration  25.77s (transform 276ms, setup 0ms, collect 8ms, tests 25.65s, environment 0ms, prepare 40ms)

@@ -21,16 +21,16 @@ import { MotionModal } from '../ui/Motion';
 import { useTheme } from '../ui/theme';
 import { VisitPrimaryAction } from './GateVisitDetails';
 
-interface Props { href: string; schoolId: string; visit: ArrangedVisit; state: VisitOnboardingLinkState; refresh(): Promise<unknown>; disabled?: boolean; onNavigate(href: string): void; timezone?: string }
+interface Props { href: string; schoolId: string; visit: ArrangedVisit; state: VisitOnboardingLinkState; refresh(): Promise<unknown>; disabled?: boolean; onNavigate(href: string): void; timezone?: string; locale?: string | null }
 
 function sourceKey(state: VisitOnboardingLinkState) { return JSON.stringify([state.visit_id, state.visit_revision, state.revision, state.can_manage, state.can_issue, state.can_revoke, state.public_onboarding_supported, state.current?.id, state.current?.state, state.current?.ends_at]); }
-function expiryLabel(value: string, timezone?: string) {
-  try { if (timezone?.trim()) return `${new Intl.DateTimeFormat('en-GB', { timeZone: timezone, dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))} · ${timezone}`; } catch { /* Explicit UTC remains honest when the campus zone is unavailable. */ }
+function expiryLabel(value: string, timezone?: string, locale?: string|null) {
+  try { if (timezone?.trim()) return `${new Intl.DateTimeFormat(locale ?? 'en-GB', { timeZone: timezone, dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value))} · ${timezone}`; } catch { /* Explicit UTC remains honest when the campus zone is unavailable. */ }
   return `${new Date(value).toISOString().replace('T', ' ').replace('.000Z', ' UTC')}`;
 }
 
 /** The credential lives only in this visible, current management surface. */
-export function GateVisitOnboarding({ href, schoolId, visit, state, refresh, disabled, onNavigate, timezone }: Props) {
+export function GateVisitOnboarding({ href, schoolId, visit, state, refresh, disabled, onNavigate, timezone, locale }: Props) {
   const session = useSession(), focused = useIsFocused(), { colors } = useTheme(), root = gateVisitOnboardingRoot(schoolId, visit.id);
   const captureOperation = useOperationContext(root), [foreground, setForeground] = useState(AppState.currentState === 'active');
   const [open, setOpen] = useState(false), [working, setWorking] = useState(false), [error, setError] = useState(''), [feedback, setFeedback] = useState('');
@@ -97,7 +97,7 @@ export function GateVisitOnboarding({ href, schoolId, visit, state, refresh, dis
     const snapshot = state, assertCurrent = capture(), expectedSignature = signature, attempt = ++reviewAttempt.current;
     Alert.alert(action === 'revoke' ? 'Stop new registrations?' : state.current ? 'Replace the registration link?' : 'Create a visitor link?', action === 'revoke'
       ? 'The existing link will stop accepting new registrations. Recorded registrations and observed movements stay in the visit.'
-      : `${state.current ? 'The previous link will stop accepting new registrations. Existing registrations stay recorded. ' : ''}One link is shared with the whole group. Each visitor signs in and registers themselves. It expires when this visit ends: ${expiryLabel(visit.ends_at, timezone)}.`,
+      : `${state.current ? 'The previous link will stop accepting new registrations. Existing registrations stay recorded. ' : ''}One link is shared with the whole group. Each visitor signs in and registers themselves. It expires when this visit ends: ${expiryLabel(visit.ends_at, timezone, locale)}.`,
     [{ text: 'Cancel', style: 'cancel' }, { text: action === 'revoke' ? 'Stop registrations' : state.current ? 'Replace link' : 'Create link', style: action === 'revoke' || state.current ? 'destructive' : 'default', onPress: () => void (async () => {
       let acquired = false;
       try {
@@ -135,7 +135,7 @@ export function GateVisitOnboarding({ href, schoolId, visit, state, refresh, dis
         <View style={[styles.counts, { backgroundColor: colors.row }]}><Text style={[styles.countText, { color: colors.ink }]}>{visit.party_size} {visit.party_size === 1 ? 'person' : 'people'} expected</Text><Text style={[styles.countText, { color: colors.muted }]}>{state.current?.registration_count ?? 0} registered with {state.current ? 'the current' : 'a'} link</Text></View>
         <Notice message="Registration records who signed up. It does not grant entry or confirm arrival, attendance or an organiser conversation." />
         {!publicSupported ? <Notice message={session.environment.mode === 'simulation' ? "Public visitor registration is unavailable in Simulation. No Live link is borrowed or sent. You can continue using the selected world's visit arrangements." : 'Public visitor registration is currently unavailable for this visit. No link has been revealed or shared.'} /> : <>
-          {state.current ? <><Text style={[styles.label, { color: colors.ink }]}>Registration link · {state.current.state.replaceAll('_', ' ')}</Text><Text style={[styles.description, { color: colors.muted }]}>Available until {expiryLabel(state.current.ends_at, timezone)}</Text></> : <Text style={[styles.description, { color: colors.muted }]}>No registration link has been created.</Text>}
+          {state.current ? <><Text style={[styles.label, { color: colors.ink }]}>Registration link · {state.current.state.replaceAll('_', ' ')}</Text><Text style={[styles.description, { color: colors.muted }]}>Available until {expiryLabel(state.current.ends_at, timezone, locale)}</Text></> : <Text style={[styles.description, { color: colors.muted }]}>No registration link has been created.</Text>}
           {visibleCredential ? <><Notice message="The current link is ready. Choose where to share it. Closing this sheet or leaving the app clears the revealed copy." /><View style={styles.actions}>
             {(['share', 'email', 'copy'] as const).map(kind => { const Glyph = kind === 'share' ? ShareIcon : kind === 'email' ? EnvelopeSimpleIcon : CopyIcon; return <Pressable key={kind} accessibilityRole="button" accessibilityLabel={kind === 'email' ? 'Open email draft with visit link' : kind === 'copy' ? 'Copy visit registration link' : 'Share visit registration link'} accessibilityState={{ disabled: locked }} disabled={locked} onPress={() => outbound(kind)} style={({ pressed }) => [styles.shareAction, { backgroundColor: colors.row, opacity: locked ? .45 : pressed ? .65 : 1 }]}><View accessible={false}><Glyph size={22} color={colors.link} /></View><Text style={[styles.actionLabel, { color: colors.link }]}>{kind === 'share' ? 'Share' : kind === 'email' ? 'Email' : 'Copy link'}</Text></Pressable>; })}
           </View></> : state.current?.state === 'active' ? <View style={styles.actions}><ControlButton title="Reveal current link" kind="primary" busy={working} disabled={locked} onPress={() => void reveal()} /></View> : null}

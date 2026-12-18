@@ -1,0 +1,37 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "width": 320,
+      "horizontalOverflow": false,
+      "destinationTimeZone": "Pacific/Honolulu"
+    },
+    {
+      "width": 393,
+      "horizontalOverflow": false,
+      "destinationTimeZone": "Pacific/Honolulu"
+    },
+    {
+      "width": 1024,
+      "horizontalOverflow": false,
+      "destinationTimeZone": "Pacific/Honolulu"
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "result": {
+    "visitDate": "2026-12-21",
+    "localStart": "09:00",
+    "localEnd": "10:00",
+    "persistedStart": "2026-12-21T19:00:00.000Z",
+    "persistedEnd": "2026-12-21T20:00:00.000Z",
+    "scheduleTimezone": "Pacific/Honolulu",
+    "approvedFormat": "en-GB",
+    "deviceLocale": "en-US",
+    "deviceZone": "Europe/London",
+    "displayedDate": "21 Dec 2026",
+    "confirmedAfterReload": true,
+    "destinationSwitchKeepsInstants": true
+  }
+}

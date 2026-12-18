@@ -1,0 +1,6 @@
+> thatcampus-node-backend@1.0.0 typecheck
+> tsc -p tsconfig.json --noEmit
+
+error TS6053: File '/Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/test/company-geography-local-browser.test.ts' not found.
+  The file is in the program because:
+    Matched by include pattern 'test/**/*.ts' in 'tsconfig.json'

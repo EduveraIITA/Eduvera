@@ -1,0 +1,61 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/campus-catalogue-release.TjrERu/backend
+
+ ✓ test/company-provisioning.integration.test.ts (20 tests) 3441ms
+ ✓ test/institution-first-setup-http.integration.test.ts (9 tests) 3094ms
+   ✓ Institution first setup through ordinary HTTP > resumes mixed-institution setup across sessions and replays an accepted request without another effect  479ms
+   ✓ Institution first setup through ordinary HTTP > lets ordinary staff read approved presentation settings without topology or founder drafts  509ms
+   ✓ Institution first setup through ordinary HTTP > distinguishes an upcoming teaching day from a published closure on the same date  377ms
+ ✓ test/visit-arrangements.integration.test.ts (10 tests | 1 skipped) 4764ms
+   ✓ Arranged visits remain separate from identity, authority and observed movement > qualifies unpublished meeting places by their campus, parent and code and retains the exact choice  438ms
+   ✓ Arranged visits remain separate from identity, authority and observed movement > retains an explicit entire-campus destination, exact history and replay without creating a synthetic room  465ms
+   ✓ Arranged visits remain separate from identity, authority and observed movement > uses an explicit current Person, never a name match, and refuses stale or foreign identity/place references  800ms
+   ✓ Arranged visits remain separate from identity, authority and observed movement > does not turn a receiving contact into a manager or gate operator, and rechecks authority before exact retries  389ms
+   ✓ Arranged visits remain separate from identity, authority and observed movement > retains exact edits, rejects stale races and leaves cancellation distinct from departure  616ms
+   ✓ Arranged visits remain separate from identity, authority and observed movement > corrects only the latest exact headcount and retains the original observation and history  635ms
+   ✓ Arranged visits remain separate from identity, authority and observed movement > records what was actually observed, including departure first and extra guests, without inventing missing arrivals or rewriting counts  828ms
+   ✓ Arranged visits remain separate from identity, authority and observed movement > requires immutable domain versions and exact typed command evidence, without leaking visit details into refreshes or work  317ms
+ ✓ test/visit-guest-view-http.integration.test.ts (2 tests) 4471ms
+   ✓ Visitor self-service through the compiled ordinary AppModule > uses the selected destination, rejects a stale clock and preserves the reviewed visit time in guest reads  1208ms
+   ✓ Visitor self-service through the compiled ordinary AppModule > uses normal login and exact-source DI guards for details, private questions and cancellation without gate privileges  1996ms
+ ↓ test/visit-onboarding-http.integration.test.ts (1 test | 1 skipped)
+ ❯ test/institutions.integration.test.ts (11 tests | 1 failed) 1887ms
+   ✓ isolated institution directory suite > Institution directory API and PostgreSQL invariants > public search supports partial names, case-insensitivity, city/district and official code 32ms
+   ✓ isolated institution directory suite > Institution directory API and PostgreSQL invariants > validates minimum length and limits; applies state/type filters 20ms
+   ✓ isolated institution directory suite > Institution directory API and PostgreSQL invariants > ranks exact names, then name prefixes, codes and partial matches with verified tie-breaks 10ms
+   ✓ isolated institution directory suite > Institution directory API and PostgreSQL invariants > requires company authority and CSRF; school admin cannot create or inspect tenants 38ms
+   ✓ isolated institution directory suite > Institution directory API and PostgreSQL invariants > selects available records, returns Continue setup, and prevents active and suspended duplicates 42ms
+   ✓ isolated institution directory suite > Institution directory API and PostgreSQL invariants > enforces source/code uniqueness and canonical codes directly in PostgreSQL 5ms
+   ✓ isolated institution directory suite > Institution directory API and PostgreSQL invariants > concurrent requests create one tenant and one conflict, with no orphan school 48ms
+   × isolated institution directory suite > Institution directory API and PostgreSQL invariants > manual duplicates require reviewed acknowledgement; no-results manual creation is unverified 13ms
+     → expected 409 to be 201 // Object.is equality
+   ✓ isolated institution directory suite > Institution directory API and PostgreSQL invariants > upserts official CSV records without changing ID and rolls back invalid imports 11ms
+   ✓ isolated institution directory suite > Institution directory API and PostgreSQL invariants > explicit official mapping links a legacy tenant without name-based matching 26ms
+   ✓ isolated institution directory suite > Institution directory API and PostgreSQL invariants > company-admin invitation acceptance requires explicit person confirmation and stays email-bound and single-use 235ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/institutions.integration.test.ts > isolated institution directory suite > Institution directory API and PostgreSQL invariants > manual duplicates require reviewed acknowledgement; no-results manual creation is unverified
+AssertionError: expected 409 to be 201 // Object.is equality
+
+- Expected
++ Received
+
+- 201
++ 409
+
+ ❯ test/institutions.integration.test.ts:169:81
+    167|   it("manual duplicates require reviewed acknowledgement; no-results m…
+    168|     const manual = { name: `Manual ${run} Academy`, institution_type: …
+    169|     const first = await operator.request("/", { manual }); expect(firs…
+       |                                                                                 ^
+    170|     const institution = await first.json() as DirectoryResult; directo…
+    171|     expect(institution).toMatchObject({ source: "MANUAL", source_code:…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 4 passed | 1 skipped (6)
+      Tests  1 failed | 50 passed | 2 skipped (53)
+   Start at  08:01:43
+   Duration  20.44s (transform 1.10s, setup 0ms, collect 2.18s, tests 17.66s, environment 0ms, prepare 127ms)

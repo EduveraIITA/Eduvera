@@ -10,8 +10,8 @@ import { MotionModal } from '../ui/Motion';
 import { useTheme } from '../ui/theme';
 import { VisitDetailCard } from './GateVisitDetails';
 
-export function GateVisitHistory({ visitId, entries, hasMore, timezone, when }: {
-  visitId: string; entries: VisitHistory[]; hasMore?: boolean; timezone: string; when(value: string): string;
+export function GateVisitHistory({ visitId, entries, hasMore, timezone, locale, when }: {
+  visitId: string; entries: VisitHistory[]; hasMore?: boolean; timezone: string; locale?: string | null; when(value: string): string;
 }) {
   const { scopeKey } = useSession(), { colors } = useTheme(), focused = useIsFocused();
   const [selected, setSelected] = useState<{ owner: string; revision: number } | null>(null);
@@ -31,7 +31,7 @@ export function GateVisitHistory({ visitId, entries, hasMore, timezone, when }: 
           { label: 'Purpose', value: entry.title }, { label: 'People expected', value: String(entry.party_size) },
           { label: 'Arrangement', value: entry.state === 'cancelled' ? 'Cancelled' : 'Confirmed' },
         ]} />
-        <VisitDetailCard visit={{ starts_at: entry.starts_at, ends_at: entry.ends_at, place: { label: entry.place_label ?? 'Recorded destination unavailable' }, contact: { label: entry.contact_label ?? 'Recorded contact unavailable' } }} timezone={entry.schedule_timezone ?? timezone} />
+        <VisitDetailCard visit={{ starts_at: entry.starts_at, ends_at: entry.ends_at, place: { label: entry.place_label ?? 'Recorded destination unavailable' }, contact: { label: entry.contact_label ?? 'Recorded contact unavailable' } }} timezone={entry.schedule_timezone ?? timezone} locale={locale} />
         {entry.last_movement ? <Section title={entry.action === 'movement_recorded' ? 'Recorded observation' : 'Last observation at this version'}><Facts items={[
           { label: 'Movement', value: entry.last_movement.direction === 'in' ? 'Arrival' : 'Exit' },
           { label: 'People observed', value: String(entry.last_movement.observed_count) },

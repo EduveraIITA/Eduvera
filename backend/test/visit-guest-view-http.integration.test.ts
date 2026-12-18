@@ -48,7 +48,7 @@ describe.runIf(enabled)('Visitor self-service through the compiled ordinary AppM
     })).status).toBe(409);
     const accepted = await owner.json(`${path}/update/`, 'POST', input);
     const clockReceipt = { schedule_timezone: 'Pacific/Honolulu', starts_at: input.starts_at, ends_at: input.ends_at };
-    expect(accepted).toMatchObject({ visit: { revision: 2, ...clockReceipt }, history: [clockReceipt, { schedule_timezone: null }] });
+    expect(accepted).toMatchObject({ visit: { revision: 2, ...clockReceipt, place:{campus_id:campus.id} }, history: [clockReceipt, { schedule_timezone: null }] });
     expect(await owner.json(`${path}/update/`, 'POST', input)).toEqual(accepted);
 
     await db.updateTable('institution_campuses').set({ timezone: 'Pacific/Kiritimati' })
@@ -88,7 +88,7 @@ describe.runIf(enabled)('Visitor self-service through the compiled ordinary AppM
     let detail = await guest.json<Detail>(`${path}/shared`);
     expect(detail.visit).toMatchObject({ id: f.visit.id, state: 'confirmed' });
     expect(detail.question).toBeNull();
-    expect(JSON.stringify(detail)).not.toMatch(/last_movement|observed_count|actor_user_id|avatar_url|account_user_id|location_label|parent_space_id/u);
+    expect(JSON.stringify(detail)).not.toMatch(/last_movement|observed_count|actor_user_id|avatar_url|account_user_id|location_label|parent_space_id|campus_id/u);
     for (const denied of [base, `${base}/options`, `${path}/sharing`, path,
       `/api/v1/schools/${f.schoolId}/people/participants`, `/api/v1/schools/${f.schoolId}/institution-setup/`])
       expect((await guest.request(denied)).status).toBe(403);

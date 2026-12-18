@@ -509,6 +509,25 @@ company operator does not automatically become a member of a provisioned campus.
 The company-managed creation path and purpose-first founder path are distinct;
 neither restores the retired formal/coaching selector or universal activation gate.
 
+Company provisioning records the first operating country, when known, and an
+explicit named operating clock. The India-only directory source supplies its
+known country; an older directory request may omit the clock and retain the
+India directory default. Manual provisioning requires an explicit clock, with
+region optional. This initial country is a suggestion for the administrator’s
+first location and regional format. A completed Institution settings profile
+takes precedence, including an explicitly unknown country. It does not grant
+regulatory authority. Foreign and unknown provisioned jurisdictions begin with
+a neutral regulatory profile; the administrator reviews the applicable policy
+register. A known foreign company origin also disables new INR charges until
+an India country is explicitly reviewed. New sandbox checkout continues to
+require reviewed India settings.
+
+Company creation duplicate confirmation, already-linked directory identity and
+code uniqueness are explicit transaction refusals. The original editor can
+review and correct them after a confirmed response. All other uncertain
+mutations retain the existing inspect-only handling and are never automatically
+repeated.
+
 Institution creation and its first-admin invitation commit together. Codes are
 hashed, recipient-email-bound, single-use and revocable. Current company-admin
 codes expire after 30 minutes; this supersedes the old 72-hour description.

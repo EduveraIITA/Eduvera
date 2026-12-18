@@ -2,10 +2,11 @@ import { issueInvitationCode } from '../common/invitation-code.js';
 import { InstitutionsService } from '../institutions/institutions.service.js';
 import { manualSchema } from '../institutions/schemas.js';
 import { enqueueInvitation } from '../common/invitation-queue.js';
-import { ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { sql, type Kysely, type Transaction } from 'kysely';
 import { z } from 'zod';
 import type { AuthUser } from '../common/request.js';
+import { assertCountryChange } from '../common/institution-country.js';
 import { DatabaseService } from '../database/database.service.js';
 import type { Database } from '../database/types.js';
 type Db = Kysely<Database> | Transaction<Database>;
@@ -66,25 +67,42 @@ export class CompanyService {
   }
   async create(user: AuthUser, body: unknown) {
     await this.authorize(user);
-    const data = z.object({name:z.string().trim().min(2).max(180),code:z.string().trim().regex(/^[a-z0-9-]{2,32}$/),institution_kind:z.enum(['school','college']),timezone:z.string().max(80).refine(value=>{try{new Intl.DateTimeFormat('en',{timeZone:value});return true;}catch{return false;}},'Choose a valid timezone.').default('Asia/Kolkata'),admin_email:email,directory_id:z.uuid().optional(),manual:manualSchema.optional(),acknowledged_duplicate_ids:z.array(z.uuid()).max(50).default([])}).strict().refine(value=>!(value.directory_id && value.manual),'Select a directory record or enter manual details, not both.').parse(body);
+    const data = z.object({name:z.string().trim().min(2).max(180),code:z.string().trim().regex(/^[a-z0-9-]{2,32}$/),institution_kind:z.enum(['school','college']),timezone:z.string().trim().min(1).max(80).refine(value=>{try{new Intl.DateTimeFormat('en',{timeZone:value});return !/^[+-]/.test(value);}catch{return false;}},'Choose a named time zone.').optional(),country_code:z.string().trim().toUpperCase().regex(/^[A-Z]{2}$/).nullable().optional(),admin_email:email,directory_id:z.uuid().optional(),manual:manualSchema.optional(),acknowledged_duplicate_ids:z.array(z.uuid()).max(50).default([])}).strict().refine(value=>!(value.directory_id && value.manual),'Select a directory record or enter manual details, not both.').parse(body);
     try {
       const result = await this.db.transaction().execute(async db=>{
         await this.authorize(user,db);
         const selected = await this.directory.prepare(db,data);
-        const school = (await sql<{id:string;name:string}>`INSERT INTO schools(name,code,timezone,institution_kind)
-          VALUES(${selected.name},${data.code},${data.timezone},${selected.institution_kind}) RETURNING *`.execute(db)).rows[0]!;
+        if (selected.directory_country && data.country_code && data.country_code !== selected.directory_country) {
+          throw new BadRequestException('The selected directory record belongs to India. Choose the correct institution record.');
+        }
+        const country = selected.directory_country ?? data.country_code ?? null;
+        assertCountryChange(country);
+        // Old directory clients may omit the clock on a known India-only source.
+        // A manually provisioned institution requires an explicit named clock.
+        const timezone = data.timezone ?? (selected.directory_country === 'IN' ? 'Asia/Kolkata' : null);
+        if (!timezone) throw new BadRequestException('Choose the institution operating time zone.');
+        const school = (await sql<{id:string;name:string}>`INSERT INTO schools(name,code,timezone,institution_kind,initial_country_code)
+          VALUES(${selected.name},${data.code},${timezone},${selected.institution_kind},${country}) RETURNING *`.execute(db)).rows[0]!;
         await this.directory.link(db,school.id,selected.directory_id);
         const capability = selected.institution_kind === 'college' ? 'india_college_core' : 'india_school_core';
-        await sql`UPDATE institution_regulatory_profiles SET institution_kind=${selected.institution_kind},
-          capability_packs=ARRAY[${capability}]::text[],review_note='Company-managed provisioning; administrator must complete the regulatory profile.'
-          WHERE school_id=${school.id}::uuid`.execute(db);
+        if (country === 'IN') {
+          await sql`UPDATE institution_regulatory_profiles SET institution_kind=${selected.institution_kind},
+            capability_packs=ARRAY[${capability}]::text[],review_note='Company-managed provisioning; administrator must complete the regulatory profile.'
+            WHERE school_id=${school.id}::uuid`.execute(db);
+        } else {
+          // An operating location is not a reviewed regulatory jurisdiction.
+          await sql`UPDATE institution_regulatory_profiles SET institution_kind='unspecified',
+            education_levels=ARRAY[]::text[],capability_packs=ARRAY[]::text[],
+            review_note='Company-managed provisioning; administrator must confirm the regulatory profile.'
+            WHERE school_id=${school.id}::uuid`.execute(db);
+        }
         await sql`SELECT pg_advisory_xact_lock(hashtextextended(${school.id},0))`.execute(db);
-        await this.audit(db,user,school.id,'company.institution_created',{kind:selected.institution_kind,directory_id:selected.directory_id,acknowledged_duplicate_ids:data.acknowledged_duplicate_ids});
+        await this.audit(db,user,school.id,'company.institution_created',{kind:selected.institution_kind,directory_id:selected.directory_id,initial_country_code:country,timezone,country_source:selected.directory_country?'directory':data.country_code?'operator':'unknown',acknowledged_duplicate_ids:data.acknowledged_duplicate_ids});
         const invitation=await this.invitation(db,user,school.id,data.admin_email);
         return {school,invitation};
       });
       return result;
-    } catch(error) {if((error as {code?:string}).code==='23505') throw new ConflictException('Institution code is already in use.');throw error;}
+    } catch(error) {if((error as {code?:string}).code==='23505') throw new ConflictException({code:'institution_code_in_use',message:'Institution code is already in use.'});throw error;}
   }
   async inviteAdmin(user: AuthUser, school: string, body: unknown) {
     z.uuid().parse(school);const data=z.object({email}).strict().parse(body);

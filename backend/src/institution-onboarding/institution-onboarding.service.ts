@@ -45,7 +45,7 @@ const formalApplication = z.object({
 }).strict();
 
 interface WorkspaceRow extends FirstSetupSource {
-  workspace_id: string | null; school_id: string; name: string; code: string; timezone: string;
+  workspace_id: string | null; school_id: string; name: string; code: string; timezone: string; initial_country_code: string | null;
   onboarding_model: string; verification_status: string; created_at: Date | string; profile_named: boolean | null;
   status: "purpose_required" | "ready" | null; resume_step: "purpose" | "first_use" | "operating" | null;
   resume_goal_key: GoalKey | null; resume_path: string | null; resume_updated_at: Date | string | null;
@@ -69,7 +69,7 @@ export class InstitutionOnboardingService {
 
   private async selectedWorkspace(user: AuthUser, db: Db = this.db): Promise<WorkspaceRow | null> {
     const result = await sql<WorkspaceRow>`SELECT progressive.id AS workspace_id,school.id AS school_id,
-        school.name,school.code,school.timezone,school.onboarding_model,school.verification_status,
+        school.name,school.code,school.timezone,school.initial_country_code,school.onboarding_model,school.verification_status,
         school.created_at,progressive.profile_named,progressive.status,progressive.resume_step,
         progressive.resume_goal_key,progressive.resume_path,progressive.updated_at AS resume_updated_at,progressive.owner_user_id AS resume_owner_user_id,
         progressive.guidance,progressive.provisioned_for_account_id,progressive.first_setup_status,

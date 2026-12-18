@@ -64,12 +64,12 @@ export class InstitutionsService {
     name: string; institution_kind: string; acknowledged_duplicate_ids?: string[] | undefined;
   }) {
     if (input.directory_id) {
-      const directory = (await sql<{ id: string; name: string; institution_type: string }>`SELECT id,name,institution_type FROM institution_directory
+      const directory = (await sql<{ id: string; name: string; institution_type: string; source: string }>`SELECT id,name,institution_type,source FROM institution_directory
         WHERE id=${input.directory_id}::uuid FOR UPDATE`.execute(executor)).rows[0];
       if (!directory) throw new NotFoundException("Directory institution not found.");
       const existing = (await sql<{ school_id: string }>`SELECT school_id FROM institution_onboarding WHERE directory_id=${directory.id}::uuid`.execute(executor)).rows[0];
       if (existing) throw new ConflictException({ code: "institution_already_onboarded", message: "This institution already has a ThatCampus account.", fields: { existing: await this.get(existing.school_id, executor) } });
-      return { directory_id: directory.id, name: directory.name, institution_kind: ['college','university','standalone'].includes(directory.institution_type) ? 'college' as const : 'school' as const };
+      return { directory_id: directory.id, name: directory.name, directory_country: ['UDISE','AISHE'].includes(directory.source) ? 'IN' : null, institution_kind: ['college','university','standalone'].includes(directory.institution_type) ? 'college' as const : 'school' as const };
     }
     const manual = input.manual ?? { name: input.name, institution_type: input.institution_kind === 'college' ? 'college' as const : 'school' as const, state: '', district: '', city: '', address: '' };
     await sql`SELECT pg_advisory_xact_lock(78234109)`.execute(executor);
@@ -80,7 +80,7 @@ export class InstitutionsService {
     const directoryId = randomUUID();
     await sql`INSERT INTO institution_directory(id,name,institution_type,source,state,district,city,address)
       VALUES(${directoryId}::uuid,${manual.name},${manual.institution_type},'MANUAL',${manual.state},${manual.district},${manual.city},${manual.address})`.execute(executor);
-    return { directory_id: directoryId, name: manual.name, institution_kind: ['college','university','standalone'].includes(manual.institution_type) ? 'college' as const : 'school' as const };
+    return { directory_id: directoryId, name: manual.name, directory_country: null, institution_kind: ['college','university','standalone'].includes(manual.institution_type) ? 'college' as const : 'school' as const };
   }
 
   async link(executor: Transaction<Database>, schoolId: string, directoryId: string) {

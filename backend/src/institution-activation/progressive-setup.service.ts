@@ -565,7 +565,7 @@ export class ProgressiveSetupService {
     const operatorId = input.operator.kind === "current_user" ? user.id : input.operator.user_id;
     return this.db.transaction().execute(async (db) => {
       await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`progressive-gate:${schoolId}`},0))`.execute(db);
-      const school = await db.selectFrom("schools").select(["name", "timezone"])
+      const school = await db.selectFrom("schools").select(["name", "timezone", "initial_country_code"])
         .where("id", "=", schoolId).forUpdate().executeTakeFirstOrThrow();
       const operator = await db.selectFrom("school_memberships").select("role").where("school_id", "=", schoolId).where("user_id", "=", operatorId).where("is_active", "=", true).where("role", "in", ["admin", "staff"]).executeTakeFirst();
       if (!operator) throw new BadRequestException("Choose an active administrator or staff operator from this institution.");
@@ -595,7 +595,7 @@ export class ProgressiveSetupService {
       }
       const campus = before ?? await db.insertInto("institution_campuses").values({
         school_id: schoolId, parent_campus_id: null, name: `${Array.from(school.name).slice(0, 153).join("")} campus`, code: "MAIN", campus_type: "main",
-        status: "active", is_primary: true, timezone: school.timezone, country_code: countryCodeForDefaults(location?.country_code),
+        status: "active", is_primary: true, timezone: school.timezone, country_code: countryCodeForDefaults(location ? location.country_code : school.initial_country_code),
         created_by: user.id, updated_by: user.id,
       }).returningAll().executeTakeFirstOrThrow();
       const today = institutionLocalDate(campus.timezone);

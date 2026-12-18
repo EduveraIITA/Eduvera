@@ -71,9 +71,9 @@ const emptyFirstSetup: InstitutionFirstSetupProfile = {
 };
 
 export function firstSetupView(user: AuthUser, row: FirstSetupSource & {
-  first_setup_revision: number | null; first_setup_config: RetainedFirstSetupValues | null; timezone: string;
+  first_setup_revision: number | null; first_setup_config: RetainedFirstSetupValues | null; timezone: string; initial_country_code?: string | null;
 }, campuses: FirstSetupCampus[], eligible: boolean): InstitutionFirstSetup {
-  const { display_name, starter_template, ...profile } = { ...emptyFirstSetup, ...row.first_setup_config };
+  const { display_name, starter_template, ...profile } = { ...emptyFirstSetup, country_code: row.initial_country_code ?? null, ...row.first_setup_config };
   const template = retainedStarterTemplate(starter_template);
   const campus = campuses.find(item => item.id === profile.campus_id);
   const currentZone = profile.campus_id ? campus?.timezone

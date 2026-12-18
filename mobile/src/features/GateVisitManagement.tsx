@@ -18,13 +18,13 @@ import { GateVisitHistory } from './GateVisitHistory';
 type Direction = 'in' | 'out';
 interface Props {
   href: string; detail: VisitDetail; locked: boolean; count: string; acceptedKey: string;
-  onCount(value: string): void; when(value: string): string; timezone: string;
+  onCount(value: string): void; when(value: string): string; timezone: string; locale?: string | null;
   onEdit(): void; onRecord(direction: Direction, count: number): void; onCancel(): void;
   onCorrect(review: {expected_revision:number;direction:Direction;observed_count:number;correction:{movement_id:string;reason:string}}): void;
 }
 
 /** Plan changes and physical observations are separate decisions, always visible. */
-export function GateVisitManagement({ href, detail, locked, count, acceptedKey, onCount, when, timezone, onEdit, onRecord, onCancel, onCorrect }: Props) {
+export function GateVisitManagement({ href, detail, locked, count, acceptedKey, onCount, when, timezone, locale, onEdit, onRecord, onCancel, onCorrect }: Props) {
   const { colors, dark } = useTheme(), accent = productIconAppearance('gate', colors, dark);
   const [choice, setChoice] = useState<Direction>('in');
   const [review, setReview] = useState<{id:string;revision:number;direction:Direction;original:number;count:string;reason:string}|null>(null);
@@ -101,7 +101,7 @@ export function GateVisitManagement({ href, detail, locked, count, acceptedKey, 
       </View> : null}
       <Text style={[styles.caption, { color: colors.muted }]}>Boundary records do not confirm attendance, meeting-room arrival or who is currently on campus.</Text>
     </Section>
-    {detail.history?.length ? <GateVisitHistory visitId={detail.visit.id} entries={detail.history} hasMore={detail.history_has_more} timezone={timezone} when={when} /> : null}
+    {detail.history?.length ? <GateVisitHistory visitId={detail.visit.id} entries={detail.history} hasMore={detail.history_has_more} timezone={timezone} locale={locale} when={when} /> : null}
   </View>;
 }
 

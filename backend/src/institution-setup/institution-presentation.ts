@@ -31,7 +31,7 @@ export async function readInstitutionPresentation(db: Kysely<Database>, schoolId
   }>`SELECT profile.first_setup_revision AS revision,
       profile.first_setup_config->>'locale' AS locale,
       profile.first_setup_config->'calendar_week_start' AS calendar_week_start,
-      profile.first_setup_config->>'country_code' AS country_code,
+      CASE WHEN profile.school_id IS NOT NULL THEN profile.first_setup_config->>'country_code' ELSE school.initial_country_code END AS country_code,
       profile.first_setup_config->'education_modes' AS education_modes,
       profile.first_setup_config->'terminology' AS terminology,
       profile.first_setup_config->'starter_template' AS starter_template,
