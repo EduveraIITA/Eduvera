@@ -239,7 +239,7 @@ describe("Simulation platform conformance", () => {
     const people = SIMULATION_MODULE_REGISTRY.find((module) => module.module_class === "PeopleModule");
     expect(people?.disposition).toBe("campus_operational");
     expect(people?.evidence).toEqual(["world:native-people-transport-workers",
-      "world:canonical-people-connections", "world:exact-person-owning-attachments", "world:fee-charge-audience", "world:reviewed-enrollment-roster",
+      "world:canonical-people-connections", "world:person-learning-offerings", "world:exact-person-owning-attachments", "world:fee-charge-audience", "world:reviewed-enrollment-roster",
       "world:canonical-staff-current-identity", "world:explicit-guardian-current-identity"]);
     for (const id of ["world:canonical-staff-current-identity", "world:explicit-guardian-current-identity"]) {
       const evidence = SIMULATION_CONFORMANCE_EVIDENCE.find(item => item.id === id);
