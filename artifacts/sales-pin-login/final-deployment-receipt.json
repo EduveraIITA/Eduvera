@@ -1,0 +1,72 @@
+{
+  "checked_at": "2026-12-18T21:32:55.483141+00:00",
+  "scope": "dedicated sales demo only",
+  "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "sha": "cfde735653395745e69de997989d6d232c5233d2",
+  "revision": "thatcampus-sales-demo-pin-cfde73565339",
+  "traffic": [
+    {
+      "percent": 100,
+      "revisionName": "thatcampus-sales-demo-pin-cfde73565339"
+    }
+  ],
+  "candidate_tag_removed": true,
+  "rollback_revision_available": "thatcampus-sales-demo-workspace-c448e30b42fc",
+  "rollback_required": false,
+  "runtime_unchanged_except_sales_pin": true,
+  "pin_secret_version": 1,
+  "coaching_accounts": 8,
+  "coming_soon": [
+    "school",
+    "engineering"
+  ],
+  "incorrect_pin_maximum": 3,
+  "lockout_seconds": 900,
+  "candidate_prefix_ignored_verified": true,
+  "candidate_pin_unlocks": 1,
+  "live_browser_roles": [
+    "owner",
+    "teacher",
+    "parent"
+  ],
+  "live_browser_passed": 3,
+  "live_native_passed": true,
+  "live_failed_pin_attempts_dispatched": 0,
+  "unexpected_requests": 0,
+  "unexpected_mutations": 0,
+  "migration_run": false,
+  "customer_app2_deployed": false,
+  "post_browser_checks": {
+    "/releasez": {
+      "status": 200,
+      "body": {
+        "release_sha": "cfde735653395745e69de997989d6d232c5233d2",
+        "environment": "production"
+      }
+    },
+    "/readyz": {
+      "status": 200,
+      "body": {
+        "status": "ready",
+        "database": "ok",
+        "events": "ok"
+      }
+    },
+    "/api/v1/auth/sales-demo-config/": {
+      "status": 200,
+      "body": {
+        "enabled": true
+      }
+    }
+  },
+  "evidence": {
+    "build": "cloud-build-three-attempt-receipt.json",
+    "superseded": "superseded-candidate-receipt.json",
+    "candidate": "corrected-candidate-receipt.json",
+    "public": "corrected-public-receipt.json",
+    "browser": "live/receipt.json",
+    "backend_lockout": "backend-three-attempt-regressions.log",
+    "local_browser_lockout": "lockout/",
+    "secret_provision": "secret-provision-receipt.json"
+  }
+}

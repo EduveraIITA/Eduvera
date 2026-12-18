@@ -1,0 +1,18 @@
+{
+  "verifiedAt": "2026-12-18T21:23:26.166Z",
+  "isolation": "loopback test database",
+  "results": [
+    {
+      "status": 429,
+      "code": "sales_pin_locked",
+      "retryAfter": 688,
+      "grantIssued": false
+    },
+    {
+      "status": 429,
+      "code": "sales_pin_locked",
+      "retryAfter": 688,
+      "grantIssued": false
+    }
+  ]
+}

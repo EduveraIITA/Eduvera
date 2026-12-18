@@ -34,6 +34,12 @@ are displayed as Coming soon until their own institution and accounts are
 provisioned and verified. The ordinary customer authentication and dedicated
 sales isolation remain governed by their respective contracts.
 
+The dedicated service has published and verified the coaching PIN flow. Three
+consecutive incorrect PIN attempts per validated ingress client trigger a
+15-minute lockout, shared across web and native. The signed selection grant
+expires after five minutes and is restricted to server-verified demo accounts.
+See the [release evidence](../VERIFICATION.md#sales-demo-pin-entry-19-december-2026).
+
 ## International institution setup
 
 The [coaching sales-demo fixture](../VERIFICATION.md#sales-demonstration-fixture-aaroh-learning-centre)

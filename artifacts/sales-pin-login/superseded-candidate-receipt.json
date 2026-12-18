@@ -1,0 +1,16 @@
+{
+  "checked_at": "2026-12-18T21:18:56.710969+00:00",
+  "superseded_revision": "thatcampus-sales-demo-pin-b797b8fafc68",
+  "superseded_sha": "b797b8fafc6833883f2d5b7b5cc89d877e8cbd5d",
+  "superseded_candidate_received_public_traffic": false,
+  "candidate_tag_removed": true,
+  "reason": "User requested maximum three incorrect PIN attempts before lockout",
+  "traffic": [
+    {
+      "percent": 100,
+      "revisionName": "thatcampus-sales-demo-workspace-c448e30b42fc"
+    }
+  ],
+  "dedicated_secret_retained": true,
+  "migration_run": false
+}

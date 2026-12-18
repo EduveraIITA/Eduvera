@@ -394,6 +394,44 @@ a successful PIN before the third failure resets the counter.
   counters and validated managed ingress-address binding that ignores a supplied
   forwarding prefix. The service-wide attempt budget also applies.
 
+### Dedicated release
+
+The dedicated sales service now serves source `cfde735653395745e69de997989d6d232c5233d2`
+from Cloud Run revision `thatcampus-sales-demo-pin-cfde73565339` at 100% traffic.
+The [final deployment receipt](../artifacts/sales-pin-login/final-deployment-receipt.json)
+references the immutable [build](../artifacts/sales-pin-login/cloud-build-three-attempt-receipt.json),
+[candidate](../artifacts/sales-pin-login/corrected-candidate-receipt.json) and
+[public service](../artifacts/sales-pin-login/corrected-public-receipt.json) checks.
+The [superseded candidate](../artifacts/sales-pin-login/superseded-candidate-receipt.json)
+was never promoted. The ordinary customer app retained its prior release and the
+sales database required no schema migration.
+
+- [Live browser and native acceptance](../artifacts/sales-pin-login/live/receipt.json)
+  confirmed the public app2 link, eight distinct coaching account choices and
+  two disabled Coming soon choices. Director, Teacher and Parent each entered their
+  exact ordinary sessions, loaded the workspace (200) and logged out (204).
+  Native unlock, account selection, session and logout also passed. No unexpected
+  origins, mutations, requests, page/API errors or horizontal overflow occurred.
+  The [dark PIN](../artifacts/sales-pin-login/live/01-pin-mobile-dark.png),
+  [campus selector](../artifacts/sales-pin-login/live/02-demos-mobile.png) and
+  [account selector](../artifacts/sales-pin-login/live/03-accounts-mobile.png)
+  were captured and inspected.
+- The [isolated spoofed-prefix receipt](../artifacts/sales-pin-login/lockout/spoofed-prefix-receipt.json)
+  proves two different supplied forwarding prefixes could not escape an existing
+  lockout. The managed candidate also accepted a valid grant across changes to a
+  supplied prefix. Attempts are counted by the validated ingress client address,
+  so callers sharing an address share a lockout. No incorrect PIN attempts were made
+  on the live sales service.
+- The final release [mobile tests](../artifacts/sales-pin-login/secure-release-mobile-tests.log)
+  passed all 2,449 cases. [Mobile typecheck](../artifacts/sales-pin-login/secure-release-mobile-typecheck.log),
+  [backend typecheck](../artifacts/sales-pin-login/secure-release-backend-typecheck.log),
+  [release build](../artifacts/sales-pin-login/secure-release-build.log),
+  [iOS export](../artifacts/sales-pin-login/secure-ios-export.log) and
+  [Android export](../artifacts/sales-pin-login/secure-android-export.log) passed.
+  The [8082 preview health receipt](../artifacts/sales-pin-login/secure-preview-health.json)
+  confirms the isolated local customer preview was restored with sales PIN disabled.
+  Native bundles were exported; physical device installation was outside this release.
+
 ## Sales demo web sign-in, 19 December 2026
 
 The ordinary anonymous sign-in page on `https://app2.thatcampus.com` now

@@ -1,0 +1,32 @@
+Starting Metro Bundler
+
+| (node:28468) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+| (Use `node --trace-warnings ...` to show where the warning was created)
+Android Bundled 16955ms ../../../mobile/node_modules/expo-router/entry.js (3208 modules)
+
+› Assets (29):
+../../../mobile/node_modules/expo-router/assets/arrow_down.png (9.5KB)
+../../../mobile/node_modules/expo-router/assets/arrow_right.xml (307B)
+../../../mobile/node_modules/expo-router/assets/checkmark.xml (312B)
+../../../mobile/node_modules/expo-router/assets/error.png (469B)
+../../../mobile/node_modules/expo-router/assets/file.png (138B)
+../../../mobile/node_modules/expo-router/assets/forward.png (188B)
+../../../mobile/node_modules/expo-router/assets/pkg.png (364B)
+../../../mobile/node_modules/expo-router/assets/react-navigation/elements/back-icon-mask.png (653B)
+../../../mobile/node_modules/expo-router/assets/react-navigation/elements/back-icon.png (4 variations | 152B)
+../../../mobile/node_modules/expo-router/assets/react-navigation/elements/clear-icon.png (4 variations | 425B)
+../../../mobile/node_modules/expo-router/assets/react-navigation/elements/close-icon.png (4 variations | 235B)
+../../../mobile/node_modules/expo-router/assets/react-navigation/elements/search-icon.png (4 variations | 599B)
+../../../mobile/node_modules/expo-router/assets/sitemap.png (465B)
+../../../mobile/node_modules/expo-router/assets/unmatched.png (4.8KB)
+assets/fonts/DejaVuSans.ttf (760KB)
+assets/wordmark-dark.png (143KB)
+assets/wordmark-light.png (149KB)
+
+› android bundles (1):
+_expo/static/js/android/entry-1dadb2d2e76669ac5d6979c7433e2014.hbc (13MB)
+
+› Files (1):
+metadata.json (2KB)
+
+Exported: /tmp/thatcampus-sales-pin-secure-android.bflfIC

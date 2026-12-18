@@ -1,0 +1,28 @@
+{
+  "scope": "dedicated sales demo only",
+  "sha": "cfde735653395745e69de997989d6d232c5233d2",
+  "build_id": "6a0ece71-e25f-4390-8608-28ef3e1ccbe8",
+  "status": "SUCCESS",
+  "start": "2026-12-18T21:24:03.178794181Z",
+  "finish": "2026-12-18T21:29:54.594446Z",
+  "builder": "projects/eduera-511111/serviceAccounts/dt-builder@eduera-511111.iam.gserviceaccount.com",
+  "images": [
+    {
+      "artifactRegistryPackage": "projects/eduera-511111/locations/asia-south1/repositories/thatcampus-dt/packages/app/versions/sha256:36d89965a5ae22e5155814b58f36d42d396a0dabe7315ef547c2645c74114c8b",
+      "digest": "sha256:36d89965a5ae22e5155814b58f36d42d396a0dabe7315ef547c2645c74114c8b",
+      "name": "asia-south1-docker.pkg.dev/eduera-511111/thatcampus-dt/app:cfde735653395745e69de997989d6d232c5233d2",
+      "pushTiming": {
+        "endTime": "2026-12-18T21:29:53.610408393Z",
+        "startTime": "2026-12-18T21:29:38.478952536Z"
+      }
+    }
+  ],
+  "source_archive": {
+    "bucket": "eduera-511111-thatcampus-dt-build",
+    "generation": "1797629041005717",
+    "object": "sources/1797629036.983343-72339439d02744ca8fc308db23ba48f5.tgz"
+  },
+  "schema_migrations_changed": false,
+  "migration_run": false,
+  "security": "maximum three incorrect PIN attempts before fifteen minute shared IP lockout"
+}

@@ -1,0 +1,86 @@
+{
+  "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "live": true,
+  "at": "2026-12-18T21:31:43.287Z",
+  "roles": [
+    {
+      "role": "owner",
+      "errors": [],
+      "apiErrors": [],
+      "screens": [
+        "01-pin-mobile.png",
+        "01-pin-mobile-dark.png",
+        "02-demos-mobile.png",
+        "03-accounts-mobile.png",
+        "03-accounts-mobile-lower.png",
+        "4-owner-today-mobile.png"
+      ],
+      "catalogueChoices": 8,
+      "exactActor": true,
+      "exactInstitution": true,
+      "workspace": 200,
+      "workTotal": 6,
+      "priorityCount": 2,
+      "overflow": 0,
+      "passed": true,
+      "logout": 204
+    },
+    {
+      "role": "teacher",
+      "errors": [],
+      "apiErrors": [],
+      "screens": [
+        "5-teacher-today-mobile.png"
+      ],
+      "catalogueChoices": 8,
+      "exactActor": true,
+      "exactInstitution": true,
+      "workspace": 200,
+      "workTotal": 7,
+      "priorityCount": 2,
+      "overflow": 0,
+      "passed": true,
+      "logout": 204
+    },
+    {
+      "role": "parent",
+      "errors": [],
+      "apiErrors": [],
+      "screens": [
+        "6-parent-today-mobile.png"
+      ],
+      "catalogueChoices": 8,
+      "exactActor": true,
+      "exactInstitution": true,
+      "workspace": 200,
+      "workTotal": 2,
+      "priorityCount": 1,
+      "overflow": 0,
+      "passed": true,
+      "logout": 204
+    }
+  ],
+  "checks": [],
+  "unexpectedOrigins": [],
+  "unexpectedMutations": [],
+  "unexpectedRequests": [],
+  "release": {
+    "status": 200,
+    "release_sha": "cfde735653395745e69de997989d6d232c5233d2"
+  },
+  "publicEntry": {
+    "errors": [],
+    "apiErrors": [],
+    "href": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app/login",
+    "arrived": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app/login",
+    "passed": true
+  },
+  "native": {
+    "passed": true,
+    "unlock": 200,
+    "login": 200,
+    "session": 200,
+    "logout": 204
+  },
+  "finishedAt": "2026-12-18T21:32:05.372Z"
+}

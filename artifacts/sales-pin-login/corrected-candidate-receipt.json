@@ -1,0 +1,106 @@
+{
+  "checked_at": "2026-12-18T21:30:54.921922+00:00",
+  "mode": "candidate",
+  "origin": "https://demo-candidate---thatcampus-sales-demo-g4mo4unk4a-el.a.run.app",
+  "revision": "thatcampus-sales-demo-pin-cfde73565339",
+  "previous_revision": "thatcampus-sales-demo-workspace-c448e30b42fc",
+  "sha": "cfde735653395745e69de997989d6d232c5233d2",
+  "immutable_image": "asia-south1-docker.pkg.dev/eduera-511111/thatcampus-dt/app@sha256:36d89965a5ae22e5155814b58f36d42d396a0dabe7315ef547c2645c74114c8b",
+  "traffic": [
+    {
+      "revisionName": "thatcampus-sales-demo-pin-cfde73565339",
+      "tag": "demo-candidate",
+      "url": "https://demo-candidate---thatcampus-sales-demo-g4mo4unk4a-el.a.run.app"
+    },
+    {
+      "percent": 100,
+      "revisionName": "thatcampus-sales-demo-workspace-c448e30b42fc"
+    }
+  ],
+  "runtime_config_unchanged_except_sales_pin": true,
+  "dedicated_sql": "eduera-511111:asia-south1:thatcampus-sales-demo-db",
+  "pin_secret_version": "1",
+  "release_checks": {
+    "/releasez": {
+      "status": 200,
+      "body": {
+        "release_sha": "cfde735653395745e69de997989d6d232c5233d2",
+        "environment": "production"
+      }
+    },
+    "/readyz": {
+      "status": 200,
+      "body": {
+        "status": "ready",
+        "database": "ok",
+        "events": "ok"
+      }
+    },
+    "/api/v1/auth/sales-demo-config/": {
+      "status": 200,
+      "body": {
+        "enabled": true
+      }
+    },
+    "/api/v1/workspace": {
+      "anonymous_status": 401
+    },
+    "/": {
+      "status": 200,
+      "entry_scripts": 3
+    },
+    "/login": {
+      "status": 200,
+      "entry_scripts": 3
+    },
+    "/today": {
+      "status": 200,
+      "entry_scripts": 3
+    },
+    "/work": {
+      "status": 200,
+      "entry_scripts": 3
+    },
+    "/areas": {
+      "status": 200,
+      "entry_scripts": 3
+    },
+    "/_expo/static/js/web/__common-4207d75623c42f35c56f5e835f51f2f6.js": {
+      "status": 200,
+      "sha256": "def605c1e04392e52974a8fb4e900244ca63c53293a7a0e3a1b02ac0caac217b",
+      "bytes": 6066206
+    },
+    "/_expo/static/js/web/__expo-metro-runtime-8c088df87a31e4e6accd81c554ec290d.js": {
+      "status": 200,
+      "sha256": "80e3ab02b3bac22608cdf29a2e3cc1270616a695bbe479f7f500941e8d2bbe41",
+      "bytes": 3751
+    },
+    "/_expo/static/js/web/entry-a24f108e46dd44485181ceeb45b5748d.js": {
+      "status": 200,
+      "sha256": "5d6df514bd702a0a94e9142d8b83c2e37ddd0268da9d208a7b3a6eb5668564b3",
+      "bytes": 1118007
+    }
+  },
+  "native_acceptance": {
+    "unlock_status": 200,
+    "login_status": 200,
+    "catalogue_exact": true,
+    "coaching_accounts": 8,
+    "coming_soon": [
+      "school",
+      "engineering"
+    ],
+    "has_private_actor_ids_in_catalogue": false,
+    "selected_account": "owner",
+    "actor_and_active_institution_exact": true,
+    "ordinary_writable_session": true,
+    "workspace_status": 200,
+    "logout_status": 204,
+    "business_mutation": false,
+    "pin_unlock_count": 1,
+    "supplied_forwarded_prefix_changed": true,
+    "grant_client_binding_preserved": true,
+    "different_caller_prefixes_observed_in_application_request_logs": true,
+    "forwarded_prefix_log_check_at": "2026-12-18T21:32:00.267894+00:00"
+  }
+}
