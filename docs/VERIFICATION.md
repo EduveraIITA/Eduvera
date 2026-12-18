@@ -350,6 +350,36 @@ remaining domain workflows and authenticated network requests were not verified
 on the physical device. The browser and backend receipts describe synthetic tests
 and do not establish full physical-device acceptance.
 
+## Sales demo PIN entry, 19 December 2026
+
+The owner selected one available Coaching centre and two Coming soon slots
+(School and Engineering institute). The [entry contract](blueprint/PROGRESSIVE_CAPABILITY_ONBOARDING.md#sales-demonstration-entry)
+uses the dedicated sales service PIN, server catalogue and exact ordinary
+account session. The PIN and short-lived grant are never shipped in client
+source, persisted in browser storage, or logged. The managed backend gate
+requires the actual dedicated service, public origin and database binding.
+The existing server limiter shares attempts across the cookie and native paths.
+
+- [Backend auth regressions](../artifacts/sales-pin-login/backend-auth-regressions.log)
+  passed 44 cases, including config isolation, wrong PIN, grant tampering/expiry,
+  cross-role selection, membership and MFA changes, shared rate limits and actual
+  ordinary cookie/native session issuance. Four further source checks were rerun.
+- [Mobile tests](../artifacts/sales-pin-login/mobile-tests.log) passed 2,449 in the
+  local source, with the PIN-focused mounted, contract and auth lifecycle checks.
+  Final focused tests also verified the short role label and duplicate-label fix.
+- The [isolated browser receipt](../artifacts/sales-pin-login/local/receipt.json)
+  used the actual app and restored fictional demo database. It verified the wrong
+  PIN rejection, the three catalogue choices and eight available coaching roles,
+  and entered six exact role sessions without typing account credentials. The
+  native transport passed exact account, scope and ordinary-session verification.
+  [PIN screen](../artifacts/sales-pin-login/local/01-pin-mobile.png),
+  [demo selection](../artifacts/sales-pin-login/local/02-demos-mobile.png),
+  [account selection](../artifacts/sales-pin-login/local/03-accounts-mobile.png)
+  and [desktop selection](../artifacts/sales-pin-login/local/03-accounts-desktop.png)
+  were captured and inspected. No unexpected origin/mutation or horizontal overflow
+  was observed in this acceptance run. An initial strict test locator exposed a
+  duplicate Student role label, which was removed before the final flow pass.
+
 ## Sales demo web sign-in, 19 December 2026
 
 The ordinary anonymous sign-in page on `https://app2.thatcampus.com` now

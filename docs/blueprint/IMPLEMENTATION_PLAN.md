@@ -25,6 +25,15 @@ See [Today and Work capability verification](../VERIFICATION.md#today-and-work-c
 for scope, complete evidence and remaining release gates. The dedicated sales demo has been published and verified on all eight existing
 accounts. Customer deployment and native-device acceptance are separate release gates.
 
+## Sales demo entry
+
+The [sales entry contract](PROGRESSIVE_CAPABILITY_ONBOARDING.md#sales-demonstration-entry)
+uses PIN, institution and account selection. The existing fictional coaching
+campus is available with its exact eight accounts. School and engineering slots
+are displayed as Coming soon until their own institution and accounts are
+provisioned and verified. The ordinary customer authentication and dedicated
+sales isolation remain governed by their respective contracts.
+
 ## International institution setup
 
 The [coaching sales-demo fixture](../VERIFICATION.md#sales-demonstration-fixture-aaroh-learning-centre)

@@ -1,0 +1,107 @@
+{
+  "origin": "http://localhost:8086",
+  "live": false,
+  "at": "2026-12-18T21:05:58.576Z",
+  "roles": [
+    {
+      "role": "owner",
+      "errors": [],
+      "apiErrors": [],
+      "screens": [
+        "01-pin-mobile.png",
+        "02-demos-mobile.png",
+        "03-accounts-mobile.png",
+        "4-owner-today-mobile.png"
+      ],
+      "exactActor": true,
+      "exactInstitution": true,
+      "workspace": 200,
+      "overflow": 0,
+      "passed": true,
+      "logout": 204
+    },
+    {
+      "role": "admin",
+      "errors": [],
+      "apiErrors": [],
+      "screens": [
+        "5-admin-today-mobile.png"
+      ],
+      "exactActor": true,
+      "exactInstitution": true,
+      "workspace": 200,
+      "overflow": 0,
+      "passed": true,
+      "logout": 204
+    },
+    {
+      "role": "teacher",
+      "errors": [],
+      "apiErrors": [],
+      "screens": [
+        "6-teacher-today-mobile.png"
+      ],
+      "exactActor": true,
+      "exactInstitution": true,
+      "workspace": 200,
+      "overflow": 0,
+      "passed": true,
+      "logout": 204
+    },
+    {
+      "role": "student",
+      "errors": [],
+      "apiErrors": [],
+      "screens": [
+        "7-student-today-mobile.png"
+      ],
+      "exactActor": true,
+      "exactInstitution": true,
+      "workspace": 200,
+      "overflow": 0,
+      "passed": true,
+      "logout": 204
+    },
+    {
+      "role": "parent",
+      "errors": [],
+      "apiErrors": [],
+      "screens": [
+        "8-parent-today-mobile.png"
+      ],
+      "exactActor": true,
+      "exactInstitution": true,
+      "workspace": 200,
+      "overflow": 0,
+      "passed": true,
+      "logout": 204
+    },
+    {
+      "role": "ops",
+      "errors": [],
+      "apiErrors": [],
+      "screens": [
+        "9-ops-today-mobile.png"
+      ],
+      "exactActor": true,
+      "exactInstitution": true,
+      "workspace": 200,
+      "overflow": 0,
+      "passed": true,
+      "logout": 204
+    }
+  ],
+  "checks": [
+    "Incorrect PIN rejected before catalogue disclosure"
+  ],
+  "unexpectedOrigins": [],
+  "unexpectedMutations": [],
+  "native": {
+    "passed": true,
+    "unlock": 200,
+    "login": 200,
+    "session": 200,
+    "logout": 204
+  },
+  "finishedAt": "2026-12-18T21:06:09.399Z"
+}

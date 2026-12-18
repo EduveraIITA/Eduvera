@@ -10,6 +10,7 @@ import { accountEmailMode } from "../common/account-email.js";
 import { assertLiveAccountMailControl, prepareAccountMail } from '../common/account-email-queue.js';
 import type { AuthenticatedRequest, AuthUser } from "../common/request.js";
 import { accountProfileChangeSchema } from "./account-profile.contracts.js";
+import { availableSalesDemoSelections, configuredSalesDemoSelections, issueSalesDemoGrant, publicSalesDemoCatalogue, readSalesDemoGrantScope, salesDemoGrantScopeCurrent, salesDemoLoginInput, salesDemoUnlockInput, validSalesDemoPin, type SalesDemoTransport } from "./sales-demo-auth.js";
 import { executionEnvironmentStorage } from "../campus-model-core/execution-time.runtime.js";
 import {
   TRANSIENT_EXECUTION_RUN_CATALOG,
@@ -447,6 +448,56 @@ export class AuthService {
     });
     await this.audit.record({ action: result.mfaChallenge ? 'auth.login.mfa_challenged' : 'auth.login.succeeded', request, actorId: user.id });
     return result;
+  }
+
+  async unlockSalesDemo(body: unknown, request: FastifyRequest, transport: SalesDemoTransport) {
+    const settings = config(), access = settings.salesDemoAccess;
+    if (!access) throw new NotFoundException();
+    const input = salesDemoUnlockInput.safeParse(body);
+    if (!input.success || !validSalesDemoPin(input.data.pin, access.pin)) {
+      await this.audit.record({ action: "auth.sales_demo.unlock_failed", request });
+      throw new UnauthorizedException("Invalid sales demo PIN.");
+    }
+    const at = new Date();
+    const available = await availableSalesDemoSelections(this.db, access.catalogue, at);
+    const demos = publicSalesDemoCatalogue(available);
+    const grant = issueSalesDemoGrant(access, settings.COOKIE_SECRET, available, transport, request.ip, at);
+    await this.audit.record({ action: "auth.sales_demo.unlocked", request, metadata: { available_demos: demos.filter(demo => demo.available).length, transport } });
+    return { ...grant, demos };
+  }
+
+  async loginSalesDemo(body: unknown, request: FastifyRequest, transport: SalesDemoTransport) {
+    const settings = config(), access = settings.salesDemoAccess;
+    if (!access) throw new NotFoundException();
+    const input = salesDemoLoginInput.safeParse(body);
+    const invalid = () => new UnauthorizedException("This sales demo selection is unavailable. Unlock the demo again.");
+    try {
+      if (!input.success) throw invalid();
+      const data = input.data;
+      const configured = configuredSalesDemoSelections(access.catalogue).find(selection => selection.demo_id === data.demo_id && selection.account_id === data.account_id);
+      if (!configured || !readSalesDemoGrantScope(data.grant, access, settings.COOKIE_SECRET, transport, request.ip, new Date())) throw invalid();
+      return await this.db.transaction().execute(async db => {
+        // Lock the account before a membership or factor recheck, as ordinary
+        // auth does. A concurrent new membership cannot slip through its FK,
+        // and changes to retained membership rows are serialized here.
+        const account = await db.selectFrom("users").selectAll().where("id", "=", configured.user_id).forUpdate().executeTakeFirst();
+        if (!account?.is_active) throw invalid();
+        await db.selectFrom("school_memberships").select("id").where("user_id", "=", account.id).forUpdate().execute();
+        const at = new Date();
+        const scope = readSalesDemoGrantScope(data.grant, access, settings.COOKIE_SECRET, transport, request.ip, at);
+        const available = await availableSalesDemoSelections(db, access.catalogue, at);
+        if (!scope || !salesDemoGrantScopeCurrent(scope, access, settings.COOKIE_SECRET, available) ||
+            !available.some(selection => selection.demo_id === configured.demo_id && selection.account_id === configured.account_id)) throw invalid();
+        const user: AuthUser = { ...account, active_school_id: configured.institution_id };
+        const session = await this.createSessionWithDb(db, user, request, transport === "native" ? { transport: "native" } : {});
+        await this.audit.record({ action: "auth.login.succeeded", request, actorId: user.id, schoolId: configured.institution_id,
+          metadata: { auth_method: "sales_demo", demo_id: configured.demo_id, account_id: configured.account_id, transport } }, db);
+        return { user, session, sales_demo_selection: { demo_id: data.demo_id, account_id: data.account_id } };
+      });
+    } catch (error) {
+      if (error instanceof UnauthorizedException) await this.audit.record({ action: "auth.sales_demo.login_failed", request, metadata: { transport } });
+      throw error;
+    }
   }
 
   async register(body: unknown, request: FastifyRequest) {

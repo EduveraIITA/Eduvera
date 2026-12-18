@@ -188,6 +188,25 @@ Verification may gate a verified badge or public claim, a claimed email domain/S
 regulated payments, or an approved external integration. Each boundary names the exact benefit
 and evidence needed. It does not erase, freeze or invalidate private work.
 
+### Sales demonstration entry
+
+Owner direction, 19 December 2026. Anonymous Sales demo entry opens the fixed
+dedicated sales service, where the salesperson enters a four-digit PIN, chooses a
+fictional institution type (Coaching centre, School or Engineering institute),
+then selects an available account. Account choice creates the ordinary writable
+session for the exact existing synthetic user and institution. The chooser shows
+unprovisioned institutions as Coming soon. The user approved activating the
+coaching option now, while school and engineering data remain to be provisioned.
+
+The PIN is a deployment-owned secret. The server enforces service/database
+isolation, attempt limits, a short-lived transport/IP/catalogue-bound grant, the
+current configured account's membership, active identity and MFA eligibility.
+The app holds the PIN and grant only for the sign-in interaction and commits the
+ordinary cookie or native bearer session through its existing lifecycle. The
+ordinary institution sign-in flow and public read-only demo retain their existing
+identity rules. Assigned account credentials remain a discreet recovery option for
+the fictional sales service.
+
 ## 5. Progressive-campus diagram
 
 ```text

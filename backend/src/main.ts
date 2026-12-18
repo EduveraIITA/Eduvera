@@ -22,7 +22,7 @@ async function bootstrap(): Promise<void> {
     trustProxy: settings.TRUST_PROXY,
     routerOptions: { ignoreTrailingSlash: true },
     bodyLimit: 12 * 1024 * 1024,
-    logger: { level: settings.LOG_LEVEL, redact: ["req.headers.authorization", "req.headers.cookie", "res.headers.set-cookie"] },
+    logger: { level: settings.LOG_LEVEL, redact: ["req.headers.authorization", "req.headers.cookie", "res.headers.set-cookie", "req.body.pin", "req.body.grant", "res.body.grant"] },
   });
   const app = await NestFactory.create<NestFastifyApplication>(AppModule, adapter, { bufferLogs: true, rawBody: true });
   const server = app.getHttpAdapter().getInstance();

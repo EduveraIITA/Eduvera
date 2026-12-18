@@ -8,6 +8,7 @@ import { initialWebSession, verifiedBrowserProfile, type BrowserProfileWire, typ
 import { googleCredential, type GoogleLoginOptions } from './google-auth-policy';
 import { requestVisitOnboarding as visitRequest } from './visit-onboarding-request';
 import type { VisitPublicAction } from './visit-join-policy';
+import { assertSalesDemoEntry, confirmedSalesDemoSelection, confirmedSalesDemoUnlock, type SalesDemoSelection } from './sales-demo-auth';
 
 export interface BrowserSessionApi {
   getApiOrigin(): string;
@@ -73,27 +74,59 @@ export function createBrowserSessionController(options: BrowserSessionController
   function expire() { lifecycle.begin(); invalidate(); anonymous(); }
   function suspend() { lifecycle.begin(); invalidate(!state.user); publish({ ...state, status: state.status === 'anonymous' ? 'anonymous' : 'loading', error: null }); }
 
-  function signIn(path: string, body: unknown, mfa = false, presentation?: GoogleLoginOptions): Promise<string | null> {
+  function signIn(path: string, body: unknown, mfa = false, presentation?: Pick<GoogleLoginOptions, 'assertCurrent'>, validation?: { response: (value: SignInWire) => void; session: (value: SessionState) => void }): Promise<string | null> {
     presentation?.assertCurrent();
     if (state.user) return Promise.reject(new Error('Sign out of your current account before starting another sign-in.'));
     const underlying = begin(true);
     const operation: SessionOperation = { isCurrent: underlying.isCurrent,assertCurrent() { underlying.assertCurrent(); presentation?.assertCurrent(); } };
     return lifecycle.serialize(async () => {
+      let cookieIssued = false;
       try {
         operation.assertCurrent();
         const response = await browserAuthMutation<SignInWire>(api, path, body, operation);
+        cookieIssued = true;
         operation.assertCurrent();
+        validation?.response(response);
         if (response.mfa_required === true) {
           if (!mfa || typeof response.challenge_token !== 'string' || !response.challenge_token) throw new Error('The server did not issue a valid verification challenge.');
           anonymous(); return response.challenge_token;
         }
         if (!response.user?.id) throw new Error('The server did not confirm this account.');
-        await load(operation, response.user.id, true);
+        await load(operation, response.user.id, true, validation?.session);
         return null;
       } catch (cause) {
+        if (validation && cookieIssued) {
+          // If a successful sales cookie response
+          // belongs to a departed chooser or fails exact selection verification,
+          // revoke it before another queued sign-in can install a new session.
+          try { await api.apiFetch('/api/v1/auth/logout/', { method: 'POST' }); remoteSignOutUnconfirmed = false; }
+          catch { remoteSignOutUnconfirmed = true; }
+          if (operation.isCurrent()) options.markExplicitlyLoggedOut(true);
+        }
         if (operation.isCurrent()) anonymous();
         throw cause;
       } finally { options.announceChange(); }
+    });
+  }
+  function unlockSalesDemo(pin: string, assertCurrent: () => void) {
+    assertSalesDemoEntry(api.getApiOrigin(), typeof __DEV__ !== 'undefined' && __DEV__);
+    if (state.status !== 'anonymous' || state.error || !/^[0-9]{4}$/.test(pin)) throw new Error('Confirm your sales sign-in and enter a four-digit PIN.');
+    assertCurrent();
+    const captured = lifecycle.capture();
+    const operation: SessionOperation = { isCurrent: captured.isCurrent, assertCurrent() { captured.assertCurrent(); assertCurrent(); } };
+    return lifecycle.serialize(async () => {
+      operation.assertCurrent();
+      const response = await browserAuthMutation(api, '/api/v1/auth/sales-demo/unlock/', { pin }, operation);
+      operation.assertCurrent();
+      return confirmedSalesDemoUnlock(response);
+    });
+  }
+  async function enterSalesDemo(selection: SalesDemoSelection, assertCurrent: () => void) {
+    assertSalesDemoEntry(api.getApiOrigin(), typeof __DEV__ !== 'undefined' && __DEV__);
+    if (state.status !== 'anonymous' || state.error) throw new Error('Confirm your sales sign-in before choosing an account.');
+    await signIn('/api/v1/auth/sales-demo/login/', selection, false, { assertCurrent }, {
+      response: response => confirmedSalesDemoSelection(response, selection),
+      session: next => { if (next.environment.mode !== 'live' || next.publicDemo === true) throw new Error('The server did not confirm a Live sales account.'); },
     });
   }
   async function logout() {
@@ -146,7 +179,7 @@ export function createBrowserSessionController(options: BrowserSessionController
     const operation = lifecycle.capture();
     return lifecycle.serialize(() => visitRequest(api, 'web', action, body, operation, assertCurrent,onDispatch));
   }
-  return { refresh, expire, suspend, requestVisitOnboarding, login: (identifier: string, password: string) => signIn('/api/v1/auth/login/', { identifier: identifier.trim(), password }, true),
+  return { refresh, expire, suspend, requestVisitOnboarding, unlockSalesDemo, enterSalesDemo, login: (identifier: string, password: string) => signIn('/api/v1/auth/login/', { identifier: identifier.trim(), password }, true),
     googleLogin: (credential?: string,presentation?: GoogleLoginOptions) => signIn('/api/v1/auth/google/',{ credential: googleCredential(credential) },true,presentation),
     completeMfa: async (challenge: string, code: string) => { await signIn('/api/v1/auth/mfa/login/', { challenge_token: challenge, code }); },
     register: async (email: string, password: string) => { await signIn('/api/v1/auth/register/', { email: email.trim(), password }); }, logout,

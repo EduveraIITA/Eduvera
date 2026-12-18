@@ -13,6 +13,7 @@ import { checkedGoogleNativeExchange } from './google-native-flow';
 import { requestVisitOnboarding as visitRequest } from './visit-onboarding-request';
 import { assertNativeAccountEntryServer, nativeSignInServerOrigin, selectedNativeSignInServer, storedNativeSession, trustedNativeOrigin, type StoredNativeSession } from './native-session-restore';
 import type { VisitPublicAction } from './visit-join-policy';
+import { assertSalesDemoEntry, confirmedSalesDemoSelection, confirmedSalesDemoUnlock, type SalesDemoSelection } from './sales-demo-auth';
 export type { AuthUser, Membership, Environment } from './session-types';
 
 interface SessionWire { authenticated?: boolean; user: AuthUser; execution_environment: Environment; access_token?: string; expires_at?: string; mfa_required?: boolean; challenge_token?: string; public_demo?: boolean }
@@ -160,6 +161,29 @@ export function SessionProvider({ children }: React.PropsWithChildren) {
     }
     await accept(response, operation); return null;
   }, [accept, beginSignIn]);
+  const unlockSalesDemo = useCallback(async (pin: string, assertCurrent: () => void) => {
+    assertSalesDemoEntry(getApiOrigin(), __DEV__);
+    if (presentation.current.status !== 'anonymous' || presentation.current.error || credential.current || selectingServer.current || !/^[0-9]{4}$/.test(pin)) {
+      throw new Error('Confirm your sales sign-in and enter a four-digit PIN.');
+    }
+    assertCurrent();
+    const operation = lifecycle.capture();
+    const response = await apiFetch('/api/v1/auth/native/sales-demo/unlock/', { method: 'POST', body: JSON.stringify({ pin }) });
+    operation.assertCurrent(); assertCurrent();
+    return confirmedSalesDemoUnlock(response);
+  }, [lifecycle]);
+  const enterSalesDemo = useCallback(async (selection: SalesDemoSelection, assertCurrent: () => void) => {
+    assertSalesDemoEntry(getApiOrigin(), __DEV__);
+    if (presentation.current.status !== 'anonymous' || presentation.current.error) throw new Error('Confirm your sales sign-in before choosing an account.');
+    assertCurrent();
+    const operation = await beginSignIn();
+    operation.assertCurrent(); assertCurrent();
+    const response = await apiFetch<SessionWire>('/api/v1/auth/native/sales-demo/login/', { method: 'POST', body: JSON.stringify(selection) });
+    operation.assertCurrent(); assertCurrent();
+    confirmedSalesDemoSelection(response, selection);
+    if (response.execution_environment?.mode !== 'live') throw new Error('The server did not confirm a Live sales account.');
+    await accept(response, operation);
+  }, [accept, beginSignIn]);
   const googleLogin = useCallback(async (credential?: string,options?: GoogleLoginOptions) => {
     assertNativeAccountEntryServer(getApiOrigin(), '/api/v1/auth/native/google/start/');
     if (credential !== undefined) throw new Error('Start Google sign-in from this device.');
@@ -244,6 +268,6 @@ export function SessionProvider({ children }: React.PropsWithChildren) {
   return <Context.Provider value={{ ...state, ready: state.status !== 'loading', schoolId,
     scopeKey: JSON.stringify([getApiOrigin(), scopeIdentity(state.user?.id ?? 'anonymous', schoolId, state.environment)]),
     signInServer: selected ? { selected, select: selectSignInServer } : undefined,
-    login, googleLogin, completeMfa, register, requestVisitOnboarding, enterPublicDemo, switchDemoProfile, logout, refresh: () => restore(), selectSchool, selectEnvironment }}>{children}</Context.Provider>;
+    login, unlockSalesDemo, enterSalesDemo, googleLogin, completeMfa, register, requestVisitOnboarding, enterPublicDemo, switchDemoProfile, logout, refresh: () => restore(), selectSchool, selectEnvironment }}>{children}</Context.Provider>;
 }
 export function useSession() { const value = useContext(Context); if (!value) throw new Error('SessionProvider is required.'); return value; }

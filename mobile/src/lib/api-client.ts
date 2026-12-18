@@ -165,7 +165,7 @@ export function createCampusApiClient(options: CampusApiOptions) {
         transportPending = false;
         if (!response.ok) {
           handledHttpError = new ApiError(errorText(body) ?? `The request failed (${response.status}).`, response.status, body);
-          const publicAuth = /^\/api\/v1\/auth\/(?:native\/)?(?:login|mfa\/login|register|google|public-demo-session)(?:\/|\?|$)/.test(path) || /^\/api\/v1\/auth\/(?:native\/)?password-reset\//.test(path)
+          const publicAuth = /^\/api\/v1\/auth\/(?:native\/)?(?:login|mfa\/login|register|google|public-demo-session|sales-demo\/(?:unlock|login))(?:\/|\?|$)/.test(path) || /^\/api\/v1\/auth\/(?:native\/)?password-reset\//.test(path)
             || /^\/api\/v1\/(?:auth\/native\/)?invitations\/(?:accept|recipient-proof)\/?(?:\?|$)/.test(path)
             || /^\/api\/v1\/auth\/(?:native\/)?visit-onboarding\/(?:preview|proof|account)\/?(?:\?|$)/.test(path);
           if (response.status === 401 && !publicAuth) onExpired();

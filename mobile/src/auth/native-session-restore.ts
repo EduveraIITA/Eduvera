@@ -24,7 +24,7 @@ export function trustedNativeOrigin(origin: string, configuredOrigin: string, de
   return development || normalized === configured || nativeSignInServerOrigin(configured, 'sales-demo') === normalized;
 }
 
-/** Sales account entry is by its provisioned username and password. Public
+/** Sales account entry is by its PIN or provisioned sign-in details. Public
  * account proofs and invitation links belong to their original campus server. */
 export function assertNativeAccountEntryServer(origin: string, path: string): void {
   if (origin !== SALES_DEMO_ORIGIN) return;

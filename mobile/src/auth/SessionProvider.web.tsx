@@ -59,7 +59,7 @@ export function SessionProvider({ children }: React.PropsWithChildren) {
   const schoolId = state.user?.active_school_id ?? state.environment.institution_id ?? null;
   return <Context.Provider value={{ ...state, ready: state.status !== 'loading', schoolId,
     scopeKey: JSON.stringify([api.getApiOrigin(), scopeIdentity(state.user?.id ?? 'anonymous', schoolId, state.environment)]),
-    login: session.login, googleLogin: session.googleLogin, completeMfa: session.completeMfa, register: session.register, requestVisitOnboarding: session.requestVisitOnboarding, enterPublicDemo: session.enterPublicDemo, switchDemoProfile: session.switchDemoProfile, logout: session.logout, refresh: session.refresh,
+    login: session.login, unlockSalesDemo: session.unlockSalesDemo, enterSalesDemo: session.enterSalesDemo, googleLogin: session.googleLogin, completeMfa: session.completeMfa, register: session.register, requestVisitOnboarding: session.requestVisitOnboarding, enterPublicDemo: session.enterPublicDemo, switchDemoProfile: session.switchDemoProfile, logout: session.logout, refresh: session.refresh,
     selectSchool: session.selectSchool, selectEnvironment: session.selectEnvironment }}>{children}</Context.Provider>;
 }
 export function useSession() { const value = useContext(Context); if (!value) throw new Error('SessionProvider is required.'); return value; }

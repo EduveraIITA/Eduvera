@@ -59,6 +59,33 @@ export class AuthController {
   }
 
   @Public()
+  @Get("sales-demo-config/")
+  salesDemoConfig(@Res({ passthrough: true }) reply: FastifyReply) {
+    reply.header("Cache-Control", "no-store");
+    return { enabled: Boolean(config().salesDemoAccess) };
+  }
+
+  @Public()
+  @LiveAccountControl()
+  @Post("sales-demo/unlock/")
+  @HttpCode(200)
+  async unlockSalesDemo(@Req() request: FastifyRequest, @Res({ passthrough: true }) reply: FastifyReply) {
+    reply.header("Cache-Control", "no-store");
+    return this.auth.unlockSalesDemo(request.body, request, "cookie");
+  }
+
+  @Public()
+  @LiveAccountControl()
+  @Post("sales-demo/login/")
+  @HttpCode(200)
+  async loginSalesDemo(@Req() request: FastifyRequest, @Res({ passthrough: true }) reply: FastifyReply) {
+    reply.header("Cache-Control", "no-store");
+    const { user, session, sales_demo_selection } = await this.auth.loginSalesDemo(request.body, request, "cookie");
+    this.setSession(reply, session.rawToken, session.csrfToken);
+    return { ...this.auth.response(user, session.csrfToken), sales_demo_selection };
+  }
+
+  @Public()
   @LiveAccountControl()
   @Get("google/config/")
   async googleConfig(@Res({ passthrough: true }) reply: FastifyReply) {

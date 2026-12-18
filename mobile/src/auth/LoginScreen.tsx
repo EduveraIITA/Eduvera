@@ -14,7 +14,9 @@ import { safeAccountReturnTarget } from './account-return';
 import { Glass } from '../ui/Glass';
 import { Link, useIsFocused, useLocalSearchParams, usePathname, useRouter } from 'expo-router';
 import { GoogleSignInButton } from './GoogleSignInButton';
-import { CAMPUS_WEB_ORIGIN, SALES_DEMO_LOGIN_URL } from './sales-demo-origin';
+import { CAMPUS_WEB_ORIGIN, SALES_DEMO_LOGIN_URL, SALES_DEMO_ORIGIN } from './sales-demo-origin';
+import { salesDemoEntryOrigin } from './sales-demo-auth';
+import { SalesPinFlow } from './SalesPinFlow';
 
 type Mode = 'login' | 'register' | 'recovery' | 'reset';
 export function LoginScreen({ resetToken, resetContinuation, initialMode = 'login' }: { resetToken?: string; resetContinuation?: string; initialMode?: Exclude<Mode, 'reset'> }) {
@@ -34,17 +36,26 @@ export function LoginScreen({ resetToken, resetContinuation, initialMode = 'logi
   const [messageTone, setMessageTone] = useState<'success' | 'warning' | 'danger'>('danger');
   const [serverOpen, setServerOpen] = useState(false);
   const [server, setServer] = useState(getApiOrigin());
+  const [pinBusy, setPinBusy] = useState(false);
+  const [manualDemo, setManualDemo] = useState<{ key: string; reason: 'manual' | 'unavailable' } | null>(null);
   const canOpenSalesDemo = Platform.OS === 'web' && getApiOrigin() === CAMPUS_WEB_ORIGIN
     && session.status === 'anonymous' && !sessionError && !busy && initialMode === 'login' && mode === 'login'
     && !challenge && !resetToken && !resetContinuation && !params.next && !params.google_return
     && (pathname === '/' || pathname === '/login');
   const signInServer = Platform.OS === 'web' ? undefined : session.signInServer;
-  const salesDemo = signInServer?.selected === 'sales-demo';
+  const salesDemo = signInServer?.selected === 'sales-demo' || getApiOrigin() === SALES_DEMO_ORIGIN;
   const hasReturnTarget = Boolean(params.next || params.google_return);
   const canSelectServer = Boolean(signInServer && session.status === 'anonymous' && !sessionError
     && initialMode === 'login' && mode === 'login' && !challenge && !resetToken && !resetContinuation && !hasReturnTarget
     && (pathname === '/' || pathname === '/login'));
   const salesEntryBlocked = salesDemo && (mode !== 'login' || Boolean(resetToken || resetContinuation) || hasReturnTarget);
+  const pinEntryKey = JSON.stringify([getApiOrigin(), session.scopeKey, pathname, session.status]);
+  const manualChoice = manualDemo?.key === pinEntryKey ? manualDemo.reason : null;
+  const pinEligible = salesDemoEntryOrigin(getApiOrigin(), __DEV__) && session.status === 'anonymous' && !sessionError
+    && initialMode === 'login' && mode === 'login' && !challenge && !resetToken && !resetContinuation && !hasReturnTarget
+    && (pathname === '/' || pathname === '/login');
+  const showPin = pinEligible && !manualChoice;
+  useEffect(() => { setManualDemo(null); setPinBusy(false); }, [pinEntryKey]);
   const mounted = useRef(true), running = useRef(false);
   const presentation = useRef({ focused,mode,challenge,origin: getApiOrigin(),scope: session.scopeKey,pathname,next: params.next });
   presentation.current = { focused,mode,challenge,origin: getApiOrigin(),scope: session.scopeKey,pathname,next: params.next };
@@ -61,9 +72,9 @@ export function LoginScreen({ resetToken, resetContinuation, initialMode = 'logi
   useEffect(() => { if (params.google_return === 'expired') { setMessage('This Google sign-in return expired or belongs to another attempt. Start sign-in again.'); router.setParams({ google_return: undefined }); } },[params.google_return,router]);
   const resetEmailRequested = mode === 'recovery' && messageTone === 'success' && !!message;
   const canSavePassword = !!resetToken && accountActionToken(resetToken) && !!password && !!confirmation;
-  const title = resetDone ? 'Password updated' : resetEmailRequested ? 'Check your email' : challenge ? 'Verify your sign-in' : mode === 'register' ? 'Create your account' : mode === 'recovery' ? 'Reset your password' : mode === 'reset' ? 'Choose a new password' : 'Welcome back';
+  const title = resetDone ? 'Password updated' : resetEmailRequested ? 'Check your email' : challenge ? 'Verify your sign-in' : mode === 'register' ? 'Create your account' : mode === 'recovery' ? 'Reset your password' : mode === 'reset' ? 'Choose a new password' : salesDemo ? 'Sales demo account' : 'Welcome back';
   async function selectSignInServer(target: 'campus' | 'sales-demo') {
-    if (!canSelectServer || !signInServer || target === signInServer.selected || running.current || !focused) return;
+    if (!canSelectServer || !signInServer || target === signInServer.selected || running.current || pinBusy || !focused) return;
     running.current = true;
     setBusy(true); setIdentifier(''); setPassword(''); setConfirmation(''); setChallenge(null); setCode('');
     setRecoveryUnknown(false); setResetDone(false); setMessage(''); setMessageTone('danger'); setServerOpen(false);
@@ -140,7 +151,7 @@ export function LoginScreen({ resetToken, resetContinuation, initialMode = 'logi
           <Text style={[styles.description, { color: colors.muted }]}>Account links and registration are available on ThatCampus. {session.status === 'authenticated' ? 'Sign out of the sales demo to switch accounts.' : 'Return to sign-in and select ThatCampus.'}</Text>
           <Button title={session.status === 'authenticated' ? 'Return to your account' : 'Back to sign in'} onPress={() => router.replace('/login')} />
         </> : <>
-        <Text accessibilityRole="header" aria-level={1} style={[styles.title, { color: colors.ink }]}>{title}</Text>
+        {!showPin ? <Text accessibilityRole="header" aria-level={1} style={[styles.title, { color: colors.ink }]}>{title}</Text> : null}
         {canOpenSalesDemo ? <View style={styles.serverChoice}>
           <Text style={[styles.serverLabel, { color: colors.ink }]}>Sign in to</Text>
           <View style={[styles.serverOptions, { backgroundColor: colors.row }]}>
@@ -159,12 +170,19 @@ export function LoginScreen({ resetToken, resetContinuation, initialMode = 'logi
           <View style={[styles.serverOptions, { backgroundColor: colors.row }]}>
             {([{ value: 'campus', label: 'ThatCampus' }, { value: 'sales-demo', label: 'Sales demo' }] as const).map(option => {
               const selected = option.value === signInServer.selected;
-              return <Pressable key={option.value} accessibilityRole="button" accessibilityState={{ selected, disabled: busy }} disabled={busy} onPress={() => { void selectSignInServer(option.value); }} style={({ pressed }) => [styles.serverOption, { backgroundColor: selected ? (dark ? colors.border : colors.surface) : 'transparent', opacity: busy || pressed ? .65 : 1 }]}>
+              return <Pressable key={option.value} accessibilityRole="button" accessibilityState={{ selected, disabled: busy || pinBusy }} disabled={busy || pinBusy} onPress={() => { void selectSignInServer(option.value); }} style={({ pressed }) => [styles.serverOption, { backgroundColor: selected ? (dark ? colors.border : colors.surface) : 'transparent', opacity: busy || pinBusy || pressed ? .65 : 1 }]}>
                 <Text style={[styles.serverOptionLabel, { color: selected ? colors.link : colors.muted }]}>{option.label}</Text>
               </Pressable>;
             })}
           </View>
         </View> : null}
+        {showPin ? <>
+          <SalesPinFlow key={pinEntryKey} entryKey={pinEntryKey} focused={focused}
+            unlock={session.unlockSalesDemo} enter={session.enterSalesDemo} onBusyChange={setPinBusy}
+            onManual={() => { setIdentifier(''); setPassword(''); setManualDemo({ key: pinEntryKey, reason: 'manual' }); }}
+            onUnavailable={() => setManualDemo({ key: pinEntryKey, reason: 'unavailable' })} />
+          {message ? <Notice message={message} tone={messageTone} /> : null}
+        </> : <>
         {salesDemo ? <Text style={[styles.serverHint, { color: colors.muted }]}>{challenge ? 'Sales demo account' : 'Use your assigned demo credentials.'}</Text> : null}
         {mode !== 'login' || challenge ? <Text style={[styles.description, { color: colors.muted }]}>{resetDone ? 'Previous sessions are signed out. Sign in with your new password.' : resetEmailRequested ? message : challenge ? 'Enter the code from your authenticator or a recovery code.' : mode === 'register' ? 'Start with what your campus needs today.' : mode === 'recovery' ? 'Enter your account email to receive a reset link.' : mode === 'reset' ? 'Choose a password for your ThatCampus account.' : ''}</Text> : null}
         {resetDone || resetEmailRequested ? null : challenge ? <Field label="Verification or recovery code" placeholder="Enter your code" value={code} onChangeText={setCode} textContentType="oneTimeCode" editable={!busy} /> : <>
@@ -184,7 +202,13 @@ export function LoginScreen({ resetToken, resetContinuation, initialMode = 'logi
           <Pressable accessibilityRole="button" disabled={busy} style={styles.link} onPress={leaveAccountForm}><Text style={[styles.linkText, { color: colors.link }]}>Create an account</Text></Pressable>
         </View> : null}
         {(challenge || mode !== 'login') && !resetDone ? <Glass style={styles.switcher}><Pressable accessibilityRole="button" disabled={busy} style={styles.link} onPress={leaveAccountForm}><Text style={[styles.linkText, { color: colors.ink }]}>{mode === 'recovery' && session.status === 'authenticated' ? 'Back to ThatCampus' : 'Back to sign in'}</Text></Pressable></Glass> : null}
+        {pinEligible && manualChoice === 'manual' ? <Pressable accessibilityRole="button" disabled={busy} style={styles.link}
+          onPress={() => { setIdentifier(''); setPassword(''); setMessage(''); setManualDemo(null); }}><Text style={[styles.linkText, { color: colors.link }]}>Use sales PIN</Text></Pressable> : null}
         {__DEV__ && !signInServer ? <><Pressable accessibilityRole="button" disabled={busy} style={styles.link} onPress={() => setServerOpen(!serverOpen)}><Text style={{ color: colors.muted, fontSize: 13 }}>Development server</Text></Pressable>{serverOpen ? <><Field label="API server address" value={server} onChangeText={setServer} keyboardType="url" editable={!busy} /><Button title="Use this server" kind="secondary" disabled={busy} onPress={() => { try { setApiOrigin(server); setServerOpen(false); setMessageTone('success'); setMessage('Server address updated.'); } catch (error) { setMessageTone('danger'); setMessage(String(error)); } }} /></> : null}</> : null}
+        </>}
+        {Platform.OS === 'web' && salesDemo && !challenge && !pinBusy && !busy ? <Link href={`${CAMPUS_WEB_ORIGIN}/login` as never} asChild>
+          <Pressable accessibilityRole="link" style={styles.link}><Text style={[styles.linkText, { color: colors.muted }]}>Back to ThatCampus</Text></Pressable>
+        </Link> : null}
         </>}
       </View>
     </ScrollView>

@@ -6,7 +6,7 @@ const retryableBootstrap = (error: unknown) => !(error instanceof ApiError) || e
 
 /** Retry only an explicit CSRF refusal, which runs before the account mutation. */
 export async function browserAuthMutation<T>(api: BrowserAuthApi, path: string, body: unknown, operation?: SessionOperation, onDispatch?: () => void): Promise<T> {
-  if (!/^\/api\/v1\/auth\/(?:login|google|mfa\/login|register|public-demo-session|demo-profile-switch|password-reset\/(?:request|confirm)|visit-onboarding\/(?:preview|proof|account)|active-school|execution-environment)\/$/.test(path)) throw new Error('This account ceremony is unavailable in the browser.');
+  if (!/^\/api\/v1\/auth\/(?:login|google|mfa\/login|register|public-demo-session|sales-demo\/(?:unlock|login)|demo-profile-switch|password-reset\/(?:request|confirm)|visit-onboarding\/(?:preview|proof|account)|active-school|execution-environment)\/$/.test(path)) throw new Error('This account ceremony is unavailable in the browser.');
   const payload = JSON.stringify(body);
   async function csrf() {
     for (let attempt = 0; ; attempt++) {

@@ -47,6 +47,28 @@ export class NativeAuthController {
   @Public()
   @LiveAccountControl()
   @SkipCsrf()
+  @Post("sales-demo/unlock/")
+  @HttpCode(200)
+  async unlockSalesDemo(@Req() request: FastifyRequest, @Res({ passthrough: true }) reply: FastifyReply) {
+    reply.header("Cache-Control", "no-store");
+    return this.auth.unlockSalesDemo(request.body, request, "native");
+  }
+
+  @Public()
+  @LiveAccountControl()
+  @SkipCsrf()
+  @Post("sales-demo/login/")
+  @HttpCode(200)
+  async loginSalesDemo(@Req() request: FastifyRequest, @Res({ passthrough: true }) reply: FastifyReply) {
+    reply.header("Cache-Control", "no-store");
+    const { user, session, sales_demo_selection } = await this.auth.loginSalesDemo(request.body, request, "native");
+    return { ...this.auth.response(user, session.csrfToken), access_token: session.rawToken,
+      token_type: "Bearer" as const, expires_at: session.expiresAt, sales_demo_selection };
+  }
+
+  @Public()
+  @LiveAccountControl()
+  @SkipCsrf()
   @Post("mfa/login/")
   @HttpCode(200)
   async mfaLogin(@Req() request: FastifyRequest) {

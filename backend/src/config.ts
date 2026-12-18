@@ -1,6 +1,7 @@
 import { isAbsolute, resolve } from "node:path";
 import { z } from "zod";
 import { assertPostgreSqlConnectionPolicy } from "./database/connection-policy.js";
+import { salesDemoAccessConfig } from "./auth/sales-demo.config.js";
 
 const booleanString = (defaultValue: "true" | "false") => z
   .string()
@@ -54,6 +55,9 @@ const schema = z.object({
   ALLOWED_ORIGINS: z.string().default("http://127.0.0.1:8000,http://localhost:8000"),
   DEMO_MODE: booleanString("false"),
   DEMO_PROFILE_SWITCHER_ENABLED: booleanString("false"),
+  SALES_DEMO_ACCESS_ENABLED: booleanString("false"),
+  SALES_DEMO_PIN: z.string().optional(),
+  SALES_DEMO_CATALOG: z.string().optional(),
   PUBLIC_DEMO_ENABLED: booleanString("false"),
   PUBLIC_DEMO_SESSION_TTL_SECONDS: z.coerce.number().int().min(300).max(3600).default(1800),
   PUBLIC_DEMO_MAX_STARTS_PER_HOUR: z.coerce.number().int().min(1).max(1000).default(20),
@@ -231,6 +235,7 @@ export function loadConfig() {
     ...value,
     DEPLOYMENT_ENVIRONMENT: deploymentEnvironment,
     rateLimitStore,
+    salesDemoAccess: salesDemoAccessConfig({ ...value, DEPLOYMENT_ENVIRONMENT: deploymentEnvironment }, process.env.K_SERVICE),
     allowedOrigins,
     spaDistDir: resolve(process.cwd(), value.SPA_DIST_DIR),
     uploadDir: resolve(process.cwd(), value.UPLOAD_DIR),

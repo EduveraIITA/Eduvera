@@ -1,0 +1,37 @@
+{
+  "checks": [
+    {
+      "wrongPin": 401
+    },
+    {
+      "unlock": 200,
+      "catalogue": [
+        {
+          "id": "coaching",
+          "available": true,
+          "count": 8
+        },
+        {
+          "id": "school",
+          "available": false,
+          "count": 0
+        },
+        {
+          "id": "engineering",
+          "available": false,
+          "count": 0
+        }
+      ]
+    },
+    {
+      "crossCampusBlocked": 401
+    },
+    {
+      "nativeLogin": 200,
+      "ordinarySession": 200,
+      "logout": 204,
+      "exactActor": true,
+      "exactSchool": true
+    }
+  ]
+}

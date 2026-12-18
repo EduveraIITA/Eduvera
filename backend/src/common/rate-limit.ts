@@ -37,6 +37,8 @@ function authCeremonyPath(path: string): string {
 }
 
 function normalizedRateLimitRule(path: string, method: string): { limit: number; windowMs: number } {
+  if (method === "POST" && path === "/api/v1/auth/sales-demo/unlock/") return { limit: 12, windowMs: 10 * 60_000 };
+  if (method === "POST" && path === "/api/v1/auth/sales-demo/login/") return { limit: 10, windowMs: 60_000 };
   if (/\/campus-view\/scenarios\/targets\/$/.test(path)) return { limit: 12, windowMs: 60_000 };
   if (method === "POST" && /\/campus-view\/scenarios\/$/.test(path)) return { limit: 6, windowMs: 60_000 };
   if (/\/agent\/threads\/[^/]+\/messages\/?$/.test(path)) return { limit: 10, windowMs: 60_000 };
@@ -67,39 +69,45 @@ export function rateLimitHook(db: DatabaseService) {
     const { limit, windowMs } = normalizedRateLimitRule(ceremonyPath, request.method);
     const normalizedPath = ceremonyPath.replace(/\/agent\/threads\/[^/]+\/messages\/?$/, '/agent/messages');
     const bucketKey = createHash("sha256").update(`${request.ip}:${request.method}:${normalizedPath}`).digest("hex");
-    const expiresAt = new Date(Date.now() + windowMs);
-    let bucket: { hits: number; expires_at: Date };
-    if (config().rateLimitStore === "memory") {
-      bucket = memoryHit(bucketKey, windowMs);
-    } else {
-      try {
+    const hit = async (key: string, duration: number) => {
+      if (config().rateLimitStore === "memory") return memoryHit(key, duration);
+      const expiresAt = new Date(Date.now() + duration);
         const result = await sql<{ hits: number; expires_at: Date }>`
         INSERT INTO api_rate_limit_buckets(bucket_key, hits, expires_at)
-        VALUES (${bucketKey}, 1, ${expiresAt})
+        VALUES (${key}, 1, ${expiresAt})
         ON CONFLICT(bucket_key) DO UPDATE SET
           hits = CASE WHEN api_rate_limit_buckets.expires_at <= now() THEN 1 ELSE api_rate_limit_buckets.hits + 1 END,
           expires_at = CASE WHEN api_rate_limit_buckets.expires_at <= now() THEN excluded.expires_at ELSE api_rate_limit_buckets.expires_at END
         RETURNING hits, expires_at
       `.execute(db);
-        bucket = result.rows[0]!;
-      } catch (error) {
+      return result.rows[0]!;
+    };
+    const reject = async (bucket: { hits: number; expires_at: Date }) => {
+      const retryAfter = Math.max(1, Math.ceil((new Date(bucket.expires_at).getTime() - Date.now()) / 1000));
+      reply.header("Retry-After", retryAfter);
+      await reply.status(429).send({
+        error: { status: 429, code: "rate_limited", detail: "Too many requests. Please retry shortly.", request_id: (request as any).requestId ?? "" },
+      });
+    };
+    try {
+      const bucket = await hit(bucketKey, windowMs);
+      reply.header("X-RateLimit-Limit", limit);
+      reply.header("X-RateLimit-Remaining", Math.max(0, limit - bucket.hits));
+      if (bucket.hits > limit) { await reject(bucket); return; }
+      // The four-digit secret has a small search space. The shared service
+      // budget limits distributed guessing, including across web/native clients.
+      // An already-throttled IP cannot keep exhausting other callers' allowance.
+      if (request.method === "POST" && ceremonyPath === "/api/v1/auth/sales-demo/unlock/" && config().SALES_DEMO_ACCESS_ENABLED) {
+        const global = await hit(createHash("sha256").update("sales-demo:unlock:global").digest("hex"), 60 * 60_000);
+        if (global.hits > 50) { await reject(global); return; }
+      }
+    } catch (error) {
         if (!isDatabasePoolAcquisitionFailure(error)) throw error;
         // Fastify's onRequest hook runs before Nest's exception filter. Keep
         // this failure in the same canonical API envelope as controller reads.
         request.log.error({ err: error, requestId: (request as RequestWithContext).requestId }, "Rate-limit connection unavailable");
         await sendDatabaseUnavailable(request as RequestWithContext, reply);
         return;
-      }
-    }
-    reply.header("X-RateLimit-Limit", limit);
-    reply.header("X-RateLimit-Remaining", Math.max(0, limit - bucket.hits));
-    if (bucket.hits > limit) {
-      const retryAfter = Math.max(1, Math.ceil((new Date(bucket.expires_at).getTime() - Date.now()) / 1000));
-      reply.header("Retry-After", retryAfter);
-      await reply.status(429).send({
-        error: { status: 429, code: "rate_limited", detail: "Too many requests. Please retry shortly.", request_id: (request as any).requestId ?? "" },
-      });
-      return;
     }
     if (config().rateLimitStore === "postgres" && Math.random() < 0.01) {
       try {

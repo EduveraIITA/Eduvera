@@ -15,7 +15,8 @@ import { accountSecurityEntryHref, confirmedPasswordReset, guardedAccountRecover
 import { accountMailLinks } from '../src/auth/account-mail-link';
 import { nativeAuthDestination } from '../src/auth/auth-entry';
 import { safeAccountReturnTarget } from '../src/auth/account-return';
-import { CAMPUS_WEB_ORIGIN, SALES_DEMO_LOGIN_URL } from '../src/auth/sales-demo-origin';
+import { CAMPUS_WEB_ORIGIN, SALES_DEMO_LOGIN_URL, SALES_DEMO_ORIGIN } from '../src/auth/sales-demo-origin';
+import { salesDemoEntryOrigin } from '../src/auth/sales-demo-auth';
 import { createPublicFormLease } from '../src/auth/public-form-operation';
 import { browserAuthMutation } from '../src/auth/web-auth-mutation';
 import { ApiError } from '../src/lib/api-client';
@@ -134,7 +135,7 @@ async function mountedReset(run: (h: Harness) => Promise<void>, confirm: (token:
     '../ui/components': { Field: (props: FieldProps) => { fields.set(props.label, props); return React.createElement('label', null, props.label); }, Button: (props: ButtonProps) => { buttons.set(props.title, props); return React.createElement('button', { disabled: props.disabled || props.busy, onClick: props.onPress }, props.title); }, Notice: ({ message }: { message: string }) => React.createElement('p', null, message) },
     '../ui/theme': { useTheme: () => ({ colors: {}, dark: false }) }, '../lib/api': { getApiOrigin: () => options.origin ?? (selectedServer === 'sales-demo' ? 'https://demo.example.test' : 'https://campus.example.test'), setApiOrigin: (origin: string) => apiOrigins.push(origin) }, '../lib/api-client': { ApiError },
     './account-ceremonies': { confirmPasswordReset: confirm, requestPasswordReset: options.requestReset ?? (async () => ({ accepted: true })) }, './account-recovery': { accountActionToken: (value: string) => value.trim().length >= 32, confirmedPasswordReset, passwordResetInput, passwordResetRequestFeedback }, './public-form-operation': { createPublicFormLease }, './account-return': { safeAccountReturnTarget },
-    './account-mail-link': { accountMailLinks }, './sales-demo-origin': { CAMPUS_WEB_ORIGIN, SALES_DEMO_LOGIN_URL }, '../ui/Glass': { Glass: Container }, './GoogleSignInButton': { GoogleSignInButton: () => React.createElement('button', null, 'Sign in with Google') },
+    './account-mail-link': { accountMailLinks }, './sales-demo-origin': { CAMPUS_WEB_ORIGIN, SALES_DEMO_LOGIN_URL, SALES_DEMO_ORIGIN }, './sales-demo-auth': { salesDemoEntryOrigin }, './SalesPinFlow': { SalesPinFlow: () => React.createElement('div', null, 'Sales PIN') }, '../ui/Glass': { Glass: Container }, './GoogleSignInButton': { GoogleSignInButton: () => React.createElement('button', null, 'Sign in with Google') },
     'expo-router': { Link: ExternalLink, useIsFocused: () => true, useLocalSearchParams: () => ({ next: options.next, google_return: options.googleReturn }), usePathname: () => options.pathname ?? '/reset-password', useRouter: () => ({ replace: (href: string) => paths.push(href), push: (href: string) => paths.push(href), setParams() {} }) },
   };
   const exports = load('src/auth/LoginScreen.tsx', dependencies), Screen = exports.LoginScreen as React.ComponentType<{ initialMode?: 'login' | 'register' | 'recovery'; resetToken?: string; resetContinuation?: string }>, renderer = createRoot(dom.window.document.getElementById('root')!);

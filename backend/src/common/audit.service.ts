@@ -2,6 +2,8 @@ import { Injectable } from "@nestjs/common";
 import { createHash, randomUUID } from "node:crypto";
 import type { FastifyRequest } from "fastify";
 import { DatabaseService } from "../database/database.service.js";
+import type { Kysely } from "kysely";
+import type { Database } from "../database/types.js";
 
 @Injectable()
 export class AuditService {
@@ -15,9 +17,9 @@ export class AuditService {
     targetType?: string;
     targetId?: string | null;
     metadata?: Record<string, unknown>;
-  }): Promise<void> {
+  }, db: Kysely<Database> = this.db): Promise<void> {
     const ipHash = createHash("sha256").update(input.request.ip).digest("hex");
-    await this.db.insertInto("audit_events").values({
+    await db.insertInto("audit_events").values({
       action: input.action,
       actor_id: input.actorId ?? null,
       school_id: input.schoolId ?? null,

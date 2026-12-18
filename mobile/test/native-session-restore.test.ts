@@ -11,6 +11,7 @@ import { normalizeApiOrigin, scopeIdentity } from '../src/lib/api-policy';
 import { createSessionLifecycle } from '../src/auth/session-lifecycle';
 import { canRetainSessionPresentation } from '../src/auth/session-presentation';
 import * as nativeSessionPolicy from '../src/auth/native-session-restore';
+import * as salesDemoAuth from '../src/auth/sales-demo-auth';
 import type { SessionContext } from '../src/auth/session-types';
 
 const require = createRequire(import.meta.url), mobile = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -47,7 +48,7 @@ test('malformed, missing and expired stored credentials cannot restore an accoun
     assert.equal(storedNativeSession(raw, configured, false, now), null);
 });
 
-type Options = { development?: boolean; raw?: string | null; read?: Promise<string | null>; deleteFails?: boolean; configuredOrigin?: string; selected?: string | null; loginResponse?: Promise<unknown> };
+type Options = { development?: boolean; raw?: string | null; read?: Promise<string | null>; deleteFails?: boolean; configuredOrigin?: string; selected?: string | null; loginResponse?: Promise<unknown>; salesUnlock?: Promise<unknown>; salesSelection?: Record<string,unknown> };
 async function mounted(options: Options, run: (h: any) => Promise<void>) {
   const { JSDOM } = require('jsdom'), { createRoot } = require('react-dom/client');
   const dom = new JSDOM('<div id="root"></div>', { url: configured });
@@ -68,9 +69,9 @@ async function mounted(options: Options, run: (h: any) => Promise<void>) {
     '../lib/api': { getApiOrigin: () => origin, getConfiguredApiOrigin: () => trustedBase, setApiOrigin(value: string) { origin = normalizeApiOrigin(value, options.development === true); origins.push(origin); },
       bindApiSession(value: string | null) { token = value; bindings.push(value); }, blockApiRequests() {}, setApiCallbacks() {},
       revokeCurrentNativeSession: async () => { revokes++; },
-      apiFetch: async (path: string, init?: RequestInit) => { calls.push({ path, origin, token, method: init?.method ?? 'GET' }); if (path === '/api/v1/auth/native/login/' && options.loginResponse) return options.loginResponse; return path.endsWith('/me/') ? { user, memberships: [], execution_environment: { mode: 'live' } } : session; } },
+      apiFetch: async (path: string, init?: RequestInit) => { calls.push({ path, origin, token, method: init?.method ?? 'GET' }); if (path === '/api/v1/auth/native/login/' && options.loginResponse) return options.loginResponse; if (path.endsWith('/sales-demo/unlock/') && options.salesUnlock) return options.salesUnlock; if (path.endsWith('/sales-demo/login/') && options.salesSelection) return { ...session, sales_demo_selection: options.salesSelection }; return path.endsWith('/me/') ? { user, memberships: [], execution_environment: { mode: 'live' } } : session; } },
     '../lib/api-policy': { scopeIdentity }, './session-lifecycle': { createSessionLifecycle }, './session-presentation': { canRetainSessionPresentation },
-    './native-session-restore': nativeSessionPolicy, './demo-profile-policy': {}, './google-native-browser': {}, './google-native-flow': {}, './visit-onboarding-request': {},
+    './native-session-restore': nativeSessionPolicy, './sales-demo-auth': salesDemoAuth, './demo-profile-policy': {}, './google-native-browser': {}, './google-native-flow': {}, './visit-onboarding-request': {},
   };
   const filename = join(mobile, 'src/auth/SessionProvider.tsx'), exports: any = {};
   const code = ts.transpileModule(readFileSync(filename, 'utf8'), { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
@@ -188,3 +189,31 @@ test('sales entry rejects campus account ceremonies before sending any request',
   await assert.rejects(h.context().completeMfa('unbound-challenge', '123456'), /chosen server/);
   assert.deepEqual(h.calls, []); assert.equal(h.raw(), null);
 }));
+
+
+test('native sales PIN signs in through exact server, verified selection and normal secure session commit', async()=> {
+  const grant = { grant:'synthetic-grant', expires_at:expiresAt, demos:[
+    {id:'coaching',label:'Coaching centre',available:true,accounts:[{id:'teacher',label:'Teacher',role:'staff'}]},
+    {id:'school',label:'School',available:false,accounts:[]},
+    {id:'engineering',label:'Engineering institute',available:false,accounts:[]},
+  ] };
+  await mounted({ selected:'sales-demo', salesUnlock:Promise.resolve(grant), salesSelection:{demo_id:'coaching',account_id:'teacher'} },async h=>{
+    assert.equal(h.origin(),demo); assert.equal(h.context().status,'anonymous');
+    await act(async()=>{ assert.equal((await h.context().unlockSalesDemo('0012',()=>{})).grant,grant.grant); });
+    assert.equal(h.writes.length,0); assert.equal(h.context().status,'anonymous');
+    await act(async()=>{await h.context().enterSalesDemo({grant:grant.grant,demo_id:'coaching',account_id:'teacher'},()=>{});});
+    assert.equal(h.context().status,'authenticated');
+    assert.deepEqual(h.calls.map((call:any)=>call.path),['/api/v1/auth/native/sales-demo/unlock/','/api/v1/auth/native/sales-demo/login/','/api/v1/auth/native/session/','/api/v1/auth/me/']);
+    assert.ok(h.calls.every((call:any)=>call.origin===demo));
+    assert.equal(h.writes.length,1); assert.ok(!h.writes[0].includes(grant.grant)); assert.ok(!h.writes[0].includes('0012'));
+  });
+  await mounted({},async h=>{
+    await assert.rejects(h.context().unlockSalesDemo('0012',()=>{}), /dedicated Sales demo/);
+    assert.deepEqual(h.calls,[]);
+  });
+  await mounted({selected:'sales-demo', salesSelection:{demo_id:'school',account_id:'someone-else'}},async h=>{
+    await assert.rejects(h.context().enterSalesDemo({grant:grant.grant,demo_id:'coaching',account_id:'teacher'},()=>{}), /selected demo account/);
+    assert.equal(h.writes.length,0);
+    assert.equal(h.context().status,'anonymous');
+  });
+});
