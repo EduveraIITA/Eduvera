@@ -1,0 +1,27 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ❯ test/temporary-international-domain-format-accommodation.test.ts (1 test | 1 failed) 4228ms
+   × ordinary rendered domain workflow 4228ms
+     → Cannot read properties of undefined (reading 'label')
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/temporary-international-domain-format-accommodation.test.ts > ordinary rendered domain workflow
+TypeError: Cannot read properties of undefined (reading 'label')
+ ❯ ../.runtime/elective-verification/acceptance-accommodation-room-clock/accommodation-browser.mts:136:70
+    134|   await call("Resident · Choose a person").click();
+    135|   const picks = await owner.read(root+"/options?people_scope=resident"…
+    136|   await call(picks.people.find((person:any)=>person.id===f.learner.id)…
+       |                                                                      ^
+    137|   const fill = (label:string,value:string) => page.getByLabel(label,{e…
+    138|   await fill("Planned until · date","2030-03-02");
+ ❯ test/temporary-international-domain-format-accommodation.test.ts:2:55
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  10:02:29
+   Duration  4.34s (transform 440ms, setup 0ms, collect 8ms, tests 4.23s, environment 0ms, prepare 23ms)

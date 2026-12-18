@@ -1,0 +1,51 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ❯ test/learning-assignments.integration.test.ts (9 tests | 1 failed | 8 skipped) 329ms
+   × individual assignment owning-domain lifecycle > admits class assignments and learner submissions on the class campus date without changing the deadline clock 328ms
+     → expected { context: 'class', …(10) } to match object { timezone: 'Pacific/Honolulu', …(1) }
+(11 matching properties omitted from actual)
+   ↓ individual assignment owning-domain lifecycle > keeps class assignments in their teaching calendar from authoring through frozen learner history
+   ↓ individual assignment owning-domain lifecycle > saves a durable private draft, submits exactly once, returns changes and closes a second immutable attempt
+   ↓ individual assignment owning-domain lifecycle > keeps due separate from cutoff and enforces mode, attempt limit, frozen audience and stale/changed commands
+   ↓ individual assignment owning-domain lifecycle > denies unrelated/admin/guardian writers, revoked reviewers and ended current endpoints without erasing history
+   ↓ individual assignment owning-domain lifecycle > rolls back source and handoff when outcome fails and rejects audience changes after publication review
+   ↓ individual assignment owning-domain lifecycle > returns exact obsolete proof only after receipt lookup and prevents a delayed old draft from applying after changes
+   ↓ individual assignment owning-domain lifecycle > retains unavailable protocol work as Waiting and never offers actionable closed review/revision
+   ↓ individual assignment owning-domain lifecycle > rechecks source-aware refresh/replay access after reviewer or guardian authority changes and rejects forged events
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/learning-assignments.integration.test.ts > individual assignment owning-domain lifecycle > admits class assignments and learner submissions on the class campus date without changing the deadline clock
+AssertionError: expected { context: 'class', …(10) } to match object { timezone: 'Pacific/Honolulu', …(1) }
+(11 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "terms": [
+-     ObjectContaining {
+-       "id": "d84f299d-6a26-412a-b468-bf4f2ac37305",
+-     },
+-   ],
++   "terms": [],
+    "timezone": "Pacific/Honolulu",
+  }
+
+ ❯ test/learning-assignments.integration.test.ts:38:23
+     36|     }), async () => {
+     37|       const options = await f.assignments.list(f.teacher, { class_sect…
+     38|       expect(options).toMatchObject({ timezone: "Pacific/Honolulu", te…
+       |                       ^
+     39|       const input = f.input({ due_at: new Date(now.getTime() + 3600000…
+     40|       const saved = await f.assignments.save(f.teacher, input);
+ ❯ test/learning-assignments.integration.test.ts:34:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 8 skipped (9)
+   Start at  09:55:39
+   Duration  2.04s (transform 388ms, setup 0ms, collect 1.53s, tests 329ms, environment 0ms, prepare 92ms)

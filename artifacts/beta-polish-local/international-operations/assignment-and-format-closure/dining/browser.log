@@ -1,0 +1,13 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+stdout | test/temporary-international-domain-format-dining.test.ts > ordinary rendered domain workflow
+Dining venue clock walkthrough passed.
+
+ ✓ test/temporary-international-domain-format-dining.test.ts (1 test) 8723ms
+   ✓ ordinary rendered domain workflow  8722ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  10:02:20
+   Duration  8.87s (transform 386ms, setup 0ms, collect 7ms, tests 8.72s, environment 0ms, prepare 32ms)

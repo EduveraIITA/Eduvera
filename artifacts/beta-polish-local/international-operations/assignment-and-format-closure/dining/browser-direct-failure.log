@@ -1,0 +1,21 @@
+file:///Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/node_modules/vitest/dist/chunks/utils.XdZDrNZV.js:9
+		throw new Error(errorMsg);
+		      ^
+
+Error: Vitest failed to access its internal state.
+
+One of the following is possible:
+- "vitest" is imported directly without running "vitest" command
+- "vitest" is imported inside "globalSetup" (to fix this, use "setupFiles" instead, because "globalSetup" runs in a different context)
+- "vitest" is imported inside Vite / Vitest config file
+- Otherwise, it might be a Vitest bug. Please report it to https://github.com/vitest-dev/vitest/issues
+
+    at getWorkerState (file:///Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/node_modules/vitest/dist/chunks/utils.XdZDrNZV.js:9:9)
+    at getCurrentEnvironment (file:///Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/node_modules/vitest/dist/chunks/utils.XdZDrNZV.js:23:16)
+    at createExpect (file:///Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/node_modules/vitest/dist/chunks/vi.bdSIJ99Y.js:426:16)
+    at file:///Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/node_modules/vitest/dist/chunks/vi.bdSIJ99Y.js:464:22
+    at ModuleJob.run (node:internal/modules/esm/module_job:561:25)
+    at async node:internal/modules/esm/loader:647:26
+    at async <anonymous> (/Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/elective-verification/acceptance-dining-venue-clock/dining-browser.mts:79:59)
+
+Node.js v24.22.1

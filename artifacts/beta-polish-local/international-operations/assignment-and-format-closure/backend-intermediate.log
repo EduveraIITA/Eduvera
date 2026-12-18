@@ -1,0 +1,46 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ❯ test/learning-assignments.integration.test.ts (9 tests | 1 failed) 8326ms
+   ✓ individual assignment owning-domain lifecycle > admits class assignments and learner submissions on the class campus date without changing the deadline clock  4667ms
+   × individual assignment owning-domain lifecycle > keeps class assignments in their teaching calendar from authoring through frozen learner history 481ms
+     → Your current class enrollment no longer allows changes. Previously submitted work remains available.
+   ✓ individual assignment owning-domain lifecycle > saves a durable private draft, submits exactly once, returns changes and closes a second immutable attempt  612ms
+   ✓ individual assignment owning-domain lifecycle > keeps due separate from cutoff and enforces mode, attempt limit, frozen audience and stale/changed commands  618ms
+   ✓ individual assignment owning-domain lifecycle > denies unrelated/admin/guardian writers, revoked reviewers and ended current endpoints without erasing history  429ms
+   ✓ individual assignment owning-domain lifecycle > rolls back source and handoff when outcome fails and rejects audience changes after publication review 228ms
+   ✓ individual assignment owning-domain lifecycle > returns exact obsolete proof only after receipt lookup and prevents a delayed old draft from applying after changes  454ms
+   ✓ individual assignment owning-domain lifecycle > retains unavailable protocol work as Waiting and never offers actionable closed review/revision  415ms
+   ✓ individual assignment owning-domain lifecycle > rechecks source-aware refresh/replay access after reviewer or guardian authority changes and rejects forged events  421ms
+ ✓ test/progressive-assignments-readiness.integration.test.ts (3 tests | 1 skipped) 1615ms
+   ✓ actor-qualified Assignments progressive first use > starts from setup-only authority, retains the accepted own draft and advances only on publication  978ms
+   ✓ actor-qualified Assignments progressive first use > keeps other owners and primary goals intact and rechecks an ended appointment on every resume read  636ms
+ ✓ test/learning-assignment-handover.integration.test.ts (8 tests) 4913ms
+   ✓ explicit assignment reviewer handover > repairs a revoked reviewer, reissues exact work and recovers the accepted command without exposing answers to setup  721ms
+   ✓ explicit assignment reviewer handover > preserves a prior request for changes while reissuing learner revision work at the new source revision  591ms
+   ✓ explicit assignment reviewer handover > refuses a stale submitted-work preview and unrelated setup actors without retaining partial handovers  381ms
+   ✓ explicit assignment reviewer handover > rolls back the source, handover and protocol closures when a command outcome fails  472ms
+   ✓ explicit assignment reviewer handover > rejects a false supersession subject or earlier source lineage before any handover commits  532ms
+   ✓ explicit assignment reviewer handover > rejects an accepted command from a different selected namespace at deferred provenance validation  490ms
+   ✓ explicit assignment reviewer handover > repeats A to B to A for two pending learners with exact task cardinality and immutable original attempts  752ms
+   ✓ explicit assignment reviewer handover > uses a current person-based offering appointment without inventing staff or inheriting historical private work  973ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/learning-assignments.integration.test.ts > individual assignment owning-domain lifecycle > keeps class assignments in their teaching calendar from authoring through frozen learner history
+ForbiddenException: Your current class enrollment no longer allows changes. Previously submitted work remains available.
+ ❯ LearningAssignmentContextService.family src/learning/learning-assignment-context.service.ts:87:15
+
+ ❯ LearningAssignmentsService.lockWork src/learning/learning-assignments.service.ts:347:20
+ ❯ LearningAssignmentsService.submitIn src/learning/learning-assignments.service.ts:470:18
+ ❯ node_modules/kysely/dist/esm/kysely.js:572:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/kysely/dist/esm/driver/default-connection-provider.js:10:20
+ ❯ test/learning-assignments.integration.test.ts:101:12
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 2 passed (3)
+      Tests  1 failed | 18 passed | 1 skipped (20)
+   Start at  09:56:05
+   Duration  16.51s (transform 679ms, setup 0ms, collect 1.38s, tests 14.85s, environment 0ms, prepare 58ms)

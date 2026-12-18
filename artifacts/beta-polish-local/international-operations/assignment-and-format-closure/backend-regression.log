@@ -1,0 +1,29 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/learning-assignments.integration.test.ts (9 tests) 3511ms
+   ✓ individual assignment owning-domain lifecycle > admits class assignments and learner submissions on the class campus date without changing the deadline clock  423ms
+   ✓ individual assignment owning-domain lifecycle > keeps class assignments in their teaching calendar from authoring through frozen learner history  405ms
+   ✓ individual assignment owning-domain lifecycle > saves a durable private draft, submits exactly once, returns changes and closes a second immutable attempt  545ms
+   ✓ individual assignment owning-domain lifecycle > keeps due separate from cutoff and enforces mode, attempt limit, frozen audience and stale/changed commands  542ms
+   ✓ individual assignment owning-domain lifecycle > denies unrelated/admin/guardian writers, revoked reviewers and ended current endpoints without erasing history  344ms
+   ✓ individual assignment owning-domain lifecycle > returns exact obsolete proof only after receipt lookup and prevents a delayed old draft from applying after changes  359ms
+   ✓ individual assignment owning-domain lifecycle > retains unavailable protocol work as Waiting and never offers actionable closed review/revision  374ms
+   ✓ individual assignment owning-domain lifecycle > rechecks source-aware refresh/replay access after reviewer or guardian authority changes and rejects forged events  334ms
+ ✓ test/learning-assignment-handover.integration.test.ts (8 tests) 4800ms
+   ✓ explicit assignment reviewer handover > repairs a revoked reviewer, reissues exact work and recovers the accepted command without exposing answers to setup  671ms
+   ✓ explicit assignment reviewer handover > preserves a prior request for changes while reissuing learner revision work at the new source revision  557ms
+   ✓ explicit assignment reviewer handover > refuses a stale submitted-work preview and unrelated setup actors without retaining partial handovers  385ms
+   ✓ explicit assignment reviewer handover > rolls back the source, handover and protocol closures when a command outcome fails  462ms
+   ✓ explicit assignment reviewer handover > rejects a false supersession subject or earlier source lineage before any handover commits  538ms
+   ✓ explicit assignment reviewer handover > rejects an accepted command from a different selected namespace at deferred provenance validation  470ms
+   ✓ explicit assignment reviewer handover > repeats A to B to A for two pending learners with exact task cardinality and immutable original attempts  703ms
+   ✓ explicit assignment reviewer handover > uses a current person-based offering appointment without inventing staff or inheriting historical private work  1012ms
+ ✓ test/progressive-assignments-readiness.integration.test.ts (3 tests | 1 skipped) 1510ms
+   ✓ actor-qualified Assignments progressive first use > starts from setup-only authority, retains the accepted own draft and advances only on publication  926ms
+   ✓ actor-qualified Assignments progressive first use > keeps other owners and primary goals intact and rechecks an ended appointment on every resume read  583ms
+
+ Test Files  3 passed (3)
+      Tests  19 passed | 1 skipped (20)
+   Start at  09:57:01
+   Duration  13.93s (transform 2.85s, setup 0ms, collect 3.82s, tests 9.82s, environment 0ms, prepare 59ms)
