@@ -1,0 +1,29 @@
+✔ commands bind exact actor/world/campus and owning endpoint, never arbitrary URL (0.746042ms)
+✔ unkeyed governance and rule saves cannot replay an unknown outcome (0.075583ms)
+✔ policy draft receipt proves family, version, revision and exact content (0.985709ms)
+✔ review direct result binds exact version, decision and recorded note (0.064625ms)
+✔ authority draft verifies named officeholder and explicitly linked current user (0.136916ms)
+✔ organization keyed replay tolerates JSONB object order but rejects changed tree or revision (4.705791ms)
+✔ invigilation recovery binds campus, reason, exact recipients and revision (0.1105ms)
+✔ cover offer rule recovery proves the reviewed recipients, timing, approval and exact outstanding work (0.260792ms)
+✔ attendance save validates reminder order and preserves unrelated workflow values (0.194958ms)
+✔ category changes bind both independent policy revisions and original windows (0.14675ms)
+✔ promotion sends reviewed mapping and accepts only an explicit confirmed count (0.069042ms)
+✔ first regulatory profile accepts only the core pack derived from the reviewed institution type and country (0.163708ms)
+✔ campus event attendance requests and receipts bind both revisions, values and the campus (0.090792ms)
+✔ campus daily register receipts retain both reviewed time zones and the exact clock value (0.079958ms)
+✔ observation policy commands use their own campus endpoint and exact replay receipt (0.068667ms)
+✔ promotion receipts preserve legacy recovery while binding the modern reviewed roster (0.073625ms)
+✔ programme regional format is validated and bound to the exact reviewed save (0.169334ms)
+✔ missing policy and unconfirmed route are presented together without changing either gate (0.373125ms)
+✔ a missing reviewer remains visible when a policy is available (0.129625ms)
+✔ other server reasons remain visible, including temporary or ambiguous conditions (0.048166ms)
+✔ expired and overdue offers expose manual review without another recipient response (9.65125ms)
+ℹ tests 21
+ℹ suites 0
+ℹ pass 21
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 261.844042

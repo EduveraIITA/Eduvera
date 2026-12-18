@@ -1558,6 +1558,11 @@ slice:
   A reviewed replacement closes the former delivery before another recipient
   can respond. These decisions retain their domain events and never establish
   acceptance or physical attendance.
+  The Staff owner now exposes an institution-approved configuration through the
+  existing Core configuration, command and receipt ports. The exact approved
+  recipient/account and timing snapshot is the current source. Supersession
+  withdraws the reviewed outstanding configured Offers and revokes the former
+  response grants in the same transaction, leaving accepted duties untouched.
 - a bounded examination-invigilation Offer segment through migration 119: one
   immutable Assessment-owned assignment-revision/message binding, configured
   explicit-recipient routing, current capability/deadline/revision rechecks,
@@ -1660,9 +1665,9 @@ Not yet implemented at this checkpoint:
 - production administration for transport-duty behaviour versions, response timing,
   expiry and fallback; the Cambridge configuration is an explicit guarded demo seed,
   never a runtime default;
-- subsequent automatically selected coverage Offer rounds and production behaviour
-  administration. The existing configured response deadline, expiry, manual
-  review and fallback handoff now have their bounded owning Staff path;
+- subsequent automatically selected coverage Offer rounds beyond the current
+  configured manual-review outcome. The institution approval, deadline, expiry,
+  manual review and fallback handoff now have their bounded owning Staff path;
 - configured invigilation reminder rounds, expiry execution, escalation/fallback and
   production behaviour administration; the Cambridge configuration is a guarded demo
   seed, never a runtime default;

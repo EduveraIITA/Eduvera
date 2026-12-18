@@ -36,6 +36,10 @@ test('expired and overdue offers expose manual review without another recipient 
   assert.equal(expired.expired, true);
   assert.equal(expired.canRespond, false);
   assert.equal(expired.canOffer, true);
+  const withdrawn = coverOfferState({ ...current, status: 'open', offer_route_status: 'cancelled' });
+  assert.equal(withdrawn.withdrawn, true);
+  assert.equal(withdrawn.canRespond, false);
+  assert.equal(withdrawn.canOffer, true);
   const legacy = coverOfferState({ status: 'offered' });
   assert.equal(legacy.canRespond, true);
   assert.equal(legacy.deadline, null);

@@ -100,8 +100,19 @@ Only the actual recipient may respond. Acceptance records the Core response and
 the owning timetable substitution together. The same command recovers the
 retained receipt, and a stale revision cannot respond. The
 [verification receipt](../VERIFICATION.md#configured-cover-delivery)
-covers an explicitly seeded approved rule. Institution-facing activation of
-replacement rules and overdue or expiry handoffs have their own acceptance work.
+covers an explicitly seeded approved rule. The current administrator configures
+future automatic offers in Institution → Operating rules → Leave cover. The
+approval binds the selected people and accounts, staff type, department pool,
+ordering, reply deadline, expiry and the exact outstanding configured offers.
+It activates the existing Core configuration with a versioned approval and
+revocable response authority. A rule change or disable withdraws only those
+reviewed outstanding configured offers and returns their duties to manual review.
+Accepted duties and manual assignments retain their evidence. An old active
+route without an administrator-approved source is shown for explicit replacement.
+The reply deadline alerts the office once; expiry reopens unresolved future
+cover unless the existing fallback is already due. Manual review and explicit
+reassignment remain available. The [approval and recovery evidence](../VERIFICATION.md#staff-cover-offer-rule-approval)
+uses the ordinary editor and authenticated leave approval.
 
 ## Task-first simplification — owner accepted 26 October 2026
 

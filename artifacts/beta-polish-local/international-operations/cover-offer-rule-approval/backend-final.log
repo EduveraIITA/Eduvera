@@ -1,0 +1,32 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/staff-operations.integration.test.ts (19 tests) 28899ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > onboards an existing account only after exact-person invitation acceptance without creating another account  969ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > enables review delivery only through the current holder and reconfirms changed authority without creating powers  313ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > submits, exposes timetable impact, approves and updates the balance  364ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > offers scoped responsibilities and closes the leave coverage loop  787ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > withdraws offers when a linked profile leaves active service and preserves an exact revocation outcome  589ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > creates a genuine custom role, grants scoped access and updates/revokes it  331ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > checks replacement conflicts on both sides of campus midnight when offering and accepting cover  2814ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > delivers a configured cover offer to the available staff account and records its exact response  9408ms
+ ✓ test/staff-leave-work.integration.test.ts (9 tests | 1 skipped) 8475ms
+   ✓ source-owned leave tracking and complete Work > discovers Coverage only from already-readable native records, retains history and removes revoked access  560ms
+   ✓ source-owned leave tracking and complete Work > keeps requester waiting separate from exact reviewer attention, and closes both on a real decision or withdrawal  1555ms
+   ✓ source-owned leave tracking and complete Work > explicitly transfers pending review without changing its submission, and supports requester withdrawal after reviewer takeover  1328ms
+   ✓ source-owned leave tracking and complete Work > retains changed-route waiting without adopting another officeholder or leaking across campus/revocation  732ms
+   ✓ source-owned leave tracking and complete Work > does not invent a reviewer deadline or repair malformed retained route evidence on read  1016ms
+   ✓ source-owned leave tracking and complete Work > keeps all 101 exact obligations discoverable without Core/native duplicate counting  2793ms
+ ✓ test/staff-leave-impact.integration.test.ts (7 tests | 1 skipped) 1795ms
+   ✓ read-only own staff leave impact > selects published classes by overlap with the institution leave interval and creates exactly that cover  475ms
+   ✓ read-only own staff leave impact > keeps request-card and rejected-decision counts aligned with half-day, cancelled-class and dated-duty preview  455ms
+   ✓ read-only own staff leave impact > caps a valid long-window result at 100 and retains the honest total  393ms
+ ✓ test/invigilation-invitation-policy.integration.test.ts (4 tests) 470ms
+ ✓ test/staff-coverage-offer-routing.test.ts (5 tests) 3ms
+ ✓ test/staff-workflow-attention.test.ts (8 tests) 3ms
+ ✓ test/staff-coverage-effective-timetable.test.ts (9 tests) 3ms
+
+ Test Files  7 passed (7)
+      Tests  59 passed | 2 skipped (61)
+   Start at  06:53:34
+   Duration  43.56s (transform 844ms, setup 0ms, collect 2.92s, tests 39.65s, environment 0ms, prepare 326ms)

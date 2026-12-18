@@ -944,6 +944,45 @@ the isolated fixture. Institution-facing approval of replacement rules and
 native runtime remain open. No migration, production deployment or Simulation
 runtime check was required.
 
+### Staff cover offer rule approval
+
+The previous compiled API had no institution-facing cover-offer configuration
+endpoint (404). The current editor is under Operating rules → Leave cover. A
+current attributed administrator reviews explicit person/account pairs, candidate
+ordering and pool, response deadline, expiry, reason, and the exact outstanding
+configured offers. The existing Core configuration is the approved source, read
+through its selected-world configuration port. No parallel policy table or
+migration is needed. The activation command retains the exact result for
+actor-scoped recovery. The rule can be disabled, and an earlier configured route
+without this approval source is shown and can be replaced.
+
+Compiled HTTP verified administrator access, staff refusal, invalid person/account
+pairs, stale outstanding-offer review, retained approval replay and conflicting
+replay, retirement of an older route, selection of the actually available colleague,
+response and expiry, and exact replacement. A scoped disposable trigger refused
+the final activation event after the candidate withdrawal, proving that the rule,
+grants, task and retained Offer rolled back together. Retry of the same approval
+then withdrew one outstanding configured Offer, left existing accepted duties
+intact, and stopped new automatic delivery. Manual cover still worked. The
+short-lived expiry fixture still used an explicitly seeded timing version to avoid
+waiting one minute or more; ordinary activation, reapproval and disabling used
+the authenticated owner API.
+
+The browser opened the normal Operating rules entry, approved a selected
+colleague, reloaded the saved rule, confirmed the existing leave reviewer, and
+approved a real synthetic leave. That staff member opened the resulting Work Offer.
+Disabling the rule returned the reviewed duty to manual review and the same
+staff account saw the withdrawn Offer without response controls. The initial
+browser run found the fixture's review delivery was unconfirmed and recorded
+that refusal; the repeat used the existing reviewer confirmation flow. The
+final captures were inspected at 320, 393 and 1,024 pixels, including the approval
+and disable dialogs. The first layout was refined with labelled choices and
+compact horizontal switches. All 59 focused backend and 2,420 mobile tests,
+both type checks, standard backend build, three Expo exports and web-export
+verification passed. Two out-of-scope Simulation cases were skipped. No native
+runtime, production deployment or tester-preview change was made.
+[Receipt and captures](../artifacts/beta-polish-local/international-operations/cover-offer-rule-approval/).
+
 ### Event staffing and examination availability
 
 The baseline accepted cover during a published Event duty and scheduled a

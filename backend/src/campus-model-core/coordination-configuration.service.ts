@@ -5,7 +5,7 @@ import { executionEnvironmentStorage, executionNow } from './execution-time.runt
 import { resolveOperationalRealmScope } from './operational-realm.js';
 import { HUMAN_AGENT_IDENTITY_PORT, type HumanAgentIdentityPort } from './human-agent-identity.port.js';
 import { coordinationConfigurationHash, coordinationRouteConfigurationSchema, type CoordinationConfigurationPort, type CoordinationRouteConfiguration,
-  type CoordinationConfigurationReceipt, type CoordinationConfigurationReadPort } from './coordination-configuration.port.js';
+  type CoordinationConfigurationReceipt, type CoordinationConfigurationReadPort, type CoordinationConfigurationKey } from './coordination-configuration.port.js';
 import { z } from 'zod';
 
 @Injectable()
@@ -20,6 +20,26 @@ export class CoordinationConfigurationService implements CoordinationConfigurati
       WHERE school_id=${data.school_id}::uuid AND source_domain=${data.source_domain} AND configuration_key=${data.configuration_key}
       ORDER BY source_revision DESC LIMIT 1`.execute(tx)).rows[0];
     return latest?.source_revision ?? 0;
+  }
+
+  async latestConfiguration(tx: Transaction<Database>, input: CoordinationConfigurationKey): Promise<CoordinationRouteConfiguration | null> {
+    const data = z.object({ school_id: z.uuid(), source_domain: z.string().regex(/^[a-z][a-z0-9_]{1,63}$/),
+      configuration_key: z.string().regex(/^[a-z][a-z0-9_]{1,63}$/) }).strict().parse(input);
+    const scope = await resolveOperationalRealmScope(tx, data.school_id, executionEnvironmentStorage.getStore());
+    const row = (await sql<{ snapshot: Record<string, unknown>; configuration_hash: string; source_revision: number }>`SELECT snapshot,configuration_hash,source_revision
+      FROM campus_model_coordination_configurations WHERE school_id=${data.school_id}::uuid
+        AND realm_id=${scope.realm_id}::uuid AND environment_namespace_id=${scope.environment_namespace_id}
+        AND source_domain=${data.source_domain} AND configuration_key=${data.configuration_key}
+      ORDER BY source_revision DESC LIMIT 1`.execute(tx)).rows[0];
+    if (!row) return null;
+    const recipients = z.array(z.object({ person_id: z.uuid(), user_id: z.uuid() })).parse(row.snapshot.recipients);
+    const snapshot = coordinationRouteConfigurationSchema.parse({ ...row.snapshot, recipients });
+    if (snapshot.school_id !== data.school_id || snapshot.source_domain !== data.source_domain || snapshot.configuration_key !== data.configuration_key
+      || snapshot.source_revision !== row.source_revision || snapshot.configuration_hash !== row.configuration_hash
+      || coordinationConfigurationHash(snapshot) !== row.configuration_hash) {
+      throw new ConflictException('The retained policy configuration could not be verified.');
+    }
+    return snapshot;
   }
 
   async configureRoute(tx: Transaction<Database>, raw: CoordinationRouteConfiguration): Promise<CoordinationConfigurationReceipt> {

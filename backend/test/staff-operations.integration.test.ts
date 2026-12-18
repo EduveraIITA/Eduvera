@@ -1287,23 +1287,48 @@ suite("staff onboarding and leave against disposable PostgreSQL", () => {
     expect(candidates).toHaveLength(2);
     const busy = candidates.find(row=>row.id===replacementProfileId)!;
     const eligible = candidates.find(row=>row.id===eligibleProfile)!;
-    const selector = { mode:"explicit_authorized_agents",selector_key:"staff_coverage_offer_recipient",
-      required_capability:"staff.coverage.respond",scope_mode:"institution",min_recipients:1,max_recipients:1 };
-    const behaviour = (await pool.query(`INSERT INTO campus_model_behaviour_versions
+    const policyPath = staffPath("cover-offer-policy");
+    const unconfigured = await request(adminCookies,policyPath);
+    expect(unconfigured.status,JSON.stringify(unconfigured.data)).toBe(200);
+    expect(unconfigured.data).toMatchObject({school_id:schoolId,policy:null,legacy_route:null,open_offers:{count:0}});
+    expect(unconfigured.data.eligible_recipients).toEqual(expect.arrayContaining([
+      expect.objectContaining({person_id:busy.person_id,user_id:busy.user_id}),
+      expect.objectContaining({person_id:eligible.person_id,user_id:eligible.user_id}),
+    ]));
+    expect((await request(teacherCookies,policyPath)).status).toBe(403);
+    const legacyBehaviour = (await pool.query(`INSERT INTO campus_model_behaviour_versions
       (school_id,behaviour_key,version,status,effective_from,configuration,configuration_schema_version,created_by_agent_id,approved_by_agent_id,approved_at)
-      VALUES($1,'isolated_cover_offer',1,'approved',now()-interval '1 minute',$2::jsonb,1,$3,$3,now()) RETURNING id`,[
-      schoolId,{ workflow:"staff_coverage_offer_routing",candidate_strategy:"staff_code_ascending",
-        candidate_pool:{staff_kind:"teaching",department_scope:"same_as_absent"},
-        outcomes:{no_eligible_candidate:"manual_review",declined:"manual_review",expired:"manual_review"},manual_override:"allowed" },principalAgentId])).rows[0];
-    await pool.query(`INSERT INTO campus_model_event_subscriptions
-      (school_id,behaviour_version_id,subscription_key,source_domain,event_type,reaction_kind,message_kind,message_schema_version,
-        recipient_selector,response_due_after_seconds,expires_after_seconds,max_attempts,priority)
-      VALUES($1,$2,'isolated_cover_offer','staff_coverage','staff.coverage.opened','staff_coverage_offer','offer',1,$3::jsonb,3600,7200,1,3)`,
-      [schoolId,behaviour.id,selector]);
-    await pool.query(`INSERT INTO campus_model_agent_authorities
-      (school_id,agent_id,capability,effective_from,grant_source,grant_reference_id,approved_by)
-      SELECT $1,id,$2,now()-interval '1 minute','manual',$3,$4 FROM unnest($5::uuid[]) id`,
-      [schoolId,selector.required_capability,`isolated-cover-${randomUUID()}`,adminId,candidates.map(row=>row.agent_id)]);
+      VALUES($1,'older_cover_rule',1,'approved',now()-interval '1 minute',$2::jsonb,1,$3,$3,now()) RETURNING id`, [schoolId,{
+      workflow:"staff_coverage_offer_routing",candidate_strategy:"staff_code_ascending",candidate_pool:{staff_kind:"teaching",department_scope:"institution"},
+      outcomes:{no_eligible_candidate:"manual_review",declined:"manual_review",expired:"manual_review"},manual_override:"allowed"
+    },principalAgentId])).rows[0];
+    await pool.query(`INSERT INTO campus_model_event_subscriptions(school_id,behaviour_version_id,subscription_key,source_domain,event_type,reaction_kind,message_kind,message_schema_version,
+      recipient_selector,response_due_after_seconds,expires_after_seconds,max_attempts,priority)
+      VALUES($1,$2,'older_cover_rule','staff_coverage','staff.coverage.opened','staff_coverage_offer','offer',1,$3::jsonb,3600,7200,1,3)`,[schoolId,legacyBehaviour.id,{
+      mode:"explicit_authorized_agents",selector_key:"staff_coverage_offer_recipient",required_capability:"staff.coverage.respond",scope_mode:"institution",min_recipients:1,max_recipients:1
+    }]);
+    expect((await request(adminCookies,policyPath)).data).toMatchObject({policy:null,legacy_route:"active"});
+    const approvalInput = { enabled:true,recipients:[busy,eligible].map(({person_id,user_id})=>({person_id,user_id})),
+      candidate_strategy:"staff_code_ascending",staff_kind:"teaching",department_scope:"same_as_absent",response_due_minutes:60,expires_after_minutes:120,
+      approval_note:"Review automatic cover for these two eligible colleagues.",expected_revision:0,expected_open_offer_token:unconfigured.data.open_offers.token,idempotency_key:randomUUID() };
+    expect((await request(teacherCookies,policyPath,approvalInput)).status).toBe(403);
+    expect((await request(adminCookies,policyPath,{...approvalInput,expected_open_offer_token:"a".repeat(64)})).status).toBe(412);
+    expect((await request(adminCookies,policyPath,{...approvalInput,recipients:[{person_id:busy.person_id,user_id:eligible.user_id}]})).status).toBe(400);
+    const approvedPolicy = await request(adminCookies,policyPath,approvalInput);
+    expect(approvedPolicy.status,JSON.stringify(approvedPolicy.data)).toBe(200);
+    expect(approvedPolicy.data).toMatchObject({school_id:schoolId,reopened_count:0,policy:{revision:1,enabled:true,approved_by_user_id:adminId}});
+    expect((await request(adminCookies,policyPath,approvalInput)).data).toEqual(approvedPolicy.data);
+    expect((await request(adminCookies,policyPath,{...approvalInput,approval_note:"Changed approval contents."})).status).toBe(409);
+    const saved = await request(adminCookies,policyPath);
+    expect(saved.status,JSON.stringify(saved.data)).toBe(200);
+    expect(saved.data.policy).toEqual(approvedPolicy.data.policy);
+    const behaviour = (await pool.query(`SELECT config.behaviour_version_id AS id,subscription.recipient_selector AS selector,
+      (SELECT count(*)::int FROM campus_model_agent_authorities authority WHERE authority.grant_reference_id=config.id::text AND authority.revoked_at IS NULL) AS grants
+      FROM campus_model_coordination_configurations config JOIN campus_model_event_subscriptions subscription ON subscription.id=config.subscription_id
+      WHERE config.school_id=$1 AND config.source_domain='staff_coverage' AND config.configuration_key='cover_offer_policy' AND config.source_revision=1`,[schoolId])).rows[0];
+    expect(behaviour.grants).toBe(2);
+    expect((await pool.query(`SELECT status FROM campus_model_behaviour_versions WHERE id=$1`,[legacyBehaviour.id])).rows[0].status).toBe("retired");
+    const selector = behaviour.selector;
     const reviewRouting = await request(adminCookies, reviewRoutingPath());
     expect(reviewRouting.status, JSON.stringify(reviewRouting.data)).toBe(200);
     if (reviewRouting.data.state === "needs_configuration") await confirmReviewRouting();
@@ -1462,7 +1487,75 @@ suite("staff onboarding and leave against disposable PostgreSQL", () => {
       decision:"accepted",note:"Reviewed new offer.",expected_revision:assigned.data.revision,command_id:randomUUID(),
     });
     expect(alternateResponse.status,JSON.stringify(alternateResponse.data)).toBe(201);
-  });
+
+    // Restore the usual reviewed rule after the bounded short-window expiry fixture.
+    const refreshedPolicy = await request(adminCookies,policyPath);
+    const reapproval = await request(adminCookies,policyPath,{...approvalInput,expected_revision:1,
+      expected_open_offer_token:refreshedPolicy.data.open_offers.token,idempotency_key:randomUUID(),approval_note:"Confirm ordinary cover timing again."});
+    expect(reapproval.status,JSON.stringify(reapproval.data)).toBe(200);
+    const pendingLeave = await request(teacherCookies,staffPath("leave-requests"),{
+      policy_id:policyId,starts_on:"2030-12-02",ends_on:"2030-12-02",portion:"full_day",reason:"Fourth automatic cover fixture",handover_note:"Prepared notes.",command_id:randomUUID(),
+    });
+    expect(pendingLeave.status,JSON.stringify(pendingLeave.data)).toBe(201);
+    expect((await request(adminCookies,staffPath(`leave-requests/${pendingLeave.data.id}/decision`),{
+      decision:"approved",note:"Reviewed the fourth cover requirement.",expected_revision:pendingLeave.data.revision,command_id:randomUUID(),
+    })).status).toBe(201);
+    const pending = (await pool.query(`SELECT route.* FROM staff_coverage_tasks task JOIN staff_coverage_offer_routes route
+      ON route.school_id=task.school_id AND route.coverage_task_id=task.id WHERE task.leave_request_id=$1`,[pendingLeave.data.id])).rows[0];
+    expect(pending).toMatchObject({status:"offered"});
+    const disableInput = {...approvalInput,enabled:false,recipients:[],expected_revision:2,expected_open_offer_token:refreshedPolicy.data.open_offers.token,
+      idempotency_key:randomUUID(),approval_note:"Return outstanding automatic cover to manual review."};
+    expect((await request(adminCookies,policyPath,disableInput)).status).toBe(412);
+    const beforeDisable = await request(adminCookies,policyPath);
+    expect(beforeDisable.data.open_offers.count).toBe(1);
+    const exactDisable = {...disableInput,expected_open_offer_token:beforeDisable.data.open_offers.token};
+    const failureFunction = `test_cover_policy_${randomUUID().replaceAll("-", "")}`;
+    await pool.query(`CREATE FUNCTION ${failureFunction}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+      IF NEW.school_id='${schoolId}'::uuid AND NEW.event_type='staff.coverage.offer_policy.activated' THEN RAISE EXCEPTION 'isolated activation failure'; END IF;
+      RETURN NEW; END $$`);
+    await pool.query(`CREATE TRIGGER ${failureFunction} BEFORE INSERT ON event_outbox FOR EACH ROW EXECUTE FUNCTION ${failureFunction}()`);
+    try {
+      expect((await request(adminCookies,policyPath,exactDisable)).status).toBe(500);
+      const unchanged = await request(adminCookies,policyPath);
+      expect(unchanged.data.policy.revision).toBe(2);
+      expect(unchanged.data.open_offers).toEqual(beforeDisable.data.open_offers);
+      expect((await pool.query(`SELECT status FROM staff_coverage_offer_routes WHERE id=$1`,[pending.id])).rows[0].status).toBe("offered");
+    } finally {
+      await pool.query(`DROP TRIGGER ${failureFunction} ON event_outbox`);
+      await pool.query(`DROP FUNCTION ${failureFunction}()`);
+    }
+    const disabled = await request(adminCookies,policyPath,exactDisable);
+    expect(disabled.status,JSON.stringify(disabled.data)).toBe(200);
+    expect(disabled.data).toMatchObject({reopened_count:1,policy:{revision:3,enabled:false,recipients:[]}});
+    expect((await request(adminCookies,policyPath,exactDisable)).data).toEqual(disabled.data);
+    const afterDisable = await request(adminCookies,policyPath);
+    expect(afterDisable.data.policy).toEqual(disabled.data.policy);
+    expect(afterDisable.data.open_offers.count).toBe(0);
+    const revoked = (await pool.query(`SELECT route.status,message.state,task.status AS task_status,
+      (SELECT count(*)::int FROM staff_timetable_substitutions WHERE coverage_task_id=task.id) AS substitutions
+      FROM staff_coverage_offer_routes route JOIN campus_model_operational_messages message ON message.id=route.message_id
+      JOIN staff_coverage_tasks task ON task.id=route.coverage_task_id WHERE route.id=$1`,[pending.id])).rows[0];
+    expect(revoked).toEqual({status:"cancelled",state:"cancelled",task_status:"open",substitutions:0});
+    const previousCookies = pending.selected_user_id===eligible.user_id ? eligibleCookies : replacementCookies;
+    expect((await request(previousCookies,staffPath(`coverage-tasks/${pending.coverage_task_id}/response`),{
+      decision:"accepted",note:"Old offer response",expected_revision:pending.offered_task_revision,command_id:randomUUID(),
+    })).status).toBe(409);
+    const disabledLeave = await request(teacherCookies,staffPath("leave-requests"),{
+      policy_id:policyId,starts_on:"2030-12-09",ends_on:"2030-12-09",portion:"full_day",reason:"Manual cover after disable",handover_note:"Prepared notes.",command_id:randomUUID(),
+    });
+    expect(disabledLeave.status,JSON.stringify(disabledLeave.data)).toBe(201);
+    expect((await request(adminCookies,staffPath(`leave-requests/${disabledLeave.data.id}/decision`),{
+      decision:"approved",note:"Review manual cover requirement.",expected_revision:disabledLeave.data.revision,command_id:randomUUID(),
+    })).status).toBe(201);
+    const manual = (await pool.query(`SELECT task.id,task.revision,task.status,route.status AS route_status FROM staff_coverage_tasks task
+      JOIN staff_coverage_offer_routes route ON route.school_id=task.school_id AND route.coverage_task_id=task.id WHERE task.leave_request_id=$1`,[disabledLeave.data.id])).rows[0];
+    expect(manual).toMatchObject({status:"open",route_status:"configuration_missing"});
+    expect((await request(adminCookies,staffPath(`coverage-tasks/${manual.id}/assign`),{
+      replacement_staff_profile_id:eligible.id,note:"Authorized manual cover",expected_revision:manual.revision,
+    })).status).toBe(201);
+    expect((await pool.query(`SELECT count(*)::int AS count FROM campus_model_agent_authorities authority JOIN campus_model_coordination_configurations config
+      ON config.id::text=authority.grant_reference_id WHERE config.school_id=$1 AND config.configuration_key='cover_offer_policy' AND authority.revoked_at IS NULL`,[schoolId])).rows[0].count).toBe(0);
+  }, 45_000);
 
   it("publishes onboarding and balance changes only to affected staff projections", async () => {
     const workspace = await request(adminCookies, staffPath("workspace"));

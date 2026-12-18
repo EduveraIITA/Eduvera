@@ -1,0 +1,16 @@
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: 409 {"error":{"status":409,"code":"request_error","detail":"The current leave reviewer must confirm delivery of review requests before this request can be submitted.","request_id":"01166626-87a2-406b-9d11-2c5dba11467f"}}
+    at Object.write (/Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/elective-verification/acceptance-cover-policy/cover-policy-browser.mts:68:14)
+    at async <anonymous> (/Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/elective-verification/acceptance-cover-policy/cover-policy-browser.mts:130:15) {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '==',
+  diff: 'simple'
+}
+
+Node.js v24.22.1

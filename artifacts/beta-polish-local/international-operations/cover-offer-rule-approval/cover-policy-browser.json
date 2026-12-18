@@ -1,0 +1,34 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "width": 320,
+      "horizontalOverflow": false
+    },
+    {
+      "width": 393,
+      "horizontalOverflow": false
+    },
+    {
+      "width": 1024,
+      "horizontalOverflow": false
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "workflow": {
+    "ordinaryOperatingRulesEntry": true,
+    "approvalPersistedAfterReload": true,
+    "selectedStaffOffer": true,
+    "disableReturnedOfferToReview": true,
+    "retained": {
+      "status": "open",
+      "route_status": "cancelled",
+      "state": "cancelled",
+      "substitutions": 0
+    },
+    "approvedRevision": 1,
+    "disabledRevision": 2
+  }
+}

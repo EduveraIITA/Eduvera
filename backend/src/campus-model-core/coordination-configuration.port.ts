@@ -61,8 +61,15 @@ export interface CoordinationConfigurationPort {
   configureRoute(tx: Transaction<Database>, input: CoordinationRouteConfiguration): Promise<CoordinationConfigurationReceipt>;
 }
 
-/** Selected-world revision discovery for a stable owning-domain route key.
- * This does not return recipients, authority or permission to activate it. */
+export interface CoordinationConfigurationKey {
+  school_id: string;
+  source_domain: string;
+  configuration_key: string;
+}
+
+/** Selected-world approved configuration read. The owning domain checks access
+ * before exposing any of the retained configuration. This is not an authority grant. */
 export interface CoordinationConfigurationReadPort {
-  latestRevision(tx: Transaction<Database>, input: { school_id: string; source_domain: string; configuration_key: string }): Promise<number>;
+  latestRevision(tx: Transaction<Database>, input: CoordinationConfigurationKey): Promise<number>;
+  latestConfiguration(tx: Transaction<Database>, input: CoordinationConfigurationKey): Promise<CoordinationRouteConfiguration | null>;
 }

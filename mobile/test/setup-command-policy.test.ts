@@ -62,6 +62,26 @@ test('invigilation recovery binds campus, reason, exact recipients and revision'
   assert.equal(setupReceiptMatches(value, { ...result, policy: { ...result.policy, approval_note: 'Other reason' } }), false);
   assert.equal(setupIntentValid({ ...value, body: { ...value.body, expires_after_minutes: 59 } }, base.scope, schoolId), false);
 });
+test('cover offer rule recovery proves the reviewed recipients, timing, approval and exact outstanding work', () => {
+  const reviewed = { expected_revision: 2, expected_open_offer_token: 'a'.repeat(64), idempotency_key: key, enabled: true,
+    recipients: [{ person_id: id, user_id: actor }], candidate_strategy: 'least_recently_accepted', staff_kind: 'teaching', department_scope: 'institution',
+    response_due_minutes: 60, expires_after_minutes: 120, approval_note: 'Reviewed cover allocation' };
+  const value = intent('coverOfferPolicy', reviewed, { proof: { actorUserId: actor, openOfferCount: 3 } });
+  const result = { school_id: schoolId, idempotency_key: key, reopened_count: 3, reviewed_open_offer_token: reviewed.expected_open_offer_token,
+    policy: { ...reviewed, revision: 3, approved_by_user_id: actor, approved_at: '2026-12-18T00:00:00.000Z' } };
+  assert.equal(setupReplayable(value), true);
+  assert.equal(setupIntentValid(value, base.scope, schoolId), true);
+  assert.equal(setupCommandPath(value), `/api/v1/schools/${schoolId}/staff/cover-offer-policy/`);
+  assert.equal(setupReceiptMatches(value, result), true);
+  assert.equal(setupReceiptMatches(value, { ...result, idempotency_key: actor }), false);
+  assert.equal(setupReceiptMatches(value, { ...result, reopened_count: 2 }), false);
+  assert.equal(setupReceiptMatches(value, { ...result, reviewed_open_offer_token: 'b'.repeat(64) }), false);
+  assert.equal(setupReceiptMatches(value, { ...result, policy: { ...result.policy, recipients: [{ person_id: id, user_id: key }] } }), false);
+  assert.equal(setupReceiptMatches(value, { ...result, policy: { ...result.policy, candidate_strategy: 'staff_code_ascending' } }), false);
+  assert.equal(setupIntentValid({ ...value, body: { ...reviewed, expires_after_minutes: 59 } }, base.scope, schoolId), false);
+  assert.equal(setupIntentValid({ ...value, body: { ...reviewed, enabled: false } }, base.scope, schoolId), false);
+  assert.equal(setupIntentValid({ ...value, body: { ...reviewed, enabled: false, recipients: [] } }, base.scope, schoolId), true);
+});
 test('attendance save validates reminder order and preserves unrelated workflow values', () => {
   const { revision, ...fields } = rules, value = intent('workflow', { ...fields, expected_revision: revision });
   assert.equal(workflowRulesValid(rules), true);

@@ -9,8 +9,9 @@ export function coverTimeLabel({ starts_at, ends_at, time_zone }: Pick<CoverageT
 export function coverOfferState(task: Pick<CoverageTask, 'status' | 'offer_route_status' | 'offer_response_overdue' | 'offer_response_due_at' | 'time_zone'>) {
   const overdue = task.status === 'offered' && task.offer_response_overdue === true;
   const expired = task.status === 'open' && task.offer_route_status === 'expired';
+  const withdrawn = task.status === 'open' && task.offer_route_status === 'cancelled';
   return {
-    overdue, expired,
+    overdue, expired, withdrawn,
     canRespond: task.status === 'offered' && !overdue,
     canOffer: ['open', 'declined'].includes(task.status) || overdue,
     deadline: task.status === 'offered' && task.offer_route_status === 'offered' && task.offer_response_due_at

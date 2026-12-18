@@ -1,4 +1,6 @@
 import { Module } from "@nestjs/common";
+import { StaffCoverOfferPolicyService } from "./staff-cover-offer-policy.service.js";
+import { StaffCoverOfferPolicyController } from "./staff-cover-offer-policy.controller.js";
 import { CampusModelCoreModule } from "../campus-model-core/campus-model-core.module.js";
 import { InstitutionSetupModule } from "../institution-setup/institution-setup.module.js";
 import { GovernanceModule } from "../governance/governance.module.js";
@@ -14,8 +16,8 @@ import { StaffLeaveReviewRoutingController } from "./staff-leave-review-routing.
 
 @Module({
   imports: [CampusModelCoreModule, GovernanceModule, StaffCoverageReconciliationModule, InstitutionSetupModule],
-  controllers: [StaffOperationsController, StaffLeaveReviewRoutingController],
-  providers: [StaffActivationService, StaffOperationsService, StaffLeaveModelBridgeService, StaffLeaveWorkProjection, StaffLeaveReviewRoutingService, AccessRolesService],
+  controllers: [StaffOperationsController, StaffLeaveReviewRoutingController, StaffCoverOfferPolicyController],
+  providers: [StaffActivationService, StaffOperationsService, StaffLeaveModelBridgeService, StaffLeaveWorkProjection, StaffLeaveReviewRoutingService, AccessRolesService, StaffCoverOfferPolicyService],
   exports: [StaffOperationsService, StaffLeaveWorkProjection],
 })
 export class StaffOperationsModule {}

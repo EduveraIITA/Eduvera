@@ -255,8 +255,12 @@ verified the authorized available recipient, one Work item, the rendered
 notification link and exact acceptance and retry. The approved replacement rule
 was seeded in the isolated fixture. [Cover response deadline and expiry](../VERIFICATION.md#cover-response-deadline-and-expiry)
 now notify administrators once, return an expired duty to review, close its
-retained message, and permit a freshly reviewed replacement. Institution-facing
-rule activation and native runtime remain open. [Event and Examination conflict verification](../VERIFICATION.md#event-staffing-and-examination-availability)
+retained message, and permit a freshly reviewed replacement. [Staff cover offer
+rule approval](../VERIFICATION.md#staff-cover-offer-rule-approval) verifies the
+existing Operating rules editor, explicit selected accounts and timing, legacy
+rule replacement, durable approval replay, stale review refusal, activation
+rollback, and disabling with a real outstanding configured offer. Native runtime
+and broader cross-role acceptance remain open. [Event and Examination conflict verification](../VERIFICATION.md#event-staffing-and-examination-availability)
 covers the administrator's Event entry, newly published Event duties, retained
 venue dates, cancellation, exact refusal recovery, and physical Examination
 scheduling against an invigilator's neighboring-date duty. [Legacy Event duty

@@ -1,0 +1,79 @@
+{
+  "baseline": "f085946",
+  "reproduced": "GET staff/cover-offer-policy returned 404 on preceding compiled API",
+  "persistence": "Existing Core coordination configurations and exact actor-scoped command receipts; no new schema migration",
+  "backend": {
+    "passed": 59,
+    "skipped_out_of_scope": 2,
+    "typecheck": "passed",
+    "build": "passed",
+    "standard_build_lock_revision": 651
+  },
+  "mobile": {
+    "passed": 2420,
+    "typecheck": "passed",
+    "exports": [
+      "web",
+      "ios",
+      "android"
+    ],
+    "web_verify": "passed"
+  },
+  "browser": {
+    "scope": "current Expo web and compiled isolated backend",
+    "viewportChecks": [
+      {
+        "width": 320,
+        "horizontalOverflow": false
+      },
+      {
+        "width": 393,
+        "horizontalOverflow": false
+      },
+      {
+        "width": 1024,
+        "horizontalOverflow": false
+      }
+    ],
+    "consoleErrors": [],
+    "externalOrigins": [],
+    "requests": [],
+    "workflow": {
+      "ordinaryOperatingRulesEntry": true,
+      "approvalPersistedAfterReload": true,
+      "selectedStaffOffer": true,
+      "disableReturnedOfferToReview": true,
+      "retained": {
+        "status": "open",
+        "route_status": "cancelled",
+        "state": "cancelled",
+        "substitutions": 0
+      },
+      "approvedRevision": 1,
+      "disabledRevision": 2
+    }
+  },
+  "coverage": [
+    "administrator-only setup and exact person/account validation",
+    "explicit selection pool, ordering, timing and approval",
+    "legacy route detection and retirement",
+    "exact approval replay and changed payload refusal",
+    "stale pending offer token refusal",
+    "atomic rollback and retry after scoped activation-event failure",
+    "normal leave approval creates configured Offer using reviewed rule",
+    "disable closes exact outstanding configured message and preserves prior accepted duties",
+    "manual cover remains available after disable",
+    "native pending approval receipt binds actor, idempotency key, policy and reviewed token"
+  ],
+  "fixture_limitation": "The very short expiry version is explicitly seeded after initial normal approval; enable, reapproval and disable through actual owner API. Initial browser run exposed unconfirmed leave-review delivery and the completed repeat confirmed the existing route.",
+  "visual_review": "320, 393 and 1024 px checked; final labels, aligned switches and simplified confirmation were inspected, plus recipient offer and withdrawal. The unconfigured capture contains an in-progress fallback-policy read.",
+  "remaining": [
+    "native runtime and wider returning/restricted-role acceptance",
+    "automatic subsequent offer rounds beyond the configured manual-review outcome are separate backlog"
+  ],
+  "excluded": [
+    "Simulation development, runtime and acceptance",
+    "translation"
+  ],
+  "deployment": "none; local tester preview replied HTTP 200"
+}

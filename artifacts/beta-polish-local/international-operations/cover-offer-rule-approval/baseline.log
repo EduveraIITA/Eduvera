@@ -1,0 +1,51 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ❯ test/staff-operations.integration.test.ts (19 tests | 1 failed) 7872ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > onboards an existing account only after exact-person invitation acceptance without creating another account  694ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > configures school leave policy and enforces role boundaries 109ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > enables review delivery only through the current holder and reconfirms changed authority without creating powers 172ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > projects the actual date and pending acceptance for each separately scheduled trip 29ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > rolls back leave submission when the configured coordination route is unavailable 8ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > submits, exposes timetable impact, approves and updates the balance 295ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > records the configured fallback decision without claiming classroom delivery 34ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > offers scoped responsibilities and closes the leave coverage loop  583ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > preserves accepted cover through a temporary closure and after task completion 60ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > retains elapsed accepted cover when the replacement later becomes inactive 137ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > withdraws offers when a linked profile leaves active service and preserves an exact revocation outcome  514ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > writes leave state transitions to audit and the outbox 3ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > creates a genuine custom role, grants scoped access and updates/revokes it  304ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > changes native assignment access without a second eligibility record and prevents stale edits or timetable resurrection 203ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > exposes, saves and assigns gate access to an existing staff member with immediate revocation 217ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > validates the operational role starter permissions and scope using the ordinary role writer 32ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > checks replacement conflicts on both sides of campus midnight when offering and accepting cover  2524ms
+   × staff onboarding and leave against disposable PostgreSQL > delivers a configured cover offer to the available staff account and records its exact response 234ms
+     → {"error":{"status":404,"code":"not_found","detail":"Cannot GET /api/v1/schools/8724afb1-e164-4da3-b687-983868311643/staff/cover-offer-policy/","request_id":"a8ff7d7f-43d5-45ac-bd04-bf0c09536e80"}}: expected 404 to be 200 // Object.is equality
+   ✓ staff onboarding and leave against disposable PostgreSQL > publishes onboarding and balance changes only to affected staff projections 198ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/staff-operations.integration.test.ts > staff onboarding and leave against disposable PostgreSQL > delivers a configured cover offer to the available staff account and records its exact response
+AssertionError: {"error":{"status":404,"code":"not_found","detail":"Cannot GET /api/v1/schools/8724afb1-e164-4da3-b687-983868311643/staff/cover-offer-policy/","request_id":"a8ff7d7f-43d5-45ac-bd04-bf0c09536e80"}}: expected 404 to be 200 // Object.is equality
+
+- Expected
++ Received
+
+- 200
++ 404
+
+ ❯ test/staff-operations.integration.test.ts:1292:67
+    1290|     const policyPath = staffPath("cover-offer-policy");
+    1291|     const unconfigured = await request(adminCookies,policyPath);
+    1292|     expect(unconfigured.status,JSON.stringify(unconfigured.data)).toBe…
+       |                                                                   ^
+    1293|     expect(unconfigured.data).toMatchObject({school_id:schoolId,policy…
+    1294|     expect(unconfigured.data.eligible_recipients).toEqual(expect.array…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 18 passed (19)
+   Start at  06:46:57
+   Duration  8.38s (transform 89ms, setup 0ms, collect 363ms, tests 7.87s, environment 0ms, prepare 67ms)
