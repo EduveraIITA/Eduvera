@@ -253,8 +253,10 @@ receipt](../VERIFICATION.md#standalone-activities-and-cover) covers both booking
 orders and cancellation. [Configured cover delivery](../VERIFICATION.md#configured-cover-delivery)
 verified the authorized available recipient, one Work item, the rendered
 notification link and exact acceptance and retry. The approved replacement rule
-was seeded in the isolated fixture. Institution-facing rule activation, overdue
-and expiry handoffs remain open. [Event and Examination conflict verification](../VERIFICATION.md#event-staffing-and-examination-availability)
+was seeded in the isolated fixture. [Cover response deadline and expiry](../VERIFICATION.md#cover-response-deadline-and-expiry)
+now notify administrators once, return an expired duty to review, close its
+retained message, and permit a freshly reviewed replacement. Institution-facing
+rule activation and native runtime remain open. [Event and Examination conflict verification](../VERIFICATION.md#event-staffing-and-examination-availability)
 covers the administrator's Event entry, newly published Event duties, retained
 venue dates, cancellation, exact refusal recovery, and physical Examination
 scheduling against an invigilator's neighboring-date duty. [Legacy Event duty

@@ -1,0 +1,87 @@
+{
+  "baseline": "a08406d",
+  "reproduced": "Late response refused but zero overdue events and no manual handoff.",
+  "backend": {
+    "passed": 55,
+    "skipped_out_of_scope": 2,
+    "typecheck": "passed",
+    "build": "passed",
+    "standard_build_lock_revision": 650
+  },
+  "mobile": {
+    "passed": 2419,
+    "typecheck": "passed",
+    "exports": [
+      "web",
+      "ios",
+      "android"
+    ],
+    "web_verify": "passed"
+  },
+  "browser": {
+    "scope": "current Expo web and compiled isolated backend",
+    "viewportChecks": [
+      {
+        "role": "recipient",
+        "width": 320,
+        "horizontalOverflow": false
+      },
+      {
+        "role": "recipient",
+        "width": 393,
+        "horizontalOverflow": false
+      },
+      {
+        "role": "recipient",
+        "width": 1024,
+        "horizontalOverflow": false
+      },
+      {
+        "role": "administrator",
+        "width": 320,
+        "horizontalOverflow": false
+      },
+      {
+        "role": "administrator",
+        "width": 393,
+        "horizontalOverflow": false
+      },
+      {
+        "role": "administrator",
+        "width": 1024,
+        "horizontalOverflow": false
+      }
+    ],
+    "consoleErrors": [],
+    "externalOrigins": [],
+    "requests": [],
+    "cover": {
+      "expired": true,
+      "formerRecipientResponseDisabled": true,
+      "administratorNotificationOpened": true,
+      "freshOfferAccepted": true,
+      "substitutions": 1
+    }
+  },
+  "coverage": [
+    "configured accepted offer and exact replay retained",
+    "overdue notification once while response deadline passed",
+    "late response refusal",
+    "expired offer reopened once with exact Core closure and no substitution",
+    "fresh reviewed replacement and response replay",
+    "explicit administrator reassignment closes previous message",
+    "recipient and administrator rendered status and focused controls"
+  ],
+  "visual_review": "Initial focused administrator view showed unrelated filters and an ISO date. Final captures show the focused decision, formatted date and example note. Both roles verified at 320, 393 and 1024px.",
+  "migration": "not required",
+  "remaining": [
+    "institution-facing rule activation, approval and disable",
+    "automatic subsequent offer rounds beyond configured manual-review outcome",
+    "native runtime and final cross-role acceptance"
+  ],
+  "excluded": [
+    "Simulation runtime, development and acceptance",
+    "translation"
+  ],
+  "deployment": "none; local preview HTTP 200"
+}

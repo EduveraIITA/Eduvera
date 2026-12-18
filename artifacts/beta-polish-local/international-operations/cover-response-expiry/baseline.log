@@ -1,0 +1,51 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ❯ test/staff-operations.integration.test.ts (19 tests | 1 failed) 12320ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > onboards an existing account only after exact-person invitation acceptance without creating another account  795ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > configures school leave policy and enforces role boundaries 113ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > enables review delivery only through the current holder and reconfirms changed authority without creating powers 183ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > projects the actual date and pending acceptance for each separately scheduled trip 33ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > rolls back leave submission when the configured coordination route is unavailable 17ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > submits, exposes timetable impact, approves and updates the balance  335ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > records the configured fallback decision without claiming classroom delivery 36ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > offers scoped responsibilities and closes the leave coverage loop  646ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > preserves accepted cover through a temporary closure and after task completion 64ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > retains elapsed accepted cover when the replacement later becomes inactive 138ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > withdraws offers when a linked profile leaves active service and preserves an exact revocation outcome  513ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > writes leave state transitions to audit and the outbox 5ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > creates a genuine custom role, grants scoped access and updates/revokes it 297ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > changes native assignment access without a second eligibility record and prevents stale edits or timetable resurrection 219ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > exposes, saves and assigns gate access to an existing staff member with immediate revocation 220ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > validates the operational role starter permissions and scope using the ordinary role writer 33ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > checks replacement conflicts on both sides of campus midnight when offering and accepting cover  2636ms
+   × staff onboarding and leave against disposable PostgreSQL > delivers a configured cover offer to the available staff account and records its exact response 4299ms
+     → expected +0 to be 1 // Object.is equality
+   ✓ staff onboarding and leave against disposable PostgreSQL > publishes onboarding and balance changes only to affected staff projections 222ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/staff-operations.integration.test.ts > staff onboarding and leave against disposable PostgreSQL > delivers a configured cover offer to the available staff account and records its exact response
+AssertionError: expected +0 to be 1 // Object.is equality
+
+- Expected
++ Received
+
+- 1
++ 0
+
+ ❯ test/staff-operations.integration.test.ts:1414:27
+    1412|     const overdue = (await pool.query(`SELECT count(*)::int AS count F…
+    1413|       WHERE school_id=$1 AND aggregate_id=$2 AND event_type='staff.cov…
+    1414|     expect(overdue.count).toBe(1);
+       |                           ^
+    1415|     await new Promise(resolve => setTimeout(resolve, Math.max(0, new D…
+    1416|     const reopened = await request(adminCookies,staffPath("workspace")…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 18 passed (19)
+   Start at  06:29:44
+   Duration  12.93s (transform 88ms, setup 0ms, collect 370ms, tests 12.32s, environment 0ms, prepare 69ms)

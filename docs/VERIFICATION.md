@@ -915,6 +915,35 @@ No schema migration was required. Native runtime, institution-facing activation
 of the replacement rule and expiry/escalation acceptance were outside the check.
 [Verification receipt](../artifacts/beta-polish-local/international-operations/configured-cover/verification.json).
 
+### Cover response deadline and expiry
+
+The preceding compiled API left a configured Cover Offer pending after refusing
+a late reply, and produced zero overdue events. The Staff worker now uses the
+exact retained offered revision and approved times. It sends one overdue
+notification to current administrators, makes the recipient's Work link a status
+view, and closes the Offer at expiry. Future duties can return to manual review
+independently of the day-of-duty fallback policy. If the existing fallback is
+already due, that decision takes precedence. Explicit reassignment closes the
+old Core message and permits only the new recipient to answer. Expiry or
+replacement retains the original route and creates no substitution by itself.
+
+The authenticated disposable fixture exercises the original accepted route,
+missed response, repeat workspace reads, one expiry outcome and notification,
+manual replacement, exact acceptance replay, and an additional explicit
+replacement of an open configured Offer. The administrator and former recipient
+receive status refresh events, with notifications addressed to administrators.
+The browser opens the retained expiry notification, checks the former recipient's
+closed response at phone and desktop widths, submits a reviewed new offer and
+accepts it on the recipient's account. Both roles passed at 320, 393 and
+1,024 pixels. The focused administrator screen removes list filters and uses a
+formatted date. All 55 focused backend and 2,419 mobile tests, both type checks,
+backend build, three Expo exports and the web-export verifier passed. Two
+out-of-scope Simulation tests were skipped. The [receipt and captures](../artifacts/beta-polish-local/international-operations/cover-response-expiry/)
+retain the actual tests and UI. The configured behaviour versions are seeded in
+the isolated fixture. Institution-facing approval of replacement rules and
+native runtime remain open. No migration, production deployment or Simulation
+runtime check was required.
+
 ### Event staffing and examination availability
 
 The baseline accepted cover during a published Event duty and scheduled a

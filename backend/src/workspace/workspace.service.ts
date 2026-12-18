@@ -194,6 +194,7 @@ function work(message: OwnedMessageProjection, at: Date, timeZone: string, elect
     : workHref(message, electiveSource);
   const routeUnavailable = href.includes("unavailable=");
   const coverageId = isConfiguredCoverageOffer(message) ? text(object(message.payload).coverage_task_id) : null;
+  const coverageOverdue = coverageId && message.response_due_at && new Date(message.response_due_at).getTime() < at.getTime();
   return {
     id: message.id,
     kind: message.message_kind,
@@ -207,11 +208,11 @@ function work(message: OwnedMessageProjection, at: Date, timeZone: string, elect
       source: invigilationWorkSource(invigilation.assignment_id, invigilation.revision),
       core_trace: { message_ids: [message.id] },
     } : {}),
-    status_label: routeUnavailable ? "Source unavailable" : message.state === "acknowledged" ? "Seen · response needed" : "Response needed",
+    status_label: routeUnavailable ? "Source unavailable" : coverageOverdue ? "Response deadline passed" : message.state === "acknowledged" ? "Seen · response needed" : "Response needed",
     ...(deadline ? { due_label: relativeDue(deadline, at), time_label: relativeDue(deadline, at) } : {}),
     href,
     ...(routeUnavailable ? { direction: "waiting" as const, state: "route_unavailable" as const } : {}),
-    action_label: routeUnavailable ? "View status" : electiveSource ? "Review financial impact" : message.message_kind === "offer" ? "Review offer" : message.message_kind === "request" ? "Review request" : "Open task",
+    action_label: routeUnavailable || coverageOverdue ? "View status" : electiveSource ? "Review financial impact" : message.message_kind === "offer" ? "Review offer" : message.message_kind === "request" ? "Review request" : "Open task",
     source_label: electiveSource ? "Course change" : message.source_domain.replaceAll("_", " "),
     due_at: deadline,
     created_at: message.queued_at,

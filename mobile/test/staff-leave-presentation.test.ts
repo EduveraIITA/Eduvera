@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { staffLeaveSetup } from '../src/lib/staff-leave-presentation';
+import { coverOfferState, staffLeaveSetup } from '../src/lib/staff-leave-presentation';
 
 test('missing policy and unconfirmed route are presented together without changing either gate', () => {
   const view = staffLeaveSetup('No confirmed decision route is effective for staff leave.', false);
@@ -18,4 +18,26 @@ test('other server reasons remain visible, including temporary or ambiguous cond
   const reason = 'More than one decision route is effective for staff leave.';
   assert.equal(staffLeaveSetup(reason, false).warning, reason);
   assert.equal(staffLeaveSetup(reason, true).warning, reason);
+});
+
+
+test('expired and overdue offers expose manual review without another recipient response', () => {
+  const current = { status: 'offered' as const, offer_route_status: 'offered' as const,
+    offer_response_due_at: '2026-12-18T06:30:00Z', time_zone: 'Asia/Kathmandu' };
+  const open = coverOfferState(current);
+  assert.equal(open.canRespond, true);
+  assert.equal(open.canOffer, false);
+  assert.match(open.deadline!, /12:15/);
+  const overdue = coverOfferState({ ...current, offer_response_overdue: true });
+  assert.equal(overdue.canRespond, false);
+  assert.equal(overdue.canOffer, true);
+  assert.equal(overdue.overdue, true);
+  const expired = coverOfferState({ ...current, status: 'open', offer_route_status: 'expired' });
+  assert.equal(expired.expired, true);
+  assert.equal(expired.canRespond, false);
+  assert.equal(expired.canOffer, true);
+  const legacy = coverOfferState({ status: 'offered' });
+  assert.equal(legacy.canRespond, true);
+  assert.equal(legacy.deadline, null);
+  assert.equal(coverOfferState({ ...current, status: 'accepted', offer_response_overdue: true }).canOffer, false);
 });

@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { staffCoverageHref } from "../src/staff-operations/staff-coverage-link.js";
 import { mapNotificationAttention } from "../src/attention/notification-attention.service.js";
 
 const read = (...parts: string[]) => readFileSync(join(process.cwd(), ...parts), "utf8");
@@ -67,9 +68,11 @@ describe("staff workflow notification attention", () => {
       "`/more/setup/responsibilities/${assignment.staff_profile_id}?assignment=${assignmentId}&assignment_revision=${updated.revision}`",
       "`/areas/responsibilities/mine?assignment=${assignmentId}&assignment_revision=${updated.revision}`",
       "`/work/staff-leave?school=${schoolId}&request=${request.id}&request_revision=${request.revision}`",
-      "`/areas/responsibilities/mine?coverage=${task.id}&coverage_revision=${updated.revision}`",
+      "staffCoverageHref(task.id, updated.revision)",
       "`/areas/responsibilities/coverage?section=leave&coverage=${task.id}&coverage_revision=${updated.revision}`",
     ]) expect(staffProducer).toContain(fragment);
+
+    expect(staffCoverageHref(row.attention_source_id, 7)).toBe(`/areas/responsibilities/coverage?coverage=${row.attention_source_id}&coverage_revision=7`);
 
     for (const fragment of [
       "`/areas/departure/operate?swap=${row.id}&swap_revision=${row.revision}`",

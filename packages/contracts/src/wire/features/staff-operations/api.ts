@@ -101,6 +101,8 @@ export interface CoverageTask {
   starts_at: string | null; ends_at: string | null; time_zone?: string | null; title: string; location: string;
   status: "open" | "offered" | "accepted" | "declined" | "completed" | "cancelled" | "fallback_applied" | "expired_unconfirmed";
   handover_note: string; response_note: string; revision: number;
+  offer_route_status?: "configuration_missing" | "configuration_invalid" | "no_eligible_candidate" | "offered" | "accepted" | "declined" | "expired" | "cancelled" | null;
+  offer_response_due_at?: string | null; offer_expires_at?: string | null; offer_response_overdue?: boolean;
   fallback_kind?: "independent_study" | "physical_activity" | "library_period" | "merge_class" | "cancelled_period" | "unconfirmed" | null;
   fallback_label?: string; fallback_supervisor_staff_profile_id?: string | null;
   fallback_supervisor_first_name?: string | null; fallback_supervisor_last_name?: string | null;

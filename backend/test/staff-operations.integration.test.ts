@@ -1378,6 +1378,90 @@ suite("staff onboarding and leave against disposable PostgreSQL", () => {
       WHERE route.id=$1`,[route.id])).rows[0];
     expect(binding).toEqual({status:"accepted",state:"responded",substitute_count:1});
     expect(coverItems(await request(eligibleCookies,"workspace/"))).toHaveLength(0);
+
+    // Retain the first positive route. A new approved fixture version has a
+    // short response window so the ordinary live HTTP workspace can reconcile it.
+    await pool.query(`UPDATE campus_model_behaviour_versions SET status='retired',retired_at=now(),effective_until=now() WHERE id=$1`, [behaviour.id]);
+    const short = (await pool.query(`INSERT INTO campus_model_behaviour_versions
+      (school_id,behaviour_key,version,status,effective_from,configuration,configuration_schema_version,created_by_agent_id,approved_by_agent_id,approved_at)
+      SELECT school_id,behaviour_key,2,'approved',now(),configuration,configuration_schema_version,created_by_agent_id,approved_by_agent_id,now()
+      FROM campus_model_behaviour_versions WHERE id=$1 RETURNING id`, [behaviour.id])).rows[0];
+    await pool.query(`INSERT INTO campus_model_event_subscriptions
+      (school_id,behaviour_version_id,subscription_key,source_domain,event_type,reaction_kind,message_kind,message_schema_version,
+        recipient_selector,response_due_after_seconds,expires_after_seconds,max_attempts,priority)
+      VALUES($1,$2,'isolated_cover_offer','staff_coverage','staff.coverage.opened','staff_coverage_offer','offer',1,$3::jsonb,3,7,1,3)`, [schoolId,short.id,selector]);
+    const missedLeave = await request(teacherCookies,staffPath("leave-requests"),{
+      policy_id:policyId,starts_on:"2030-11-18",ends_on:"2030-11-18",portion:"full_day",reason:"Second automatic cover fixture",
+      handover_note:"Please use the prepared class notes.",command_id:randomUUID(),
+    });
+    expect(missedLeave.status,JSON.stringify(missedLeave.data)).toBe(201);
+    const missedDecision = await request(adminCookies,staffPath(`leave-requests/${missedLeave.data.id}/decision`),{
+      decision:"approved",note:"Reviewed the exact second cover requirement.",expected_revision:missedLeave.data.revision,command_id:randomUUID(),
+    });
+    expect(missedDecision.status,JSON.stringify(missedDecision.data)).toBe(201);
+    const missedRoute = (await pool.query(`SELECT route.* FROM staff_coverage_tasks task JOIN staff_coverage_offer_routes route
+      ON route.school_id=task.school_id AND route.coverage_task_id=task.id WHERE task.leave_request_id=$1`,[missedLeave.data.id])).rows[0];
+    expect(missedRoute).toMatchObject({status:"offered"});
+    const offeredCookies = missedRoute.selected_user_id === eligible.user_id ? eligibleCookies : replacementCookies;
+    const response = { decision:"accepted",note:"Late response",expected_revision:missedRoute.offered_task_revision,command_id:randomUUID() };
+    const missedPath = staffPath(`coverage-tasks/${missedRoute.coverage_task_id}/response`);
+    await new Promise(resolve => setTimeout(resolve, Math.max(0, new Date(missedRoute.response_due_at).getTime()-Date.now()+100)));
+    expect((await request(offeredCookies,missedPath,response)).status).toBe(409);
+    const overdueWorkspace = await request(adminCookies,staffPath("workspace"));
+    expect(overdueWorkspace.status,JSON.stringify(overdueWorkspace.data)).toBe(200);
+    expect(overdueWorkspace.data.coverage_tasks).toContainEqual(expect.objectContaining({id:missedRoute.coverage_task_id,status:"offered",offer_response_overdue:true}));
+    const overdueWork = await request(offeredCookies,"workspace/");
+    expect(overdueWork.status,JSON.stringify(overdueWork.data)).toBe(200);
+    expect(overdueWork.data.work.items).toContainEqual(expect.objectContaining({id:missedRoute.message_id,status_label:"Response deadline passed",action_label:"View status"}));
+    await request(adminCookies,staffPath("workspace"));
+    const overdue = (await pool.query(`SELECT count(*)::int AS count FROM event_outbox
+      WHERE school_id=$1 AND aggregate_id=$2 AND event_type='staff.coverage.offer_overdue'`,[schoolId,missedRoute.coverage_task_id])).rows[0];
+    expect(overdue.count).toBe(1);
+    await new Promise(resolve => setTimeout(resolve, Math.max(0, new Date(missedRoute.expires_at).getTime()-Date.now()+100)));
+    const reopened = await request(adminCookies,staffPath("workspace"));
+    expect(reopened.status,JSON.stringify(reopened.data)).toBe(200);
+    expect(reopened.data.coverage_tasks).toContainEqual(expect.objectContaining({id:missedRoute.coverage_task_id,status:"open",offer_route_status:"expired"}));
+    expect((await request(offeredCookies,missedPath,response)).status).toBe(409);
+    await request(adminCookies,staffPath("workspace"));
+    const expired = (await pool.query(`SELECT route.status,message.state,
+      (SELECT count(*)::int FROM staff_timetable_substitutions WHERE coverage_task_id=route.coverage_task_id) AS substitutes,
+      (SELECT count(*)::int FROM campus_model_operational_message_outcomes WHERE message_id=route.message_id AND state='expired') AS outcomes,
+      (SELECT count(*)::int FROM event_outbox WHERE aggregate_id=route.coverage_task_id AND event_type='staff.coverage.offer_expired') AS events
+      FROM staff_coverage_offer_routes route JOIN campus_model_operational_messages message ON message.id=route.message_id WHERE route.id=$1`,[missedRoute.id])).rows[0];
+    expect(expired).toEqual({status:"expired",state:"expired",substitutes:0,outcomes:1,events:1});
+    const reassignment = await request(adminCookies,staffPath(`coverage-tasks/${missedRoute.coverage_task_id}/assign`),{
+      replacement_staff_profile_id:missedRoute.selected_staff_profile_id,note:"Reviewed after expiry",expected_revision:missedRoute.offered_task_revision+1,
+    });
+    expect(reassignment.status,JSON.stringify(reassignment.data)).toBe(201);
+    const newResponse = {...response,expected_revision:reassignment.data.revision,command_id:randomUUID()};
+    const recovered = await request(offeredCookies,missedPath,newResponse);
+    expect(recovered.status,JSON.stringify(recovered.data)).toBe(201);
+    expect((await request(offeredCookies,missedPath,newResponse)).data).toEqual(recovered.data);
+
+    const replacementLeave = await request(teacherCookies,staffPath("leave-requests"),{
+      policy_id:policyId,starts_on:"2030-11-25",ends_on:"2030-11-25",portion:"full_day",reason:"Third automatic cover fixture",
+      handover_note:"Prepared notes.",command_id:randomUUID(),
+    });
+    expect(replacementLeave.status,JSON.stringify(replacementLeave.data)).toBe(201);
+    expect((await request(adminCookies,staffPath(`leave-requests/${replacementLeave.data.id}/decision`),{
+      decision:"approved",note:"Reviewed the third cover requirement.",expected_revision:replacementLeave.data.revision,command_id:randomUUID(),
+    })).status).toBe(201);
+    const originalOffer = (await pool.query(`SELECT route.* FROM staff_coverage_tasks task JOIN staff_coverage_offer_routes route
+      ON route.school_id=task.school_id AND route.coverage_task_id=task.id WHERE task.leave_request_id=$1`,[replacementLeave.data.id])).rows[0];
+    expect(originalOffer).toMatchObject({status:"offered"});
+    const alternate = originalOffer.selected_user_id===eligible.user_id ? busy : eligible;
+    const alternateCookies = alternate.id===eligible.id ? eligibleCookies : replacementCookies;
+    const assigned = await request(adminCookies,staffPath(`coverage-tasks/${originalOffer.coverage_task_id}/assign`),{
+      replacement_staff_profile_id:alternate.id,note:"Reviewed alternative colleague",expected_revision:originalOffer.offered_task_revision,
+    });
+    expect(assigned.status,JSON.stringify(assigned.data)).toBe(201);
+    const cancelled = (await pool.query(`SELECT route.status,message.state FROM staff_coverage_offer_routes route
+      JOIN campus_model_operational_messages message ON message.id=route.message_id WHERE route.id=$1`,[originalOffer.id])).rows[0];
+    expect(cancelled).toEqual({status:"cancelled",state:"cancelled"});
+    const alternateResponse = await request(alternateCookies,staffPath(`coverage-tasks/${originalOffer.coverage_task_id}/response`),{
+      decision:"accepted",note:"Reviewed new offer.",expected_revision:assigned.data.revision,command_id:randomUUID(),
+    });
+    expect(alternateResponse.status,JSON.stringify(alternateResponse.data)).toBe(201);
   });
 
   it("publishes onboarding and balance changes only to affected staff projections", async () => {

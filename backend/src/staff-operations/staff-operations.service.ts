@@ -653,6 +653,9 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
         duty_date: string;
         status: "open" | "offered" | "declined";
         period_ended: boolean;
+        fallback_due: boolean;
+        offer_expired: boolean;
+        offered_user_id: string | null;
         policy_enabled: boolean;
         deadline_minutes_before: number;
         fallback_kind: "independent_study" | "physical_activity" | "library_period" | "merge_class" | "cancelled_period";
@@ -663,6 +666,10 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
       }>`
         SELECT task.id,task.school_id,task.title,task.duty_date::text,task.status,
           ${reconciledAt}::timestamptz >= task_clock.ends_at AS period_ended,
+          COALESCE(policy.enabled AND ${reconciledAt}::timestamptz >=
+            task_clock.starts_at - make_interval(mins=>policy.deadline_minutes_before),false) AS fallback_due,
+          COALESCE(route.expires_at<=${reconciledAt}::timestamptz,false) AS offer_expired,
+          route.selected_user_id AS offered_user_id,
           COALESCE(policy.enabled,false) AS policy_enabled,
           COALESCE(policy.deadline_minutes_before,30)::int AS deadline_minutes_before,
           COALESCE(policy.fallback_kind,'independent_study') AS fallback_kind,
@@ -678,17 +685,19 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
           ORDER BY membership.created_at,membership.id LIMIT 1
         ) administrator ON true
         LEFT JOIN staff_coverage_policies policy ON policy.school_id=task.school_id
+        LEFT JOIN staff_coverage_offer_routes route ON route.school_id=task.school_id AND route.coverage_task_id=task.id
+          AND route.status='offered' AND task.status='offered' AND route.offered_task_revision=task.revision
         ${coverageTaskClockJoins("task")}
         WHERE task.status IN ('open','offered','declined')
           AND (${schoolId ?? null}::uuid IS NULL OR task.school_id=${schoolId ?? null}::uuid)
           -- A fallback can lead by at most 24 hours, and a site can be a
           -- civil day ahead of UTC when that lead interval ends.
-          AND task.duty_date<=(${reconciledAt}::timestamptz AT TIME ZONE 'UTC')::date+2
-          AND (
-            ${reconciledAt}::timestamptz >= task_clock.ends_at
-            OR (COALESCE(policy.enabled,false) AND ${reconciledAt}::timestamptz >=
-              task_clock.starts_at - make_interval(mins=>policy.deadline_minutes_before))
-          )
+          AND (route.expires_at<=${reconciledAt}::timestamptz OR (
+            task.duty_date<=(${reconciledAt}::timestamptz AT TIME ZONE 'UTC')::date+2
+            AND (${reconciledAt}::timestamptz >= task_clock.ends_at
+              OR (COALESCE(policy.enabled,false) AND ${reconciledAt}::timestamptz >=
+                task_clock.starts_at - make_interval(mins=>policy.deadline_minutes_before)))
+          ))
         ORDER BY task.duty_date,task.starts_at NULLS LAST,task.id
         FOR UPDATE OF task SKIP LOCKED
         LIMIT 250`.execute(db);
@@ -696,6 +705,25 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
       let resolved = 0;
       for (const item of candidates.rows) {
         const expired = item.period_ended;
+        if (item.offer_expired && !item.period_ended && !item.fallback_due) {
+          const updated = await db.updateTable("staff_coverage_tasks").set({
+            status: "open", responded_at: null, response_note: "", updated_at: reconciledAt,
+          }).where("id", "=", item.id).where("school_id", "=", item.school_id)
+            .where("status", "=", "offered").returningAll().executeTakeFirstOrThrow();
+          const explanation = "The cover offer expired without a response. Review the duty and choose a replacement.";
+          const administrators = await this.coverageAdministrators(db, item.school_id);
+          const event = await this.enqueue(db, item.school_id, item.id, "staff.coverage.offer_expired", [...administrators, ...(item.offered_user_id ? [item.offered_user_id] : [])], administrators, {
+            kind: "general", title: "Cover offer expired", body: `${item.title} needs a new cover decision.`,
+            admin_link: staffCoverageHref(item.id, updated.revision),
+          }, { school_id: item.school_id, status: "open", revision: updated.revision,
+            refresh: ["staff-operations", "requests", "notifications", "attention"] }, "staff_coverage_task");
+          await this.coverageOffers.closeCurrentOffer(db, { school_id: item.school_id, task_id: item.id,
+            state: "expired", source_outbox_event_id: event, occurred_at: reconciledAt.toISOString(), explanation });
+          await db.insertInto("staff_coverage_task_audits").values({ school_id: item.school_id, task_id: item.id,
+            actor_id: item.policy_actor_id, action: "reopened", from_status: "offered", to_status: "open", note: explanation, automated: true }).execute();
+          resolved += 1;
+          continue;
+        }
         // A configured fallback is the school's administrative decision. It is
         // safe to record even when reconciliation runs late, provided we never
         // describe it as proof that a teacher or activity actually took place.
@@ -735,7 +763,7 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
           WHERE profile.id=${fallbackDecided ? item.supervisor_staff_profile_id : null}::uuid
             AND profile.status='active' AND profile.user_id IS NOT NULL`.execute(db);
         const userIds = recipients.rows.map((row) => row.user_id);
-        await this.enqueue(db, item.school_id, item.id, `staff.coverage.${nextStatus}`, userIds, expired ? [] : userIds, expired ? null : {
+        const terminalEvent = await this.enqueue(db, item.school_id, item.id, `staff.coverage.${nextStatus}`, [...userIds, ...(item.offered_user_id ? [item.offered_user_id] : [])], expired ? [] : userIds, expired ? null : {
           kind: "general",
           title: "Cover fallback decided",
           body: `${item.title} will use ${label}.`,
@@ -747,12 +775,45 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
           fallback_kind: updated.fallback_kind,
           refresh: ["staff-operations", "requests", "notifications", "attention"],
         }, "staff_coverage_task");
+        if (item.status === "offered") await this.coverageOffers.closeCurrentOffer(db, {
+          school_id: item.school_id, task_id: item.id, state: item.offer_expired ? "expired" : "cancelled",
+          source_outbox_event_id: terminalEvent, occurred_at: reconciledAt.toISOString(),
+          explanation: "The unresolved cover duty reached its configured fallback or ended.",
+        });
         await sql`INSERT INTO school_operations_audit(school_id,actor_id,action,target_id,metadata)
           VALUES(${item.school_id}::uuid,${item.policy_actor_id}::uuid,${`staff.coverage.${nextStatus}`},${item.id}::uuid,
           ${JSON.stringify({ automated: true, from_status: item.status, fallback_kind: updated.fallback_kind, policy_revision: updated.resolution_policy_revision })}::jsonb)`.execute(db);
       }
+      await this.notifyOverdueCoverageOffers(db, schoolId, reconciledAt);
       return { resolved };
     });
+  }
+
+  private async coverageAdministrators(db: Transaction<Database>, schoolId: string) {
+    return (await sql<{ user_id: string }>`SELECT membership.user_id FROM school_memberships membership
+      JOIN users account ON account.id=membership.user_id AND account.is_active
+      WHERE membership.school_id=${schoolId}::uuid AND membership.role='admin' AND membership.is_active`.execute(db))
+      .rows.map(row => row.user_id);
+  }
+
+  private async notifyOverdueCoverageOffers(db: Transaction<Database>, schoolId: string | undefined, at: Date) {
+    const overdue = await sql<{ id: string; school_id: string; revision: number; title: string; selected_user_id: string }>`SELECT task.id,task.school_id,task.revision,task.title,route.selected_user_id
+      FROM staff_coverage_offer_routes route JOIN staff_coverage_tasks task
+        ON task.id=route.coverage_task_id AND task.school_id=route.school_id
+        AND task.status='offered' AND task.revision=route.offered_task_revision
+      WHERE route.status='offered' AND route.response_due_at<${at}::timestamptz AND route.expires_at>${at}::timestamptz
+        AND (${schoolId ?? null}::uuid IS NULL OR route.school_id=${schoolId ?? null}::uuid)
+        AND NOT EXISTS (SELECT 1 FROM event_outbox event WHERE event.idempotency_key='staff.coverage.offer_overdue:'||task.id||':'||task.revision)
+      ORDER BY route.response_due_at,task.id FOR UPDATE OF task SKIP LOCKED LIMIT 250`.execute(db);
+    for (const item of overdue.rows) {
+      const administrators = await this.coverageAdministrators(db, item.school_id);
+      if (!administrators.length) continue;
+      await this.enqueue(db, item.school_id, item.id, "staff.coverage.offer_overdue", [...administrators,item.selected_user_id], administrators, {
+        kind: "general", title: "Cover response overdue", body: `${item.title} still needs a cover decision.`,
+        admin_link: staffCoverageHref(item.id, item.revision),
+      }, { school_id: item.school_id, revision: item.revision, status: "offered",
+        refresh: ["staff-operations", "requests", "notifications", "attention"] }, "staff_coverage_task");
+    }
   }
 
   async saveCoveragePolicy(user: AuthUser, schoolId: string, body: unknown) {
@@ -819,7 +880,10 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
   async workspace(user: AuthUser, schoolId: string, focusedRequestId?: string, { projectionOnly = false }: { projectionOnly?: boolean } = {}) {
     if (focusedRequestId) uuid.parse(focusedRequestId);
     // Projection callers read retained coverage and review records without advancing their workflow.
-    if (!projectionOnly) await this.reconcileCoverageDeadlines(schoolId);
+    if (!projectionOnly) {
+      await this.membership(user, schoolId, ["admin", "staff"]);
+      await this.reconcileCoverageDeadlines(schoolId);
+    }
     return this.db.transaction().execute(async (db) => {
     const member = await this.membership(user, schoolId, ["admin", "staff"], db);
     const canReviewStaffLeave = await this.canReviewStaffLeave(user, schoolId, db);
@@ -924,7 +988,7 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
         task.replacement_staff_profile_id,task.responsibility_assignment_id,
         task.source_schedule_id,task.class_section_id,task.subject_id,task.duty_date,
         task.period_number,task.starts_at,task.ends_at,task.title,task.location,task.status,
-        task_source.clock->>'timezone' AS time_zone,
+        COALESCE(task_source.clock->>'timezone',school.timezone) AS time_zone,
         CASE WHEN ${canReviewStaffLeave} OR absent.user_id=${user.id}::uuid
             OR replacement.user_id=${user.id}::uuid
           THEN task.handover_note ELSE '' END AS handover_note,
@@ -941,6 +1005,8 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
         offer_route.explanation AS offer_route_explanation,
         offer_route.response_due_at AS offer_response_due_at,
         offer_route.expires_at AS offer_expires_at,
+        COALESCE(task.status='offered' AND offer_route.status='offered' AND offer_route.offered_task_revision=task.revision
+          AND offer_route.response_due_at<${executionNow()}::timestamptz,false) AS offer_response_overdue,
         CASE WHEN ${canReviewStaffLeave} OR absent.user_id=${user.id}::uuid
           THEN leave_request.reason ELSE NULL END AS leave_reason
       FROM staff_coverage_tasks task
@@ -955,7 +1021,7 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
       LEFT JOIN class_sections section ON section.id=task.class_section_id
       LEFT JOIN subjects subject ON subject.id=task.subject_id
       LEFT JOIN LATERAL (
-        SELECT route.status,route.route_kind,route.explanation,
+        SELECT route.status,route.route_kind,route.explanation,route.offered_task_revision,
           route.response_due_at,route.expires_at
         FROM staff_coverage_offer_routes route
         WHERE route.school_id=task.school_id AND route.coverage_task_id=task.id
@@ -2060,9 +2126,12 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
       const busyPeople = await this.coverageOffers.requiredActivityPeople(db, schoolId, task.id);
       if (busyPeople.includes(replacement.person_id)) throw new ConflictException("This staff member is required at another scheduled activity.");
       const action = task.replacement_staff_profile_id ? "reassigned" : "offered";
+      const previousRecipient = task.status === "offered" && task.replacement_staff_profile_id
+        ? await db.selectFrom("staff_profiles").select("user_id").where("school_id", "=", schoolId)
+          .where("id", "=", task.replacement_staff_profile_id).executeTakeFirst() : null;
       const updated = await db.updateTable("staff_coverage_tasks").set({ replacement_staff_profile_id: replacement.id, status: "offered", assigned_by: user.id, offered_at: executionNow(), responded_at: null, response_note: data.note, updated_at: executionNow() }).where("id", "=", task.id).returningAll().executeTakeFirstOrThrow();
       await db.insertInto("staff_coverage_task_audits").values({ school_id: schoolId, task_id: task.id, actor_id: user.id, action, from_status: task.status, to_status: "offered", note: data.note }).execute();
-      await this.enqueue(db, schoolId, task.id, "staff.coverage.offered", [user.id, replacement.user_id], [replacement.user_id], {
+      const offeredEvent = await this.enqueue(db, schoolId, task.id, "staff.coverage.offered", [user.id, replacement.user_id, ...(previousRecipient?.user_id ? [previousRecipient.user_id] : [])], [replacement.user_id], {
         kind: "general",
         title: "Cover duty offered",
         body: `${task.title} on ${task.duty_date} needs your response.`,
@@ -2076,6 +2145,10 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
         attention_topic_key: `staff-coverage:${task.id}`,
         attention_subject_label: task.title,
       }, { school_id: schoolId, status: "offered", revision: updated.revision, duty_date: task.duty_date }, "staff_coverage_task");
+      if (task.status === "offered") await this.coverageOffers.closeCurrentOffer(db, {
+        school_id: schoolId, task_id: task.id, state: "cancelled", source_outbox_event_id: offeredEvent,
+        occurred_at: executionNow().toISOString(), explanation: "An administrator replaced this offer with a new reviewed assignment.",
+      });
       await this.audit(db, user, schoolId, `staff.coverage.${action}`, task.id, { replacement_staff_profile_id: replacement.id });
       return updated;
     });

@@ -1,0 +1,45 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "role": "recipient",
+      "width": 320,
+      "horizontalOverflow": false
+    },
+    {
+      "role": "recipient",
+      "width": 393,
+      "horizontalOverflow": false
+    },
+    {
+      "role": "recipient",
+      "width": 1024,
+      "horizontalOverflow": false
+    },
+    {
+      "role": "administrator",
+      "width": 320,
+      "horizontalOverflow": false
+    },
+    {
+      "role": "administrator",
+      "width": 393,
+      "horizontalOverflow": false
+    },
+    {
+      "role": "administrator",
+      "width": 1024,
+      "horizontalOverflow": false
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "cover": {
+    "expired": true,
+    "formerRecipientResponseDisabled": true,
+    "administratorNotificationOpened": true,
+    "freshOfferAccepted": true,
+    "substitutions": 1
+  }
+}

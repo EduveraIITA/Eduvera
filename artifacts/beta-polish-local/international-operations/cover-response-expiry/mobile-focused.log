@@ -1,0 +1,12 @@
+✔ missing policy and unconfirmed route are presented together without changing either gate (0.351875ms)
+✔ a missing reviewer remains visible when a policy is available (0.078959ms)
+✔ other server reasons remain visible, including temporary or ambiguous conditions (0.041042ms)
+✔ expired and overdue offers expose manual review without another recipient response (9.040041ms)
+ℹ tests 4
+ℹ suites 0
+ℹ pass 4
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 212.209458

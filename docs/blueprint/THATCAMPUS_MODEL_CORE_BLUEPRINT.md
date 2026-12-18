@@ -1551,6 +1551,13 @@ slice:
   rule snapshot, and exact message/recipient/task-revision/deadline response binding
   that delegates to the authoritative Staff accept/decline command. Configuration
   failure is retained visibly and does not disable explicit administrator assignment.
+  The configured reply deadline prevents late acceptance, triggers one office
+  notification and keeps the expiry distinct. At expiry the owning Staff worker
+  closes the exact Offer and reopens the unresolved duty for manual review,
+  unless its existing fallback or end-of-duty rule has already resolved it.
+  A reviewed replacement closes the former delivery before another recipient
+  can respond. These decisions retain their domain events and never establish
+  acceptance or physical attendance.
 - a bounded examination-invigilation Offer segment through migration 119: one
   immutable Assessment-owned assignment-revision/message binding, configured
   explicit-recipient routing, current capability/deadline/revision rechecks,
@@ -1653,8 +1660,9 @@ Not yet implemented at this checkpoint:
 - production administration for transport-duty behaviour versions, response timing,
   expiry and fallback; the Cambridge configuration is an explicit guarded demo seed,
   never a runtime default;
-- subsequent coverage Offer rounds, expiry execution, escalation/fallback workers
-  and production behaviour administration;
+- subsequent automatically selected coverage Offer rounds and production behaviour
+  administration. The existing configured response deadline, expiry, manual
+  review and fallback handoff now have their bounded owning Staff path;
 - configured invigilation reminder rounds, expiry execution, escalation/fallback and
   production behaviour administration; the Cambridge configuration is a guarded demo
   seed, never a runtime default;

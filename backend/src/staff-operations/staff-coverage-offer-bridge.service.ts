@@ -695,6 +695,33 @@ export class StaffCoverageOfferBridgeService {
     return this.receipt(row, false);
   }
 
+  /** The Staff owner holds the exact native task lock before closing delivery. */
+  async closeCurrentOffer(transaction: Transaction<Database>, input: {
+    school_id: string;
+    task_id: string;
+    state: "expired" | "cancelled";
+    source_outbox_event_id: string;
+    occurred_at: string;
+    explanation: string;
+  }) {
+    const route = await transaction.selectFrom("staff_coverage_offer_routes")
+      .select(["id", "message_id"]).where("school_id", "=", input.school_id)
+      .where("coverage_task_id", "=", input.task_id).where("status", "=", "offered")
+      .forUpdate().executeTakeFirst();
+    if (!route?.message_id) return;
+    await this.coordination.recordMessageOutcome(transaction, {
+      school_id: input.school_id, message_id: route.message_id, state: input.state,
+      actor: null, source_outbox_event_id: input.source_outbox_event_id,
+      code: `staff_coverage_offer_${input.state}`, explanation: input.explanation,
+      response: null, occurred_at: input.occurred_at,
+      idempotency_key: `staff-coverage-offer-close:${route.id}:${input.state}`,
+    });
+    await transaction.updateTable("staff_coverage_offer_routes")
+      .set({ status: input.state, responded_at: new Date(input.occurred_at) })
+      .where("school_id", "=", input.school_id).where("id", "=", route.id)
+      .where("status", "=", "offered").executeTakeFirstOrThrow();
+  }
+
   async currentResponseBinding(
     transaction: Transaction<Database>,
     input: {
