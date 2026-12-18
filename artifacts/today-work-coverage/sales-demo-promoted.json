@@ -1,0 +1,68 @@
+{
+  "checked_at": "2026-12-18T20:45:50.369266+00:00",
+  "mode": "promoted",
+  "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "revision": "thatcampus-sales-demo-workspace-c448e30b42fc",
+  "previous_revision": "thatcampus-sales-demo-dedicated-173af0e",
+  "sha": "c448e30b42fc8cec9fafe9600360cad317a9814a",
+  "immutable_image": "asia-south1-docker.pkg.dev/eduera-511111/thatcampus-dt/app@sha256:cef0ce239381a478795c15f67b5d5cbde825521aa54259065d2563b70458bccc",
+  "traffic": [
+    {
+      "percent": 100,
+      "revisionName": "thatcampus-sales-demo-workspace-c448e30b42fc"
+    }
+  ],
+  "runtime_configuration_unchanged": true,
+  "dedicated_sql": "eduera-511111:asia-south1:thatcampus-sales-demo-db",
+  "release_checks": {
+    "/releasez": {
+      "status": 200,
+      "body": {
+        "release_sha": "c448e30b42fc8cec9fafe9600360cad317a9814a",
+        "environment": "production"
+      }
+    },
+    "/readyz": {
+      "status": 200,
+      "body": {
+        "status": "ready",
+        "database": "ok",
+        "events": "ok"
+      }
+    },
+    "/api/v1/workspace": {
+      "status": 401
+    },
+    "/": {
+      "status": 200,
+      "entry_scripts": 3
+    },
+    "/today": {
+      "status": 200,
+      "entry_scripts": 3
+    },
+    "/work": {
+      "status": 200,
+      "entry_scripts": 3
+    },
+    "/areas": {
+      "status": 200,
+      "entry_scripts": 3
+    },
+    "/_expo/static/js/web/__common-3a52d72103625701d54946dd6ec4e352.js": {
+      "status": 200,
+      "sha256": "a62e8bc63e1e69027cd2194fc7e11d4cf7f97ed408fb360601a4fbd658390a66",
+      "bytes": 6052588
+    },
+    "/_expo/static/js/web/__expo-metro-runtime-8c088df87a31e4e6accd81c554ec290d.js": {
+      "status": 200,
+      "sha256": "80e3ab02b3bac22608cdf29a2e3cc1270616a695bbe479f7f500941e8d2bbe41",
+      "bytes": 3751
+    },
+    "/_expo/static/js/web/entry-a24f108e46dd44485181ceeb45b5748d.js": {
+      "status": 200,
+      "sha256": "5d6df514bd702a0a94e9142d8b83c2e37ddd0268da9d208a7b3a6eb5668564b3",
+      "bytes": 1118007
+    }
+  }
+}

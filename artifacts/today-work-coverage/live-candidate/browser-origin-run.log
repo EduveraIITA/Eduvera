@@ -1,0 +1,14 @@
+owner failed: page.waitForFunction: Timeout 60000ms exceeded.
+teacher failed: page.waitForFunction: Target page, context or browser has been closed
+{"roles":3,"passed":0,"unexpectedOrigins":0,"unexpectedMutations":0,"unexpectedRequests":0}
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+browser.newContext: Target page, context or browser has been closed
+    at async runRole (/Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/workspace-coverage-live.mjs:55:12)
+    at async file:///Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/workspace-coverage-live.mjs:107:33 {
+  log: []
+}
+
+Node.js v24.22.1

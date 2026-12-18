@@ -91,8 +91,36 @@ adds no features to the paused capabilities.
 The browser role matrix uses fictional coaching data, additional owner fixtures
 exercise school/class and institution-wide roles with campus, family and privacy
 boundaries. Hardware iOS/Android and synthetic school/university full role tours
-are separate acceptance activities. No production deployment or database mutation
-was made in this round.
+are separate acceptance activities. The isolated acceptance run wrote only to disposable test data.
+
+
+### Dedicated sales demonstration release
+
+The actual Aaroh Learning Centre sales demo serves revision
+`thatcampus-sales-demo-workspace-c448e30b42fc` (source `c448e30b42fc8cec9fafe9600360cad317a9814a`)
+with 100% traffic and ready database/events. The [build](../artifacts/today-work-coverage/sales-demo-build.json),
+[candidate](../artifacts/today-work-coverage/sales-demo-candidate.json) and
+[final traffic verification](../artifacts/today-work-coverage/sales-demo-final-verification.json)
+retain the immutable release and dedicated runtime identity. The existing sales data
+was preserved, and all eight actual account browser sessions were read-only apart from
+normal login/logout. The public Sales demo entry is functional. Each account's exact
+pending announcement source was available in Work, the daily agenda reflected the
+existing connected activities, and both viewport sizes rendered without page or API
+errors, overflow or unexpected origins. The director's existing faculty huddle,
+faculty interview, mock-test review, learner progress and assignment-review work
+remained visible. See the [actual live role matrix](../artifacts/today-work-coverage/live-final/summary.md),
+[live mobile Today](../artifacts/today-work-coverage/live-final/contact-sheet-today-mobile.png),
+[live mobile Work](../artifacts/today-work-coverage/live-final/contact-sheet-work-mobile.png)
+and [full public receipt](../artifacts/today-work-coverage/live-final/receipt.json).
+The tagged candidate's existing fixed browser origin check was retained; native
+candidate role checks passed and the ordinary public-origin browser acceptance
+passed after promotion. The customer app2 deployment was outside this release.
+
+The dedicated source also passed [2,443 mobile tests](../artifacts/today-work-coverage/sales-mobile-tests.log),
+both typechecks, [backend build](../artifacts/today-work-coverage/sales-build.log),
+[iOS bundle export](../artifacts/today-work-coverage/sales-ios-export.log) and
+[Android bundle export](../artifacts/today-work-coverage/sales-android-export.log).
+Native hardware installation and device testing remain separate acceptance checks.
 
 
 ## Sales demonstration fixture: Aaroh Learning Centre

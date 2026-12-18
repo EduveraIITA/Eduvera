@@ -1,0 +1,9 @@
+owner: 2026-12-19 Work 6, priorities 2, Now 1, Next 21, match isolated false/false
+teacher: 2026-12-19 Work 7, priorities 2, Now 0, Next 25, match isolated true/false
+student: 2026-12-19 Work 9, priorities 2, Now 0, Next 18, match isolated false/true
+parent: 2026-12-19 Work 2, priorities 1, Now 0, Next 18, match isolated true/true
+admin: 2026-12-19 Work 1, priorities 0, Now 1, Next 20, match isolated true/false
+ops: 2026-12-19 Work 11, priorities 2, Now 0, Next 9, match isolated false/false
+reception: 2026-12-19 Work 2, priorities 0, Now 0, Next 5, match isolated true/false
+counsellor: 2026-12-19 Work 3, priorities 0, Now 0, Next 3, match isolated true/false
+{"roles":8,"passed":8,"publicEntry":true,"unexpectedOrigins":0,"unexpectedMutations":0,"unexpectedRequests":0}

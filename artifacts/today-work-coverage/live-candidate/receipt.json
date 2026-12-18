@@ -1,0 +1,60 @@
+{
+  "phase": "live-candidate",
+  "demoOrigin": "https://demo-candidate---thatcampus-sales-demo-g4mo4unk4a-el.a.run.app",
+  "publicEntry": "https://app2.thatcampus.com",
+  "at": "2026-12-18T20:43:52.823Z",
+  "roles": [
+    {
+      "role": "owner",
+      "index": 1,
+      "errors": [],
+      "apiErrors": [
+        {
+          "path": "/api/v1/auth/login/",
+          "status": 500,
+          "method": "POST"
+        }
+      ],
+      "screens": [],
+      "failure": "page.waitForFunction: Timeout 60000ms exceeded.",
+      "passed": false,
+      "lastUrl": "https://demo-candidate---thatcampus-sales-demo-g4mo4unk4a-el.a.run.app/login",
+      "logout": 204
+    },
+    {
+      "role": "teacher",
+      "index": 2,
+      "errors": [],
+      "apiErrors": [
+        {
+          "path": "/api/v1/auth/login/",
+          "status": 500,
+          "method": "POST"
+        }
+      ],
+      "screens": [],
+      "failure": "page.waitForFunction: Target page, context or browser has been closed",
+      "passed": false,
+      "lastUrl": "https://demo-candidate---thatcampus-sales-demo-g4mo4unk4a-el.a.run.app/login"
+    },
+    {
+      "role": "parent",
+      "index": 3,
+      "errors": [],
+      "apiErrors": [],
+      "screens": []
+    }
+  ],
+  "publicEntryCheck": null,
+  "release": {
+    "status": 200,
+    "data": {
+      "release_sha": "c448e30b42fc8cec9fafe9600360cad317a9814a",
+      "environment": "production"
+    }
+  },
+  "unexpectedOrigins": [],
+  "unexpectedRequests": [],
+  "unexpectedMutations": [],
+  "finishedAt": "2026-12-18T20:45:31.095Z"
+}

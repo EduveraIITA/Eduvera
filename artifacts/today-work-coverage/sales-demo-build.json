@@ -1,0 +1,28 @@
+{
+  "scope": "dedicated sales service only",
+  "sha": "c448e30b42fc8cec9fafe9600360cad317a9814a",
+  "build_id": "92fd5985-858c-413f-ae1f-95d6d9d506d7",
+  "status": "SUCCESS",
+  "start": "2026-12-18T20:37:08.831080114Z",
+  "finish": "2026-12-18T20:42:36.060909Z",
+  "builder": "projects/eduera-511111/serviceAccounts/dt-builder@eduera-511111.iam.gserviceaccount.com",
+  "images": [
+    {
+      "artifactRegistryPackage": "projects/eduera-511111/locations/asia-south1/repositories/thatcampus-dt/packages/app/versions/sha256:cef0ce239381a478795c15f67b5d5cbde825521aa54259065d2563b70458bccc",
+      "digest": "sha256:cef0ce239381a478795c15f67b5d5cbde825521aa54259065d2563b70458bccc",
+      "name": "asia-south1-docker.pkg.dev/eduera-511111/thatcampus-dt/app:c448e30b42fc8cec9fafe9600360cad317a9814a",
+      "pushTiming": {
+        "endTime": "2026-12-18T20:42:34.997633438Z",
+        "startTime": "2026-12-18T20:42:20.099486794Z"
+      }
+    }
+  ],
+  "source_archive": {
+    "bucket": "eduera-511111-thatcampus-dt-build",
+    "generation": "1797626226450422",
+    "object": "sources/1797626222.555908-acbc0cec7b464a7ea7c93c72aa974fa7.tgz"
+  },
+  "dependencies_and_conformance": "reviewed Dockerfile successful",
+  "schema_migrations_changed": false,
+  "migration_run": false
+}

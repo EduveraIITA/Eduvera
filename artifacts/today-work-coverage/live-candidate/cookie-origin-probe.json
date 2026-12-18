@@ -1,0 +1,15 @@
+{
+  "origin": "https://demo-candidate---thatcampus-sales-demo-g4mo4unk4a-el.a.run.app",
+  "csrf": 500,
+  "login": 500,
+  "message": {
+    "error": {
+      "status": 500,
+      "code": "internal_error",
+      "detail": "The request could not be completed."
+    }
+  },
+  "csrfWithoutOrigin": 200,
+  "csrfWithTaggedOrigin": 500,
+  "source": "backend/src/main.ts exact settings.allowedOrigins check; rejected origin callback returns error"
+}

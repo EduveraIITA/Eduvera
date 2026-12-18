@@ -1,0 +1,1310 @@
+{
+  "phase": "live-baseline",
+  "demoOrigin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "publicEntry": "https://app2.thatcampus.com",
+  "at": "2026-12-18T20:35:59.122Z",
+  "roles": [
+    {
+      "role": "owner",
+      "index": 1,
+      "errors": [],
+      "apiErrors": [],
+      "screens": [],
+      "manifest": {
+        "date": "2026-12-19",
+        "timezone": "Asia/Kolkata",
+        "total": 3,
+        "counts": {
+          "needs_me": 1,
+          "waiting": 2
+        },
+        "coverage": "complete",
+        "priority_ids": null,
+        "horizon": null,
+        "now": [],
+        "next": [
+          {
+            "id": "activity-occurrence:5afd5f46-f7c5-5f9a-825c-0e6ad225e7e4",
+            "title": "Saturday faculty huddle",
+            "detail": "Scheduled at Staff room · 7 scheduled people",
+            "status_label": "Next",
+            "time_label": "Sat, Dec 19, 2026, 9:00 AM",
+            "starts_at": "2026-12-19T03:30:00.000Z",
+            "ends_at": "2026-12-19T03:50:00.000Z",
+            "local_date": "2026-12-19",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?date=2026-12-19",
+            "action_label": "Open timetable",
+            "source_label": "Published activity plan",
+            "tone": "neutral"
+          },
+          {
+            "id": "activity-occurrence:4ebbb85b-61bd-5e99-8250-32d92d845ded",
+            "title": "Mock-test readiness review",
+            "detail": "Scheduled at Administration office · 4 scheduled people",
+            "status_label": "Next",
+            "time_label": "Sat, Dec 19, 2026, 12:30 PM",
+            "starts_at": "2026-12-19T07:00:00.000Z",
+            "ends_at": "2026-12-19T07:40:00.000Z",
+            "local_date": "2026-12-19",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?date=2026-12-19",
+            "action_label": "Open timetable",
+            "source_label": "Published activity plan",
+            "tone": "neutral"
+          },
+          {
+            "id": "activity-occurrence:63d6972f-f49f-5db0-a02e-1d7a99827917",
+            "title": "Learner progress review",
+            "detail": "Scheduled at Administration office · 3 scheduled people",
+            "status_label": "Next",
+            "time_label": "Sat, Dec 19, 2026, 2:30 PM",
+            "starts_at": "2026-12-19T09:00:00.000Z",
+            "ends_at": "2026-12-19T09:30:00.000Z",
+            "local_date": "2026-12-19",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?date=2026-12-19",
+            "action_label": "Open timetable",
+            "source_label": "Published activity plan",
+            "tone": "neutral"
+          },
+          {
+            "id": "activity-occurrence:91d94ea5-8575-563d-ad18-681d17d9cd0d",
+            "title": "Morning centre and faculty check-in",
+            "detail": "Scheduled at Administration office · 3 scheduled people",
+            "status_label": "Next",
+            "time_label": "Mon, Dec 21, 2026, 9:00 AM",
+            "starts_at": "2026-12-21T03:30:00.000Z",
+            "ends_at": "2026-12-21T03:45:00.000Z",
+            "local_date": "2026-12-21",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?date=2026-12-21",
+            "action_label": "Open timetable",
+            "source_label": "Published activity plan",
+            "tone": "neutral"
+          },
+          {
+            "id": "activity-occurrence:82713e7a-2944-5f8d-8f57-823b46b55c45",
+            "title": "Morning centre and faculty check-in",
+            "detail": "Scheduled at Administration office · 3 scheduled people",
+            "status_label": "Next",
+            "time_label": "Tue, Dec 22, 2026, 9:00 AM",
+            "starts_at": "2026-12-22T03:30:00.000Z",
+            "ends_at": "2026-12-22T03:45:00.000Z",
+            "local_date": "2026-12-22",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?date=2026-12-22",
+            "action_label": "Open timetable",
+            "source_label": "Published activity plan",
+            "tone": "neutral"
+          }
+        ],
+        "completed": [
+          {
+            "id": "facilities:verified:29ad5efe-e246-46aa-83a3-b476ee6e3b97",
+            "title": "Repair verified and closed",
+            "detail": "Checked by Vikram Deshmukh",
+            "status_label": "Verified closed",
+            "href": "/areas/facilities?repair_id=2d10060c-24a7-4a31-ad2b-5dabb47170b4",
+            "action_label": "View repair",
+            "source_label": "Repairs",
+            "starts_at": "2026-12-18T18:39:21.126Z",
+            "tone": "success"
+          }
+        ],
+        "items": [
+          {
+            "id": "facility-repair:waiting:facilities:9e9b337d-5867-4d25-a46c-517c05062c0f",
+            "title": "Administration office printer intermittently jams on the second sheet during admissions printing.",
+            "source": {
+              "domain": "facilities",
+              "kind": "facility_repair",
+              "id": "9e9b337d-5867-4d25-a46c-517c05062c0f",
+              "action": "await_accept",
+              "revision": 1
+            },
+            "source_label": "Repairs",
+            "href": "/areas/facilities?repair_id=9e9b337d-5867-4d25-a46c-517c05062c0f",
+            "direction": "waiting",
+            "urgency": "normal",
+            "due_at": null,
+            "created_at": "2026-12-18T18:56:04.632Z",
+            "status_label": "Waiting for Rohan Mehta"
+          },
+          {
+            "id": "facility-repair:waiting:facilities:530b4b3e-4daa-4a9e-bd24-dd2a9ef6d844",
+            "title": "Computer testing room network socket intermittently disconnects",
+            "source": {
+              "domain": "facilities",
+              "kind": "facility_repair",
+              "id": "530b4b3e-4daa-4a9e-bd24-dd2a9ef6d844",
+              "action": "await_work",
+              "revision": 3
+            },
+            "source_label": "Repairs",
+            "href": "/areas/facilities?repair_id=530b4b3e-4daa-4a9e-bd24-dd2a9ef6d844",
+            "direction": "waiting",
+            "urgency": "normal",
+            "due_at": null,
+            "created_at": "2026-12-18T18:37:56.824Z",
+            "status_label": "Waiting for Rohan Mehta"
+          },
+          {
+            "id": "learning_assignment:4442feca-69b8-45ba-a694-b2f3fb5352c8:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:ec5bb9d5-121b-4baf-b0f6-77de033c93fd:review",
+            "title": "Monday revision: work-energy reasoning check",
+            "source": {
+              "domain": "learning_assignments",
+              "kind": "individual_assignment_work",
+              "id": "4442feca-69b8-45ba-a694-b2f3fb5352c8:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:ec5bb9d5-121b-4baf-b0f6-77de033c93fd",
+              "action": "review",
+              "revision": 1
+            },
+            "source_label": "Assignments",
+            "href": "/areas/messages/assignments?scope=class&class_section_id=bda9ed37-1a19-4343-95fd-1a855b49db36&assignment=4442feca-69b8-45ba-a694-b2f3fb5352c8&learner=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+            "direction": "needs_me",
+            "urgency": "normal",
+            "due_at": null,
+            "created_at": "2026-12-18T18:39:55.020Z",
+            "status_label": "Submission to review"
+          }
+        ],
+        "areas": [
+          "attendance",
+          "timetable",
+          "calendar",
+          "in-out",
+          "assessments",
+          "events",
+          "messages",
+          "departure",
+          "reports",
+          "insights",
+          "people",
+          "fees",
+          "resources",
+          "facilities",
+          "accommodation",
+          "dining",
+          "care"
+        ]
+      },
+      "isolatedComparison": {
+        "date": "2026-12-19",
+        "total": 3,
+        "priority": 1,
+        "now": 1,
+        "next": 11,
+        "workTitlesMatch": false,
+        "todayTitlesMatch": false
+      },
+      "passed": true,
+      "logout": 204
+    },
+    {
+      "role": "teacher",
+      "index": 2,
+      "errors": [],
+      "apiErrors": [],
+      "screens": [],
+      "manifest": {
+        "date": "2026-12-19",
+        "timezone": "Asia/Kolkata",
+        "total": 6,
+        "counts": {
+          "needs_me": 4,
+          "waiting": 2
+        },
+        "coverage": "complete",
+        "priority_ids": null,
+        "horizon": null,
+        "now": [],
+        "next": [
+          {
+            "id": "activity-occurrence:5afd5f46-f7c5-5f9a-825c-0e6ad225e7e4",
+            "title": "Saturday faculty huddle",
+            "detail": "Scheduled at Staff room · 7 scheduled people",
+            "status_label": "Next",
+            "time_label": "Sat, Dec 19, 2026, 9:00 AM",
+            "starts_at": "2026-12-19T03:30:00.000Z",
+            "ends_at": "2026-12-19T03:50:00.000Z",
+            "local_date": "2026-12-19",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?date=2026-12-19",
+            "action_label": "Open timetable",
+            "source_label": "Published activity plan",
+            "tone": "neutral"
+          },
+          {
+            "id": "activity-occurrence:4ebbb85b-61bd-5e99-8250-32d92d845ded",
+            "title": "Mock-test readiness review",
+            "detail": "Scheduled at Administration office · 4 scheduled people",
+            "status_label": "Next",
+            "time_label": "Sat, Dec 19, 2026, 12:30 PM",
+            "starts_at": "2026-12-19T07:00:00.000Z",
+            "ends_at": "2026-12-19T07:40:00.000Z",
+            "local_date": "2026-12-19",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?date=2026-12-19",
+            "action_label": "Open timetable",
+            "source_label": "Published activity plan",
+            "tone": "neutral"
+          }
+        ],
+        "completed": [
+          {
+            "id": "facilities:verified:91b4e347-bb86-41e0-b3ed-0e6e704a009e",
+            "title": "Repair verified and closed",
+            "detail": "Checked by Rahul Joshi",
+            "status_label": "Verified closed",
+            "href": "/areas/facilities?repair_id=932409fc-30ec-4c23-88c2-5094db965bd1",
+            "action_label": "View repair",
+            "source_label": "Repairs",
+            "starts_at": "2026-12-18T18:01:42.342Z",
+            "tone": "success"
+          }
+        ],
+        "items": [
+          {
+            "id": "domain:event_duty:9981c63f-8c60-4012-9d2a-1475f8e4b395",
+            "title": "JEE problem solving clinic",
+            "source_label": "events",
+            "href": "/areas/events/assigned/9981c63f-8c60-4012-9d2a-1475f8e4b395?focus=duty",
+            "urgency": "critical",
+            "due_at": "2026-12-20T04:30:00.000Z",
+            "created_at": "2026-12-18T16:50:38.711Z",
+            "occurs_at": "2026-12-20T04:30:00.000Z",
+            "status_label": "Assigned event duty"
+          },
+          {
+            "id": "facility-repair:waiting:facilities:b4ce9988-883d-4bd4-ae91-09fc36243367",
+            "title": "Classroom 102 projector flickers after 20 minutes",
+            "source": {
+              "domain": "facilities",
+              "kind": "facility_repair",
+              "id": "b4ce9988-883d-4bd4-ae91-09fc36243367",
+              "action": "await_work",
+              "revision": 3
+            },
+            "source_label": "Repairs",
+            "href": "/areas/facilities?repair_id=b4ce9988-883d-4bd4-ae91-09fc36243367",
+            "direction": "waiting",
+            "urgency": "normal",
+            "due_at": null,
+            "created_at": "2026-12-18T16:50:36.750Z",
+            "status_label": "Waiting for Rohan Mehta"
+          },
+          {
+            "id": "domain:notice_response:8c70acb2-5ce4-40c5-a8e0-0474d06c015a",
+            "title": "Faculty planning and resource safety",
+            "source_label": "communication",
+            "href": "/areas/messages/updates/8c70acb2-5ce4-40c5-a8e0-0474d06c015a",
+            "urgency": "normal",
+            "due_at": "2026-12-22T16:50:39.431Z",
+            "created_at": "2026-12-18T16:50:39.432Z",
+            "occurs_at": "2026-12-18T16:50:39.444Z",
+            "status_label": "Acknowledgement needed"
+          },
+          {
+            "id": "domain:event_duty:b3c49573-53a0-408a-b971-2b6835e8ca86",
+            "title": "Mock test strategy and stress management",
+            "source_label": "events",
+            "href": "/areas/events/assigned/b3c49573-53a0-408a-b971-2b6835e8ca86?focus=duty",
+            "urgency": "normal",
+            "due_at": "2026-12-26T08:00:00.000Z",
+            "created_at": "2026-12-18T16:50:38.923Z",
+            "occurs_at": "2026-12-26T08:00:00.000Z",
+            "status_label": "Assigned event duty"
+          },
+          {
+            "id": "learning_assignment:0f415f4f-47bb-43f4-ba63-8e6e5603788a:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:98d4575b-db0e-495c-acc3-90e4a4806335:review",
+            "title": "Newton’s laws: reasoning worksheet",
+            "source": {
+              "domain": "learning_assignments",
+              "kind": "individual_assignment_work",
+              "id": "0f415f4f-47bb-43f4-ba63-8e6e5603788a:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:98d4575b-db0e-495c-acc3-90e4a4806335",
+              "action": "review",
+              "revision": 1
+            },
+            "source_label": "Assignments",
+            "href": "/areas/messages/assignments?scope=class&class_section_id=bda9ed37-1a19-4343-95fd-1a855b49db36&assignment=0f415f4f-47bb-43f4-ba63-8e6e5603788a&learner=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+            "direction": "needs_me",
+            "urgency": "normal",
+            "due_at": null,
+            "created_at": "2026-11-18T03:30:00.000Z",
+            "status_label": "Submission to review"
+          },
+          {
+            "id": "facility-repair:waiting:facilities:8c0d69dc-b2a2-47b9-b7be-586c6ae77f11",
+            "title": "Whiteboard marker tray loose in Classroom 101",
+            "source": {
+              "domain": "facilities",
+              "kind": "facility_repair",
+              "id": "8c0d69dc-b2a2-47b9-b7be-586c6ae77f11",
+              "action": "await_accept",
+              "revision": 1
+            },
+            "source_label": "Repairs",
+            "href": "/areas/facilities?repair_id=8c0d69dc-b2a2-47b9-b7be-586c6ae77f11",
+            "direction": "waiting",
+            "urgency": "normal",
+            "due_at": null,
+            "created_at": "2026-12-18T16:50:36.620Z",
+            "status_label": "Waiting for Rohan Mehta"
+          }
+        ],
+        "areas": [
+          "attendance",
+          "timetable",
+          "calendar",
+          "assessments",
+          "events",
+          "messages",
+          "reports",
+          "insights",
+          "people",
+          "resources",
+          "facilities",
+          "responsibilities",
+          "care"
+        ]
+      },
+      "isolatedComparison": {
+        "date": "2026-12-19",
+        "total": 7,
+        "priority": 2,
+        "now": 0,
+        "next": 23,
+        "workTitlesMatch": false,
+        "todayTitlesMatch": false
+      },
+      "passed": true,
+      "logout": 204
+    },
+    {
+      "role": "student",
+      "index": 3,
+      "errors": [],
+      "apiErrors": [],
+      "screens": [],
+      "manifest": {
+        "date": "2026-12-19",
+        "timezone": "Asia/Kolkata",
+        "total": 8,
+        "counts": {
+          "needs_me": 5,
+          "waiting": 3
+        },
+        "coverage": "complete",
+        "priority_ids": null,
+        "horizon": null,
+        "now": [],
+        "next": [
+          {
+            "id": "schedule:self:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:96c28fa0222b837f5a4c7298fbe5636b93eed7f14cd19f49ac4607a52e3ccb79",
+            "title": "Mathematics",
+            "detail": "My · JEE Class 11 · Classroom 101",
+            "status_label": "Next",
+            "time_label": "4:00 PM–4:55 PM",
+            "starts_at": "2026-12-19T10:30:00.000Z",
+            "ends_at": "2026-12-19T11:25:00.000Z",
+            "local_date": "2026-12-19",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97&date=2026-12-19",
+            "action_label": "Open timetable",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          }
+        ],
+        "completed": [],
+        "items": [
+          {
+            "id": "domain:self:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:event-rsvp:9981c63f-8c60-4012-9d2a-1475f8e4b395",
+            "title": "Respond to JEE problem solving clinic",
+            "source_label": "events",
+            "href": "/areas/events/calendar/9981c63f-8c60-4012-9d2a-1475f8e4b395?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97&focus=rsvp",
+            "urgency": "critical",
+            "due_at": "2026-12-20T04:30:00.000Z",
+            "created_at": "2026-12-20T04:30:00.000Z",
+            "occurs_at": "2026-12-20T04:30:00.000Z",
+            "status_label": "Starts soon"
+          },
+          {
+            "id": "learning_assignment:c2164fd2-60e5-41e3-80e0-760958c7051a:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:initial:submit",
+            "title": "Work, energy and power: revision",
+            "source": {
+              "domain": "learning_assignments",
+              "kind": "individual_assignment_work",
+              "id": "c2164fd2-60e5-41e3-80e0-760958c7051a:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:initial",
+              "action": "submit",
+              "revision": 2
+            },
+            "source_label": "Assignments",
+            "href": "/areas/messages/assignments?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97&assignment=c2164fd2-60e5-41e3-80e0-760958c7051a",
+            "direction": "needs_me",
+            "urgency": "overdue",
+            "due_at": "2026-12-17T15:30:00.000Z",
+            "created_at": "2026-11-18T03:30:00.000Z",
+            "status_label": "Ready to work on"
+          },
+          {
+            "id": "facility-repair:needs_me:facilities:88b55641-6340-4ed2-8474-d44290611193",
+            "title": "Air conditioner in Classroom 201 is not cooling",
+            "source": {
+              "domain": "facilities",
+              "kind": "facility_repair",
+              "id": "88b55641-6340-4ed2-8474-d44290611193",
+              "action": "verify",
+              "revision": 3
+            },
+            "source_label": "Repairs",
+            "href": "/areas/facilities?repair_id=88b55641-6340-4ed2-8474-d44290611193",
+            "direction": "needs_me",
+            "urgency": "normal",
+            "due_at": null,
+            "created_at": "2026-12-18T16:50:37.537Z",
+            "status_label": "Repair ready to check"
+          },
+          {
+            "id": "resource-loan-question:waiting:resource-question:e979c7a9-5314-46bc-8324-582224cf9e52",
+            "title": "Borrowing question · JEE Physics practice",
+            "source": {
+              "domain": "resource_loans",
+              "kind": "resource_loan_question",
+              "id": "e979c7a9-5314-46bc-8324-582224cf9e52",
+              "action": "await_review",
+              "revision": 2
+            },
+            "source_label": "Resources",
+            "href": "/areas/resources?loan_id=21c224ab-8d83-4ac4-9bf9-5d2344a9c944&question_id=e979c7a9-5314-46bc-8324-582224cf9e52",
+            "direction": "waiting",
+            "urgency": "normal",
+            "due_at": null,
+            "created_at": "2026-12-18T16:50:36.141Z",
+            "status_label": "Waiting for Rohan Mehta"
+          },
+          {
+            "id": "domain:self:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:notice_response:66e88647-f22a-4c6b-835f-ea3354a962c9",
+            "title": "Bring your mock-test materials",
+            "source_label": "communication",
+            "href": "/areas/messages/updates/66e88647-f22a-4c6b-835f-ea3354a962c9?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+            "urgency": "normal",
+            "due_at": "2026-12-22T16:50:39.344Z",
+            "created_at": "2026-12-18T16:50:39.346Z",
+            "occurs_at": "2026-12-18T16:50:39.363Z",
+            "status_label": "Acknowledgement needed"
+          },
+          {
+            "id": "learning_assignment:4442feca-69b8-45ba-a694-b2f3fb5352c8:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:ec5bb9d5-121b-4baf-b0f6-77de033c93fd:waiting",
+            "title": "Monday revision: work-energy reasoning check",
+            "source": {
+              "domain": "learning_assignments",
+              "kind": "individual_assignment_work",
+              "id": "4442feca-69b8-45ba-a694-b2f3fb5352c8:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:ec5bb9d5-121b-4baf-b0f6-77de033c93fd",
+              "action": "await_review",
+              "revision": 1
+            },
+            "source_label": "Assignments",
+            "href": "/areas/messages/assignments?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97&assignment=4442feca-69b8-45ba-a694-b2f3fb5352c8",
+            "direction": "waiting",
+            "urgency": "normal",
+            "due_at": null,
+            "created_at": "2026-12-18T18:39:55.020Z",
+            "status_label": "Waiting for Vikram Deshmukh"
+          },
+          {
+            "id": "learning_assignment:0f415f4f-47bb-43f4-ba63-8e6e5603788a:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:98d4575b-db0e-495c-acc3-90e4a4806335:waiting",
+            "title": "Newton’s laws: reasoning worksheet",
+            "source": {
+              "domain": "learning_assignments",
+              "kind": "individual_assignment_work",
+              "id": "0f415f4f-47bb-43f4-ba63-8e6e5603788a:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:98d4575b-db0e-495c-acc3-90e4a4806335",
+              "action": "await_review",
+              "revision": 1
+            },
+            "source_label": "Assignments",
+            "href": "/areas/messages/assignments?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97&assignment=0f415f4f-47bb-43f4-ba63-8e6e5603788a",
+            "direction": "waiting",
+            "urgency": "normal",
+            "due_at": null,
+            "created_at": "2026-11-18T03:30:00.000Z",
+            "status_label": "Waiting for Rahul Joshi"
+          },
+          {
+            "id": "learning_assignment:7079db1b-c2ed-4cb9-a9ec-6a3f0b20f78d:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:initial:submit",
+            "title": "Thermodynamics: weekly preparation",
+            "source": {
+              "domain": "learning_assignments",
+              "kind": "individual_assignment_work",
+              "id": "7079db1b-c2ed-4cb9-a9ec-6a3f0b20f78d:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:initial",
+              "action": "submit",
+              "revision": 2
+            },
+            "source_label": "Assignments",
+            "href": "/areas/messages/assignments?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97&assignment=7079db1b-c2ed-4cb9-a9ec-6a3f0b20f78d",
+            "direction": "needs_me",
+            "urgency": "normal",
+            "due_at": "2026-12-21T15:30:00.000Z",
+            "created_at": "2026-11-18T03:30:00.000Z",
+            "status_label": "Ready to work on"
+          }
+        ],
+        "areas": [
+          "attendance",
+          "timetable",
+          "calendar",
+          "assessments",
+          "events",
+          "messages",
+          "departure",
+          "reports",
+          "insights",
+          "fees",
+          "resources",
+          "facilities"
+        ]
+      },
+      "isolatedComparison": {
+        "date": "2026-12-19",
+        "total": 8,
+        "priority": 2,
+        "now": 0,
+        "next": 18,
+        "workTitlesMatch": false,
+        "todayTitlesMatch": false
+      },
+      "passed": true,
+      "logout": 204
+    },
+    {
+      "role": "parent",
+      "index": 4,
+      "errors": [],
+      "apiErrors": [],
+      "screens": [],
+      "manifest": {
+        "date": "2026-12-19",
+        "timezone": "Asia/Kolkata",
+        "total": 2,
+        "counts": {
+          "needs_me": 2,
+          "waiting": 0
+        },
+        "coverage": "complete",
+        "priority_ids": null,
+        "horizon": null,
+        "now": [],
+        "next": [
+          {
+            "id": "schedule:dependent:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:96c28fa0222b837f5a4c7298fbe5636b93eed7f14cd19f49ac4607a52e3ccb79",
+            "title": "Mathematics",
+            "detail": "Aarav Deshmukh · JEE Class 11 · Classroom 101",
+            "status_label": "Next",
+            "time_label": "4:00 PM–4:55 PM",
+            "starts_at": "2026-12-19T10:30:00.000Z",
+            "ends_at": "2026-12-19T11:25:00.000Z",
+            "local_date": "2026-12-19",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97&date=2026-12-19",
+            "action_label": "Open timetable",
+            "source_label": "Published timetable",
+            "tone": "neutral"
+          }
+        ],
+        "completed": [],
+        "items": [
+          {
+            "id": "domain:dependent:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:event-rsvp:9981c63f-8c60-4012-9d2a-1475f8e4b395",
+            "title": "Respond to JEE problem solving clinic",
+            "source_label": "events",
+            "href": "/areas/events/calendar/9981c63f-8c60-4012-9d2a-1475f8e4b395?scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97&focus=rsvp",
+            "urgency": "critical",
+            "due_at": "2026-12-20T04:30:00.000Z",
+            "created_at": "2026-12-20T04:30:00.000Z",
+            "occurs_at": "2026-12-20T04:30:00.000Z",
+            "status_label": "Starts soon"
+          },
+          {
+            "id": "domain:dependent:e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97:notice_response:292a41c5-d960-4fd3-9c9d-a718eae62059",
+            "title": "Progress meeting booking",
+            "source_label": "communication",
+            "href": "/areas/messages/updates/292a41c5-d960-4fd3-9c9d-a718eae62059?scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+            "urgency": "normal",
+            "due_at": "2026-12-22T16:50:39.404Z",
+            "created_at": "2026-12-18T16:50:39.405Z",
+            "occurs_at": "2026-12-18T16:50:39.418Z",
+            "status_label": "Acknowledgement needed"
+          }
+        ],
+        "areas": [
+          "attendance",
+          "timetable",
+          "calendar",
+          "assessments",
+          "events",
+          "messages",
+          "departure",
+          "reports",
+          "insights",
+          "fees",
+          "facilities"
+        ]
+      },
+      "isolatedComparison": {
+        "date": "2026-12-19",
+        "total": 2,
+        "priority": 1,
+        "now": 0,
+        "next": 18,
+        "workTitlesMatch": true,
+        "todayTitlesMatch": false
+      },
+      "passed": true,
+      "logout": 204
+    },
+    {
+      "role": "admin",
+      "index": 5,
+      "errors": [],
+      "apiErrors": [],
+      "screens": [],
+      "manifest": {
+        "date": "2026-12-19",
+        "timezone": "Asia/Kolkata",
+        "total": 1,
+        "counts": {
+          "needs_me": 1,
+          "waiting": 0
+        },
+        "coverage": "complete",
+        "priority_ids": null,
+        "horizon": null,
+        "now": [],
+        "next": [
+          {
+            "id": "activity-occurrence:5afd5f46-f7c5-5f9a-825c-0e6ad225e7e4",
+            "title": "Saturday faculty huddle",
+            "detail": "Scheduled at Staff room · 7 scheduled people",
+            "status_label": "Next",
+            "time_label": "Sat, Dec 19, 2026, 9:00 AM",
+            "starts_at": "2026-12-19T03:30:00.000Z",
+            "ends_at": "2026-12-19T03:50:00.000Z",
+            "local_date": "2026-12-19",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?date=2026-12-19",
+            "action_label": "Open timetable",
+            "source_label": "Published activity plan",
+            "tone": "neutral"
+          },
+          {
+            "id": "activity-occurrence:4ebbb85b-61bd-5e99-8250-32d92d845ded",
+            "title": "Mock-test readiness review",
+            "detail": "Scheduled at Administration office · 4 scheduled people",
+            "status_label": "Next",
+            "time_label": "Sat, Dec 19, 2026, 12:30 PM",
+            "starts_at": "2026-12-19T07:00:00.000Z",
+            "ends_at": "2026-12-19T07:40:00.000Z",
+            "local_date": "2026-12-19",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?date=2026-12-19",
+            "action_label": "Open timetable",
+            "source_label": "Published activity plan",
+            "tone": "neutral"
+          },
+          {
+            "id": "activity-occurrence:63d6972f-f49f-5db0-a02e-1d7a99827917",
+            "title": "Learner progress review",
+            "detail": "Scheduled at Administration office · 3 scheduled people",
+            "status_label": "Next",
+            "time_label": "Sat, Dec 19, 2026, 2:30 PM",
+            "starts_at": "2026-12-19T09:00:00.000Z",
+            "ends_at": "2026-12-19T09:30:00.000Z",
+            "local_date": "2026-12-19",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?date=2026-12-19",
+            "action_label": "Open timetable",
+            "source_label": "Published activity plan",
+            "tone": "neutral"
+          },
+          {
+            "id": "activity-occurrence:91d94ea5-8575-563d-ad18-681d17d9cd0d",
+            "title": "Morning centre and faculty check-in",
+            "detail": "Scheduled at Administration office · 3 scheduled people",
+            "status_label": "Next",
+            "time_label": "Mon, Dec 21, 2026, 9:00 AM",
+            "starts_at": "2026-12-21T03:30:00.000Z",
+            "ends_at": "2026-12-21T03:45:00.000Z",
+            "local_date": "2026-12-21",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?date=2026-12-21",
+            "action_label": "Open timetable",
+            "source_label": "Published activity plan",
+            "tone": "neutral"
+          },
+          {
+            "id": "activity-occurrence:82713e7a-2944-5f8d-8f57-823b46b55c45",
+            "title": "Morning centre and faculty check-in",
+            "detail": "Scheduled at Administration office · 3 scheduled people",
+            "status_label": "Next",
+            "time_label": "Tue, Dec 22, 2026, 9:00 AM",
+            "starts_at": "2026-12-22T03:30:00.000Z",
+            "ends_at": "2026-12-22T03:45:00.000Z",
+            "local_date": "2026-12-22",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?date=2026-12-22",
+            "action_label": "Open timetable",
+            "source_label": "Published activity plan",
+            "tone": "neutral"
+          }
+        ],
+        "completed": [],
+        "items": [
+          {
+            "id": "domain:notice_response:8c70acb2-5ce4-40c5-a8e0-0474d06c015a",
+            "title": "Faculty planning and resource safety",
+            "source_label": "communication",
+            "href": "/areas/messages/updates/8c70acb2-5ce4-40c5-a8e0-0474d06c015a",
+            "urgency": "normal",
+            "due_at": "2026-12-22T16:50:39.431Z",
+            "created_at": "2026-12-18T16:50:39.432Z",
+            "occurs_at": "2026-12-18T16:50:39.444Z",
+            "status_label": "Acknowledgement needed"
+          }
+        ],
+        "areas": [
+          "attendance",
+          "timetable",
+          "calendar",
+          "in-out",
+          "assessments",
+          "events",
+          "messages",
+          "departure",
+          "reports",
+          "insights",
+          "people",
+          "fees",
+          "resources",
+          "facilities",
+          "accommodation",
+          "dining",
+          "responsibilities",
+          "care"
+        ]
+      },
+      "isolatedComparison": {
+        "date": "2026-12-19",
+        "total": 1,
+        "priority": 0,
+        "now": 1,
+        "next": 10,
+        "workTitlesMatch": true,
+        "todayTitlesMatch": false
+      },
+      "passed": true,
+      "logout": 204
+    },
+    {
+      "role": "ops",
+      "index": 6,
+      "errors": [],
+      "apiErrors": [],
+      "screens": [],
+      "manifest": {
+        "date": "2026-12-19",
+        "timezone": "Asia/Kolkata",
+        "total": 8,
+        "counts": {
+          "needs_me": 7,
+          "waiting": 1
+        },
+        "coverage": "complete",
+        "priority_ids": null,
+        "horizon": null,
+        "now": [],
+        "next": [
+          {
+            "id": "activity-occurrence:4ebbb85b-61bd-5e99-8250-32d92d845ded",
+            "title": "Mock-test readiness review",
+            "detail": "Scheduled at Administration office · 4 scheduled people",
+            "status_label": "Next",
+            "time_label": "Sat, Dec 19, 2026, 12:30 PM",
+            "starts_at": "2026-12-19T07:00:00.000Z",
+            "ends_at": "2026-12-19T07:40:00.000Z",
+            "local_date": "2026-12-19",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?date=2026-12-19",
+            "action_label": "Open timetable",
+            "source_label": "Published activity plan",
+            "tone": "neutral"
+          },
+          {
+            "id": "activity-occurrence:91d94ea5-8575-563d-ad18-681d17d9cd0d",
+            "title": "Morning centre and faculty check-in",
+            "detail": "Scheduled at Administration office · 3 scheduled people",
+            "status_label": "Next",
+            "time_label": "Mon, Dec 21, 2026, 9:00 AM",
+            "starts_at": "2026-12-21T03:30:00.000Z",
+            "ends_at": "2026-12-21T03:45:00.000Z",
+            "local_date": "2026-12-21",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?date=2026-12-21",
+            "action_label": "Open timetable",
+            "source_label": "Published activity plan",
+            "tone": "neutral"
+          },
+          {
+            "id": "activity-occurrence:82713e7a-2944-5f8d-8f57-823b46b55c45",
+            "title": "Morning centre and faculty check-in",
+            "detail": "Scheduled at Administration office · 3 scheduled people",
+            "status_label": "Next",
+            "time_label": "Tue, Dec 22, 2026, 9:00 AM",
+            "starts_at": "2026-12-22T03:30:00.000Z",
+            "ends_at": "2026-12-22T03:45:00.000Z",
+            "local_date": "2026-12-22",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?date=2026-12-22",
+            "action_label": "Open timetable",
+            "source_label": "Published activity plan",
+            "tone": "neutral"
+          },
+          {
+            "id": "activity-occurrence:9804d487-0400-51f2-b065-aa70ebcbe3a5",
+            "title": "Morning centre and faculty check-in",
+            "detail": "Scheduled at Administration office · 3 scheduled people",
+            "status_label": "Next",
+            "time_label": "Wed, Dec 23, 2026, 9:00 AM",
+            "starts_at": "2026-12-23T03:30:00.000Z",
+            "ends_at": "2026-12-23T03:45:00.000Z",
+            "local_date": "2026-12-23",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?date=2026-12-23",
+            "action_label": "Open timetable",
+            "source_label": "Published activity plan",
+            "tone": "neutral"
+          },
+          {
+            "id": "activity-occurrence:6afcb128-05a1-50a4-b582-08813fbea9d0",
+            "title": "Morning centre and faculty check-in",
+            "detail": "Scheduled at Administration office · 3 scheduled people",
+            "status_label": "Next",
+            "time_label": "Thu, Dec 24, 2026, 9:00 AM",
+            "starts_at": "2026-12-24T03:30:00.000Z",
+            "ends_at": "2026-12-24T03:45:00.000Z",
+            "local_date": "2026-12-24",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?date=2026-12-24",
+            "action_label": "Open timetable",
+            "source_label": "Published activity plan",
+            "tone": "neutral"
+          }
+        ],
+        "completed": [
+          {
+            "id": "facilities:verified:29ad5efe-e246-46aa-83a3-b476ee6e3b97",
+            "title": "Repair verified and closed",
+            "detail": "Checked by Vikram Deshmukh",
+            "status_label": "Verified closed",
+            "href": "/areas/facilities?repair_id=2d10060c-24a7-4a31-ad2b-5dabb47170b4",
+            "action_label": "View repair",
+            "source_label": "Repairs",
+            "starts_at": "2026-12-18T18:39:21.126Z",
+            "tone": "success"
+          },
+          {
+            "id": "facilities:verified:91b4e347-bb86-41e0-b3ed-0e6e704a009e",
+            "title": "Repair verified and closed",
+            "detail": "Checked by Rahul Joshi",
+            "status_label": "Verified closed",
+            "href": "/areas/facilities?repair_id=932409fc-30ec-4c23-88c2-5094db965bd1",
+            "action_label": "View repair",
+            "source_label": "Repairs",
+            "starts_at": "2026-12-18T18:01:42.342Z",
+            "tone": "success"
+          },
+          {
+            "id": "facilities:verified:fbe6598d-b442-4819-9880-b9d488ea964f",
+            "title": "Repair verified and closed",
+            "detail": "Checked by Pooja Gupta",
+            "status_label": "Verified closed",
+            "href": "/areas/facilities?repair_id=15a246bc-e100-4975-a715-f04b85c124db",
+            "action_label": "View repair",
+            "source_label": "Repairs",
+            "starts_at": "2026-12-18T16:50:38.312Z",
+            "tone": "success"
+          }
+        ],
+        "items": [
+          {
+            "id": "facility-repair:needs_me:facilities:9e9b337d-5867-4d25-a46c-517c05062c0f",
+            "title": "Administration office printer intermittently jams on the second sheet during admissions printing.",
+            "source": {
+              "domain": "facilities",
+              "kind": "facility_repair",
+              "id": "9e9b337d-5867-4d25-a46c-517c05062c0f",
+              "action": "accept",
+              "revision": 1
+            },
+            "source_label": "Repairs",
+            "href": "/areas/facilities?repair_id=9e9b337d-5867-4d25-a46c-517c05062c0f",
+            "direction": "needs_me",
+            "urgency": "normal",
+            "due_at": null,
+            "created_at": "2026-12-18T18:56:04.632Z",
+            "status_label": "Repair to accept"
+          },
+          {
+            "id": "facility-repair:waiting:facilities:88b55641-6340-4ed2-8474-d44290611193",
+            "title": "Air conditioner in Classroom 201 is not cooling",
+            "source": {
+              "domain": "facilities",
+              "kind": "facility_repair",
+              "id": "88b55641-6340-4ed2-8474-d44290611193",
+              "action": "await_verify",
+              "revision": 3
+            },
+            "source_label": "Repairs",
+            "href": "/areas/facilities?repair_id=88b55641-6340-4ed2-8474-d44290611193",
+            "direction": "waiting",
+            "urgency": "normal",
+            "due_at": null,
+            "created_at": "2026-12-18T16:50:37.537Z",
+            "status_label": "Waiting for Aarav Deshmukh"
+          },
+          {
+            "id": "resource-loan-question:needs_me:resource-question:e979c7a9-5314-46bc-8324-582224cf9e52",
+            "title": "Borrowing question · JEE Physics practice",
+            "source": {
+              "domain": "resource_loans",
+              "kind": "resource_loan_question",
+              "id": "e979c7a9-5314-46bc-8324-582224cf9e52",
+              "action": "review",
+              "revision": 2
+            },
+            "source_label": "Resources",
+            "href": "/areas/resources?loan_id=21c224ab-8d83-4ac4-9bf9-5d2344a9c944&question_id=e979c7a9-5314-46bc-8324-582224cf9e52",
+            "direction": "needs_me",
+            "urgency": "normal",
+            "due_at": null,
+            "created_at": "2026-12-18T16:50:36.141Z",
+            "status_label": "Borrowing question to review"
+          },
+          {
+            "id": "facility-repair:needs_me:facilities:c9e269d9-e186-4721-8cef-2b06b28daa79",
+            "title": "Ceiling light near reception flickering",
+            "source": {
+              "domain": "facilities",
+              "kind": "facility_repair",
+              "id": "c9e269d9-e186-4721-8cef-2b06b28daa79",
+              "action": "work",
+              "revision": 3
+            },
+            "source_label": "Repairs",
+            "href": "/areas/facilities?repair_id=c9e269d9-e186-4721-8cef-2b06b28daa79",
+            "direction": "needs_me",
+            "urgency": "normal",
+            "due_at": null,
+            "created_at": "2026-12-18T16:50:37.139Z",
+            "status_label": "Repair follow-up"
+          },
+          {
+            "id": "facility-repair:needs_me:facilities:b4ce9988-883d-4bd4-ae91-09fc36243367",
+            "title": "Classroom 102 projector flickers after 20 minutes",
+            "source": {
+              "domain": "facilities",
+              "kind": "facility_repair",
+              "id": "b4ce9988-883d-4bd4-ae91-09fc36243367",
+              "action": "work",
+              "revision": 3
+            },
+            "source_label": "Repairs",
+            "href": "/areas/facilities?repair_id=b4ce9988-883d-4bd4-ae91-09fc36243367",
+            "direction": "needs_me",
+            "urgency": "normal",
+            "due_at": null,
+            "created_at": "2026-12-18T16:50:36.750Z",
+            "status_label": "Repair follow-up"
+          },
+          {
+            "id": "facility-repair:needs_me:facilities:530b4b3e-4daa-4a9e-bd24-dd2a9ef6d844",
+            "title": "Computer testing room network socket intermittently disconnects",
+            "source": {
+              "domain": "facilities",
+              "kind": "facility_repair",
+              "id": "530b4b3e-4daa-4a9e-bd24-dd2a9ef6d844",
+              "action": "work",
+              "revision": 3
+            },
+            "source_label": "Repairs",
+            "href": "/areas/facilities?repair_id=530b4b3e-4daa-4a9e-bd24-dd2a9ef6d844",
+            "direction": "needs_me",
+            "urgency": "normal",
+            "due_at": null,
+            "created_at": "2026-12-18T18:37:56.824Z",
+            "status_label": "Repair follow-up"
+          },
+          {
+            "id": "domain:notice_response:8c70acb2-5ce4-40c5-a8e0-0474d06c015a",
+            "title": "Faculty planning and resource safety",
+            "source_label": "communication",
+            "href": "/areas/messages/updates/8c70acb2-5ce4-40c5-a8e0-0474d06c015a",
+            "urgency": "normal",
+            "due_at": "2026-12-22T16:50:39.431Z",
+            "created_at": "2026-12-18T16:50:39.432Z",
+            "occurs_at": "2026-12-18T16:50:39.444Z",
+            "status_label": "Acknowledgement needed"
+          },
+          {
+            "id": "facility-repair:needs_me:facilities:8c0d69dc-b2a2-47b9-b7be-586c6ae77f11",
+            "title": "Whiteboard marker tray loose in Classroom 101",
+            "source": {
+              "domain": "facilities",
+              "kind": "facility_repair",
+              "id": "8c0d69dc-b2a2-47b9-b7be-586c6ae77f11",
+              "action": "accept",
+              "revision": 1
+            },
+            "source_label": "Repairs",
+            "href": "/areas/facilities?repair_id=8c0d69dc-b2a2-47b9-b7be-586c6ae77f11",
+            "direction": "needs_me",
+            "urgency": "normal",
+            "due_at": null,
+            "created_at": "2026-12-18T16:50:36.620Z",
+            "status_label": "Repair to accept"
+          }
+        ],
+        "areas": [
+          "timetable",
+          "calendar",
+          "messages",
+          "resources",
+          "facilities",
+          "responsibilities",
+          "care"
+        ]
+      },
+      "isolatedComparison": {
+        "date": "2026-12-19",
+        "total": 9,
+        "priority": 0,
+        "now": 0,
+        "next": 2,
+        "workTitlesMatch": false,
+        "todayTitlesMatch": false
+      },
+      "passed": true,
+      "logout": 204
+    },
+    {
+      "role": "reception",
+      "index": 7,
+      "errors": [],
+      "apiErrors": [],
+      "screens": [],
+      "manifest": {
+        "date": "2026-12-19",
+        "timezone": "Asia/Kolkata",
+        "total": 2,
+        "counts": {
+          "needs_me": 1,
+          "waiting": 1
+        },
+        "coverage": "complete",
+        "priority_ids": null,
+        "horizon": null,
+        "now": [],
+        "next": [],
+        "completed": [
+          {
+            "id": "facilities:verified:fbe6598d-b442-4819-9880-b9d488ea964f",
+            "title": "Repair verified and closed",
+            "detail": "Checked by Pooja Gupta",
+            "status_label": "Verified closed",
+            "href": "/areas/facilities?repair_id=15a246bc-e100-4975-a715-f04b85c124db",
+            "action_label": "View repair",
+            "source_label": "Repairs",
+            "starts_at": "2026-12-18T16:50:38.312Z",
+            "tone": "success"
+          }
+        ],
+        "items": [
+          {
+            "id": "facility-repair:waiting:facilities:c9e269d9-e186-4721-8cef-2b06b28daa79",
+            "title": "Ceiling light near reception flickering",
+            "source": {
+              "domain": "facilities",
+              "kind": "facility_repair",
+              "id": "c9e269d9-e186-4721-8cef-2b06b28daa79",
+              "action": "await_work",
+              "revision": 3
+            },
+            "source_label": "Repairs",
+            "href": "/areas/facilities?repair_id=c9e269d9-e186-4721-8cef-2b06b28daa79",
+            "direction": "waiting",
+            "urgency": "normal",
+            "due_at": null,
+            "created_at": "2026-12-18T16:50:37.139Z",
+            "status_label": "Waiting for Rohan Mehta"
+          },
+          {
+            "id": "domain:notice_response:8c70acb2-5ce4-40c5-a8e0-0474d06c015a",
+            "title": "Faculty planning and resource safety",
+            "source_label": "communication",
+            "href": "/areas/messages/updates/8c70acb2-5ce4-40c5-a8e0-0474d06c015a",
+            "urgency": "normal",
+            "due_at": "2026-12-22T16:50:39.431Z",
+            "created_at": "2026-12-18T16:50:39.432Z",
+            "occurs_at": "2026-12-18T16:50:39.444Z",
+            "status_label": "Acknowledgement needed"
+          }
+        ],
+        "areas": [
+          "calendar",
+          "in-out",
+          "messages",
+          "facilities",
+          "responsibilities",
+          "care"
+        ]
+      },
+      "isolatedComparison": {
+        "date": "2026-12-19",
+        "total": 2,
+        "priority": 0,
+        "now": 0,
+        "next": 4,
+        "workTitlesMatch": true,
+        "todayTitlesMatch": false
+      },
+      "passed": true,
+      "logout": 204
+    },
+    {
+      "role": "counsellor",
+      "index": 8,
+      "errors": [],
+      "apiErrors": [],
+      "screens": [],
+      "manifest": {
+        "date": "2026-12-19",
+        "timezone": "Asia/Kolkata",
+        "total": 3,
+        "counts": {
+          "needs_me": 3,
+          "waiting": 0
+        },
+        "coverage": "complete",
+        "priority_ids": null,
+        "horizon": null,
+        "now": [],
+        "next": [
+          {
+            "id": "activity-occurrence:63d6972f-f49f-5db0-a02e-1d7a99827917",
+            "title": "Learner progress review",
+            "detail": "Scheduled at Administration office · 3 scheduled people",
+            "status_label": "Next",
+            "time_label": "Sat, Dec 19, 2026, 2:30 PM",
+            "starts_at": "2026-12-19T09:00:00.000Z",
+            "ends_at": "2026-12-19T09:30:00.000Z",
+            "local_date": "2026-12-19",
+            "time_zone": "Asia/Kolkata",
+            "href": "/areas/timetable/schedule?date=2026-12-19",
+            "action_label": "Open timetable",
+            "source_label": "Published activity plan",
+            "tone": "neutral"
+          }
+        ],
+        "completed": [],
+        "items": [
+          {
+            "id": "domain:notice_response:8c70acb2-5ce4-40c5-a8e0-0474d06c015a",
+            "title": "Faculty planning and resource safety",
+            "source_label": "communication",
+            "href": "/areas/messages/updates/8c70acb2-5ce4-40c5-a8e0-0474d06c015a",
+            "urgency": "normal",
+            "due_at": "2026-12-22T16:50:39.431Z",
+            "created_at": "2026-12-18T16:50:39.432Z",
+            "occurs_at": "2026-12-18T16:50:39.444Z",
+            "status_label": "Acknowledgement needed"
+          },
+          {
+            "id": "domain:restricted_care_case:6f945f28-f3be-4565-b215-34e22353037f",
+            "title": "Review assigned care case",
+            "source": {
+              "domain": "restricted_care",
+              "kind": "restricted_care_case",
+              "id": "6f945f28-f3be-4565-b215-34e22353037f",
+              "action": "review",
+              "revision": 2
+            },
+            "source_label": "Student care",
+            "href": "/areas/care/concerns?section=cases&case=6f945f28-f3be-4565-b215-34e22353037f&case_revision=2",
+            "direction": "needs_me",
+            "urgency": "normal",
+            "due_at": null,
+            "created_at": null,
+            "occurs_at": null,
+            "status_label": "Assigned to you"
+          },
+          {
+            "id": "domain:restricted_care_case:b7bde82c-984a-452d-b7af-a2f3b912dab9",
+            "title": "Review assigned care case",
+            "source": {
+              "domain": "restricted_care",
+              "kind": "restricted_care_case",
+              "id": "b7bde82c-984a-452d-b7af-a2f3b912dab9",
+              "action": "review",
+              "revision": 1
+            },
+            "source_label": "Student care",
+            "href": "/areas/care/concerns?section=cases&case=b7bde82c-984a-452d-b7af-a2f3b912dab9&case_revision=1",
+            "direction": "needs_me",
+            "urgency": "normal",
+            "due_at": null,
+            "created_at": null,
+            "occurs_at": null,
+            "status_label": "Assigned to you"
+          }
+        ],
+        "areas": [
+          "timetable",
+          "calendar",
+          "messages",
+          "people",
+          "facilities",
+          "responsibilities",
+          "care"
+        ]
+      },
+      "isolatedComparison": {
+        "date": "2026-12-19",
+        "total": 3,
+        "priority": 0,
+        "now": 0,
+        "next": 2,
+        "workTitlesMatch": true,
+        "todayTitlesMatch": false
+      },
+      "passed": true,
+      "logout": 204
+    }
+  ],
+  "publicEntryCheck": {
+    "errors": [],
+    "apiErrors": [],
+    "href": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app/login",
+    "publicOverflow": 0,
+    "url": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app/login",
+    "passed": true
+  },
+  "release": {
+    "status": 200,
+    "data": {
+      "release_sha": "173af0e65b38ea7d3a86e7d919229ba54e17289c",
+      "environment": "production"
+    }
+  },
+  "unexpectedOrigins": [],
+  "unexpectedRequests": [],
+  "unexpectedMutations": [],
+  "finishedAt": "2026-12-18T20:36:35.144Z"
+}

@@ -1,0 +1,46 @@
+{
+  "checked_at": "2026-12-18T20:47:53.576499+00:00",
+  "revision": "thatcampus-sales-demo-workspace-c448e30b42fc",
+  "sha": "c448e30b42fc8cec9fafe9600360cad317a9814a",
+  "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "browser_roles": [
+    "owner",
+    "teacher",
+    "student",
+    "parent",
+    "admin",
+    "ops",
+    "reception",
+    "counsellor"
+  ],
+  "browser_roles_passed": 8,
+  "browser_receipt": "live-final/receipt.json",
+  "unexpected_origins": 0,
+  "unexpected_mutations": 0,
+  "rollback_required": false,
+  "migration_run": false,
+  "following_browser_validation": {
+    "/releasez": {
+      "status": 200,
+      "body": {
+        "release_sha": "c448e30b42fc8cec9fafe9600360cad317a9814a",
+        "environment": "production"
+      }
+    },
+    "/readyz": {
+      "status": 200,
+      "body": {
+        "status": "ready",
+        "database": "ok",
+        "events": "ok"
+      }
+    }
+  },
+  "traffic": [
+    {
+      "percent": 100,
+      "revisionName": "thatcampus-sales-demo-workspace-c448e30b42fc"
+    }
+  ],
+  "candidate_tag_removed": true
+}

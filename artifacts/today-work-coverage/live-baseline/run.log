@@ -1,0 +1,9 @@
+owner: 2026-12-19 Work 3, priorities legacy, Now 0, Next 5, match isolated false/false
+teacher: 2026-12-19 Work 6, priorities legacy, Now 0, Next 2, match isolated false/false
+student: 2026-12-19 Work 8, priorities legacy, Now 0, Next 1, match isolated false/false
+parent: 2026-12-19 Work 2, priorities legacy, Now 0, Next 1, match isolated true/false
+admin: 2026-12-19 Work 1, priorities legacy, Now 0, Next 5, match isolated true/false
+ops: 2026-12-19 Work 8, priorities legacy, Now 0, Next 5, match isolated false/false
+reception: 2026-12-19 Work 2, priorities legacy, Now 0, Next 0, match isolated true/false
+counsellor: 2026-12-19 Work 3, priorities legacy, Now 0, Next 1, match isolated true/false
+{"roles":8,"passed":8,"publicEntry":true,"unexpectedOrigins":0,"unexpectedMutations":0,"unexpectedRequests":0}

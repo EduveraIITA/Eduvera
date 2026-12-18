@@ -22,8 +22,8 @@ care recovery and other existing responsibilities using their current domain acc
 Existing owner actions, receipts and source states remain authoritative. The current
 local implementation has authenticated multi-role and isolated domain verification.
 See [Today and Work capability verification](../VERIFICATION.md#today-and-work-capability-verification)
-for scope, complete evidence and remaining release gates. The separate customer and
-sales production releases remain unchanged pending approval to publish this revision.
+for scope, complete evidence and remaining release gates. The dedicated sales demo has been published and verified on all eight existing
+accounts. Customer deployment and native-device acceptance are separate release gates.
 
 ## International institution setup
 

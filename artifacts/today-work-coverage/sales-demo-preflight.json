@@ -1,0 +1,38 @@
+{
+  "checked_at": "2026-12-18T20:36:35.515436+00:00",
+  "scope": "dedicated fictional sales service only",
+  "project": "eduera-511111",
+  "region": "asia-south1",
+  "service": "thatcampus-sales-demo",
+  "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "ready_revision": "thatcampus-sales-demo-dedicated-173af0e",
+  "image_digest": "asia-south1-docker.pkg.dev/eduera-511111/thatcampus-dt/app@sha256:1cdfec23418b3e66712c03561c9d83e6a1f20bca4ae7abf6a31849ff8c5192f4",
+  "traffic": [
+    {
+      "latestRevision": true,
+      "percent": 100,
+      "revisionName": "thatcampus-sales-demo-dedicated-173af0e"
+    }
+  ],
+  "cloud_sql": "eduera-511111:asia-south1:thatcampus-sales-demo-db",
+  "service_identity": "thatcampus-sales-runtime@eduera-511111.iam.gserviceaccount.com",
+  "db_pool_max": "8",
+  "max_scale": "1",
+  "release": {
+    "/releasez": {
+      "status": 200,
+      "body": {
+        "release_sha": "173af0e65b38ea7d3a86e7d919229ba54e17289c",
+        "environment": "production"
+      }
+    },
+    "/readyz": {
+      "status": 200,
+      "body": {
+        "status": "ready",
+        "database": "ok",
+        "events": "ok"
+      }
+    }
+  }
+}
