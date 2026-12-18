@@ -31,7 +31,7 @@ export class PrincipalInsightsService {
       learning:{learning:report.learning,upcoming_assessments:report.upcoming_assessments,threshold:report.threshold,definitions:'Latest published snapshots published in this review window. Scores below the selected percentage are review indicators, not diagnoses or official pass/fail grades.'},
       followups:{followups:report.followups,definitions:'Current open/overdue work and resolutions in the review period. Counts are records, not unique students. Detail is capped at 50.'},
       coverage:{schedule:report.schedule,deadlines:report.deadlines,definitions:'Next seven days from the operational date, not the historical review window. Assigned periods do not establish delivered lessons. Deadline pressure is at least 3 due items per class-day.'},
-      fees:{fees:report.fees,currency:'INR',unit:'paise',definitions:'Outstanding invoices due by the operational date, net of credits, allocated payments and refunds. Aggregate ageing only; not individual balances. Due today is not overdue.'},
+      fees:{fees:report.fees,currency:'INR',unit:'paise',definitions:'Outstanding invoices due by the institution date, net of credits, allocated payments and refunds. Aggregate ageing only; not individual balances. Due today is not overdue.'},
     };
     return {topic,generated_at:report.generated_at,period:report.period,operational_date:report.operational_date,class_section_id:report.class_section_id,...topics[topic]};
   }
@@ -46,11 +46,14 @@ export class PrincipalInsightsService {
         .where("membership.is_active","=",true).where("account.is_active","=",true).executeTakeFirst();
       if(!member||(user.active_school_id&&user.active_school_id!==schoolId)) throw new ForbiddenException("Select an institution where you are an active administrator to view principal insights.");
       const now = executionNow();
-      const today=new Intl.DateTimeFormat("en-CA",{timeZone:member.timezone,year:"numeric",month:"2-digit",day:"2-digit"}).format(now);
-      const end=options.date&&options.date<today?options.date:today;
-      const start=shiftDate(end,1-options.days),baselineStart=shiftDate(start,-options.days),classId=options.class_section_id??null;
       const campusId=options.campus_id??null;
       const campuses=await campusFilterOptions(db,schoolId,options.campus_id,true);
+      const timezone=campusId ? (await db.selectFrom('institution_campuses').select('timezone')
+        .where('school_id','=',schoolId).where('id','=',campusId).where('status','=','active').executeTakeFirstOrThrow()).timezone : member.timezone;
+      const localDate = (zone: string) => new Intl.DateTimeFormat("en-CA",{timeZone:zone,year:"numeric",month:"2-digit",day:"2-digit"}).format(now);
+      const today=localDate(timezone), feeToday=localDate(member.timezone);
+      const end=options.date&&options.date<today?options.date:today;
+      const start=shiftDate(end,1-options.days),baselineStart=shiftDate(start,-options.days),classId=options.class_section_id??null;
       const campusClasses=await campusClassIds(db,schoolId,campusId,today);
       const classScope=(column:string)=>reportClassScope(sql.ref(column),campusClasses,classId);
       const classes = (await sql<{
@@ -111,9 +114,9 @@ export class PrincipalInsightsService {
           FROM cohort c JOIN diary_items item ON item.school_id=${schoolId}::uuid AND item.class_section_id=c.class_id
             AND item.term_id=c.term_id AND item.item_type='homework' AND item.date BETWEEN GREATEST(c.enrolled_on,c.starts_on) AND c.ends_on
             AND (c.inactive_from IS NULL OR item.date<c.inactive_from)
-            AND (item.due_at AT TIME ZONE ${member.timezone})::date BETWEEN ${start}::date AND ${end}::date AND item.due_at<=${now}::timestamptz AND (item.published_at AT TIME ZONE ${member.timezone})::date<=${end}::date
+            AND (item.due_at AT TIME ZONE ${timezone})::date BETWEEN ${start}::date AND ${end}::date AND item.due_at<=${now}::timestamptz AND (item.published_at AT TIME ZONE ${timezone})::date<=${end}::date
           LEFT JOIN homework_completions completion ON completion.item_id=item.id AND completion.student_id=c.id
-            AND (completion.completed_at AT TIME ZONE ${member.timezone})::date<=${end}::date
+            AND (completion.completed_at AT TIME ZONE ${timezone})::date<=${end}::date
           GROUP BY c.id,c.class_id
         ), daily AS (
           SELECT date::text,count(*)::int AS expected,count(record_id)::int AS recorded,
@@ -151,7 +154,7 @@ export class PrincipalInsightsService {
           ${followupContext}
           JOIN users u ON u.id=f.owner_user_id
           WHERE f.school_id=${schoolId}::uuid AND ${classScope('context.id')}
-            AND (f.state<>'resolved' OR (f.resolved_at AT TIME ZONE ${member.timezone})::date BETWEEN ${start}::date AND ${end}::date)
+            AND (f.state<>'resolved' OR (f.resolved_at AT TIME ZONE ${timezone})::date BETWEEN ${start}::date AND ${end}::date)
         ) SELECT count(*) FILTER(WHERE state='awaiting_response')::int AS awaiting,
           count(*) FILTER(WHERE state='in_review')::int AS review,count(*) FILTER(WHERE state='resolved')::int AS resolved,
           count(*) FILTER(WHERE overdue)::int AS overdue,
@@ -165,10 +168,10 @@ export class PrincipalInsightsService {
         FROM assessments a JOIN class_sections c ON c.id=a.class_section_id AND c.school_id=a.school_id
         JOIN subjects s ON s.id=a.subject_id AND s.school_id=a.school_id
         JOIN LATERAL (SELECT p.id,p.published_at FROM assessment_publications p WHERE p.assessment_id=a.id AND p.school_id=a.school_id
-          AND (p.published_at AT TIME ZONE ${member.timezone})::date<=${end}::date ORDER BY p.sequence DESC LIMIT 1) publication ON true
+          AND (p.published_at AT TIME ZONE ${timezone})::date<=${end}::date ORDER BY p.sequence DESC LIMIT 1) publication ON true
         JOIN assessment_publication_results r ON r.publication_id=publication.id AND r.school_id=a.school_id
         WHERE a.school_id=${schoolId}::uuid AND a.status<>'cancelled'
-          AND (publication.published_at AT TIME ZONE ${member.timezone})::date>=${start}::date
+          AND (publication.published_at AT TIME ZONE ${timezone})::date>=${start}::date
           AND ${classScope('a.class_section_id')}
         GROUP BY a.id,c.cohort_kind,c.grade,c.section,s.name,publication.published_at ORDER BY publication.published_at DESC,a.id
       `.execute(db)).rows;
@@ -179,7 +182,7 @@ export class PrincipalInsightsService {
         JOIN subjects s ON s.id=a.subject_id AND s.school_id=a.school_id
         WHERE a.school_id=${schoolId}::uuid AND a.status='scheduled'
           AND a.scheduled_at>=${now}::timestamptz
-          AND a.scheduled_at<(${shiftDate(today,7)}::date::timestamp AT TIME ZONE ${member.timezone})
+          AND a.scheduled_at<(${shiftDate(today,7)}::date::timestamp AT TIME ZONE ${timezone})
           AND ${classScope('a.class_section_id')}
         ORDER BY a.scheduled_at,a.id LIMIT 12
       `.execute(db)).rows.map(row=>({...row,scheduled_at:row.scheduled_at.toISOString()}));
@@ -192,9 +195,9 @@ export class PrincipalInsightsService {
       `.execute(db)).rows;
       const deadlines=(await sql<DeadlineRow>`
         WITH due AS (
-          SELECT class_section_id,(due_at AT TIME ZONE ${member.timezone})::date AS date,1 AS homework,0 AS assessments
+          SELECT class_section_id,(due_at AT TIME ZONE ${timezone})::date AS date,1 AS homework,0 AS assessments
           FROM diary_items WHERE school_id=${schoolId}::uuid AND item_type='homework' AND published_at<=${now}::timestamptz
-          UNION ALL SELECT class_section_id,(scheduled_at AT TIME ZONE ${member.timezone})::date,0,1
+          UNION ALL SELECT class_section_id,(scheduled_at AT TIME ZONE ${timezone})::date,0,1
           FROM assessments WHERE school_id=${schoolId}::uuid AND status='scheduled'
         ) SELECT due.date::text,c.id AS class_id,academic_class_label(c.cohort_kind,c.grade,c.section) AS class_name,
           sum(homework)::int AS homework,sum(assessments)::int AS assessments,count(*)::int AS total
@@ -210,17 +213,17 @@ export class PrincipalInsightsService {
           LEFT JOIN LATERAL (SELECT sum(amount_paise) AS amount FROM fee_invoice_credits WHERE school_id=invoice.school_id AND invoice_id=invoice.id) credit ON true
           LEFT JOIN LATERAL (SELECT sum(amount_paise) AS amount FROM fee_effective_payments WHERE school_id=invoice.school_id AND invoice_id=invoice.id) payment ON true
           LEFT JOIN LATERAL (SELECT sum(amount_paise) AS amount FROM fee_refunds WHERE school_id=invoice.school_id AND invoice_id=invoice.id) refund ON true
-          WHERE invoice.school_id=${schoolId}::uuid AND invoice.due_on<=${today}::date
+          WHERE invoice.school_id=${schoolId}::uuid AND invoice.due_on<=${feeToday}::date
             AND (${classId===null&&campusClasses===null} OR EXISTS(SELECT 1 FROM enrollments e JOIN class_sections c ON c.id=e.class_section_id
               JOIN academic_terms t ON t.id=e.term_id AND ${sameTeachingCalendar("c", "t")}
-              WHERE e.student_id=invoice.student_id AND e.is_active AND GREATEST(e.enrolled_on,t.starts_on)<=${today}::date
+              WHERE e.student_id=invoice.student_id AND e.is_active AND GREATEST(e.enrolled_on,t.starts_on)<=${feeToday}::date
                 AND c.school_id=invoice.school_id AND ${classScope('e.class_section_id')}))
-        ) SELECT CASE WHEN due_on=${today}::date THEN 'Due today' WHEN ${today}::date-due_on<=30 THEN '1–30 days'
-          WHEN ${today}::date-due_on<=60 THEN '31–60 days' WHEN ${today}::date-due_on<=90 THEN '61–90 days' ELSE '91+ days' END AS band,
+        ) SELECT CASE WHEN due_on=${feeToday}::date THEN 'Due today' WHEN ${feeToday}::date-due_on<=30 THEN '1–30 days'
+          WHEN ${feeToday}::date-due_on<=60 THEN '31–60 days' WHEN ${feeToday}::date-due_on<=90 THEN '61–90 days' ELSE '91+ days' END AS band,
           sum(due)::text AS due_paise,sum(LEAST(paid,due))::text AS paid_paise,sum(GREATEST(due-paid,0))::text AS balance_paise
         FROM balances GROUP BY band
       `.execute(db)).rows.map(r=>({...r,due_paise:Number(r.due_paise),paid_paise:Number(r.paid_paise),balance_paise:Number(r.balance_paise)}));
-      return {school_id:schoolId,school_name:member.name,generated_at:now.toISOString(),timezone:member.timezone,
+      return {school_id:schoolId,school_name:member.name,generated_at:now.toISOString(),timezone,
         period:{start,end,baseline_start:baselineStart,baseline_end:shiftDate(start,-1),days:options.days},operational_date:today,class_section_id:classId,campus_id:campusId,campuses,threshold:options.threshold,
         classes:classes.map(c=>({id:c.id,name:qualifiedLabels ? reportClassName(c.id,classLabel(c)) : `${classLabel(c)} · ${c.academic_year}`})),
         attendance:{...totals,percentage:percentage(totals.points,totals.scored),completeness:percentage(totals.recorded,totals.expected),

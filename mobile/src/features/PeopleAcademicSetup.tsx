@@ -55,7 +55,7 @@ function metadata(kind: AcademicCatalogueKind, row: AcademicCatalogueRow, campus
   if (kind === 'classes') {
     const cls = row as ClassSection;
     const current = campusSetup?.classes.find(item => item.id === cls.id);
-    const room = current?.home_space_name ?? (current?.campus_id ? 'No fixed room' : cls.room_number || 'Home room not set');
+    const room = current?.home_space_name ?? (current?.campus_id ? 'No fixed room' : cls.room_number || 'No fixed room');
     const shift = cls.cohort_kind === 'coaching_batch' && cls.shift_starts_at && cls.shift_ends_at
       ? `${cls.shift_starts_at.slice(0, 5)}–${cls.shift_ends_at.slice(0, 5)}` : '';
     const term = terms.find(item => item.id === cls.planning_term_id);
@@ -266,7 +266,6 @@ function AcademicCatalogueEditor({ href, onNavigate, kind, initial, latest, writ
   const displayTerms = academicSetupTerms(presentation);
   const period = displayTerms?.academic_period ?? 'Term';
   const subject = displayTerms?.subject ?? 'Subject';
-  const roomLabel = displayTerms?.home_room ?? 'Home room';
   const recordLabel = kind === 'terms' && calendar ? 'period' : coaching ? 'coaching batch' : kind === 'terms' ? displayTerms?.academic_period ?? singular[kind]
     : kind === 'subjects' ? displayTerms?.subject ?? singular[kind] : singular[kind];
   const classTerm = kind === 'classes' ? (basis as ClassSection | undefined)?.planning_term_id : null;
@@ -285,6 +284,8 @@ function AcademicCatalogueEditor({ href, onNavigate, kind, initial, latest, writ
     : [];
   const selectedRoom = rooms.find(room => room.id === roomChoice);
   const existingPlacement = campusSetup?.classes.find(item => item.id === basis?.id);
+  const terminologyCampus = basis ? campusSetup?.campuses.find(campus => campus.id === existingPlacement?.campus_id) : selectedCampus;
+  const roomLabel = terminologyCampus?.terminology?.home_room ?? displayTerms?.home_room ?? 'Home room';
   const existingRoom = campusSetup?.spaces.find(space => space.id === existingPlacement?.home_space_id);
   const back = dailyReturn ?? placement?.href ?? peopleAcademicHref(href, { academic_edit: '', calendar_id: calendar?.id ?? '' }), stale = !!basis && (!latest || latest.id !== basis.id || latest.revision !== basis.revision), blocked = writer.locked || stale || !authority;
   const currentBasis = basis && !stale ? latest : basis;

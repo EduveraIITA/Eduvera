@@ -45,7 +45,8 @@ test('guardian departure presents civil dates at year rollover and submits only 
   const dependencies: Record<string, unknown> = {
     react: React, 'react/jsx-runtime': require('react/jsx-runtime'), 'react-native': { View: Box },
     '../lib/workspace-labels': workspaceLabels, './DepartureFocusPolicy': focusPolicy, './DepartureJourneyPolicy': journeyPolicy,
-    '../ui/BackNavigation': { ScreenBack: Box }, '../auth/SessionProvider': { useSession: () => ({ user: { id: 'guardian' }, schoolId: 'school' }) },
+    '../ui/BackNavigation': { ScreenBack: Box }, '../lib/use-institution-calendar-preferences': { useInstitutionCalendarPreferences: () => ({ locale: 'en-US' }) },
+    '../auth/SessionProvider': { useSession: () => ({ user: { id: 'guardian' }, schoolId: 'school' }) },
     '../lib/query': { useApi: (path: string) => { paths.push(path); return { data: current }; } },
     '../lib/use-departure-command': { useDepartureCommand: () => ({ locked: false, run: (...args: unknown[]) => { writes.push(args); } }) },
     './FamilyPickupPass': { readyGuardianPickup: () => null }, './ResidentialOutings': { FamilyResidentialOutings: () => null },
@@ -65,14 +66,14 @@ test('guardian departure presents civil dates at year rollover and submits only 
   try {
     await render();
     assert.ok(paths.includes(`/api/v1/departure/family/?student_id=learner&date=${date}&request_id=approved`));
-    assert.equal(container.querySelector('[data-subtitle]')?.textContent, 'Anaya Das · 1 Jan 2027');
-    assert.equal(container.querySelector('[data-fact="Service date"]')?.textContent, '31 Dec 2026');
+    assert.equal(container.querySelector('[data-subtitle]')?.textContent, 'Anaya Das · Jan 1, 2027');
+    assert.equal(container.querySelector('[data-fact="Service date"]')?.textContent, 'Dec 31, 2026');
     const approved = container.querySelector('[data-row="Linked request · Independent departure"]');
-    assert.equal(approved?.textContent, '31 Dec 2026\nFamily request\nCampus response: Confirmed');
+    assert.equal(approved?.textContent, 'Dec 31, 2026\nFamily request\nCampus response: Confirmed');
     assert.equal(approved?.getAttribute('data-status'), 'Approved');
 
     await click('Request a departure change');
-    assert.match(container.textContent ?? '', /For 1 Jan 2027\. Same-day requests close at 12:00 campus time/);
+    assert.match(container.textContent ?? '', /For Jan 1, 2027\. Same-day requests close at 12:00 campus time/);
     assert.doesNotMatch(container.textContent ?? '', /2027-01-01|2026-12-31/);
     await click('Independent departure');
     const reason = container.querySelector<HTMLInputElement>('input[aria-label="Reason for the change"]');
@@ -88,7 +89,7 @@ test('guardian departure presents civil dates at year rollover and submits only 
     current = { ...current, local_date: '2027-01-02' };
     await render();
     assert.equal(button('Submit for campus review'), undefined);
-    assert.equal(container.querySelector('[data-subtitle]')?.textContent, 'Anaya Das · 1 Jan 2027');
+    assert.equal(container.querySelector('[data-subtitle]')?.textContent, 'Anaya Das · Jan 1, 2027');
   } finally {
     await act(async () => renderer.unmount());
     Object.assign(global, previous);

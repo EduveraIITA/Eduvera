@@ -81,7 +81,7 @@ suite("principal insights scoped database aggregation",()=>{
     await executionEnvironmentStorage.run(createLiveExecutionEnvironment({institution_id:school,clock:{now:()=>recordedAt,nowIso:()=>recordedAt.toISOString()}}),
       ()=>new CoordinationService(db,shared.events,new FollowupModelBridgeService(shared.core,shared.core,shared.core)).create({authUser:admin,requestId:randomUUID(),headers:{}} as AuthenticatedRequest,
         {student_id:students[0],attendance_date:end,question:'Please review absence',due_at:dueAt.toISOString(),idempotency_key:randomUUID()}));
-    for(let i=0;i<3;i++) await pool.query("INSERT INTO diary_items(school_id,class_section_id,term_id,date,item_type,title,body,author_id,due_at) VALUES($1,$2,$3,$4,'homework','Upcoming practice','Exercises',$5,$6)",[school,classId,term,today,admin.id,`${today}T23:00:00+05:30`]);
+    for(let i=0;i<3;i++) await pool.query("INSERT INTO diary_items(school_id,class_section_id,term_id,date,item_type,title,body,author_id,due_at,published_at) VALUES($1,$2,$3,$4,'homework','Upcoming practice','Exercises',$5,$6,now()-interval '1 minute')",[school,classId,term,today,admin.id,`${today}T23:00:00+05:30`]);
     const data=await service.overview(admin,school,{date:end,days:14});
     expect(data.followups).toMatchObject({awaiting:1,review:0,overdue:1});
     expect(data.followups.details[0]).toMatchObject({owner:'Insights Admin',class_id:classId});
@@ -122,6 +122,29 @@ suite("principal insights scoped database aggregation",()=>{
     await expect(service.review(admin,otherSchool,{topic:'fees'})).rejects.toThrow(/administrator/);
     await expect(service.review(admin,school,{topic:'coverage',class_section_id:otherClass})).rejects.toThrow(/class/);
     await expect(service.review(admin,school,{topic:'fees',sql:'SELECT *'})).rejects.toThrow();
+  });
+  it('uses the selected campus reporting date while retaining the institution reporting date', async () => {
+    const campus = await db.insertInto('institution_campuses').values({
+      school_id: school, name: 'Western reporting site', code: 'WEST-INSIGHT', campus_type: 'branch',
+      timezone: 'Pacific/Honolulu', created_by: admin.id, updated_by: admin.id,
+    }).returning('id').executeTakeFirstOrThrow();
+    await db.updateTable('schools').set({ timezone: 'Pacific/Kiritimati' }).where('id','=',school).execute();
+    const at = new Date(today+'T12:30:00Z'), easternDate=shiftDate(today,1);
+    await db.insertInto('class_campus_placements').values({ school_id: school, class_section_id: classId,
+      campus_id: campus.id, effective_from:today, assigned_by:admin.id }).execute();
+    try {
+      await executionEnvironmentStorage.run(createLiveExecutionEnvironment({
+        institution_id:school,clock:{now:()=>at,nowIso:()=>at.toISOString()},
+      }),async()=>{
+        const site=await service.overview(admin,school,{days:14,campus_id:campus.id});
+        const entire=await service.overview(admin,school,{days:14});
+        expect(site).toMatchObject({timezone:'Pacific/Honolulu',operational_date:today,period:{end:today}});
+        expect(site.classes.map(row=>row.id)).toContain(classId);
+        expect(entire).toMatchObject({timezone:'Pacific/Kiritimati',operational_date:easternDate,period:{end:easternDate}});
+      });
+    } finally {
+      await db.updateTable('schools').set({ timezone:'Asia/Kolkata' }).where('id','=',school).execute();
+    }
   });
   it('distinguishes parallel calendars and counts each placement only on its valid dates', async () => {
     await rollbackAcademicFixture(db,async(transactional,tx)=>{

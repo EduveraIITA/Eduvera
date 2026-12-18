@@ -1,3 +1,4 @@
+import { useInstitutionCalendarPreferences } from '../lib/use-institution-calendar-preferences';
 import { useState } from 'react';
 import { View } from 'react-native';
 import type { ResidentialOutingPickupItem } from '../../../packages/contracts/src/wire/features/departure/residential-outings';
@@ -15,6 +16,7 @@ const statuses: Record<ResidentialOutingPickupItem['disposition'], string> = {
 export function ResidentialPickupPreparation({ schoolId, href, blocked, onNavigate }: {
   schoolId: string; href: string; blocked: boolean; onNavigate(href: string): void;
 }) {
+  const { locale } = useInstitutionCalendarPreferences(schoolId);
   const focused = new URLSearchParams(href.split('?')[1] ?? '').get('residential_outing');
   const root = `/api/v1/departure/schools/${encodeURIComponent(schoolId)}/residential-pickups`;
   const lookup = `${root}/${focused ? `?${new URLSearchParams({outing_id:focused})}` : ''}`;
@@ -39,7 +41,7 @@ export function ResidentialPickupPreparation({ schoolId, href, blocked, onNaviga
     {ownPending && !command.resumeHref ? <Button title="Recover pickup preparation" kind="secondary" busy={command.busy} onPress={() => void command.recover()} /> : null}
     {queue.isPending ? <Loading /> : queue.isError ? <Empty title="Residential pickups could not load" onRetry={() => void queue.refetch()} /> :
       !queue.data?.length ? <Empty title="This approved outing is unavailable" /> : queue.data.map(item => {
-        const stamp = (value: string) => workspaceDateLabel(value,{timeZone:item.timezone,time:true});
+        const stamp = (value: string) => workspaceDateLabel(value,{ locale,timeZone:item.timezone,time:true});
         const canPrepare = item.disposition === 'prepare' || item.disposition === 'link_existing';
         const title = item.disposition === 'link_existing' ? 'Link existing pickup' : 'Prepare pickup';
         return <View key={item.id} style={{gap:8}}>

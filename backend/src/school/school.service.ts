@@ -1,3 +1,5 @@
+import { subjectAttendanceAttended } from "../attendance/subject-attendance-decision.js";
+import { primaryClassCampus } from "../common/class-campus-view.js";
 import { sameTeachingCalendar } from "../common/academic-teaching-periods.js";
 import { bellPreferenceAdmits, bellPreferencesFor, changeBellPreferences, readBellPreferences } from './bell-preferences.js';
 import { executionEnvironmentStorage, executionNow } from "../campus-model-core/execution-time.runtime.js";
@@ -34,7 +36,7 @@ import type { Database } from "../database/types.js";
 import { SchoolEventService } from "./school-event.service.js";
 import { classUpdates } from "./class-updates.js";
 import { ClassPracticeService } from "./class-practice.service.js";
-import {lockSchedule,protectPublishedPlans} from '../day-plans/schedule.js';
+import {effectiveTeacherSchedule,lockSchedule,protectPublishedPlans} from '../day-plans/schedule.js';
 import { assertSpacesNotResidential } from '../common/campus-space-use.js';
 import { attendanceDayPolicy, attendanceWorkspace } from '../attendance/attendance-workspace.js';
 import { resolveAcademicAttendancePeriod } from '../attendance/academic-attendance-period.js';
@@ -77,6 +79,7 @@ interface EnrollmentContext {
   id: string; class_section_id: string; term_id: string; roll_number: number; is_active: boolean;
   grade: string; section: string; cohort_kind?: string; board: string; room_number: string;
   school_id: string; school_timezone: string; school_date: string;
+  class_timezone: string; class_date: string;
   academic_year: string; term_name: string; starts_on: string; ends_on: string; attendance_threshold: string;
 }
 
@@ -832,18 +835,23 @@ export class SchoolService {
   }
 
   async enrollment(studentId: string, onDate?: string): Promise<EnrollmentContext> {
+    const now = executionNow();
     const result = await sql<EnrollmentContext>`
       SELECT e.id, e.class_section_id, e.term_id, e.roll_number, e.is_active,
         cs.grade, cs.section, cs.cohort_kind, cs.board, cs.room_number, t.academic_year, t.name AS term_name,
         cs.school_id, school.timezone AS school_timezone,
-        (now() AT TIME ZONE school.timezone)::date::text AS school_date,
+        (${now}::timestamptz AT TIME ZONE school.timezone)::date::text AS school_date,
+        COALESCE(home.timezone,school.timezone) AS class_timezone,
+        clock.today::text AS class_date,
         t.starts_on, t.ends_on, t.attendance_threshold
       FROM enrollments e JOIN class_sections cs ON cs.id=e.class_section_id
-      JOIN academic_terms t ON t.id=e.term_id
+      JOIN academic_terms t ON t.id=e.term_id AND ${sameTeachingCalendar('cs','t')}
       JOIN schools school ON school.id=cs.school_id
+      LEFT JOIN LATERAL (${primaryClassCampus(sql`school.id`,sql`cs.id`,{instant:sql`${now}`})}) home ON true
+      CROSS JOIN LATERAL (SELECT (${now}::timestamptz AT TIME ZONE COALESCE(home.timezone,school.timezone))::date AS today) clock
       WHERE e.student_id=${studentId}::uuid AND e.is_active
-      ORDER BY CASE WHEN COALESCE(${onDate ?? null}::date, (now() AT TIME ZONE school.timezone)::date)
-        BETWEEN t.starts_on AND t.ends_on THEN 0 ELSE 1 END,
+      ORDER BY CASE WHEN COALESCE(${onDate ?? null}::date, clock.today)
+        BETWEEN GREATEST(t.starts_on,e.enrolled_on) AND t.ends_on THEN 0 ELSE 1 END,
         t.starts_on DESC LIMIT 1
     `.execute(this.db);
     const enrollment = result.rows[0];
@@ -952,7 +960,7 @@ export class SchoolService {
         count(*) FILTER (WHERE status='excused')::text AS excused,
         count(*) FILTER (WHERE status='half_day')::text AS half_day
       FROM attendance_records WHERE student_id=${studentId}::uuid
-        AND date BETWEEN ${term.starts_on}::date AND LEAST(${term.ends_on}::date, ${term.school_date}::date)
+        AND date BETWEEN ${term.starts_on}::date AND LEAST(${term.ends_on}::date, ${term.class_date}::date)
     `.execute(this.db);
     const row = result.rows[0] ?? { total: "0", present: "0", absent: "0", late: "0", excused: "0", half_day: "0" };
     const values = { total: Number(row.total), present: Number(row.present), absent: Number(row.absent), late: Number(row.late), excused: Number(row.excused), half_day: Number(row.half_day) };
@@ -963,7 +971,7 @@ export class SchoolService {
   async attendanceRecords(studentId: string, term?: EnrollmentContext) {
     let query = this.db.selectFrom("attendance_records").selectAll().where("student_id", "=", studentId);
     if (term) query = query.where("date", ">=", term.starts_on)
-      .where("date", "<=", term.ends_on).where("date", "<=", term.school_date);
+      .where("date", "<=", term.ends_on).where("date", "<=", term.class_date);
     const rows = await query.orderBy("date", "desc").execute();
     return rows.map((row) => ({ ...row, status_label: row.status.replace("_", " ").replace(/^./, (value) => value.toUpperCase()) }));
   }
@@ -1053,7 +1061,7 @@ export class SchoolService {
         JOIN students st ON st.id=e.student_id
         JOIN school_people u ON u.id=st.person_id
         LEFT JOIN attendance_records ar ON ar.student_id=st.id
-          AND ar.date BETWEEN ${enrollment.starts_on}::date AND LEAST(${enrollment.ends_on}::date, ${enrollment.school_date}::date)
+          AND ar.date BETWEEN ${enrollment.starts_on}::date AND LEAST(${enrollment.ends_on}::date, ${enrollment.class_date}::date)
         WHERE e.class_section_id=${enrollment.class_section_id}::uuid
           AND e.term_id=${enrollment.term_id}::uuid AND e.is_active
         GROUP BY st.id, st.avatar_url, e.roll_number, u.first_name, u.last_name
@@ -1093,7 +1101,7 @@ export class SchoolService {
     const published = eligible.length > 1 && Boolean(current);
     return {
       published,
-      as_of: enrollment.school_date,
+      as_of: enrollment.class_date,
       cohort_size: eligible.length,
       minimum_recorded_days: 5,
       methodology: "Daily attendance points: present or late = 1, half day = 0.5, absent = 0, and excused leave is excluded; ranked by percentage, then attendance points and recorded days.",
@@ -2039,10 +2047,10 @@ export class SchoolService {
   async parentHome(user: AuthUser, studentId?: string) {
     const student = await this.studentForUser(user, studentId);
     const [, enrollment] = await Promise.all([this.requireRole(user, student, "guardian"), this.enrollment(student.id)]);
-    const schoolDate = enrollment.school_date;
+    const schoolDate = enrollment.class_date;
     const [summary, campus, schedule, diary, contacts, siblings, unread, pending, homework, recentAttendance, ranking, homeworkItems, eventActions, followupActions, feeStatus] = await Promise.all([
       this.attendanceSummary(student.id, enrollment),
-      this.latestGate(student.id, schoolDate),
+      this.latestGate(student.id, enrollment.school_date),
       this.timetable(enrollment, isoWeekday(schoolDate),schoolDate),
       this.diaryItems(student.id, enrollment, schoolDate, schoolDate),
       this.contacts(student.school_id),
@@ -2142,12 +2150,12 @@ export class SchoolService {
   async parentAttendance(user: AuthUser, studentId?: string) {
     const student = await this.studentForUser(user, studentId);
     const [, enrollment] = await Promise.all([this.requireRole(user, student, "guardian"), this.enrollment(student.id)]);
-    const schoolDate = enrollment.school_date;
+    const schoolDate = enrollment.class_date;
     const [records, schedule, summary, latestGate, contacts, ranking] = await Promise.all([
       this.attendanceRecords(student.id, enrollment),
       this.timetable(enrollment, isoWeekday(schoolDate),schoolDate),
       this.attendanceSummary(student.id, enrollment),
-      this.latestGate(student.id, schoolDate),
+      this.latestGate(student.id, enrollment.school_date),
       this.contacts(student.school_id),
       this.classAttendanceRanking(student.id, enrollment),
     ]);
@@ -2247,11 +2255,11 @@ export class SchoolService {
   async studentHomeScreen(user: AuthUser, studentId?: string) {
     const student = await this.studentForUser(user, studentId);
     const [, enrollment] = await Promise.all([this.requireRole(user, student, "student"), this.enrollment(student.id)]);
-    const schoolDate = enrollment.school_date;
+    const schoolDate = enrollment.class_date;
     const [attendance, records, campus, schedule, diary, activeLeaves, unread, homeActions] = await Promise.all([
       this.attendanceSummary(student.id, enrollment),
       this.attendanceRecords(student.id, enrollment),
-      this.latestGate(student.id, schoolDate),
+      this.latestGate(student.id, enrollment.school_date),
       this.timetable(enrollment, isoWeekday(schoolDate),schoolDate),
       this.diaryItems(student.id, enrollment, schoolDate, schoolDate),
       this.db.selectFrom("leave_requests").select(sql<string>`count(*)::text`.as("count"))
@@ -2677,25 +2685,13 @@ export class SchoolService {
           count(*) OVER (
             PARTITION BY slot.class_section_id, slot.term_id, days.date
           )::int AS instructional_count
-        FROM recorded_days days CROSS JOIN LATERAL effective_school_schedule(days.school_id,days.date) slot
+        FROM recorded_days days CROSS JOIN LATERAL (${effectiveTeacherSchedule(sql`days.school_id`,sql`days.date`)}) slot
         WHERE slot.slot_type='class' AND slot.subject_id IS NOT NULL AND NOT slot.cancelled
       )
       INSERT INTO subject_attendance (student_id, subject_id, term_id, classes_held, classes_attended, classes_excused)
       SELECT e.student_id, ts.subject_id, e.term_id,
         count(*)::int AS classes_held,
-        count(*) FILTER (WHERE
-          ar.status IN ('present','late')
-          OR (
-            ar.status='half_day'
-            AND ar.check_out_at IS NOT NULL
-            AND (ar.check_out_at AT TIME ZONE school.timezone)::date=ar.date
-            AND (ar.check_out_at AT TIME ZONE school.timezone)::time >= ts.ends_at
-          ) OR (
-            ar.status='half_day'
-            AND ar.check_out_at IS NULL
-            AND ts.instructional_index * 2 <= ts.instructional_count + 1
-          )
-        )::int AS classes_attended,
+        count(*) FILTER (WHERE ${subjectAttendanceAttended('ar','ts',sql`school.timezone`,sql`COALESCE(home.timezone,school.timezone)`)})::int AS classes_attended,
         count(*) FILTER (WHERE ar.status='excused')::int AS classes_excused
       FROM enrollments e
       JOIN academic_terms term ON term.id=e.term_id
@@ -2703,11 +2699,12 @@ export class SchoolService {
       JOIN schools school ON school.id=section.school_id
       JOIN attendance_records ar ON ar.student_id=e.student_id
         AND ar.class_section_id=e.class_section_id
-        AND ar.date BETWEEN term.starts_on
-          AND LEAST(term.ends_on, (${executionNow()}::timestamptz AT TIME ZONE school.timezone)::date)
+        AND ar.date BETWEEN term.starts_on AND term.ends_on
+      LEFT JOIN LATERAL (${primaryClassCampus(sql`school.id`,sql`section.id`,{date:sql`ar.date`})}) home ON true
       JOIN scheduled_slots ts ON ts.class_section_id=e.class_section_id AND ts.term_id=e.term_id
         AND ts.date=ar.date AND ar.date>=e.enrolled_on
       WHERE e.is_active AND e.student_id=ANY(${studentIds}::uuid[])
+        AND ar.date <= (${executionNow()}::timestamptz AT TIME ZONE COALESCE(home.timezone,school.timezone))::date
       GROUP BY e.student_id, ts.subject_id, e.term_id
       ON CONFLICT (student_id, subject_id, term_id) DO UPDATE SET
         classes_held=EXCLUDED.classes_held,
@@ -3417,8 +3414,7 @@ export class SchoolService {
         COALESCE(timetable.timetable_slots, 0)::int AS timetable_slots,
         COALESCE(timetable.unassigned_slots, 0)::int AS unassigned_slots
       FROM class_sections cs
-      JOIN academic_terms t ON t.school_id=cs.school_id
-        AND t.academic_year=cs.academic_year
+      JOIN academic_terms t ON ${sameTeachingCalendar('cs','t')}
         AND ${selectedDate}::date BETWEEN t.starts_on AND t.ends_on
       LEFT JOIN attendance_rollup attendance
         ON attendance.class_section_id=cs.id AND attendance.term_id=t.id
@@ -3429,7 +3425,7 @@ export class SchoolService {
       WHERE cs.school_id=${membership.school_id}::uuid
       ORDER BY cs.grade, cs.section
     `.execute(this.db);
-    const operationalRows = classes.rows.filter((row) => classContext.has(row.id));
+    const operationalRows = classes.rows.filter((row) => classContext.get(row.id)?.term_id === row.term_id);
     const dueRows = operationalRows.filter((row) => classContext.get(row.id)?.can_mark);
     const totals = dueRows.reduce((result, row) => ({
       students: result.students + Number(row.student_count), marked: result.marked + Number(row.marked_count),
@@ -4080,8 +4076,7 @@ export class SchoolService {
       FROM class_sections section
       JOIN schools school ON school.id=section.school_id
       JOIN academic_terms term ON term.id=${slot.term_id}::uuid
-        AND term.school_id=section.school_id
-        AND term.academic_year=section.academic_year
+        AND ${sameTeachingCalendar('section','term')}
       LEFT JOIN subjects subject ON subject.id=${slot.subject_id}::uuid
         AND subject.school_id=section.school_id
       LEFT JOIN campus_spaces space ON space.id=${slot.space_id}::uuid

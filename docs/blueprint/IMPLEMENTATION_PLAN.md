@@ -325,8 +325,12 @@ student and guardian routing, Work, notification and submission checks.
 [Named calendar class batches and campus-local academic availability](../VERIFICATION.md#named-calendar-class-batches-and-campus-local-academic-availability)
 covers scoped bulk class creation, the scheduled register completion cutoff,
 the residential room conversion guard and the current relationship class date.
-The next open academic projection is subject attendance derived from half-day
-daily marks and checkout timestamps. iOS runtime is unavailable locally. Simulation development, runtime and acceptance
+[Academic attendance projections and regional operating presentation](../VERIFICATION.md#academic-attendance-projections-and-regional-operating-presentation)
+closes the subject attendance projection, named-calendar principal rollup,
+learner and guardian date, campus Analytics and Insights clock, and reviewed
+regional People and operational display findings. Remaining focused candidates
+include class assignment eligibility on the local teaching day, assigned-class
+room vocabulary and shared date-format fallback callers. iOS runtime is unavailable locally. Simulation development, runtime and acceptance
 are deferred by owner direction. Interface translation, independent credit
 schemes and awards, connector certification, country-specific compliance and
 cross-institution legal entities remain separately scoped. The app stays English.

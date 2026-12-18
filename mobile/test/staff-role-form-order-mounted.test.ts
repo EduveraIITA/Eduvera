@@ -24,7 +24,8 @@ test('assignment form opens beside its trigger and retains a guarded selection a
   const ChoiceMenu = ({ label, value, options, onChange }: any) => { choices.set(label, onChange); return React.createElement('select', { 'aria-label': label, value, onChange: () => {} }, [React.createElement('option', { key: '', value: '' }, 'Choose'), ...options.filter((option: any) => option.value !== '').map((option: any) => React.createElement('option', { key: option.value, value: option.value }, option.label))]); };
   const deps: Record<string, unknown> = {
     react: React, 'react/jsx-runtime': require('react/jsx-runtime'), 'react-native': { View: Box },
-    '../lib/workspace-labels': labels, '../auth/SessionProvider': { useSession: () => ({ environment: { mode: 'live' } }) },
+    '../lib/workspace-labels': labels, '../lib/use-institution-calendar-preferences': { useInstitutionCalendarPreferences: () => ({ locale: 'en-GB' }) },
+    '../auth/SessionProvider': { useSession: () => ({ environment: { mode: 'live' } }) },
     '../ui/BackNavigation': { useScreenExitGuard: (value: unknown) => { guard = value; } },
     '../ui/components': { Section: Box, ListGroup: Box, Row, Empty: Box, Notice: Box, Button },
     '../ui/DomainControls': { ControlButton: Button, ChoiceMenu, Disclosure: Box },

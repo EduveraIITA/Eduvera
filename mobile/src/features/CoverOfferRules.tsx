@@ -1,3 +1,4 @@
+import { useInstitutionCalendarPreferences } from '../lib/use-institution-calendar-preferences';
 import { useEffect, useState } from 'react';
 import type { ApprovedCoverOfferPolicy, CoverOfferPolicyFields, CoverOfferPolicyReceipt, CoverOfferPolicyWorkspace } from '../../../packages/contracts/src/wire/features/staff-operations/coverOfferPolicy';
 import { useApi } from '../lib/query';
@@ -24,6 +25,7 @@ export function CoverOfferRules({ schoolId, writer }: { schoolId: string; writer
 }
 
 function CoverOfferRulesEditor({ schoolId, current, writer }: { schoolId: string; current: CoverOfferPolicyWorkspace; writer: SetupWriter }) {
+  const { locale } = useInstitutionCalendarPreferences(schoolId);
   const [basis, setBasis] = useState(current), [draft, setDraft] = useState(() => draftOf(current.policy));
   const [search, setSearch] = useState(''), [page, setPage] = useState(1), [savedRevision, setSavedRevision] = useState<number | null>(null);
   const currentRevision = current.policy?.revision ?? 0, basisRevision = basis.policy?.revision ?? 0;
@@ -64,7 +66,7 @@ function CoverOfferRulesEditor({ schoolId, current, writer }: { schoolId: string
     } }]);
   };
   return <>
-    <Notice message={current.policy ? `${current.policy.enabled ? 'Enabled' : 'Disabled'} · Approved ${workspaceDateLabel(current.policy.approved_at)}` : current.legacy_route ? 'An earlier cover rule is present. Review a new rule to replace or disable it.' : 'Automatic offers have not been configured. You can still assign cover manually.'} />
+    <Notice message={current.policy ? `${current.policy.enabled ? 'Enabled' : 'Disabled'} · Approved ${workspaceDateLabel(current.policy.approved_at, { locale })}` : current.legacy_route ? 'An earlier cover rule is present. Review a new rule to replace or disable it.' : 'Automatic offers have not been configured. You can still assign cover manually.'} />
     <LabeledSwitch label="Offer cover automatically after approved leave" value={draft.enabled} disabled={locked} onChange={enabled => update({ enabled, ...(!enabled ? { recipients: [] } : {}) })} />
     {draft.enabled ? <>
       <ChoiceMenu showLabel label="Eligible staff type" value={draft.staff_kind} options={[{ value: 'teaching', label: 'Teaching staff' }, { value: 'any', label: 'All active staff' }]} disabled={locked} onChange={value => update({ staff_kind: value as Draft['staff_kind'] })} />

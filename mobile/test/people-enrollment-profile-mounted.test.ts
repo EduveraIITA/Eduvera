@@ -37,6 +37,7 @@ test('read-only enrollment permits profile tabs, while the change editor protect
   const dependencies: Record<string, unknown> = {
     react: React, 'react/jsx-runtime': require('react/jsx-runtime'), 'react-native': { Text: Box, View: Box },
     '../lib/workspace-labels': labels, '../lib/people-editor-policy': editorPolicy, '../lib/people-policy': peoplePolicy,
+    '../lib/use-institution-calendar-preferences': { useInstitutionCalendarPreferences: () => ({ locale: 'en-US' }) },
     '../auth/SessionProvider': { useSession: () => ({ scopeKey: 'scope', environment: { mode: 'live' } }) },
     '../lib/query': { useApi: (path: string) => ({ data: path?.includes('enrollment-lifecycle') ? lifecycle : path?.includes('enrollment-options') ? { results: [] } : path?.includes('/groups') ? { results: groups, total: groups.length, page_size: 20 } : path?.includes('/connections') ? { results: path.includes('/guardian/') ? [] : [related], total: path.includes('/guardian/') ? 0 : 1, page_size: 20 } : path?.endsWith('/guardian') ? guardian : person, refetch: async () => {} }) },
     './people/usePeopleEditorGuard': { usePeopleSourceWriter: (writer: unknown) => writer, usePeopleEditorGuard: ({ dirty }: any) => { guardedDirty = dirty; return { leave: (fn: () => void) => { if (dirty) attemptedDirtyLeave = true; else fn(); }, complete: (fn: () => void) => fn() }; } },
@@ -57,11 +58,11 @@ test('read-only enrollment permits profile tabs, while the change editor protect
   try {
     await act(async () => root.render(React.createElement(exports.PersonProfile, props)));
     assert.equal(button('Connections').disabled, false); assert.equal(button('Groups').disabled, false);
-    assert.match(dom.window.document.body.textContent, /From 2 Jan 2026/);
-    assert.match(dom.window.document.body.textContent, /From 1 Jan 2025.*ends before 2 Jan 2026/s);
+    assert.match(dom.window.document.body.textContent, /From Jan 2, 2026/);
+    assert.match(dom.window.document.body.textContent, /From Jan 1, 2025.*ends before Jan 2, 2026/s);
     await act(async () => button('Groups').click());
-    assert.match(dom.window.document.body.textContent, /From 31 Dec 2026 to 1 Jan 2027/);
-    assert.match(dom.window.document.body.textContent, /Current groupparticipation · From 13 Nov 2026/);
+    assert.match(dom.window.document.body.textContent, /From Dec 31, 2026 to Jan 1, 2027/);
+    assert.match(dom.window.document.body.textContent, /Current groupparticipation · From Nov 13, 2026/);
     assert.equal(groups[0]!.starts_on, '2026-12-31'); assert.equal(groups[0]!.ends_on, '2027-01-01'); assert.equal(groups[1]!.ends_on, null);
     await act(async () => button('Overview').click());
     await act(async () => button('Change enrollment').click());

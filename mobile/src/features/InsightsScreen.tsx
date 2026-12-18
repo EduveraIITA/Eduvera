@@ -78,7 +78,7 @@ function InsightsContent({ href, onNavigate, schoolId, access, options, timeZone
   const periods = useApi<unknown>(nativeInsightsTeachingPeriodsPath(schoolId, access, href));
   const choices = !periods.error && nativeInsightsTeachingPeriodsMatch(periods.data, schoolId, access, href) ? periods.data : undefined;
   const data = !query.error && nativeInsightsResponseMatches(query.data, schoolId, access, href) ? query.data : undefined;
-  const updatedTime = data ? workspaceClockLabel(data.generated_at, timeZone, locale) : null;
+  const updatedTime = data ? workspaceClockLabel(data.generated_at, data.timezone ?? timeZone, locale) : null;
   const family = access.kind === 'self' || access.kind === 'dependent';
   const change = (values: Record<string, string | undefined>) => onNavigate(domainHref(href.split('?')[0]!, domainParams(nativeInsightsHref(access, route.topic, href)), values));
   const title = route.topic === 'institution' && filters?.campusId ? 'Campus snapshot'
@@ -91,7 +91,7 @@ function InsightsContent({ href, onNavigate, schoolId, access, options, timeZone
     && query.error.status === 404 && query.error.message === 'Set up an active academic term to view Analytics.';
   const teachingPeriod = filters?.teachingPeriodId;
   const ambiguousDefault = !teachingPeriod && query.error instanceof ApiError && query.error.status === 400
-    && query.error.message === 'Choose a class to open its teaching calendar.';
+    && ['Choose a class to open its teaching calendar.', 'Choose a teaching period for this campus.'].includes(query.error.message);
   const teachingOptions = choices?.teaching_periods.map(item => ({ value: item.id, label: academicCalendarChoiceLabel(item) })) ?? [];
   const refresh = () => {
     void query.refetch();

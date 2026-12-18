@@ -343,6 +343,16 @@ kind, organizational structure or deployment gate has shipped.
 
 ## Reviewed student enrollment import
 
+Academic Setup offers the existing people roster entry for neutral directory
+creation. The People Add entry also leads to the reviewed staff CSV form.
+Formal student enrollment uses the separate CSV template and review below.
+A programme intake, course offering, elective or rolling group receives its
+people through its existing membership or instructor-managed enrollment
+editor. There is no general CSV importer for these memberships. Importing
+directory people does not create membership, employment, formal enrollment,
+an invited account or an operational grant.
+
+
 This purpose-specific import creates enrollment and family records; it is not the
 neutral names importer above, an account-provisioning tool or a mass-update tool.
 Use the authorized People enrollment-import action with an existing academic term

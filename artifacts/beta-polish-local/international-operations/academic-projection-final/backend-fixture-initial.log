@@ -1,0 +1,32 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ❯ test/subject-attendance-operating-clock.integration.test.ts (1 test | 1 failed) 261ms
+   × Subject attendance operating calendar > projects an accepted half-day on the class campus day without inventing checkout evidence 260ms
+     → Your account is not linked to an active campus person.
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/subject-attendance-operating-clock.integration.test.ts > Subject attendance operating calendar > projects an accepted half-day on the class campus day without inventing checkout evidence
+ForbiddenException: Your account is not linked to an active campus person.
+ ❯ read src/attendance/activity-attendance.service.ts:131:35
+    129|       const member = await this.member(tx, user, schoolId);
+    130|       const identity = await this.identities.resolveAccountEndpoint(tx…
+    131|       if (!identity.acting) throw new ForbiddenException("Your account…
+       |                                   ^
+    132|       return { person_id: identity.person_id, administrator: member.ad…
+    133|     };
+ ❯ AcademicParticipationBridge.authorize src/attendance/academic-participation-bridge.service.ts:259:22
+ ❯ AcademicParticipationBridge.saveDailyRecordsInTransaction src/attendance/academic-participation-bridge.service.ts:176:5
+ ❯ node_modules/kysely/dist/esm/kysely.js:572:32
+ ❯ DefaultConnectionProvider.provideConnection node_modules/kysely/dist/esm/driver/default-connection-provider.js:10:20
+ ❯ test/subject-attendance-operating-clock.integration.test.ts:58:7
+ ❯ test/subject-attendance-operating-clock.integration.test.ts:55:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  09:35:11
+   Duration  1.12s (transform 308ms, setup 0ms, collect 696ms, tests 261ms, environment 0ms, prepare 82ms)

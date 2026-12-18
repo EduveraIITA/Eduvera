@@ -1,0 +1,47 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ❯ test/subject-attendance-operating-clock.integration.test.ts (1 test | 1 failed) 528ms
+   × Subject attendance operating calendar > projects an accepted half-day on the class campus day without inventing checkout evidence 527ms
+     → expected [] to deeply equal [ { …(4) }, { …(4) } ]
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/subject-attendance-operating-clock.integration.test.ts > Subject attendance operating calendar > projects an accepted half-day on the class campus day without inventing checkout evidence
+AssertionError: expected [] to deeply equal [ { …(4) }, { …(4) } ]
+
+- Expected
++ Received
+
+- [
+-   {
+-     "classes_attended": 0,
+-     "classes_excused": 0,
+-     "classes_held": 1,
+-     "subject_id": "4582e62b-c2da-4acd-b424-86429dfad66a",
+-   },
+-   {
+-     "classes_attended": 1,
+-     "classes_excused": 0,
+-     "classes_held": 1,
+-     "subject_id": "a84f42a8-9371-4cbc-b433-cdfa952ef4fa",
+-   },
+- ]
++ []
+
+ ❯ test/subject-attendance-operating-clock.integration.test.ts:64:28
+     62|         { subject_id: subjects[1]!.id, classes_held: 1, classes_attend…
+     63|       ].sort((a,b) => a.subject_id.localeCompare(b.subject_id));
+     64|       expect(await read()).toEqual(expected);
+       |                            ^
+     65|       await services.school.refreshSubjectAttendance(db, [f.learner.id…
+     66|       expect(await read()).toEqual(expected);
+ ❯ test/subject-attendance-operating-clock.integration.test.ts:55:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  09:35:24
+   Duration  1.05s (transform 254ms, setup 0ms, collect 433ms, tests 528ms, environment 0ms, prepare 21ms)

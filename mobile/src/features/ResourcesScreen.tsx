@@ -1,3 +1,4 @@
+import { useInstitutionCalendarPreferences } from '../lib/use-institution-calendar-preferences';
 import { resourceReceiptDetail, resourceReceiptTitle } from '../lib/resource-history-presentation';
 import { confirmsEquipmentDetails } from '../lib/equipment-details';
 import { DiscardRetainedSetupWrite } from './DiscardRetainedSetupWrite';
@@ -59,15 +60,16 @@ export function DomainText({ children }: { children: React.ReactNode }) {
 }
 
 export function NativeTimeField({ label, value, onChange, disabled, minimumDate, maximumDate, precision }: { label: string; value: string; onChange: (value: string) => void; disabled?: boolean; minimumDate?: Date; maximumDate?: Date; precision?: 'minute' }) {
+  const { locale } = useInstitutionCalendarPreferences(useSession().schoolId);
   const [mode, setMode] = useState<'date' | 'time' | null>(null);
   const date = Number.isFinite(Date.parse(value)) ? new Date(value) : new Date();
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const instant = date.toISOString();
-  if (Platform.OS === 'web') return <TemporalField label={`${label} · ${timeZone}`} mode="datetime" value={instant} precision={precision} disabled={disabled} minimumDate={minimumDate} maximumDate={maximumDate} onChange={onChange} />;
+  if (Platform.OS === 'web') return <TemporalField locale={locale} label={`${label} · ${timeZone}`} mode="datetime" value={instant} precision={precision} disabled={disabled} minimumDate={minimumDate} maximumDate={maximumDate} onChange={onChange} />;
   return <View style={{ gap: 8, marginVertical: 8 }}>
     <DomainText>{label} · {timeZone}</DomainText>
     {Platform.OS === 'ios' ? <DateTimePicker accessibilityLabel={label} value={date} mode="datetime" display="compact" minimumDate={minimumDate} maximumDate={maximumDate} disabled={disabled} onChange={(_event, selected) => { if (selected) onChange(selected.toISOString()); }} /> : <>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><Button title={workspaceDateLabel(instant, { timeZone })} kind="secondary" disabled={disabled} onPress={() => setMode('date')} /><Button title={workspaceClockLabel(instant, timeZone) ?? 'Choose time'} kind="secondary" disabled={disabled} onPress={() => setMode('time')} /></View>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><Button title={workspaceDateLabel(instant, { locale, timeZone })} kind="secondary" disabled={disabled} onPress={() => setMode('date')} /><Button title={workspaceClockLabel(instant, timeZone) ?? 'Choose time'} kind="secondary" disabled={disabled} onPress={() => setMode('time')} /></View>
       {mode ? <DateTimePicker accessibilityLabel={label} value={date} mode={mode} display="default" minimumDate={minimumDate} maximumDate={maximumDate} onChange={(_event, selected) => { setMode(null); if (selected) onChange(selected.toISOString()); }} /> : null}
     </>}
   </View>;
@@ -79,8 +81,8 @@ function resourceDueLabel(value: string, zone?: string | null) {
 export function DomainPages({ page, hasMore, onChange, disabled }: { page: number; hasMore: boolean; onChange: (page: number) => void; disabled?: boolean }) {
   return page > 1 || hasMore ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}><Button title="Previous" kind="secondary" disabled={disabled || page <= 1} onPress={() => onChange(page - 1)} /><DomainText>Page {page}</DomainText><Button title="Next" kind="secondary" disabled={disabled || !hasMore} onPress={() => onChange(page + 1)} /></View> : null;
 }
-export function domainDate(value: string, timezone?: string) {
-  return workspaceDateLabel(value, { time: true, timeZone: timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone });
+export function domainDate(value: string, timezone?: string, locale?: string | null) {
+  return workspaceDateLabel(value, { locale, time: true, timeZone: timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone });
 }
 export function domainParams(href: string) { return new URL(href, 'https://thatcampus.invalid').searchParams; }
 export function domainHref(route: string, params: URLSearchParams, changes: Record<string, string | undefined>) {

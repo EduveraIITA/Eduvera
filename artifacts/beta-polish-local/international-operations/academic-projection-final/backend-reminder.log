@@ -1,0 +1,15 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/subject-attendance-operating-clock.integration.test.ts (1 test) 463ms
+   ✓ Subject attendance operating calendar > projects an accepted half-day on the class campus day without inventing checkout evidence  462ms
+ ✓ test/attendance-reminder-clocks.integration.test.ts (2 tests) 20592ms
+   ✓ attendance reminder operating clocks > reminds the exact daily register on the class campus date once  8316ms
+   ✓ attendance reminder operating clocks > materializes the exact scheduled session and waits for its retained clock  12275ms
+ ✓ test/requests-academic-work-clocks.integration.test.ts (1 test) 1839ms
+   ✓ Academic Work operating clocks > uses the class campus day, next actual lesson and retained teacher appointment rather than the institution weekday  1838ms
+
+ Test Files  3 passed (3)
+      Tests  4 passed (4)
+   Start at  09:35:47
+   Duration  23.91s (transform 298ms, setup 0ms, collect 765ms, tests 22.89s, environment 0ms, prepare 57ms)

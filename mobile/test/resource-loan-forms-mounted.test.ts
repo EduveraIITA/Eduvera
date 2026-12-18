@@ -40,6 +40,8 @@ test('issuing requires valid accessory names and quantities only for rows the us
   const { ResourceIssue } = load<{ ResourceIssue: ComponentType<typeof props> }>('ResourcesScreen', {
     react: React, 'react/jsx-runtime': require('react/jsx-runtime'), 'react-native': { View: Box, Text: Box, Platform: { OS: 'web' } },
     '../lib/query': { useApi: () => ({ data: { can_manage: true, campuses: [], holdings: [{ id: 'item-a', name: 'Projector', available: true, tracking_mode: 'individual' }], people: [{ id: 'person-a', label: 'Fixture borrower' }], actor: { label: 'Fixture custodian' }, pagination: { page_size: 25, people_total: 1, holdings_total: 1 } } }) },
+    '../auth/SessionProvider': { useSession: () => ({ schoolId: 'school' }) },
+    '../lib/use-institution-calendar-preferences': { useInstitutionCalendarPreferences: () => ({ locale: 'en-GB' }) },
     '../lib/use-operation-clock': { useOperationClock: () => ({ now: '2026-12-16T05:30:31.517Z' }) },
     '../lib/use-operation-context': { useOperationContext: () => () => () => {} }, '../lib/workspace-labels': workspaceLabels, './resource-records': resourceRecords,
     '../ui/BackNavigation': { useScreenExitGuard: () => {} }, '../ui/theme': { useTheme: () => ({ colors: {} }) }, '../ui/CampusFilter': { CampusFilter: Box },
@@ -121,6 +123,7 @@ test('loan forms keep exact data, ownership, validation and review', async () =>
     React.createElement('select', { 'aria-label': label, value, onChange: (event: React.ChangeEvent<HTMLSelectElement>) => onChange(event.target.value), disabled }, options.map(option => React.createElement('option', { key: option.value, value: option.value }, option.label)));
   const dependencies: Record<string, unknown> = {
     react: React, 'react/jsx-runtime': require('react/jsx-runtime'), 'react-native': { View: Box, Text: Box, Platform: { OS: 'web' } },
+    '../lib/use-institution-calendar-preferences': { useInstitutionCalendarPreferences: () => ({ locale: 'en-GB' }) },
     '../auth/SessionProvider': { useSession: () => ({ scopeKey: 'fixture' }) },
     'expo-router': { useRoute: () => ({ key: 'fixture-loan' }) },
     '../ui/Alert': { Alert: { alert: (title: string, _message: string, buttons: { text: string; onPress?(): void }[]) => { assert.equal(title, 'Discard this change?'); confirmCustodyDiscard = buttons.find(button => button.text === 'Discard')?.onPress; } } },
@@ -281,6 +284,7 @@ test('resource item details separate inventory state from borrowing and preserve
   const Box = ({ title, children }: PropsWithChildren<{ title?: string }>) => React.createElement('div', null, title, children);
   const { ResourcesScreen } = load<{ ResourcesScreen: ComponentType<{ href: string; onNavigate(href: string): void }> }>('ResourcesScreen', {
     react: React, 'react/jsx-runtime': require('react/jsx-runtime'),
+    '../lib/use-institution-calendar-preferences': { useInstitutionCalendarPreferences: () => ({ locale: 'en-GB' }) },
     '../auth/SessionProvider': { useSession: () => ({ scopeKey: 'fixture', schoolId: school, user: { id: 'manager' }, environment: { mode: 'live' } }) },
     '../ui/BackNavigation': {
       ScreenBack: (declaration: BackDeclaration) => { back = declaration; return null; },

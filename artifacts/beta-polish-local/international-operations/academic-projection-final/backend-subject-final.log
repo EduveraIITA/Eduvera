@@ -1,0 +1,10 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/subject-attendance-operating-clock.integration.test.ts (1 test) 607ms
+   ✓ Subject attendance operating calendar > projects an accepted half-day on the class campus day without inventing checkout evidence  607ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  09:51:54
+   Duration  1.47s (transform 291ms, setup 0ms, collect 690ms, tests 607ms, environment 0ms, prepare 90ms)

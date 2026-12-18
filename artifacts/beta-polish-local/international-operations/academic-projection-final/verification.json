@@ -1,0 +1,61 @@
+{
+  "baseline": "96676f1c966c9aa2a8188587693e0cb25aafabe5",
+  "scope": "Ordinary isolated PostgreSQL and compiled HTTP, current Expo browser, no Simulation runtime, translation, production deployment or phone installation.",
+  "changes": [
+    "Daily half-day subject attendance follows the class civil day and retained effective lesson end. Shared decision predicate serves both subject aggregate readers; legacy no-checkout position and original archived evidence are preserved.",
+    "Principal daily class/term rollup and report context require exact teaching calendar and term.",
+    "Learner and guardian attendance and Analytics use class date, with institution fee and gate dates retained. Campus Insights and Analytics use selected campus clock and eligible named period.",
+    "Existing People, departure, dining, governance, role, feedback, resource time-control and other date displays use approved regional formats; Campus Setup and class placement use approved room terms.",
+    "Narrow profile segmented control wraps before labels collide."
+  ],
+  "verification": {
+    "backend": {
+      "passed": 41,
+      "compiled_http": 12,
+      "suites": 6,
+      "log": "backend-final.log",
+      "additionalDistinctTests": 4,
+      "additional": "Two reminder, one Work, one focused Day Plan case. Existing legacy checkout test included in Analytics suite. Final focused rerun passed."
+    },
+    "mobile": {
+      "passed": 2430,
+      "log": "mobile-final.log",
+      "typecheck": "passed"
+    },
+    "build": {
+      "backend_typecheck": "passed",
+      "backend_standard_build": "passed",
+      "compatibility_revision": 675,
+      "web_export": "passed",
+      "ios_export": "passed",
+      "android_export": "passed",
+      "web_validation": "passed"
+    },
+    "browser": {
+      "receipt": "browser-receipt.json",
+      "viewports": [
+        320,
+        393,
+        1024
+      ],
+      "appearance": [
+        "light",
+        "dark"
+      ],
+      "scope": "Actual approved US date preference, enrollment history readback after reload, selected campus custom room term. Initial cramped profile segment corrected and recaptured. Backend application source tested at build compatibility revision 674, final UI bundle and build compatibility revision 675."
+    }
+  },
+  "intermediateFailures": [
+    "Initial subject fixture had a clock before founder identity creation; corrected to the next future fixture day. Accepted half-day then reproduced missing subject totals.",
+    "Guardian today mark was missing until attendance summary and records adopted class civil date.",
+    "Principal Insights fixture with default publication timestamp could land after the millisecond service sample; explicitly fixture already-published diary items. Final suite passed.",
+    "Mounted tests needed the approved locale hook mock after introducing the real preference read; final mounted US date assertions and all tests passed.",
+    "Browser initial setup needed its existing starting goal; completed ordinary route and repeated full test."
+  ],
+  "source_map": "source-map-disposition.json",
+  "remaining": [
+    "Class assignment current teaching date and publication audience, distinct from institution deadline and authority dates.",
+    "Assigned class room vocabulary and remaining shared domainDate fallback caller audit.",
+    "Requirement-level acceptance consolidation. Source candidate classification does not itself prove every domain rule."
+  ]
+}

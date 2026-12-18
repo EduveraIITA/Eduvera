@@ -354,6 +354,14 @@ Automatic pending and Final; only accepted locking makes a register Final.
 
 ### Keep common work small and recoverable
 
+The subject-attendance projection derives its counts from the effective dated
+teaching appointments and accepted daily marks. The class civil date bounds
+the daily projection, while an available retained lesson end instant controls
+the checkout comparison. Both academic subject totals and Analytics use the
+same decision predicate. A legacy schedule without a retained operating clock
+uses its institution clock. A half-day decision without a checkout retains the
+instructional-position allocation and does not create physical evidence.
+
 School-approved student leave is an administrative exemption, not a physical
 participation report. The owning academic adapter applies it through the same
 attendance kernel and retained register revisions, never an archived legacy writer.

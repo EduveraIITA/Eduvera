@@ -1,0 +1,45 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "name": "person enrollment",
+      "width": 320,
+      "colorScheme": "light"
+    },
+    {
+      "name": "person enrollment",
+      "width": 393,
+      "colorScheme": "light"
+    },
+    {
+      "name": "person enrollment",
+      "width": 1024,
+      "colorScheme": "light"
+    },
+    {
+      "name": "person enrollment",
+      "width": 320,
+      "colorScheme": "dark"
+    },
+    {
+      "name": "person enrollment",
+      "width": 393,
+      "colorScheme": "dark"
+    },
+    {
+      "name": "person enrollment",
+      "width": 1024,
+      "colorScheme": "dark"
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "enrollment": {
+    "dateStored": "2026-11-18",
+    "dateDisplayed": "Nov 18, 2026",
+    "locale": "en-US",
+    "retainedAfterReload": true
+  },
+  "roomLabel": "Advisory room"
+}

@@ -1,0 +1,10 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/day-plans.integration.test.ts (21 tests | 20 skipped) 3874ms
+   ✓ Daily school plans > calculates subject attendance from dated published periods and excludes cancellations  931ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 20 skipped (21)
+   Start at  09:40:06
+   Duration  4.94s (transform 640ms, setup 0ms, collect 958ms, tests 3.87s, environment 0ms, prepare 26ms)

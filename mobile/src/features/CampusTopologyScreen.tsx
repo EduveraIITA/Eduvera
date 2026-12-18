@@ -214,7 +214,9 @@ function TopologyWorkspace({ href, onNavigate, schoolId, initialCampusId }: Prop
    <ControlButton title="Add first named place" disabled={locked} onPress={()=>{setInitialParent(undefined);setCreateSpace(true);}}/>
    <SetupLinks rows={[{ section: 'types', title: 'Resource types', detail: 'Shared across all campuses', icon: 'records', count: data.resource_types.length }]} open={open} locked={locked} />
  </>;
- const groupName = selected.terminology?.learning_group ?? data.school.terminology?.learning_group ?? 'Class';
+ const terms = { ...academicSetupTerms(data.school), ...selected.terminology };
+ const groupName = terms.learning_group ?? 'Class';
+ const roomName = terms.home_room ?? 'Home room';
  const classLocations = `${groupName} locations`;
  const localSpaces = data.spaces.filter(s => s.campus_id === campusId);
  const unplaced = placementQueue ? campusReadiness(data) : null;
@@ -230,7 +232,7 @@ function TopologyWorkspace({ href, onNavigate, schoolId, initialCampusId }: Prop
      { section: 'types', icon: 'records', title: 'Resource types', detail: 'Shared across all campuses', count: data.resource_types.length },
    ]} />
    <Section title="Assignments"><SetupLinks locked={locked} open={open} rows={[
-     { section: 'classes', icon: 'classes', title: classLocations, detail: 'Campuses and home rooms' },
+     { section: 'classes', icon: 'classes', title: classLocations, detail: 'Campus and room assignments' },
      { section: 'people', icon: 'staff', title: 'Staff placements', detail: 'Primary campus for each person' },
    ]} /></Section>
    <Section title="Administration"><SetupLinks locked={locked} open={open} rows={[
@@ -246,7 +248,7 @@ function TopologyWorkspace({ href, onNavigate, schoolId, initialCampusId }: Prop
    {data.named_calendars?.length ? <Row variant="plain" title="Default academic calendar"
      detail={data.named_calendars.find(calendar => calendar.id === selected.default_calendar_id)?.name ?? 'Institution calendar'} /> : null}
    {selected.calendar_default_change ? <Row variant="plain" title="Scheduled calendar change"
-     detail={`${data.named_calendars?.find(calendar => calendar.id === selected.calendar_default_change?.calendar_id)?.name ?? 'Institution calendar'} · ${workspaceDateLabel(selected.calendar_default_change.effective_on)}`} /> : null}
+     detail={`${data.named_calendars?.find(calendar => calendar.id === selected.calendar_default_change?.calendar_id)?.name ?? 'Institution calendar'} · ${workspaceDateLabel(selected.calendar_default_change.effective_on,{locale:selected.format_locale??data.school.operating_locale})}`} /> : null}
    <ControlButton title="Edit campus" kind="primary" disabled={locked} onPress={()=>setEditor({kind:'campus',id:campusId})} />
    <ListGroup inset borderless>
      <Row variant="plain" icon="building" title="Add campus" onPress={locked ? undefined : () => setEditor({kind:'campus'})} />
@@ -257,14 +259,14 @@ function TopologyWorkspace({ href, onNavigate, schoolId, initialCampusId }: Prop
    {data.signals.length ? <Section title="Signals to review">
      <DomainText>Check these records before drawing conclusions about attendance.</DomainText>
      <ListGroup inset borderless>{data.signals.map((s, i) => <Row key={s.id} variant="plain" separator={i>0} title={s.person_label}
-       detail={s.class_label + ' · ' + s.activity_label + '\nLast gate record: ' + s.gate_label + ' · ' + workspaceDateLabel(s.gate_observed_at,{timeZone:selected.timezone,time:true,locale:data.school.operating_locale})}
+       detail={s.class_label + ' · ' + s.activity_label + '\nLast gate record: ' + s.gate_label + ' · ' + workspaceDateLabel(s.gate_observed_at,{timeZone:selected.timezone,time:true,locale:selected.format_locale??data.school.operating_locale})}
        status="Needs review" statusTone="warning" onPress={()=>onNavigate(s.owner==='attendance'?'/areas/attendance/coordination':'/areas/in-out/manage')}/>)}</ListGroup>
    </Section> : null}
    <Section title="Readiness"><ListGroup inset borderless>{data.readiness.map((r, i) => <Row key={r.key} variant="plain" separator={i>0}
      title={r.label} detail={r.detail} status={r.complete?'Ready':'To review'} statusTone={r.complete?'positive':'warning'}/>)}</ListGroup></Section>
    <Section title="Recent changes">{data.activity.length ? <ListGroup inset borderless>{data.activity.slice(0,10).map((a,i) =>
      <Row key={a.kind + ':' + a.id} variant="plain" separator={i>0} title={a.subject_label??label(a.action)}
-       detail={a.actor_label + ' · ' + workspaceDateLabel(a.occurred_at,{timeZone:selected.timezone,time:true,locale:data.school.operating_locale})} status={label(a.state)} statusTone="muted" />)}</ListGroup>
+       detail={a.actor_label + ' · ' + workspaceDateLabel(a.occurred_at,{timeZone:selected.timezone,time:true,locale:selected.format_locale??data.school.operating_locale})} status={label(a.state)} statusTone="muted" />)}</ListGroup>
      : <DomainText>No recent changes.</DomainText>}</Section>
  </>;
  const spacesById = new Map(data.spaces.map(space => [space.id, space]));
@@ -303,7 +305,7 @@ function TopologyWorkspace({ href, onNavigate, schoolId, initialCampusId }: Prop
      : filtered.length ? <>
        <ListGroup inset borderless>{filtered.slice((currentPage-1)*10,currentPage*10).map((item, i) => {
          if ('grade' in item) return <Row key={item.id} variant="plain" separator={i>0} title={classes(item)}
-             detail={item.campus_id ? classRoomCaption(item) : 'Choose a campus and home room'} status={item.home_space_available===false?'Home room needs review':undefined}
+             detail={item.campus_id ? classRoomCaption(item) : `Choose a campus and ${roomName.toLocaleLowerCase()}`} status={item.home_space_available===false?`${roomName} needs review`:undefined}
              statusTone="warning" onPress={locked ? undefined : () => setEditor({kind:'class',id:item.id})} />;
          if ('staff_code' in item) return <Row key={item.id} variant="plain" separator={i>0} title={item.first_name + ' ' + item.last_name}
            detail={[item.designation || staffCodeLabel(item.staff_code),item.campus_id ? data.campuses.find(c=>c.id===item.campus_id)?.name ?? 'Assigned' : 'No campus assigned'].join(' · ')}
@@ -322,7 +324,7 @@ function TopologyWorkspace({ href, onNavigate, schoolId, initialCampusId }: Prop
      </> : <Empty title={search.trim() ? 'No matching records' : placementQueue ? (view === 'classes' ? 'No unassigned classes' : 'No unassigned staff') :
        view === 'classes' ? 'No classes here yet' : view === 'people' ? 'No staff here yet' : 'No connected devices or services'}
        message={search.trim() ? 'Try a different search.' : placementQueue ? undefined
-         : view === 'classes' ? 'Add a class or batch to set its campus and home room.'
+         : view === 'classes' ? `Add a class or batch to set its campus and ${roomName.toLocaleLowerCase()}.`
          : view === 'people' ? 'Add a staff member or attach an existing person to this campus.' : undefined} />}
  </>;
 }
@@ -340,7 +342,9 @@ function TopologyRecordEditor({editor,data,campusId,root,write,reload,onClose,ba
      [key]: value,
    }));
  };
- const placementZone=data.campuses.find(campus=>campus.id===form.campus)?.timezone??data.school.timezone;
+ const placementSite = data.campuses.find(campus=>campus.id===form.campus);
+ const placementZone=placementSite?.timezone??data.school.timezone;
+ const placementRoomLabel=placementSite?.terminology?.home_room??academicSetupTerms(data.school)?.home_room??'Home room';
  const manualDate=useRef(false);
  let today='';try{if(clock.now)today=diningInput(clock.now,placementZone).slice(0,10);}catch{}
  useEffect(()=>{
@@ -447,7 +451,7 @@ function TopologyRecordEditor({editor,data,campusId,root,write,reload,onClose,ba
      <DomainText>{classRow ? classes(classRow) : staffRow ? staffRow.first_name + ' ' + staffRow.last_name : ''}</DomainText>
      {campusMenu}
      {editor.kind==='class' ? <>
-       <ChoiceMenu {...menu} label="Home room · optional" value={form.space}
+       <ChoiceMenu {...menu} label={placementRoomLabel + " · optional"} value={form.space}
          options={[{value:'',label:'No fixed room'},...homeRooms.map(space=>({value:space.id,label:campusPlaceLabel(space,data.spaces)}))]}
          onChange={value=>update('space',value)}/>
        {form.space && !selectedHomeRoom ? <Notice tone="warning" message="The saved room is unavailable. Choose another room or select No fixed room."/> : null}

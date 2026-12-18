@@ -42,6 +42,7 @@ function render({ href = registerHref, families = [], busy = false, suggestedCou
   const dependencies: Record<string, unknown> = {
     react: React, 'react/jsx-runtime': require('react/jsx-runtime'), 'react-native': { Text: View, View, Switch: View },
     '../lib/workspace-labels': {}, '../lib/scoped-read-policy': scopedRead,
+    '../lib/use-institution-calendar-preferences': { useInstitutionCalendarPreferences: () => ({ locale: 'en-GB' }) },
     '../auth/SessionProvider': { useSession: () => ({ schoolId: 'test-school', scopeKey: 'scope', environment: {}, user: { id: 'user' } }) },
     '../lib/query': { useApi: () => ({ data: workspace }) }, '../ui/Alert': {},
     '../ui/BackNavigation': {

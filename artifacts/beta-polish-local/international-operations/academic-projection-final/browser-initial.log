@@ -1,0 +1,16 @@
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: 409 {"error":{"status":409,"code":"request_error","detail":"Choose a starting point before completing first setup.","request_id":"d322edb8-db23-42d2-903b-51421c204b
+    at Object.write (/Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/elective-verification/academic-projection-final/browser.mts:71:14)
+    at async <anonymous> (/Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/elective-verification/academic-projection-final/browser.mts:93:3) {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '==',
+  diff: 'simple'
+}
+
+Node.js v24.22.1

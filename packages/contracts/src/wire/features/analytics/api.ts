@@ -34,6 +34,7 @@ export interface RegisterSubmission {
 
 export interface AnalyticsOverview {
   school_id?: string;
+  timezone?: string;
   campus_id?: string | null;
   campuses?: Array<{ id: string; name: string }>;
   portal: AnalyticsAudience; generated_at: string; student: ApiStudent | null;

@@ -1,0 +1,56 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/attendance-reminder-clocks.integration.test.ts (2 tests) 25300ms
+   ✓ attendance reminder operating clocks > reminds the exact daily register on the class campus date once  10317ms
+   ✓ attendance reminder operating clocks > materializes the exact scheduled session and waits for its retained clock  14982ms
+ ❯ test/principal-insights.integration.test.ts (7 tests | 1 failed) 31545ms
+   ✓ principal insights scoped database aggregation > weights attendance, excludes excused days and preserves missing records 171ms
+   ✓ principal insights scoped database aggregation > uses the latest published snapshot rather than draft marks or duplicate publications  327ms
+   × principal insights scoped database aggregation > tracks current overdue owners and deadline clusters independently of historical attendance 210ms
+     → expected [] to deeply equal ArrayContaining{…}
+   ✓ principal insights scoped database aggregation > requires the exact active common academic context and excludes another institution even for a dual-campus administrator  388ms
+   ✓ principal insights scoped database aggregation > refuses non-admins, other institutions, cross-tenant filters and invalid dates 3ms
+   ✓ principal insights scoped database aggregation > returns only the selected operational topic with its definitions and current authorization  330ms
+   ✓ principal insights scoped database aggregation > distinguishes parallel calendars and counts each placement only on its valid dates  308ms
+ ✓ test/academic-reports.integration.test.ts (3 tests) 6513ms
+   ✓ configurable grading and immutable report cards > carries the exact teaching calendar from assessment planning to the issued class report  2075ms
+   ✓ configurable grading and immutable report cards > derives, independently reviews, publishes and corrects a term report  3933ms
+   ✓ configurable grading and immutable report cards > averages two published assessments in one component without doubling its weight  306ms
+ ✓ test/requests-academic-work-clocks.integration.test.ts (1 test) 700ms
+   ✓ Academic Work operating clocks > uses the class campus day, next actual lesson and retained teacher appointment rather than the institution weekday  700ms
+ ✓ test/subject-attendance-operating-clock.integration.test.ts (1 test) 578ms
+   ✓ Subject attendance operating calendar > projects an accepted half-day on the class campus day without inventing checkout evidence  578ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/principal-insights.integration.test.ts > principal insights scoped database aggregation > tracks current overdue owners and deadline clusters independently of historical attendance
+AssertionError: expected [] to deeply equal ArrayContaining{…}
+
+- Expected
++ Received
+
+- ArrayContaining [
+-   ObjectContaining {
+-     "class_id": "59f169fd-e2fe-4e8f-8f4f-d5ac9f33d0c9",
+-     "homework": 3,
+-     "total": 3,
+-   },
+- ]
++ []
+
+ ❯ test/principal-insights.integration.test.ts:89:28
+     87|     expect(data.followups.details[0]).toMatchObject({owner:'Insights A…
+     88|     expect(data.engagement.without_followup).toBe(0);
+     89|     expect(data.deadlines).toEqual(expect.arrayContaining([expect.obje…
+       |                            ^
+     90|   });
+     91|   it('requires the exact active common academic context and excludes a…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 4 passed (5)
+      Tests  1 failed | 13 passed (14)
+   Start at  09:40:06
+   Duration  68.49s (transform 1.30s, setup 0ms, collect 2.54s, tests 64.64s, environment 0ms, prepare 209ms)

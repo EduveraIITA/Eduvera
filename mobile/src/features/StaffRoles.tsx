@@ -1,3 +1,4 @@
+import { useInstitutionCalendarPreferences } from '../lib/use-institution-calendar-preferences';
 import { workspaceDateLabel, workspaceStatusLabel } from '../lib/workspace-labels';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -16,8 +17,8 @@ import { DomainPages, DomainText } from './ResourcesScreen';
 import { feesDay } from './FeesCommandPolicy';
 import type { useStaffCommands } from './StaffCommands';
 type Commands = ReturnType<typeof useStaffCommands>;
-function assignmentDates({ starts_on, ends_on }: Pick<RoleAssignment, 'starts_on' | 'ends_on'>) {
-  return `${workspaceDateLabel(starts_on)} to ${ends_on ? workspaceDateLabel(ends_on) : 'no fixed end'}`;
+function assignmentDates({ starts_on, ends_on }: Pick<RoleAssignment, 'starts_on' | 'ends_on'>, locale?: string | null) {
+  return `${workspaceDateLabel(starts_on, { locale })} to ${ends_on ? workspaceDateLabel(ends_on, { locale }) : 'no fixed end'}`;
 }
 
 export function StaffRoles({ profile, data, base, commands, employmentChecks, checksDirty, onActivationChange, onNavigate }: {
@@ -30,6 +31,7 @@ export function StaffRoles({ profile, data, base, commands, employmentChecks, ch
   onActivationChange?(active: boolean): void;
   onNavigate?(href: string): void;
 }) {
+  const { locale } = useInstitutionCalendarPreferences(useSession().schoolId);
   const [editor, setEditor] = useState<{ role?: AccessRole; copy?: AccessRole } | null>(null), [search, setSearch] = useState(''), [page, setPage] = useState(1), [assigning, setAssigning] = useState(false), [managing, setManaging] = useState<string | null>(null), roles = data.access_roles ?? [], shown = roles.filter(role => `${role.name} ${role.description}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())), current = Math.min(page, Math.max(1, Math.ceil(shown.length / 12))), assignments = (data.role_assignments ?? []).filter(item => item.staff_profile_id === profile?.id), assignment = assignments.find(item => `${item.source_kind}:${item.source_id}` === managing);
   const required = employmentChecks?.filter(item => item.required && !item.completed_at) ?? [];
   const canActivate = profile?.status === 'onboarding' && required.length > 0 &&
@@ -44,7 +46,7 @@ export function StaffRoles({ profile, data, base, commands, employmentChecks, ch
     }} />
     {assigning ? <AssignRole key={profile.id} profile={profile} data={data} base={base} commands={commands} activation={activation} onClose={closeAssignment} /> : null}
     {!profile.user_id ? <Notice message="Assignments can be planned now. App access requires an accepted invitation." /> : null}
-    <ListGroup>{assignments.map(item => <Row key={`${item.source_kind}:${item.source_id}`} title={item.role_name} detail={`${item.scope_label}${item.subject_name ? ` · ${item.subject_name}` : ''}\n${assignmentDates(item)}`} status={workspaceStatusLabel(item.display_status)} onPress={() => { if (!commands.blocked && !assigning) setManaging(`${item.source_kind}:${item.source_id}`); }} />)}</ListGroup>{!assignments.length ? <Empty title="No access assignments returned" /> : null}
+    <ListGroup>{assignments.map(item => <Row key={`${item.source_kind}:${item.source_id}`} title={item.role_name} detail={`${item.scope_label}${item.subject_name ? ` · ${item.subject_name}` : ''}\n${assignmentDates(item, locale)}`} status={workspaceStatusLabel(item.display_status)} onPress={() => { if (!commands.blocked && !assigning) setManaging(`${item.source_kind}:${item.source_id}`); }} />)}</ListGroup>{!assignments.length ? <Empty title="No access assignments returned" /> : null}
     {assignment ? <ManageRoleAssignment key={managing!} assignment={assignment} data={data} base={base} commands={commands} onClose={() => setManaging(null)} /> : null}
     <Notice message="Assign staff when planning an event, assessment or journey. Those assignments also appear here." />
   </> : editor && data.role_options
@@ -162,6 +164,7 @@ function AssignRole({ profile, data, base, commands, activation, onClose }: {
   activation: { revision: number; checks: readonly OnboardingItem[] } | null;
   onClose(): void;
 }) {
+  const { locale } = useInstitutionCalendarPreferences(useSession().schoolId);
   const { environment } = useSession();
   const now = environment.mode === 'simulation' ? Date.parse(environment.virtual_clock?.now ?? '') : Date.now();
   const roles = (data.access_roles ?? []).filter(role => role.is_active && ['institution', 'class', 'campus', 'building', 'department'].includes(role.context_kind));
@@ -197,7 +200,7 @@ function AssignRole({ profile, data, base, commands, activation, onClose }: {
       selected ? `${scopeName(role.context_kind)} · ${selected.label}` : 'Entire institution',
       context === 'class' ? selectedSubject?.name ?? 'All subjects' : null,
       isDepartment ? `Published lessons for ${staffLabel}` : null,
-      `${workspaceDateLabel(from)} to ${until ? workspaceDateLabel(until) : 'no fixed end'}`,
+      `${workspaceDateLabel(from, { locale })} to ${until ? workspaceDateLabel(until, { locale }) : 'no fixed end'}`,
       ...(activation ? ['Employment checks confirmed:', ...activation.checks.map(item => item.label)] : []),
     ].filter(Boolean).join('\n');
     const assignment = {
@@ -254,7 +257,8 @@ function AssignRole({ profile, data, base, commands, activation, onClose }: {
   </Section>;
 }
 function ManageRoleAssignment({ assignment, data, base, commands, onClose }: { assignment: RoleAssignment; data: AdminStaffWorkspace; base: string; commands: Commands; onClose(): void }) {
+  const { locale } = useInstitutionCalendarPreferences(useSession().schoolId);
   const [basis] = useState(assignment), [roleId, setRoleId] = useState(assignment.role_id), [reason, setReason] = useState(''), stale = assignment.revision !== basis.revision || assignment.role_id !== basis.role_id || assignment.status !== basis.status, roles = (data.access_roles ?? []).filter(role => role.is_active && role.context_kind === assignment.context_kind), locked = commands.blocked || stale;
   useScreenExitGuard({ dirty: !commands.pending && (!!reason || roleId !== basis.role_id), blocked: commands.busy, title: 'Leave assignment changes?', message: 'Unsaved role changes will be lost.' });
-  return <Section title="Manage this assignment"><Row title={basis.role_name} detail={`${basis.scope_label}\n${assignmentDates(basis)}`} />{stale ? <Notice tone="warning" message="The assignment changed. Close and review its current role and status." /> : null}<ChoiceMenu label="Role" showLabel value={roleId} options={roles.map(item => ({ value: item.id, label: item.name }))} disabled={locked || basis.status !== 'active'} onChange={setRoleId} /><Button title="Review assignment access change" disabled={locked || !basis.user_id || roleId === basis.role_id || basis.status !== 'active'} onPress={() => Alert.alert('Change access on this assignment?', `${basis.role_name} → ${roles.find(item => item.id === roleId)?.name}\n${basis.scope_label}`, [{ text: 'Keep reviewing', style: 'cancel' }, { text: 'Change assigned role', onPress: () => { void commands.run({ operation: 'changeRole', path: `${base}/role-assignments/change-role/`, label: 'Assignment access change', body: { source_kind: basis.source_kind, source_id: basis.source_id, user_id: basis.user_id, role_id: roleId, expected_role_id: basis.role_id, expected_revision: basis.revision } }).then(saved => { if (saved) onClose(); }); } }])} />{['assignment', 'class_assignment'].includes(basis.source_kind) && ['active', 'offered'].includes(basis.status) ? <Disclosure title="End this assignment"><Field label="Reason for ending assignment" value={reason} maxLength={500} multiline editable={!locked} onChangeText={setReason} /><Button title="Review ending assignment" kind="danger" disabled={locked || reason.trim().length < 4} onPress={() => Alert.alert('End this exact assignment?', `${basis.role_name} · ${basis.scope_label}\n${reason.trim()}`, [{ text: 'Keep assignment', style: 'cancel' }, { text: 'End assignment', style: 'destructive', onPress: () => { void commands.run({ operation: basis.source_kind === 'class_assignment' ? 'endClass' : 'revokeAssignment', path: basis.source_kind === 'class_assignment' ? `${base}/role-assignments/end-class/` : `${base}/responsibilities/${encodeURIComponent(basis.source_id)}/revoke/`, label: 'End assignment', body: { ...(basis.source_kind === 'class_assignment' ? { source_id: basis.source_id } : {}), expected_revision: basis.revision, reason: reason.trim() } }).then(saved => { if (saved) onClose(); }); } }])} /></Disclosure> : <Notice message="End operational staffing from its event, assessment or journey planning screen." />}<ControlButton title="Close assignment review" disabled={commands.busy} onPress={() => Alert.alert('Close assignment review?', 'Unsaved role or reason changes will be cleared.', [{ text: 'Keep reviewing', style: 'cancel' }, { text: 'Close review', onPress: onClose }])} /></Section>;
+  return <Section title="Manage this assignment"><Row title={basis.role_name} detail={`${basis.scope_label}\n${assignmentDates(basis, locale)}`} />{stale ? <Notice tone="warning" message="The assignment changed. Close and review its current role and status." /> : null}<ChoiceMenu label="Role" showLabel value={roleId} options={roles.map(item => ({ value: item.id, label: item.name }))} disabled={locked || basis.status !== 'active'} onChange={setRoleId} /><Button title="Review assignment access change" disabled={locked || !basis.user_id || roleId === basis.role_id || basis.status !== 'active'} onPress={() => Alert.alert('Change access on this assignment?', `${basis.role_name} → ${roles.find(item => item.id === roleId)?.name}\n${basis.scope_label}`, [{ text: 'Keep reviewing', style: 'cancel' }, { text: 'Change assigned role', onPress: () => { void commands.run({ operation: 'changeRole', path: `${base}/role-assignments/change-role/`, label: 'Assignment access change', body: { source_kind: basis.source_kind, source_id: basis.source_id, user_id: basis.user_id, role_id: roleId, expected_role_id: basis.role_id, expected_revision: basis.revision } }).then(saved => { if (saved) onClose(); }); } }])} />{['assignment', 'class_assignment'].includes(basis.source_kind) && ['active', 'offered'].includes(basis.status) ? <Disclosure title="End this assignment"><Field label="Reason for ending assignment" value={reason} maxLength={500} multiline editable={!locked} onChangeText={setReason} /><Button title="Review ending assignment" kind="danger" disabled={locked || reason.trim().length < 4} onPress={() => Alert.alert('End this exact assignment?', `${basis.role_name} · ${basis.scope_label}\n${reason.trim()}`, [{ text: 'Keep assignment', style: 'cancel' }, { text: 'End assignment', style: 'destructive', onPress: () => { void commands.run({ operation: basis.source_kind === 'class_assignment' ? 'endClass' : 'revokeAssignment', path: basis.source_kind === 'class_assignment' ? `${base}/role-assignments/end-class/` : `${base}/responsibilities/${encodeURIComponent(basis.source_id)}/revoke/`, label: 'End assignment', body: { ...(basis.source_kind === 'class_assignment' ? { source_id: basis.source_id } : {}), expected_revision: basis.revision, reason: reason.trim() } }).then(saved => { if (saved) onClose(); }); } }])} /></Disclosure> : <Notice message="End operational staffing from its event, assessment or journey planning screen." />}<ControlButton title="Close assignment review" disabled={commands.busy} onPress={() => Alert.alert('Close assignment review?', 'Unsaved role or reason changes will be cleared.', [{ text: 'Keep reviewing', style: 'cancel' }, { text: 'Close review', onPress: onClose }])} /></Section>;
 }

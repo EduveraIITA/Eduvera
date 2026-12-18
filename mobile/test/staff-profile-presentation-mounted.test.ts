@@ -103,6 +103,7 @@ test('staff profile and leave policy forms preserve reviewed data and guards', a
   const controls = load<{ Disclosure: ComponentType<PropsWithChildren<{ title: string; defaultOpen?: boolean }>> }>('../ui/DomainControls', { ...controlDeps, './DisclosureBody': bodies });
   const dependencies: Record<string, unknown> = {
     react: React, 'react/jsx-runtime': require('react/jsx-runtime'), 'react-native': { View: Box },
+    '../lib/use-institution-calendar-preferences': { useInstitutionCalendarPreferences: () => ({ locale: 'en-GB' }) },
     '../auth/SessionProvider': { useSession: () => ({ schoolId: 'school', scopeKey: 'fixture', environment: { mode: 'live' } }) },
     '../lib/query': { useApi(path: string) { paths.push(path); return query; } },
     '../lib/people-policy': { peopleEmploymentLabel },

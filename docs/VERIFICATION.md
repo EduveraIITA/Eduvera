@@ -285,6 +285,37 @@ lock advanced to 672. No Simulation runtime or device installation was run.
 See the [verification receipt](../artifacts/beta-polish-local/international-operations/named-class-matrix/verification.json). The [updated source disposition](../artifacts/beta-polish-local/international-operations/named-class-matrix/source-map-disposition.json) records this follow-up and remaining audit candidates.
 
 
+### Academic attendance projections and regional operating presentation
+
+Daily attendance accepted on the Kiritimati class date was missing from subject
+totals while the institution in Honolulu was still on the previous date. The
+actual daily participation effect and Analytics now use the same half-day
+decision rule against the effective lesson end instant. The legacy no-checkout
+allocation and original archived evidence remain intact. The same accepted
+mark appears in guardian attendance, and an overlapping sibling calendar does
+not create a second principal class row or an eligible report context.
+Campus-filtered Insights and Analytics use the verified selected campus
+reporting date; the institution-wide view retains its own date. Fees ageing
+retains the institution's authority date.
+
+The affected preference reads format People enrollment and group dates,
+governance, dining, departure, staff, feedback and other calendar controls.
+Campus Setup and the class placement editor use the reviewed room terminology.
+An authenticated US-format enrollment view retained its civil date after
+reload. Its narrow profile tabs were wrapping incorrectly before the local
+width correction. The corrected screen was inspected at 320, 393 and 1,024
+pixels in both appearances, including the campus room label.
+
+The six-suite regression passed 41 tests, including 12 compiled ordinary HTTP
+cases. Four additional distinct reminder, Work and Day Plan checks passed.
+All 2,430 mobile tests, both type checks, standard backend build compatibility
+revision 675, three Expo exports and web validation passed. No new native
+runtime or Simulation scenario was run. The [receipt and captures](../artifacts/beta-polish-local/international-operations/academic-projection-final/verification.json)
+and [source candidate disposition](../artifacts/beta-polish-local/international-operations/academic-projection-final/source-map-disposition.json)
+record the exact scope and intermediate failures. The baseline source inventory
+is classified. The remaining class assignment eligibility date, assigned-class
+room label and shared regional fallback callers still require focused work.
+
 ### Current acceptance checkpoint, 18 December 2026
 
 Simulation development, runtime scenarios and acceptance are deferred by the

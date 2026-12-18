@@ -1,3 +1,6 @@
+import { subjectAttendanceAttended } from "../attendance/subject-attendance-decision.js";
+import { primaryClassCampus } from "../common/class-campus-view.js";
+import { effectiveTeacherSchedule } from "../day-plans/schedule.js";
 import type { AcademicTeachingPeriodReference } from "../../../packages/contracts/src/academic-calendar.js";
 import { sameTeachingCalendar } from "../common/academic-teaching-periods.js";
 import { executionNow } from "../campus-model-core/execution-time.runtime.js";
@@ -74,8 +77,9 @@ export class AnalyticsService {
     if (user.active_school_id && user.active_school_id !== schoolId) throw new ForbiddenException("Select this institution before opening Analytics.");
     const role = { principal: "admin", teacher: "staff", parent: "guardian", student: "student", campus: "staff" }[portal];
     const campusView = portal === "campus";
+    const now = executionNow();
     const membership = await sql<{ timezone: string; today: string; membership_role: string }>`
-      SELECT school.timezone,(${executionNow().toISOString()}::timestamptz AT TIME ZONE school.timezone)::date::text AS today,member.role AS membership_role
+      SELECT school.timezone,(${now}::timestamptz AT TIME ZONE school.timezone)::date::text AS today,member.role AS membership_role
       FROM school_memberships member JOIN schools school ON school.id=member.school_id
       JOIN users account ON account.id=member.user_id AND account.is_active
       WHERE member.user_id=${user.id}::uuid AND member.school_id=${schoolId}::uuid
@@ -89,6 +93,12 @@ export class AnalyticsService {
       : await campusFilterOptions(db, schoolId, requestedCampus, portal === 'principal');
     if (campusView && campuses.length !== 1) throw new ForbiddenException("This campus insights view is unavailable.");
     const campusId = requestedCampus ?? null;
+    if (campusId) {
+      const site = await db.selectFrom('institution_campuses').select('timezone').where('school_id','=',schoolId)
+        .where('id','=',campusId).where('status','=','active').executeTakeFirstOrThrow();
+      context.timezone=site.timezone;
+      context.today=new Intl.DateTimeFormat('en-CA',{timeZone:site.timezone,year:'numeric',month:'2-digit',day:'2-digit'}).format(now);
+    }
     return { context, campuses, campusId };
   }
 
@@ -134,6 +144,8 @@ export class AnalyticsService {
       ) AS ok`.execute(db);
       if (!allowed.rows[0]?.ok) throw new ForbiddenException("This learner is not available in your family view.");
       const enrollment = await this.school.enrollment(learner.id);
+      context.today = enrollment.class_date;
+      context.timezone = enrollment.class_timezone;
       student = await this.school.studentDto(learner, enrollment);
       term = { id: enrollment.term_id, name: enrollment.term_name, starts_on: enrollment.starts_on,
         ends_on: enrollment.ends_on, attendance_threshold: enrollment.attendance_threshold };
@@ -155,6 +167,10 @@ export class AnalyticsService {
         throw new BadRequestException("This class has overlapping teaching periods. Review its teaching-period assignment.");
       }
       if (!term) throw new ForbiddenException("This class is not available in your Analytics view.");
+    } else if (campusId) {
+      const periods = await this.reportingPeriods(db,schoolId,context.today,campusClasses);
+      if (periods.length === 1) term=periods[0];
+      else if (periods.length > 1) throw new BadRequestException("Choose a teaching period for this campus.");
     } else {
       const periods = (await sql<Term>`SELECT t.id,t.name,t.starts_on::text,t.ends_on::text,t.attendance_threshold,t.calendar_id,
           calendar.name AS calendar_name
@@ -203,7 +219,7 @@ export class AnalyticsService {
       scope.admin && !scope.classId && !scope.student ? institutionSnapshot(db, scope) : null,
       scope.admin && !scope.student && permits("attendance.view") ? registerSubmission(db, scope) : null,
     ]);
-    return { portal, ...(campusView || input.teaching_period_id ? { school_id: schoolId } : {}), generated_at: executionNow().toISOString(), student, selected_student:reportStudent??null, term: { ...term, attendance_threshold: Number(term.attendance_threshold) },
+    return { portal, ...(campusView || input.teaching_period_id ? { school_id: schoolId } : {}), generated_at: executionNow().toISOString(), timezone: context.timezone, student, selected_student:reportStudent??null, term: { ...term, attendance_threshold: Number(term.attendance_threshold) },
       range: { period: input.period, from, to, capped: input.period === "term" && from > term.starts_on },
       scope_label: reportStudent?.name ?? (family ? student?.user.display_name ?? "Learner" : selectedClassId ? classes.find(item => item.id === selectedClassId)!.name
         : (portal === "principal" || campusView) ? campuses.find(campus => campus.id === campusId)?.name ?? (input.teaching_period_id || classRows.some(row=>!row.in_term) ? term.calendar_name ?? "Institution calendar" : "All classes") : "Your assigned work"),
@@ -298,7 +314,7 @@ export class AnalyticsService {
   }
 
   private async subjectAttendance(db: Kysely<Database>, scope: Scope) {
-    const { school, from, to, today, student, admin, family, classId, term, timezone } = scope;
+    const { school, from, to, today, student, admin, family, classId, term } = scope;
     // The same recorded-day + effective-lesson projection used by
     // SchoolService.refreshSubjectAttendance, bounded to the requested period.
     // This is not a claim that every individual lesson was directly marked.
@@ -321,16 +337,15 @@ export class AnalyticsService {
         SELECT slot.*,days.date,
           row_number() OVER (PARTITION BY slot.class_section_id,slot.term_id,days.date ORDER BY slot.period_number,slot.starts_at,slot.id)::int AS instructional_index,
           count(*) OVER (PARTITION BY slot.class_section_id,slot.term_id,days.date)::int AS instructional_count
-        FROM recorded_dates days CROSS JOIN LATERAL effective_school_schedule(${school}::uuid,days.date) slot
+        FROM recorded_dates days CROSS JOIN LATERAL (${effectiveTeacherSchedule(school,sql`days.date`)}) slot
         WHERE slot.term_id=${term}::uuid AND slot.slot_type='class' AND slot.subject_id IS NOT NULL AND NOT slot.cancelled
       ) SELECT s.id,s.name,count(*)::int AS held,
-        count(*) FILTER(WHERE ar.status IN ('present','late') OR (ar.status='half_day' AND (
-          (ar.check_out_at IS NOT NULL AND (ar.check_out_at AT TIME ZONE ${timezone})::date=ar.date
-            AND (ar.check_out_at AT TIME ZONE ${timezone})::time>=lesson.ends_at)
-          OR (ar.check_out_at IS NULL AND lesson.instructional_index*2<=lesson.instructional_count+1))))::int AS attended,
+        count(*) FILTER(WHERE ${subjectAttendanceAttended('ar','lesson',sql`school.timezone`,sql`COALESCE(home.timezone,school.timezone)`)})::int AS attended,
         count(*) FILTER(WHERE ar.status='excused')::int AS excused
       FROM scoped ar JOIN allowed_dates allowed USING(date,class_section_id)
       JOIN lessons lesson ON lesson.class_section_id=ar.class_section_id AND lesson.date=ar.date
+      JOIN schools school ON school.id=${school}::uuid
+      LEFT JOIN LATERAL (${primaryClassCampus(sql`school.id`,sql`ar.class_section_id`,{date:sql`ar.date`})}) home ON true
       JOIN subjects s ON s.id=lesson.subject_id AND s.school_id=${school}::uuid
       GROUP BY s.id,s.name ORDER BY s.name`.execute(db);
     return result.rows.map(row => ({ ...row, counted: row.held-row.excused,

@@ -29,6 +29,7 @@ test('work profile permits read-only tabs and protects checks in progress', asyn
   const dependencies: Record<string, unknown> = {
     react: React, 'react/jsx-runtime': require('react/jsx-runtime'), 'react-native': { Text: Box, View: Box },
     '../lib/workspace-labels': labels, '../lib/people-editor-policy': editorPolicy, '../lib/people-policy': peoplePolicy,
+    '../lib/use-institution-calendar-preferences': { useInstitutionCalendarPreferences: () => ({ locale: 'en-GB' }) },
     '../auth/SessionProvider': { useSession: () => ({ scopeKey: 'scope', environment: { mode: 'live' } }) },
     '../lib/query': { useApi: (path: string) => path?.includes('/staff/workspace/') ? { ...workState, refetch: async () => {} } : ({ data: path?.includes('/groups') || path?.includes('/connections') ? { results: [], total: 0, page_size: 20 } : person, refetch: async () => {} }) },
     './people/usePeopleEditorGuard': { usePeopleSourceWriter: (writer: unknown) => writer, usePeopleEditorGuard: ({ dirty }: any) => { guardedDirty = dirty; return { leave: (fn: () => void) => { if (dirty) attemptedDirtyLeave = true; else fn(); }, complete: (fn: () => void) => fn() }; } },
