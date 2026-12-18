@@ -95,6 +95,28 @@ describe.skipIf(!enabled)("Arranged visits remain separate from identity, author
     });
   }, 60_000);
 
+  it("keeps both selected people beyond a full directory page with their current account state", async () => {
+    const f = await fixture(), foreign = await fixture();
+    await db.insertInto("school_people").values(Array.from({length: 30}, (_, index) => ({
+      school_id: f.schoolId, first_name: `Aardvark ${String(index).padStart(2, "0")}`, last_name: "Fictional person",
+      contact_phone: "", contact_email: "",
+    }))).execute();
+    const selected = { person_id: f.person.id, contact_person_id: f.contact.id };
+    const first = await f.run(() => f.visits.options(f.user, f.schoolId, selected));
+    expect(first.pagination).toMatchObject({ page_size: 25, people_has_more: true });
+    expect(first.people).toHaveLength(27);
+    expect(first.people.slice(0, 25).every(person => person.label.startsWith("Aardvark"))).toBe(true);
+    expect(first.people).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: f.person.id, revision: f.person.revision, has_app_access: true }),
+      expect.objectContaining({ id: f.contact.id, revision: f.contact.revision, has_app_access: true }),
+    ]));
+    const narrowed = await f.run(() => f.visits.options(f.user, f.schoolId, { q: "Aardvark", ...selected }));
+    expect(narrowed.people).toHaveLength(27);
+    expect(new Set(narrowed.people.map(person => person.id)).size).toBe(27);
+    await expect(f.run(() => f.visits.options(f.user, f.schoolId, { ...selected, contact_person_id: foreign.contact.id }))).rejects.toThrow();
+    await expect(f.run(() => f.visits.options(f.borrower, f.schoolId, selected))).rejects.toThrow("Manage In & Out");
+  }, 60_000);
+
   it("saves a provisional group directly without accounts, individual rosters, arrivals or academic setup", async () => {
     const f = await fixture(), before = await identityCounts(db, f.schoolId), input = f.input();
     const academicBefore = await academicScaffoldingCounts(db, f.schoolId);

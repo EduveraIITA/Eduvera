@@ -5,7 +5,7 @@ import type { EXECUTION_EFFECT_KINDS } from "../campus-model-core/execution-effe
  * rewrite a stale lock unless this number is increased first, so accepting
  * platform drift always leaves a reviewed Simulation change in the diff.
  */
-export const SIMULATION_CONFORMANCE_REVISION = 686 as const;
+export const SIMULATION_CONFORMANCE_REVISION = 687 as const;
 
 export const SIMULATION_DATA_PLANE_CAPABILITIES = Object.freeze([
   "snapshot",
@@ -200,7 +200,7 @@ export const SIMULATION_CONFORMANCE_EVIDENCE = Object.freeze([
   {
     id: "world:visit-arrangements", kind: "real_postgres", test_file: "backend/test/visit-arrangements.integration.test.ts",
     module_classes: ["GateModule"], capabilities: ["snapshot", "queries", "commands", "events"],
-    proves: "The same Gate owner arranges an explicitly selected canonical person or a provisional guest group, changes its non-reserving time/place/contact plan, records optional counted movement and cancels without inventing an exit. A first-observed departure does not require fabricated entry; actual group counts may exceed the plan and retain their original evidence when planned size changes. Exact retries, current actor authority, tenant references, retained native versions and private-payload exclusion are checked. Meeting-place search qualifies canonical room, parent, campus and code without a published map. An actual COW branch searches its renamed campus while creating and changing its own arrangements and observations under virtual time. It corrects the exact current headcount without changing the observation time or direction, preserves the old version and supersedes only its Core observation. Live and a sibling retain their captured destination and identities. This is the campus-created meeting slice, not public discovery, guest self-service, entry entitlement, room booking, full legacy Gate parity, movement retraction or independently witnessed physical presence.",
+    proves: "The same Gate owner arranges an explicitly selected canonical person or a provisional guest group, changes its non-reserving time/place/contact plan, records optional counted movement and cancels without inventing an exit. A first-observed departure does not require fabricated entry; actual group counts may exceed the plan and retain their original evidence when planned size changes. Exact retries, current actor authority, tenant references, retained native versions and private-payload exclusion are checked. Meeting-place search qualifies canonical room, parent, campus and code without a published map. A separate ordinary PostgreSQL regression retains both selected people beyond a full directory page and checks their exact current account states, including foreign and unauthorized refusals. An actual COW branch searches its renamed campus while creating and changing its own arrangements and observations under virtual time. It corrects the exact current headcount without changing the observation time or direction, preserves the old version and supersedes only its Core observation. Live and a sibling retain their captured destination and identities. This is the campus-created meeting slice, not public discovery, guest self-service, entry entitlement, room booking, full legacy Gate parity, movement retraction or independently witnessed physical presence.",
   },
   {
     id: "world:visit-guest-self-service", kind: "real_postgres", test_file: "backend/test/visit-guest-view-worlds.integration.test.ts",
