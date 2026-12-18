@@ -51,7 +51,7 @@ const classAxis = z.array(text(16)).min(1).max(100)
   .refine(labels => new Set(labels).size === labels.length, "Each grade and section must be listed once.");
 export const classMatrixSchema = z.strictObject({
   academic_year: academicYear, grades: classAxis, sections: classAxis,
-  board: z.string().trim().max(100).default(""), campus_id: uuid.optional(),
+  board: z.string().trim().max(100).default(""), campus_id: uuid.optional(), calendar_id: uuid.optional(),
 }).refine(input => input.grades.length * input.sections.length <= 100,
   { message: "Create up to 100 classes in one batch.", path: ["sections"] });
 export const subjectSchema = z.object({

@@ -200,9 +200,10 @@ function AcademicCatalogueWorkspace({ href, onNavigate, schoolId, manifestCurren
   if (edit === 'campus-windows' && data && kind === 'terms') {
     return <CampusTermWindows schoolId={schoolId} terms={teachingTerms} href={href} locked={writer.locked || !authority} />;
   }
-  if (edit === 'matrix' && !selectedId && data?.supports_class_matrix) {
+  const supportsMatrix = data?.supports_class_matrix && (!selectedId || data.supports_named_class_matrix);
+  if (edit === 'matrix' && data && supportsMatrix) {
     const back = peopleAcademicHref(href, { academic_edit: '' });
-    return <AcademicClassMatrix data={data} campusSetup={campusSetup} pending={pending}
+    return <AcademicClassMatrix data={data} calendar={selectedCalendar} campusSetup={campusSetup} pending={pending}
       locked={writer.locked || !authority} busy={writer.busy} retained={!!writer.action} saved={matrixResult}
       backHref={back} onClose={() => navigation.complete(back)} onSave={values => {
         setAttemptedHref(href);
@@ -237,7 +238,7 @@ function AcademicCatalogueWorkspace({ href, onNavigate, schoolId, manifestCurren
         onPress={() => { setSearch(''); setPage(1); setSaved(null); onNavigate(peopleAcademicHref(href, { academic_catalog: 'calendars', academic_edit: '', calendar_id: '' })); }} /> : null}
       {kind === 'terms' && teachingTerms.length ? <ControlButton title="Campus term windows" disabled={writer.locked || !authority}
         onPress={() => onNavigate(peopleAcademicHref(href, { academic_edit: 'campus-windows' }))} /> : null}
-      {kind === 'classes' && !selectedId && data.supports_class_matrix ? <ControlButton title="Add classes in bulk" disabled={writer.locked || !authority}
+      {kind === 'classes' && supportsMatrix ? <ControlButton title="Add classes in bulk" disabled={writer.locked || !authority}
         onPress={() => { setMatrixResult(null); onNavigate(peopleAcademicHref(href, { academic_edit: 'matrix' })); }} /> : null}
 
       {kind === 'calendars' && !data.calendars?.length ? <Empty title="No named calendars yet" /> : <Section title={countLabel(visible.length, recordKind, kind === 'calendars' ? 'calendars' : 'records')}>{visible.length ? <ListGroup inset borderless={kind === 'calendars'}>{visible.slice((currentPage - 1) * 20, currentPage * 20).map((item, index) => <Row key={item.id} separator={index > 0} variant="plain" title={academicCatalogueName(kind, item)} detail={metadata(kind, item, campusSetup, scopedTerms, locale)} status={academicCatalogueUsage(kind, item).total ? `Counted records · ${academicCatalogueUsage(kind, item).total}` : undefined} statusTone="muted" onPress={() => { setSaved(null); onNavigate(peopleAcademicHref(href, { academic_edit: item.id })); }} />)}</ListGroup> : <Empty title={search ? 'No matching records' : `No records in ${caption[kind]} yet`} />}</Section>}

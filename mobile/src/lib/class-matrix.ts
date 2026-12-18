@@ -5,7 +5,7 @@ import { academicCatalogueRead, academicCatalogueUuid } from './people-academic-
 const object = (value: unknown): Record<string, unknown> | null =>
   value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : null;
 
-export function classMatrixValues(year: string, grades: string[], sections: string[], board: string, campusId?: string) {
+export function classMatrixValues(year: string, grades: string[], sections: string[], board: string, campusId?: string, calendarId?: string) {
   const axis = (labels: string[], name: string) => {
     const values = labels.map(label => label.trim());
     if (!values.length || values.some(value => !value || value.length > 16) || new Set(values).size !== values.length) {
@@ -16,8 +16,9 @@ export function classMatrixValues(year: string, grades: string[], sections: stri
   const gradeLabels = axis(grades, 'grade'), sectionLabels = axis(sections, 'section');
   if (gradeLabels.length * sectionLabels.length > 100) throw new Error('Create up to 100 classes in a batch.');
   if (board.trim().length > 100 || campusId && !academicCatalogueUuid(campusId)) throw new Error('Review the board and campus.');
+  if (calendarId && !academicCatalogueUuid(calendarId)) throw new Error('Choose a current academic calendar.');
   return { academic_year: academicYearInput(year), grades: gradeLabels, sections: sectionLabels,
-    board: board.trim(), ...(campusId ? { campus_id: campusId } : {}) };
+    board: board.trim(), ...(campusId ? { campus_id: campusId } : {}), ...(calendarId ? { calendar_id: calendarId } : {}) };
 }
 export type ClassMatrixValues = ReturnType<typeof classMatrixValues>;
 
@@ -28,8 +29,9 @@ function normalizedValues(raw: Record<string, unknown> | null) {
   if (!raw || typeof raw.academic_year !== 'string' || typeof raw.board !== 'string' ||
       !Array.isArray(raw.grades) || !Array.isArray(raw.sections) ||
       raw.grades.some(value => typeof value !== 'string') || raw.sections.some(value => typeof value !== 'string') ||
-      raw.campus_id !== undefined && !academicCatalogueUuid(raw.campus_id)) throw new Error('The retained class matrix is invalid.');
-  return classMatrixValues(raw.academic_year, raw.grades, raw.sections, raw.board, raw.campus_id);
+      raw.campus_id !== undefined && !academicCatalogueUuid(raw.campus_id) ||
+      raw.calendar_id !== undefined && !academicCatalogueUuid(raw.calendar_id)) throw new Error('The retained class matrix is invalid.');
+  return classMatrixValues(raw.academic_year, raw.grades, raw.sections, raw.board, raw.campus_id, raw.calendar_id);
 }
 
 function readIntent(action: NativePendingAction) {
@@ -69,8 +71,9 @@ function matrixResult(value: unknown, action: NativePendingAction) {
   for (const item of classes) {
     const row = object(item);
     if (!row || !academicCatalogueUuid(row.id) || ids.has(row.id) || !expected.delete(JSON.stringify([row.grade, row.section])) ||
-        row.campus_id !== null && !academicCatalogueUuid(row.campus_id) || values.campus_id && row.campus_id !== values.campus_id) {
-      throw new Error('The saved class matrix contains a different class or campus.');
+        row.campus_id !== null && !academicCatalogueUuid(row.campus_id) || values.campus_id && row.campus_id !== values.campus_id ||
+        (row.calendar_id ?? null) !== (values.calendar_id ?? null)) {
+      throw new Error('The saved class matrix contains a different class, calendar or campus.');
     }
     ids.add(row.id);
     campuses.add(row.campus_id);
@@ -111,7 +114,7 @@ export function classMatrixTerminalRefusal(error: unknown, action: NativePending
   } catch { return false; }
 }
 
-export function classMatrixDuplicates<T extends { academic_year: string; grade: string; section: string }>(values: ClassMatrixValues, current: readonly T[]) {
+export function classMatrixDuplicates<T extends { academic_year: string; grade: string; section: string; calendar_id?: string | null }>(values: ClassMatrixValues, current: readonly T[]) {
   const grades = new Set(values.grades), sections = new Set(values.sections);
-  return current.filter(row => academicYearLabel(row.academic_year) === values.academic_year && grades.has(row.grade) && sections.has(row.section));
+  return current.filter(row => (row.calendar_id ?? null) === (values.calendar_id ?? null) && academicYearLabel(row.academic_year) === values.academic_year && grades.has(row.grade) && sections.has(row.section));
 }

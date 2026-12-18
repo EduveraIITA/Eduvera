@@ -505,6 +505,27 @@ describe.skipIf(!enabled)('academic catalogue recovery through the current compi
     expect(replayedRefusal.error.fields.catalogue_refusal).toEqual(detail.error.fields.catalogue_refusal);
     expect(await db.selectFrom('class_sections').select('id').where('school_id', '=', school).where('grade', '=', '3').execute()).toHaveLength(0);
     expect(await db.selectFrom('class_campus_placements').select('id').where('school_id', '=', school).execute()).toHaveLength(4);
+    const calendar = await admin.json<{ id: string }>(root + '/catalog/calendars/', 'POST', {
+      catalog_id: randomUUID(), command_id: randomUUID(), name: 'Independent programme',
+    });
+    const scoped = { ...matrix, calendar_id: calendar.id, catalog_id: randomUUID(), command_id: randomUUID() };
+    const scopedResult = await admin.json<{ classes: Array<{ id: string; calendar_id: string }> }>(endpoint, 'POST', scoped);
+    expect(scopedResult.classes).toHaveLength(4);
+    expect(scopedResult.classes.every(row => row.calendar_id === calendar.id)).toBe(true);
+    expect(await admin.json(endpoint, 'POST', scoped)).toEqual(scopedResult);
+    expect(await admin.json(endpoint + scoped.catalog_id + '/commands/' + scoped.command_id + '/')).toMatchObject({ result: scopedResult });
+    expect(await admin.json(endpoint, 'POST', matrix)).toEqual(created);
+    const duplicate = { ...scoped, grades: ['1', '3'], catalog_id: randomUUID(), command_id: randomUUID() };
+    const scopedRefusal = await admin.request(endpoint, 'POST', duplicate);
+    expect(scopedRefusal.status).toBe(409);
+    expect(await scopedRefusal.json()).toMatchObject({ error: { code: 'catalogue_command_refused', fields: { catalogue_refusal: {
+      reason_code: 'academic_catalogue_duplicate', source_id: duplicate.catalog_id,
+    } } } });
+    const missing = { ...scoped, calendar_id: randomUUID(), catalog_id: randomUUID(), command_id: randomUUID() };
+    expect((await admin.request(endpoint, 'POST', missing)).status).toBe(409);
+    expect(await db.selectFrom('class_sections').select('id').where('school_id', '=', school).where('calendar_id', '=', calendar.id).execute()).toHaveLength(4);
+    expect(await db.selectFrom('class_sections').select('id').where('school_id', '=', school).where('grade', '=', '3').execute()).toHaveLength(0);
+
   }, 30000);
 
 });

@@ -23,6 +23,7 @@ export interface Invitation { id: string; email: string; role: string; expires_a
 
 export interface Administration {
   supports_class_matrix?: true;
+  supports_named_class_matrix?: true;
   supports_coaching_batches?: true;
   supports_class_planning_term?: true;
   school: { id: string; name: string; code: string };

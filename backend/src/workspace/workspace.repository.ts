@@ -1,3 +1,5 @@
+import { primaryClassCampus } from "../common/class-campus-view.js";
+import { sameTeachingCalendar } from "../common/academic-teaching-periods.js";
 import { attendanceTaskPlaces } from "../attendance/attendance-work-place.js";
 import { ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { sql, type Transaction } from "kysely";
@@ -226,12 +228,12 @@ export class WorkspaceRepository {
         FROM enrollments enrollment
         JOIN academic_terms term ON term.id=enrollment.term_id
         JOIN class_sections section ON section.id=enrollment.class_section_id
-          AND section.school_id=${input.school_id}::uuid
+          AND section.school_id=${input.school_id}::uuid AND ${sameTeachingCalendar('section','term')}
         JOIN schools school ON school.id=section.school_id
-        WHERE enrollment.is_active AND enrollment.enrolled_on<=(${input.at}::timestamptz AT TIME ZONE school.timezone)::date
-          AND (enrollment.inactive_from IS NULL OR enrollment.inactive_from>(${input.at}::timestamptz AT TIME ZONE school.timezone)::date)
-          AND term.starts_on<=(${input.at}::timestamptz AT TIME ZONE school.timezone)::date
-          AND term.ends_on>=(${input.at}::timestamptz AT TIME ZONE school.timezone)::date
+        LEFT JOIN LATERAL (${primaryClassCampus(sql`school.id`,sql`section.id`,{instant:sql`${input.at}`})}) home ON true
+        CROSS JOIN LATERAL (SELECT (${input.at}::timestamptz AT TIME ZONE COALESCE(home.timezone,school.timezone))::date AS today) clock
+        WHERE enrollment.is_active AND clock.today BETWEEN GREATEST(enrollment.enrolled_on,term.starts_on) AND term.ends_on
+          AND (enrollment.inactive_from IS NULL OR enrollment.inactive_from>clock.today)
         ORDER BY enrollment.student_id,enrollment.enrolled_on DESC,enrollment.id DESC
       )
       SELECT account.relationship,account.id::text AS student_id,

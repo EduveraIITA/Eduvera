@@ -769,56 +769,72 @@ export class RequestsService {
     user: AuthUser,
     scope: Scope,
     portal: "teacher" | "principal",
-    date: string,
+    now: Date,
   ): Promise<RequestInboxItem[]> {
-    const rows = await sql<StaffActionRow>`
-      WITH policy AS (
+    const rows = await sql<StaffActionRow & { source_date: string }>`
+      WITH dates AS (
+        SELECT candidate::date AS date FROM generate_series(
+          (${now}::timestamptz AT TIME ZONE 'UTC')::date-1,
+          (${now}::timestamptz AT TIME ZONE 'UTC')::date+1,interval '1 day') candidate
+      ), policy AS (
         SELECT COALESCE(rule.attendance_academic_mode,'scheduled_session') AS academic_mode,
           COALESCE(rule.attendance_session_close_after_minutes,30)::int AS close_after_minutes,
           COALESCE(rule.attendance_overdue_escalation_minutes,60)::int AS escalation_minutes
         FROM schools school LEFT JOIN institution_operating_rules rule ON rule.school_id=school.id
         WHERE school.id=${scope.school_id}::uuid
       )
-      SELECT COALESCE(register.id,slot.id) AS id,register.id AS entity_id,
+      SELECT COALESCE(register.id::text,slot.id::text) AS id,register.id AS entity_id,dates.date::text AS source_date,
         concat_ws(' · ',COALESCE(subject.name,NULLIF(slot.title,''),'Subject'),academic_class_label(section.cohort_kind,section.grade,section.section)) AS title,
         concat(to_char(slot.starts_at,'HH24:MI'),'–',to_char(slot.ends_at,'HH24:MI'),
           CASE WHEN register.id IS NULL OR register.revision=0 THEN ' · not started' ELSE ' · unfinished' END)::text AS detail,
         CASE WHEN ${portal}='principal' THEN 'Escalated register' ELSE 'Register overdue' END::text AS status_label,
-        ((${date}::date+slot.ends_at) AT TIME ZONE school.timezone
-          +(policy.close_after_minutes||' minutes')::interval) AS due_at,
-        ((${date}::date+slot.starts_at) AT TIME ZONE school.timezone) AS occurs_at,
+        due_window.closes_at AS due_at,
+        clock.starts_at AS occurs_at,
         register.created_at,
         (${portal}='principal')::boolean AS urgent,
-        COALESCE(${attendanceWorkPlaceLabel},academic_class_label(section.cohort_kind,section.grade,section.section)) AS subject_label,
+        COALESCE(CASE WHEN retained_campus.id IS NOT DISTINCT FROM work_campus.id THEN ${attendanceWorkPlaceLabel}
+          ELSE retained_campus.name END,academic_class_label(section.cohort_kind,section.grade,section.section)) AS subject_label,
         CASE WHEN ${portal}='principal' THEN 'urgent' ELSE 'high' END::text AS priority
       FROM policy
       JOIN schools school ON school.id=${scope.school_id}::uuid
-      CROSS JOIN LATERAL effective_school_schedule(${scope.school_id}::uuid,${date}::date) slot
+      CROSS JOIN dates
+      CROSS JOIN LATERAL (${effectiveTeacherSchedule(scope.school_id,sql`dates.date`)}) slot
       JOIN class_sections section ON section.id=slot.class_section_id AND section.school_id=${scope.school_id}::uuid
       LEFT JOIN subjects subject ON subject.id=slot.subject_id AND subject.school_id=${scope.school_id}::uuid
       LEFT JOIN attendance_session_registers register ON register.school_id=${scope.school_id}::uuid
-        AND register.session_date=${date}::date AND register.schedule_slot_id=slot.id
-      LEFT JOIN effective_school_schedule_v4(${scope.school_id}::uuid,${date}::date) physical_slot
-        ON physical_slot.id=slot.id AND physical_slot.class_section_id=section.id AND physical_slot.term_id=slot.term_id AND NOT physical_slot.cancelled
-      ${attendanceWorkPlaceJoin(sql`school.id`, sql`CASE WHEN physical_slot.id IS NOT NULL THEN section.id END`, sql`${date}::date`, sql`physical_slot.space_id`)}
+        AND register.session_date=dates.date AND register.schedule_slot_id=slot.id
+      ${attendanceWorkPlaceJoin(sql`school.id`, sql`section.id`, sql`dates.date`, sql`slot.space_id`)}
+      CROSS JOIN LATERAL (SELECT
+        CASE WHEN register.id IS NULL THEN slot.effective_starts_at ELSE
+          COALESCE((register.operating_clock->>'starts_at')::timestamptz,(dates.date+register.starts_at) AT TIME ZONE school.timezone) END AS starts_at,
+        CASE WHEN register.id IS NULL THEN slot.effective_ends_at ELSE
+          COALESCE((register.operating_clock->>'ends_at')::timestamptz,(dates.date+register.ends_at) AT TIME ZONE school.timezone) END AS ends_at,
+        CASE WHEN register.id IS NULL THEN slot.effective_timezone ELSE
+          COALESCE(register.operating_clock->>'timezone',school.timezone) END AS timezone,
+        CASE WHEN register.operating_clock IS NOT NULL THEN (register.operating_clock->>'campus_id')::uuid
+          WHEN register.id IS NULL AND slot.operating_timezone IS NOT NULL THEN slot.operating_campus_id
+          ELSE work_campus.id END AS campus_id) clock
+      LEFT JOIN institution_campuses retained_campus ON retained_campus.school_id=school.id AND retained_campus.id=clock.campus_id
+      LEFT JOIN LATERAL (SELECT rule.closes_after_minutes FROM campus_qr_attendance_rule_revisions rule
+        WHERE rule.school_id=school.id AND rule.campus_id=clock.campus_id ORDER BY rule.revision DESC LIMIT 1) branch ON true
+      CROSS JOIN LATERAL (SELECT clock.ends_at + make_interval(mins=>COALESCE(branch.closes_after_minutes,policy.close_after_minutes)) AS closes_at) due_window
       WHERE policy.academic_mode='scheduled_session' AND slot.slot_type='class'
-        ${scope.work_campus_id ? sql`AND (work_campus.id IS NULL OR work_campus.id=${scope.work_campus_id}::uuid)` : sql``}
+        ${scope.work_campus_id ? sql`AND (clock.campus_id IS NULL OR clock.campus_id=${scope.work_campus_id}::uuid)` : sql``}
         AND slot.subject_id IS NOT NULL AND NOT slot.cancelled
         AND COALESCE(register.state,'draft') NOT IN ('submitted','locked')
-        AND now() >= ((${date}::date+slot.ends_at) AT TIME ZONE school.timezone
-          +(policy.close_after_minutes||' minutes')::interval)
+        AND dates.date=(${now}::timestamptz AT TIME ZONE clock.timezone)::date
+        AND ${now}::timestamptz >= due_window.closes_at
         AND (
           (${portal}='teacher' AND slot.teacher_user_id=${user.id}::uuid)
-          OR (${portal}='principal' AND now() >= ((${date}::date+slot.ends_at) AT TIME ZONE school.timezone
-            +((policy.close_after_minutes+policy.escalation_minutes)||' minutes')::interval))
+          OR (${portal}='principal' AND ${now}::timestamptz >= due_window.closes_at + make_interval(mins=>policy.escalation_minutes))
         )
-      ORDER BY slot.ends_at,section.grade,section.section,slot.period_number
+      ORDER BY clock.ends_at,section.grade,section.section,slot.period_number
     `.execute(this.db);
     return rows.rows.map((row) => this.item(row, {
       kind: "attendance_session_register",
       category: "attendance",
       action_label: portal === "teacher" ? "Take attendance" : "Review register",
-      href: `/areas/attendance/registers?date=${encodeURIComponent(date)}${row.entity_id ? `&session_id=${encodeURIComponent(row.entity_id)}` : ""}`,
+      href: `/areas/attendance/registers?date=${encodeURIComponent(row.source_date)}${row.entity_id ? `&session_id=${encodeURIComponent(row.entity_id)}` : ""}`,
     }, row.priority ?? (portal === "principal" ? "urgent" : "high")));
   }
 
@@ -1586,7 +1602,7 @@ export class RequestsService {
     const role = portal === "principal" ? "admin" : "staff";
     const [classes, subjectAttendance, duties, reports, assignedSafeguardingReports, eventSessions] = await Promise.all([
       this.projectionReads.run(() => attendanceWorkspace(this.db, scope.school_id, user.id, role, date, clock.academic_mode === "daily_class")),
-      this.projectionReads.run(() => this.subjectAttendanceCompletionItems(user, scope, portal, date)),
+      this.projectionReads.run(() => this.subjectAttendanceCompletionItems(user, scope, portal, now)),
       this.projectionReads.run(() => sql<StaffActionRow>`
         SELECT event.id,event.title,
           concat(replace(staff.role,'_',' '),' duty',CASE WHEN event.venue<>'' THEN ' · '||event.venue ELSE '' END)::text AS detail,

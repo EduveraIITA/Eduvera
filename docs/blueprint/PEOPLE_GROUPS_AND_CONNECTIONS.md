@@ -273,8 +273,12 @@ Names added by the editor must be distinct within the institution.
 The same editor creates and revises named teaching, intake and grading periods
 and classes. A named write binds the exact calendar and, for periods, the type
 to the catalogue receipt. Existing periods keep their calendar and type.
-The institution calendar remains the default for requests from older clients
-and the existing class matrix. Teaching periods in separate calendars can use
+The institution calendar remains the default for requests from older clients.
+The class matrix uses the calendar selected in Academic Structure, displays it
+in the review and binds the named calendar to the exact command and its resulting
+classes. A named-calendar matrix is enabled only with the corresponding server
+capability. Duplicate checks and academic-year key resolution use that calendar.
+Teaching periods in separate calendars can use
 the same name and dates. New or changed teaching dates within the same named
 calendar and academic year must be disjoint. Classes may select an active
 teaching period in their own calendar and academic year.

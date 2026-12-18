@@ -1,5 +1,6 @@
 import { ConflictException } from "@nestjs/common";
 import { sql, type Kysely, type Transaction } from "kysely";
+import { effectiveTeacherSchedule } from "../day-plans/schedule.js";
 import type { Database } from "../database/types.js";
 
 type SpaceUseDb = Kysely<Database> | Transaction<Database>;
@@ -92,8 +93,7 @@ export async function assertSpaceCanBecomeResidential(
   // precedence; this seam does not create a second academic schedule engine.
   const academic = (
     await sql`WITH today AS (
-      SELECT (${at}::timestamptz AT TIME ZONE school.timezone)::date AS day,school.timezone
-      FROM schools school WHERE school.id=${schoolId}::uuid
+      SELECT (${at}::timestamptz AT TIME ZONE 'UTC')::date-1 AS day
     ), candidates AS (
       SELECT expanded.day::date AS day FROM timetable_slots slot JOIN class_sections section ON section.id=slot.class_section_id
       JOIN academic_terms term ON term.school_id=section.school_id AND term.id=slot.term_id CROSS JOIN today
@@ -109,10 +109,10 @@ export async function assertSpaceCanBecomeResidential(
       SELECT plan.date FROM day_plans plan JOIN day_plan_periods period
         ON period.school_id=plan.school_id AND period.plan_id=plan.id AND period.version=plan.published_version CROSS JOIN today
       WHERE plan.school_id=${schoolId}::uuid AND plan.date>=today.day AND period.space_id=${spaceId}::uuid
-    ) SELECT 1 FROM candidates day CROSS JOIN today
-    CROSS JOIN LATERAL effective_school_schedule_v4(${schoolId}::uuid,day.day) effective
+    ) SELECT 1 FROM candidates day
+    CROSS JOIN LATERAL (${effectiveTeacherSchedule(schoolId,sql`day.day`)}) effective
     WHERE effective.space_id=${spaceId}::uuid AND NOT effective.cancelled AND effective.slot_type<>'break'
-      AND ((day.day+effective.ends_at) AT TIME ZONE today.timezone)>${at}::timestamptz
+      AND effective.effective_ends_at>${at}::timestamptz
     LIMIT 1`.execute(db)
   ).rows.length;
   if (academic)

@@ -1,0 +1,50 @@
+{
+  "baseline": "25a23493b65f5fbf60e130ac6e62fc3dee9fce09",
+  "scope": "Isolated ordinary backend and Expo client, no Simulation runtime, interface translation, deployment, or physical device changes.",
+  "changes": [
+    "Named calendar class matrix capability negotiation, exact result binding, scoped duplicate refusal and old receipt compatibility.",
+    "Scheduled attendance Work uses retained and effective appointment clocks, exact civil date, campus closing rule and escalation.",
+    "Residential conversion checks effective teaching commitments across civil dates.",
+    "Current relationship class and enrolment validation use the dated primary campus clock."
+  ],
+  "verification": {
+    "backend": {
+      "passed": 35,
+      "suites": 5,
+      "compiled_http_cases": 12,
+      "log": "backend.log",
+      "typecheck": "passed",
+      "standard_build": "passed",
+      "build_compatibility_revision": 672
+    },
+    "mobile": {
+      "passed": 2430,
+      "typecheck": "passed",
+      "exports": [
+        "web",
+        "iOS",
+        "Android"
+      ],
+      "web_validation": "passed"
+    },
+    "browser": {
+      "receipt": "browser-receipt.json",
+      "reviewed_viewports": [
+        320,
+        393,
+        1024
+      ],
+      "color_scheme": "dark",
+      "journey": "select named calendar, create batch with institution-calendar sibling label, review, save, confirm, return to same calendar"
+    }
+  },
+  "intermediate_failures": [
+    "Initial test command used a nonconforming temporary build directory and a stale default build for workspace HTTP. Repeated against the explicit current isolated build; all pass.",
+    "The first relationship fixture used an invalid active enrollment with inactive_from. Replaced with a valid future start date and checked both sides of the local midnight.",
+    "First two browser runs encountered ambiguous automation text locators, after navigating or saving successfully. Corrected the locators; final full run passed."
+  ],
+  "remaining": [
+    "Daily class half-day subject-attendance projection uses institution time in refreshSubjectAttendance; ordinary live callers confirmed in day-plan and attendance effect service.",
+    "Broader source-map classifications and consolidated acceptance audit remain open."
+  ]
+}

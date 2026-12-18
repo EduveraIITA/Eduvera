@@ -254,7 +254,36 @@ applied once, repeat applied zero, all 2,430 mobile tests, both type checks,
 standard build and three Expo exports passed. Production web validation passed.
 No Simulation runtime or native device trial was exercised. See the
 [verification receipt](../artifacts/beta-polish-local/international-operations/teacher-feedback-clock/verification.json).
-The [current source disposition](../artifacts/beta-polish-local/international-operations/teacher-feedback-clock/source-map-disposition.json) records all baseline clock candidate paths and the unresolved academic room-use, Work, relationship and class-matrix findings.
+The [earlier source disposition](../artifacts/beta-polish-local/international-operations/teacher-feedback-clock/source-map-disposition.json) recorded the baseline clock candidate paths before the follow-up below.
+
+### Named calendar class batches and campus-local academic availability
+
+Bulk class creation now supports the named calendar selected in Academic
+Structure. The exact reviewed request and result bind the calendar, and the
+same grade, section and year can exist independently in the institution
+calendar. A duplicate inside the selected calendar refuses the whole batch.
+Legacy commands recover their original receipts. The client advertises the
+named-calendar action only when the server supplies support.
+
+Scheduled register Work uses the effective teaching appointment and retained
+register clock where available, with the original institution fallback for
+legacy registers. The completion cutoff and escalation use actual instants
+and the effective campus attendance rule. The room conversion guard checks the
+retained end instant and covers a campus civil date behind the institution.
+Current learner relationships and enrolment validation use the class placement
+clock. The isolated fixture checks the Honolulu register cutoff before and
+after the threshold, the principal escalation, sibling-campus filtering,
+room commitment expiry and learner class availability at local midnight.
+
+All 35 tests in five focused backend suites passed, including 12 compiled
+ordinary HTTP cases. The authenticated browser created two classes in the selected
+named calendar despite a matching institution-calendar class, confirmed the exact
+result, and returned to the same calendar. Captures at 320, 393 and 1,024 pixels
+were visually reviewed. All 2,430 mobile tests, both type checks, the standard
+backend build, three Expo exports and production web validation passed. The standard build compatibility
+lock advanced to 672. No Simulation runtime or device installation was run.
+See the [verification receipt](../artifacts/beta-polish-local/international-operations/named-class-matrix/verification.json). The [updated source disposition](../artifacts/beta-polish-local/international-operations/named-class-matrix/source-map-disposition.json) records this follow-up and remaining audit candidates.
+
 
 ### Current acceptance checkpoint, 18 December 2026
 

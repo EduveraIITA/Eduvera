@@ -1,0 +1,38 @@
+{
+  "scope": "current Expo web and compiled isolated backend",
+  "viewportChecks": [
+    {
+      "name": "matrix editor",
+      "width": 320
+    },
+    {
+      "name": "matrix editor",
+      "width": 393
+    },
+    {
+      "name": "matrix editor",
+      "width": 1024
+    },
+    {
+      "name": "matrix review",
+      "width": 320
+    },
+    {
+      "name": "matrix review",
+      "width": 393
+    },
+    {
+      "name": "matrix review",
+      "width": 1024
+    }
+  ],
+  "consoleErrors": [],
+  "externalOrigins": [],
+  "requests": [],
+  "matrix": {
+    "calendar": "eefbb32d-dd86-46ea-8f0d-8a773870a7b0",
+    "accepted": 2,
+    "existingSameLabelInInstitution": true,
+    "returnedToNamedCalendar": true
+  }
+}

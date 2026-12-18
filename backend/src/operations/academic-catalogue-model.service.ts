@@ -37,7 +37,7 @@ export function knownCatalogueRefusal(error: unknown, kind: CatalogueKind) {
   const failure = error as { code?: string; table?: string; constraint?: string } | null;
   const [table, constraint] = duplicateConstraints[kind];
   const namedConstraint = kind === 'terms' ? 'academic_terms_scoped_period_name_key'
-    : kind === 'classes' ? 'class_sections_scoped_year_grade_section_key' : undefined;
+    : (kind === 'classes' || kind === 'class_matrix') ? 'class_sections_scoped_year_grade_section_key' : undefined;
   return failure?.code === '23505' && failure.table === table &&
     (failure.constraint === constraint || !!namedConstraint && failure.constraint === namedConstraint);
 }

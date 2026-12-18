@@ -1,3 +1,4 @@
+import { primaryClassCampus } from "../common/class-campus-view.js";
 import { InstitutionSetupService } from "../institution-setup/institution-setup.service.js";
 import { existingAcademicYearKey, normalizeAcademicYear } from "../common/academic-year.js";
 import { sameTeachingCalendar } from "../common/academic-teaching-periods.js";
@@ -264,7 +265,7 @@ export class OperationsService {
       this.db.selectFrom("academic_calendars").selectAll().where("school_id", "=", schoolId).orderBy("name").orderBy("id").execute(),
     ]);
     const promotion = includePromotion ? await this.promotionReferences(schoolId) : undefined;
-    return { calendars, supports_class_matrix: true, supports_coaching_batches: true, supports_class_planning_term: true, school, students: students.rows,
+    return { calendars, supports_class_matrix: true, supports_named_class_matrix: true, supports_coaching_batches: true, supports_class_planning_term: true, school, students: students.rows,
       terms: terms.rows.filter(row => row.calendar_id === null), classes: classes.rows.filter(row => row.calendar_id === null),
       named_academics: { terms: terms.rows.filter(row => row.calendar_id !== null), classes: classes.rows.filter(row => row.calendar_id !== null) },
       subjects: subjects.rows, members: members.rows, guardians: guardians.rows, enrollments: enrollments.rows, audit: audit.rows, invitations: invitations.rows, grants: grants.rows,
@@ -573,9 +574,15 @@ export class OperationsService {
       const authority = await this.authorize(user, schoolId, "sis.manage", db);
       if (values.campus_id && authority.role !== "admin") throw new ForbiddenException("Campus placement requires an institution administrator.");
       if (values.campus_id && !this.institutionSetup) throw new ConflictException("Campus placement is unavailable. Nothing was saved.");
-      const year = await existingAcademicYearKey(db, schoolId, values.academic_year) ?? values.academic_year;
+      const calendarId = values.calendar_id ?? null;
+      if (calendarId) {
+        const selected = await db.selectFrom("academic_calendars").select("id").where("school_id", "=", schoolId)
+          .where("id", "=", calendarId).forShare().executeTakeFirst();
+        if (!selected) throw new CatalogueRuleRefusal("Choose a calendar from this institution.");
+      }
+      const year = await existingAcademicYearKey(db, schoolId, values.academic_year, calendarId) ?? values.academic_year;
       const rows = await db.insertInto("class_sections").values(values.grades.flatMap(grade => values.sections.map(section => ({
-        school_id: schoolId, academic_year: year, grade, section, board: values.board, room_number: "", updated_by: user.id,
+        school_id: schoolId, calendar_id: calendarId, academic_year: year, grade, section, board: values.board, room_number: "", updated_by: user.id,
       })))).returning(["id", "grade", "section"]).execute();
       const placements = new Map<string, string>();
       if (authority.role === "admin" && this.institutionSetup) {
@@ -590,7 +597,7 @@ export class OperationsService {
         }
       }
       const result = { id: command.catalog_id, school_id: schoolId, revision: 1, reviewed: values,
-        classes: rows.map(row => ({ ...row, campus_id: placements.get(row.id) ?? null })) };
+        classes: rows.map(row => ({ ...row, ...(calendarId ? { calendar_id: calendarId } : {}), campus_id: placements.get(row.id) ?? null })) };
       await this.enqueueCatalogUpdate(db, schoolId, "class_matrix", result, "created");
       return result;
     }, result => ({ metadata: { count: Array.isArray(result.classes) ? result.classes.length : 0 } }),
@@ -614,9 +621,10 @@ export class OperationsService {
   private async checkEnrollment(db: Db, schoolId: string, classId: string, termId: string, active = true) {
     const { rows: [row] } = await sql<{ id: string; revision: number; calendar_id: string | null; starts_on: string; ends_on: string; today: string }>`
       SELECT c.id,c.revision,c.calendar_id,t.starts_on::text,t.ends_on::text,
-        (${executionNow().toISOString()}::timestamptz AT TIME ZONE s.timezone)::date::text AS today
+        (${executionNow().toISOString()}::timestamptz AT TIME ZONE COALESCE(home.timezone,s.timezone))::date::text AS today
       FROM class_sections c JOIN academic_terms t ON ${sameTeachingCalendar('c', 't')}
       JOIN schools s ON s.id=c.school_id
+      LEFT JOIN LATERAL (${primaryClassCampus(sql`s.id`,sql`c.id`,{instant:sql`${executionNow().toISOString()}`})}) home ON true
       WHERE c.id=${classId}::uuid AND t.id=${termId}::uuid AND c.school_id=${schoolId}::uuid AND (${active} IS FALSE OR t.is_active)
       FOR SHARE OF c,t`.execute(db);
     if (!row) throw new BadRequestException("Choose a class and teaching period in the same academic calendar and year.");

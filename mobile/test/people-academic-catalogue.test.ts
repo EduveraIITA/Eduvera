@@ -259,7 +259,7 @@ test('unknown duplicate outcomes survive remount and generic errors until the ex
 });
 
 test('class matrix handoff binds the whole reviewed grid, scope and exact receipt path', async () => {
-  const { acceptedClassMatrix, classMatrixEndpoint, classMatrixRefreshPath, classMatrixValues } = await import('../src/lib/class-matrix');
+  const { acceptedClassMatrix, classMatrixEndpoint, classMatrixRefreshPath, classMatrixValues, classMatrixDuplicates } = await import('../src/lib/class-matrix');
   const reviewed = classMatrixValues('2026–27', ['1', '2'], ['A'], '', school);
   const endpoint = classMatrixEndpoint(school);
   const record: NativePendingAction = {
@@ -279,6 +279,18 @@ test('class matrix handoff binds the whole reviewed grid, scope and exact receip
   assert.throws(() => acceptedClassMatrix({ ...receipt, result: { ...result, classes: [classes[0], classes[0]] } }, accepted));
   assert.throws(() => acceptedClassMatrix({ ...receipt, result: { ...result, classes: [{ ...classes[0], campus_id: actor }, classes[1]] } }, accepted));
   assert.throws(() => classMatrixValues('2026-27', ['1', '1'], ['A'], ''));
+  const named = classMatrixValues('2026–27', ['1', '2'], ['A'], '', school, actor);
+  const namedRecord = { ...record, payload: { kind: 'json' as const, body: JSON.stringify({ ...named, catalog_id: id, command_id: key }) } };
+  const namedResult = { ...result, reviewed: named, classes: classes.map(row => ({ ...row, calendar_id: actor })) };
+  assert.equal(validateNativePendingAction(namedRecord, scope, 'people'), true);
+  const namedAccepted = { ...namedRecord, phase: 'accepted' as const, refreshPath: classMatrixRefreshPath(namedResult, namedRecord) };
+  assert.deepEqual(acceptedClassMatrix({ ...receipt, result: namedResult }, namedAccepted), { count: 2, placed: true });
+  assert.throws(() => classMatrixRefreshPath({ ...namedResult, classes }, namedRecord));
+  assert.throws(() => classMatrixRefreshPath({ ...result, classes: namedResult.classes }, record));
+  const matching = { academic_year: '2026-27', grade: '1', section: 'A' };
+  assert.deepEqual(classMatrixDuplicates(named, [matching, { ...matching, calendar_id: actor }]), [{ ...matching, calendar_id: actor }]);
+  assert.deepEqual(classMatrixDuplicates(reviewed, [matching, { ...matching, calendar_id: actor }]), [matching]);
+
 });
 
 test('class semester changes and clears require an exact current receipt and preserve legacy omissions', () => {
