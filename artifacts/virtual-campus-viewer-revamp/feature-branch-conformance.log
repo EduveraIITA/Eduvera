@@ -1,0 +1,5 @@
+
+> thatcampus-node-backend@1.0.0 simulation:conformance
+> node --import tsx scripts/verify-simulation-conformance.ts
+
+Simulation conformance lock verified (sha256:072f8bcf1136c7480199d7ba99abe6821b25126fd72a9a84d6019753c4fe18c5).

@@ -1,0 +1,116 @@
+{
+  "origin": "http://localhost:8082",
+  "database": "thatcampus_feedback_test_8cc55231",
+  "startedAt": "2026-12-19T09:25:29.867Z",
+  "status": "passed",
+  "businessMutations": 0,
+  "apiErrors": [],
+  "pageErrors": [],
+  "blockedMutations": [],
+  "blockedOtherOrigins": [],
+  "bundles": [
+    {
+      "path": "/node_modules/expo-router/entry.bundle",
+      "status": 200
+    },
+    {
+      "path": "/src/features/campus/skia/CampusSkiaMap.bundle",
+      "status": 200
+    }
+  ],
+  "screens": [
+    {
+      "name": "mobile-overview",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "canvas": [
+        {
+          "width": 393,
+          "height": 732,
+          "x": 0,
+          "y": 120
+        }
+      ]
+    },
+    {
+      "name": "mobile-building-selection",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "canvas": [
+        {
+          "width": 393,
+          "height": 366,
+          "x": 0,
+          "y": 120
+        }
+      ]
+    },
+    {
+      "name": "mobile-floor",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "canvas": [
+        {
+          "width": 393,
+          "height": 476,
+          "x": 0,
+          "y": 120
+        }
+      ]
+    },
+    {
+      "name": "mobile-compact-floor-picker",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "canvas": [
+        {
+          "width": 393,
+          "height": 476,
+          "x": 0,
+          "y": 120
+        }
+      ]
+    },
+    {
+      "name": "mobile-floor-picker-closed",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "canvas": [
+        {
+          "width": 393,
+          "height": 476,
+          "x": 0,
+          "y": 120
+        }
+      ]
+    }
+  ],
+  "login": 200,
+  "activeSchool": 200,
+  "workspace": 200,
+  "institutionMatches": true,
+  "campusDirectory": 200,
+  "campuses": 297,
+  "publishedCampuses": 5,
+  "fullViewerVisible": true,
+  "visibleDock": [],
+  "buildingLabel": "Synthetic Library",
+  "selectionVisible": true,
+  "selectionHeaderVisible": true,
+  "actionsVisible": 2,
+  "sourceCurrent": true,
+  "compactPickerVisible": true,
+  "floorChooserClosed": true,
+  "logout": 204,
+  "finishedAt": "2026-12-19T09:25:37.990Z"
+}

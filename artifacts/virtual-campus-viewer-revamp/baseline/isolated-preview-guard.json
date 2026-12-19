@@ -1,0 +1,17 @@
+{
+  "database": "thatcampus_sales_demo_test_1797670998",
+  "schoolIdentityMatches": true,
+  "upstream": "http://127.0.0.1:63169",
+  "connectionGuards": {
+    "DATABASE_URL": "127.0.0.1:5432/thatcampus_sales_demo_test_1797670998",
+    "EVENT_DATABASE_URL": "127.0.0.1:5432/thatcampus_sales_demo_test_1797670998",
+    "MIGRATION_DATABASE_URL": "127.0.0.1:5432/thatcampus_sales_demo_test_1797670998",
+    "TEST_DATABASE_ISOLATED": true
+  },
+  "protectedPorts": {
+    "8082": "18866",
+    "8001": "80671"
+  },
+  "baselineMetro": "/Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/campus-catalogue-release.TjrERu/mobile",
+  "status": "passed"
+}

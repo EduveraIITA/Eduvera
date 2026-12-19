@@ -103,7 +103,7 @@ export default function CampusSkiaMap(props: CampusMapCanvasProps) {
     limits: campusEditLimits(directTarget, scene),
     rotationPoints: rotationAllowed ? campusRotationPoints(directTarget, scene) ?? undefined : undefined,
   } : undefined, [directTarget, contextKey, floor, scene.bounds, size.width, size.height, rotationAllowed]);
-  const controller = useCampusSkiaCamera({ key: frameKey, size: viewportSize, bounds, camera, focus: focusBounds, overview: !interior, fixedFit: scrollPreview, wheelZoom: draftPreview, reveal,
+  const controller = useCampusSkiaCamera({ key: frameKey, size: viewportSize, bounds, camera, focus: focusBounds, overview: !interior && !props.fitCampusOnOpen, fixedFit: scrollPreview, wheelZoom: !scrollPreview, reveal,
     direct: direct && directTarget && props.onTransform ? {
       ...direct, onCommit: (handle, delta) => props.onTransform?.(directTarget, handle, delta),
       onRotate: direct.rotationPoints ? degrees => props.onRotate?.(directTarget, degrees) : undefined,

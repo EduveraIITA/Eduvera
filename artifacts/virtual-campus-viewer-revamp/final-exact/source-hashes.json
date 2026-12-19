@@ -1,0 +1,14 @@
+{
+  "capturedAt": "2026-12-19T09:23:00.796631+00:00",
+  "sha256": {
+    "mobile/src/features/CampusScreen.tsx": "a98ab77596748df4e16a2125421156b16f6d17f112e69497133843fe7c045898",
+    "mobile/src/features/campus/CampusWorkspace.tsx": "45a7f878ae65ab030d9e896e70178248c72c4e757712ebbdd79bba14f2c8c505",
+    "mobile/src/features/campus/CampusBuildingPanel.tsx": "376368e68da1f5ac7e56a6efa491a56dac5100815dd506d157a6be4afb1403fe",
+    "mobile/src/features/campus/CampusPublishedDetails.tsx": "8ffadeb2a4e3cd9a8f3f6adc389b64428e8abb00b745a0d60e43beb8e295d4e7",
+    "mobile/src/features/campus/skia/CampusSkiaMap.tsx": "b9d69185c91e1aca8f977f96071e8b8099f2f6d9611a1ab6ec8177036451326d",
+    "mobile/src/features/campus/skia/CampusSkiaLabels.tsx": "5adcf5a711b4e2b33d4cfd8542f3c012ba4db90e9360f0e9d84e2234d27011e9",
+    "mobile/src/features/campus/CampusMapCanvas.types.ts": "bfde7941adf597c62bddaedc2b9ea6b548f81b99643cf43ac88687fe3c57370f",
+    "mobile/src/lib/campus-workspace-layout.ts": "e08e03943223fb99b06d87b1ee65906ce21f3e6e11576976664083f508d7124d",
+    "mobile/src/lib/query.ts": "2995efba4bbb0465508446c029af3ad4608d0047b00341845abbbfb8df6892b4"
+  }
+}

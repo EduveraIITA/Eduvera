@@ -1,0 +1,36 @@
+✔ published floor fit uses exact local geometry with proportional padding despite a very large relative campus (0.857375ms)
+✔ floor camera keeps authored negative/global coordinates and never borrows outdoor corners (0.090916ms)
+✔ draft editor image and reviewed proposal framing keep the supplied source bounds unchanged (0.048625ms)
+✔ focused building refits against numeric panel-resized viewport and control insets (0.355292ms)
+✔ an URL acknowledgement reset after the child frames a new selection cannot strand the camera at the campus origin (0.787667ms)
+✔ manual pan and zoom survive resized host/insets through actual world viewport preservation (0.196084ms)
+✔ existing initialized camera is restored on a new fullscreen renderer instead of refocusing its selection (0.086459ms)
+✔ scrolling preview always fits its host and does not emit camera shifts when selection or size changes (0.159084ms)
+✔ Fit map uses the exact available viewport and acknowledgements do not create a framing loop (0.097542ms)
+✔ a new actual floor or focus re-frames once, while equivalent new source objects preserve manual intent (0.133542ms)
+✔ room focus padding follows its floor while authored geometry and outdoor framing remain unchanged (0.322209ms)
+✔ an exact indoor resource keeps its footprint and floor-local focus even with a large campus unit (0.174667ms)
+✔ editor Fit centers the whole drawing between the left palette and bottom tray (0.064625ms)
+✔ editor overlay transitions preserve a manual mapping until explicit Fit (0.112708ms)
+✔ floor-fit labels retain the distinct classroom numbers and reserve their measured width (5.166375ms)
+✔ a narrow two-line room label keeps the identifying suffix when the category is too wide (0.134459ms)
+✔ selected names use the actual font width and stay within the bubble (0.184333ms)
+✔ the selected name moves away from a tappable issue badge, or yields when space is exhausted (0.344875ms)
+✔ draft labels still avoid selected geometry and room labels respect tiny footprints and control insets (0.250833ms)
+✔ UI-thread constraints preserve shared phone/tablet, keyboard and floor inset rules (1.246583ms)
+✔ pan constraints match the shared camera across zoom limits and remote/global scene coordinates (9.245542ms)
+✔ pinch focal points match shared zoom at screen edges, insets and off-screen coordinates (4.5125ms)
+✔ continuous pan/pinch sequences remain equivalent without accumulating camera drift (4.706417ms)
+✔ unclamped pinch preserves the world coordinate under the fingers (0.108ms)
+✔ wheel steps normalize input units, zoom in either direction and support small pinch deltas (0.095041ms)
+✔ opening an inspector nudges footprints that fit and keeps an anchor for oversized selections (0.18975ms)
+✔ gesture worklets do not mutate captured limits, viewport or authored bounds (0.083542ms)
+✔ panning at Fit can center each edge of the editor drawing beyond the palette and tray (0.243333ms)
+ℹ tests 28
+ℹ suites 0
+ℹ pass 28
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 212.2175

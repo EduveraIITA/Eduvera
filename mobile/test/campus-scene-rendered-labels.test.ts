@@ -44,6 +44,18 @@ test('selected names use the actual font width and stay within the bubble', () =
   assert.ok(label.x + label.width <= frame.size.width - 8);
 });
 
+test('the selected name moves away from a tappable issue badge, or yields when space is exhausted', () => {
+  const element = room('chosen', 'Academic Block', 100, 100);
+  const [original] = layoutSceneLabels([element], '2d', 1, frame.viewport, frame.size, element.id, measure);
+  const badge = { x: original!.x + original!.width / 2 - 27, y: original!.y, width: 54, height: 30 };
+  const [moved] = layoutSceneLabels([element], '2d', 1, frame.viewport, frame.size, element.id, measure, [badge]);
+  assert.ok(moved);
+  assert.ok(moved!.x + moved!.width + 4 <= badge.x || badge.x + badge.width + 4 <= moved!.x
+    || moved!.y + moved!.height + 4 <= badge.y || badge.y + badge.height + 4 <= moved!.y);
+  const covered = { x: 0, y: 0, width: frame.size.width, height: frame.size.height };
+  assert.deepEqual(layoutSceneLabels([element], '2d', 1, frame.viewport, frame.size, element.id, measure, [covered]), []);
+});
+
 test('draft labels still avoid selected geometry and room labels respect tiny footprints and control insets', () => {
   const small = room('tiny', 'Tiny room', 15, 45), visible = room('open', 'Open room', 100, 88);
   const elements = [small, visible], before = structuredClone(elements);

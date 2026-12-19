@@ -1,0 +1,215 @@
+{
+  "origin": "http://localhost:8086",
+  "startedAt": "2026-12-19T09:10:53.130Z",
+  "screens": [
+    {
+      "name": "mobile-overview",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2",
+      "canvas": [
+        {
+          "x": 0,
+          "y": 116,
+          "width": 393,
+          "height": 736
+        }
+      ],
+      "text": "More\n19\nNirvaan Grove School · Pune\nVirtual campus\nFind a place",
+      "overflow": 0
+    },
+    {
+      "name": "mobile-tools",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2&map_context=12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1&map_panel=layers",
+      "canvas": [
+        {
+          "x": 0,
+          "y": 116,
+          "width": 393,
+          "height": 368
+        }
+      ],
+      "text": "More\n19\nNirvaan Grove School · Pune\nVirtual campus\nFind a place\nMap tools\nLive activity\nCampus layout\nClasses\nEvents\nMaintenance\nMap updates\nNeeds attention · Academic Block\n3 operational records\nNeeds attention · Administration and student services\n1 scheduled now · 1 upcoming · 1 operational record · 3/10 planned places\nAll activity records\n4 open issues in the current oversight summary. Select a map marker for the reviewed place and counts.\nLeadership academic and attendance review\nScheduled now · Your scheduled activity\n19 Dec, 2:30 pm\nExpected plan\nShow recorded place\nCampus readiness and safety check-in\nUpcoming · Your scheduled activity\n19 Dec, 3:15 pm\nExpected plan\nShow recorded place\nAbout activity records\nSchedules show expected activity, not measured presence.\nAsset faults are explicit reports. Work reported complete still needs the configured verification.\nResource availability and verified repair closure do not certify that an asset is currently working.\nMy campus day\nCampus oversight\nMap settings\n2.5D\nFlat plan\nCampus life illustration\nAbout campus life\nAnonymous figures illustrate authorized published plans and mapped journeys. Scan rings show recorded events, not live positions.\nLayout only\nExpected activity\nObservations\nAccepted records\nUnknown state\nAbout this map\nMap building interiors\nEdit layout",
+      "overflow": 0
+    },
+    {
+      "name": "mobile-search",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2&map_context=12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1&map_panel=search&map_search=Academic+Block",
+      "canvas": [
+        {
+          "x": 0,
+          "y": 116,
+          "width": 393,
+          "height": 368
+        }
+      ],
+      "text": "More\n19\nNirvaan Grove School · Pune\nVirtual campus\nFind a place\nFind a place\nAcademic Block\nAcademic Block (BUILDING)\nGround floor circulation\nAcademic Block › Ground floor (GROUND)\nFirst floor circulation\nAcademic Block › First floor (FIRST)\nSecond floor circulation\nAcademic Block › Second floor (SECOND)\nClass 6A\nAcademic Block › Ground floor › Classroom 6A (CLASS-6A)\nClass 6B\nAcademic Block › Ground floor › Classroom 6B (CLASS-6B)\nClass 7A\nAcademic Block › Ground floor › Classroom 7A (CLASS-7A)\nClass 7B\nAcademic Block › Ground floor › Classroom 7B (CLASS-7B)\nPrevious\nPage 1\nNext",
+      "overflow": 0
+    },
+    {
+      "name": "mobile-building",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2&map_context=12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1&map_panel=place&map_search=Academic+Block&map_place=place-building&map_space=bd6b9015-005e-47fa-bcdd-7b772018dfb5&campus_view=place&campus_focus=explore",
+      "canvas": [
+        {
+          "x": 0,
+          "y": 116,
+          "width": 393,
+          "height": 368
+        }
+      ],
+      "text": "More\n19\nNirvaan Grove School · Pune\nVirtual campus\nFind a place\nAcademic Block\nBuilding\nExplore floors\nDirections\nPlace records\n3 floors · 109 mapped resources\nFirst floor\nFloor plan\nGround floor\nFloor plan\nSecond floor\nFloor plan\nYour activity here\nNo current or upcoming activity is assigned to you here. This does not indicate whether the place is occupied.",
+      "overflow": 0
+    },
+    {
+      "name": "mobile-sheet-expanded",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2&map_context=12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1&map_panel=place&map_search=Academic+Block&map_place=place-building&map_space=bd6b9015-005e-47fa-bcdd-7b772018dfb5&campus_view=place&campus_focus=explore",
+      "canvas": [
+        {
+          "x": 0,
+          "y": 116,
+          "width": 393,
+          "height": 177
+        }
+      ],
+      "text": "More\n19\nNirvaan Grove School · Pune\nVirtual campus\nFind a place\nAcademic Block\nBuilding\nExplore floors\nDirections\nPlace records\n3 floors · 109 mapped resources\nFirst floor\nFloor plan\nGround floor\nFloor plan\nSecond floor\nFloor plan\nYour activity here\nNo current or upcoming activity is assigned to you here. This does not indicate whether the place is occupied.",
+      "overflow": 0
+    },
+    {
+      "name": "mobile-sheet-collapsed",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2&map_context=12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1&map_panel=place&map_search=Academic+Block&map_place=place-building&map_space=bd6b9015-005e-47fa-bcdd-7b772018dfb5&campus_view=place&campus_focus=explore",
+      "canvas": [
+        {
+          "x": 0,
+          "y": 116,
+          "width": 393,
+          "height": 368
+        }
+      ],
+      "text": "More\n19\nNirvaan Grove School · Pune\nVirtual campus\nFind a place\nAcademic Block\nBuilding\nExplore floors\nDirections\nPlace records\n3 floors · 109 mapped resources\nFirst floor\nFloor plan\nGround floor\nFloor plan\nSecond floor\nFloor plan\nYour activity here\nNo current or upcoming activity is assigned to you here. This does not indicate whether the place is occupied.",
+      "overflow": 0
+    },
+    {
+      "name": "mobile-floor-picker",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2&map_context=12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1&map_panel=place&map_search=Academic+Block&map_place=place-building&map_space=bd6b9015-005e-47fa-bcdd-7b772018dfb5&campus_view=place&campus_focus=explore",
+      "canvas": [
+        {
+          "x": 0,
+          "y": 116,
+          "width": 393,
+          "height": 368
+        }
+      ],
+      "text": "More\n19\nNirvaan Grove School · Pune\nVirtual campus\nFind a place\nAcademic Block\nBuilding\nExplore floors\nDirections\nPlace records\n3 floors · 109 mapped resources\nFirst floor\nFloor plan\nGround floor\nFloor plan\nSecond floor\nFloor plan\nYour activity here\nNo current or upcoming activity is assigned to you here. This does not indicate whether the place is occupied.\nAcademic Block\nGround floor\nFirst floor\nSecond floor",
+      "overflow": 0
+    },
+    {
+      "name": "mobile-floor",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2&map_context=12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1&map_panel=place&map_search=Academic+Block&map_place=place-building&map_space=cb274c61-380e-4b6a-984f-ed74987af5b1&campus_view=place&campus_focus=explore&map_inside=place-building&map_view_floor=cb274c61-380e-4b6a-984f-ed74987af5b1",
+      "canvas": [
+        {
+          "x": 0,
+          "y": 116,
+          "width": 393,
+          "height": 478
+        }
+      ],
+      "text": "More\n19\nNirvaan Grove School · Pune\nVirtual campus\nFind a place\nCampus\nFirst floor\nFirst floor\nFloor · Academic Block\nPlace records\nBuilding overview\nFirst floor\nMap\nFloor plan\nClassroom 8A\nclassroom\nClassroom 8B\nclassroom\nClassroom 9A\nclassroom\nClassroom 9B\nclassroom\nComputer science laboratory\nlaboratory\nFaculty workroom\nstaff room\nFirst-floor washrooms\nother\nFire extinguisher 003\nNGS-EXT-003 · Available\nPrevious\n1 of 2\nNext\nYour activity here\nNo current or upcoming activity is assigned to you here. This does not indicate whether the place is occupied.",
+      "overflow": 0
+    }
+  ],
+  "checks": [
+    {
+      "name": "mobile building explore floors",
+      "inFirstView": true,
+      "x": 16,
+      "y": 570,
+      "width": 177,
+      "height": 48,
+      "visibleHeight": 48,
+      "visibleWidth": 177,
+      "hit": true
+    },
+    {
+      "name": "mobile building directions",
+      "inFirstView": true,
+      "x": 201,
+      "y": 570,
+      "width": 177,
+      "height": 48,
+      "visibleHeight": 48,
+      "visibleWidth": 177,
+      "hit": true
+    },
+    {
+      "name": "mobile expanded action",
+      "inFirstView": true,
+      "x": 16,
+      "y": 379,
+      "width": 177,
+      "height": 48,
+      "visibleHeight": 48,
+      "visibleWidth": 177,
+      "hit": true
+    },
+    {
+      "name": "mobile collapsed action",
+      "inFirstView": true,
+      "x": 16,
+      "y": 570,
+      "width": 177,
+      "height": 48,
+      "visibleHeight": 48,
+      "visibleWidth": 177,
+      "hit": true
+    },
+    {
+      "name": "mobile sheet expand and collapse retains primary action",
+      "passed": true
+    }
+  ],
+  "errors": [],
+  "apiErrors": [],
+  "unexpectedMutations": [],
+  "unexpectedOrigins": [],
+  "status": "failed",
+  "targets": {
+    "building": "Academic Block",
+    "floor": "First floor",
+    "room": "Computer science laboratory",
+    "asset": "Desktop computer 001",
+    "tag": "NGS-PC-001"
+  },
+  "failure": "locator.waitFor: Error: strict mode violation: getByRole('heading', { name: 'Computer science laboratory', exact: true }) resolved to 2 elements:",
+  "logout": 204,
+  "finishedAt": "2026-12-19T09:11:17.273Z"
+}

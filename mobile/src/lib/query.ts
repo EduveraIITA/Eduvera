@@ -10,6 +10,12 @@ export function campusReadPollInterval(status: 'pending' | 'error' | 'success', 
   return status === 'error' ? false : interval;
 }
 
+/** Only retry a transient first read. An errored cached private snapshot must
+ * immediately settle on its authority-aware recovery surface. */
+export function campusReadShouldRetry(failureCount: number, error: Error, hasCachedValue: boolean): boolean {
+  return failureCount < 1 && error instanceof ApiConnectionError && !hasCachedValue;
+}
+
 export function useApi<T>(path: string | null, options: { refetchInterval?: number | false; staleTime?: number; retainInFlight?: boolean } = {}) {
   const { scopeKey, status, environment } = useSession();
   const focused = useIsFocused(), href = useUnstableGlobalHref(), client = useQueryClient();
@@ -38,7 +44,7 @@ export function useApi<T>(path: string | null, options: { refetchInterval?: numb
     // Only an initial read gets a bounded transport retry. A cached source must
     // publish its failed refresh immediately so existing authority gates pause
     // actions; Query keeps status=success while a background retry is pending.
-    retry: (failureCount, error) => failureCount < 1 && error instanceof ApiConnectionError && client.getQueryData(queryKey) === undefined,
+    retry: (failureCount, error) => campusReadShouldRetry(failureCount, error, client.getQueryData(queryKey) !== undefined),
     retryDelay: 1_000,
     // An unavailable initial read must settle on its recovery UI instead of
     // replacing it with a fresh loader every polling interval. An explicit

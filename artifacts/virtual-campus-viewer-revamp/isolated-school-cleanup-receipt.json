@@ -1,0 +1,23 @@
+{
+  "database": "thatcampus_sales_demo_test_1797670998",
+  "sourceDump": ".runtime/sales-demo-school/settled-school.dump",
+  "snapshotSha256": "f10ba341d1a26bdc42f21df7a0da1712a46895507bc01fee2ae581117f481e33",
+  "protectedPortsBefore": {
+    "8082": 74440,
+    "8001": 80671
+  },
+  "metroPid": 73248,
+  "backendPid": 58145,
+  "runnerPid": 58142,
+  "status": "passed",
+  "databaseRetired": true,
+  "portsClosed": [
+    8086,
+    63169
+  ],
+  "protectedPortsAfter": {
+    "8082": 74440,
+    "8001": 80671
+  },
+  "checkedAt": "2026-12-19T09:25:17.573435+00:00"
+}

@@ -34,6 +34,17 @@ actual campus with immersive surrounding scenery. Map actions remain inside the 
 The full viewer uses the shared live marker layer. See the
 [verification](../VERIFICATION.md#today-live-campus-and-staff-leave-verification).
 
+## Published virtual campus viewer
+
+The focused map viewer retains the shared Back navigation and supplies a compact
+campus identity, fit-first map, expandable phone details sheet and desktop
+inspector. Building, floor, room, equipment and live-marker selections name the
+exact entity and expose the current authorized action first. Search, map layers
+and settings remain separate. The [verified local walkthrough](../VERIFICATION.md#published-virtual-campus-viewer-experience)
+records the owner and guardian flows, exact resource report handoff, navigation
+and camera interactions, and the refreshed 8082 preview. Published release and
+physical-device acceptance are tracked with exact receipts.
+
 ## Sales demo entry
 
 The [sales entry contract](PROGRESSIVE_CAPABILITY_ONBOARDING.md#sales-demonstration-entry)

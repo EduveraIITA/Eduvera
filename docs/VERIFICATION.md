@@ -123,6 +123,62 @@ both typechecks, [backend build](../artifacts/today-work-coverage/sales-build.lo
 Native hardware installation and device testing remain separate acceptance checks.
 
 
+## Published virtual campus viewer experience
+
+The owner reported that tapping a map item opened a shallow panel with the
+useful actions hidden beneath general map tools. The [pre-change school audit](../artifacts/virtual-campus-viewer-revamp/baseline/receipt.json)
+records twelve rendered mobile/desktop views, including cropped initial campus,
+incorrect lab title and floor content below the dock. [Actual marker taps](../artifacts/virtual-campus-viewer-revamp/baseline-markers/receipt.json)
+reproduced the general tools panel on selection from the campus map. The user's
+coaching screenshot established the same observed hierarchy problem.
+
+The published workspace now fits the whole campus on first entry. Focused map
+navigation gives its space to the drawing and retains shared Back. The mobile
+sheet opens at a useful resting height with a named selection, status and
+visible next actions before scroll. It supports tap or drag expansion and collapse;
+the desktop inspector is independent of the canvas. Marker records are distinct
+from the layer picker, exact room and resource titles replace the previous
+building title, floor choice uses a compact picker, and authorized actions remain
+bound to their original domain owners. Current equipment status, pending source
+loads and unavailable evidence have distinct states. The selection bubble avoids
+activity badges, and wheel zoom is scoped to the dedicated map, preserving the
+Today preview's ordinary scroll behavior. The owning interaction contract is
+[CAMPUS_VISUAL_SCENES](blueprint/CAMPUS_VISUAL_SCENES.md).
+
+- [Exact final visual walkthrough](../artifacts/virtual-campus-viewer-revamp/final-exact/receipt.json)
+  has 21 screenshots and 19 checks on 393×852 phones and 1280×800 desktop.
+  [Mobile building](../artifacts/virtual-campus-viewer-revamp/final-exact/mobile-building.png),
+  [compact floor picker](../artifacts/virtual-campus-viewer-revamp/final-exact/mobile-floor-picker.png),
+  [room](../artifacts/virtual-campus-viewer-revamp/final-exact/mobile-room.png)
+  and [equipment](../artifacts/virtual-campus-viewer-revamp/final-exact/mobile-resource.png)
+  show the exact entity and first-view actions. The equipment report handoff
+  opens the existing Facilities composer with exact holding and place; no report
+  was submitted. Actual desktop wheel zoom and panel scroll isolation passed.
+- [Actual canvas interactions](../artifacts/virtual-campus-viewer-revamp/final-map-taps/receipt.json)
+  captured 12 screens and 13 checks including mobile touch grabber resizing,
+  direct building and marker taps, and switching between selected records and
+  general tools. [Mobile marker](../artifacts/virtual-campus-viewer-revamp/final-map-taps/mobile-marker.png)
+  and [desktop marker](../artifacts/virtual-campus-viewer-revamp/final-map-taps/desktop-marker.png)
+  show exact visible records and the source-owned action without hiding the
+  selected activity badge. The [scoped member receipt](../artifacts/virtual-campus-viewer-revamp/final-member/receipt.json)
+  records three screens and four checks excluding manager summaries and admin
+  controls. Across the three final receipts, no API, page, unexpected network or
+  business mutation errors occurred. All school proof used a disposable restored
+  fictional school; the [cleanup receipt](../artifacts/virtual-campus-viewer-revamp/isolated-school-cleanup-receipt.json)
+  verifies its exact retirement without touching 8082 or 8001. Earlier diagnostic
+  attempts with cold Metro or pending layer state are recorded separately; final
+  proof waited for the real exact publication and 127 assets/four open manager
+  issues. The final source is bound by [source hashes](../artifacts/virtual-campus-viewer-revamp/final-exact/source-hashes.json).
+- The [sealed mobile regression](../artifacts/virtual-campus-viewer-revamp/sealed-mobile-regression.log)
+  passed 2,477 tests. [Typecheck](../artifacts/virtual-campus-viewer-revamp/sealed-mobile-typecheck.log),
+  [iOS export](../artifacts/virtual-campus-viewer-revamp/sealed-ios-export.log)
+  and [conformance lock](../artifacts/virtual-campus-viewer-revamp/sealed-conformance.log)
+  passed. The [8082 authenticated final preview](../artifacts/virtual-campus-viewer-revamp/feedback-preview-final/receipt.json)
+  verifies the lazy map bundle, actual selected building actions and compact
+  floor picker on the retained synthetic feedback database. The product has no
+  new business write path in this refinement; physical hardware interaction and
+  published release acceptance have their own receipts.
+
 ## Today live campus and staff leave verification
 
 The owner requested a scroll-revealed live campus on Today and correction of the

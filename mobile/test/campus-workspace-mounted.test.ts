@@ -14,31 +14,32 @@ const Box = ({ children }: Props) => React.createElement('div', null, children);
 const Text = ({ children }: Props) => React.createElement('span', null, children);
 const View = React.forwardRef<HTMLDivElement, Props>(function View({ children, style }, ref) {
   const flat = flatten(style);
-  return React.createElement('div', { ref, 'data-panel-height': flat.borderTopWidth !== undefined && typeof flat.height === 'number' ? flat.height : undefined, 'data-panel-bottom': flat.borderTopWidth !== undefined ? flat.paddingBottom : undefined }, children);
+  return React.createElement('div', { ref, 'data-panel-height': flat.borderTopWidth !== undefined && typeof flat.height === 'number' ? flat.height : undefined, 'data-panel-bottom': flat.borderTopWidth !== undefined ? flat.paddingBottom : undefined, 'data-choice-width': flat.maxWidth===440?flat.maxWidth:undefined }, children);
 });
-const Pressable = React.forwardRef<HTMLButtonElement, Props>(function Pressable({ children, accessibilityLabel, disabled, onPress }, ref) {
-  return React.createElement('button', { ref, 'aria-label': accessibilityLabel, disabled, onClick: onPress }, children);
+const Pressable = React.forwardRef<HTMLButtonElement, Props>(function Pressable({ children, accessibilityLabel, accessibilityState, disabled, onPress }, ref) {
+  return React.createElement('button', { ref, 'aria-label': accessibilityLabel, 'aria-pressed': accessibilityState?.selected, 'aria-expanded': accessibilityState?.expanded, disabled, onClick: onPress }, children);
 });
 
-function workspace(isFocused: () => boolean,bottomOverlap=0) {
+function workspace(isFocused: () => boolean,bottomOverlap=0,gestures?:Props,components?:Props,width=393) {
   const Insets = React.createContext(bottomOverlap);
   const ScrollView = ({ children,style,contentContainerStyle }: Props) => React.createElement('div',{ 'data-panel-scroll-flex': flatten(style).flex, 'data-scroll-content-bottom': flatten(contentContainerStyle).paddingBottom },children);
   const dependencies: Props = {
     react: React, 'react/jsx-runtime': require('react/jsx-runtime'),
-    'react-native': { View, Text, Pressable, ScrollView, Platform: { OS: 'ios' }, Keyboard: { metrics: () => null, addListener: () => ({ remove() {} }), dismiss() {} }, Dimensions: { get: () => ({ height: 844 }) }, StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 } },
+    'react-native': { View, Text, Pressable, ScrollView, Platform: { OS: 'ios' }, useWindowDimensions:()=>({width,height:852}), Keyboard: { metrics: () => null, addListener: () => ({ remove() {} }), dismiss() {} }, Dimensions: { get: () => ({ height: 844 }) }, PanResponder: { create: (callbacks:Props) => { if(gestures)Object.assign(gestures,callbacks);return {panHandlers:{}}; } }, StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 } },
     'expo-router': { useIsFocused: isFocused }, 'expo-router/react-navigation': { HeaderShownContext: React.createContext(true) },
-    '../../ui/Motion': { MotionModal: ({ visible, children }: Props) => visible ? React.createElement('div', { 'data-campus-modal': 'open' }, children) : null },
+    '../../ui/Motion': { MotionModal: ({ visible, children,transparent,onRequestClose }: Props) => visible ? React.createElement('div', { 'data-campus-modal': 'open','data-modal-transparent':Boolean(transparent),'onKeyDown':(e:React.KeyboardEvent)=>{if(e.key==='Escape')onRequestClose();} }, children) : null, useDisclosureMotion:()=>()=>{} },
     'react-native-safe-area-context': { SafeAreaProvider: Box, SafeAreaView: Box },
-    '../../ui/components': { NativePageSafeArea: Box }, '../../ui/ExecutionBanner': { ExecutionBanner: () => null },
+    '../../ui/components': { NativePageSafeArea: Box, SearchField:({label,value,onChangeText}:Props)=>React.createElement('input',{'aria-label':label,value,onChange:(e:React.ChangeEvent<HTMLInputElement>)=>onChangeText(e.target.value)}) }, '../../ui/ExecutionBanner': { ExecutionBanner: () => null },
     '../../ui/theme': { useTheme: () => ({ colors: { canvas: '#111', surface: '#222', ink: '#fff' } }) },
     '../../ui/native-screen-insets': { NativeScreenInsetsProvider: ({ children,disabled }: Props) => React.createElement(Insets.Provider,{ value: disabled?0:bottomOverlap },children), useNativeScreenInsets: () => ({ bottom: React.useContext(Insets) }) },
-    '../../lib/campus-workspace-layout': layout, '../../ui/BackNavigation': { usePageNavigationTitle() {} },
+    '../../lib/campus-workspace-layout': layout, '../../ui/BackNavigation': { usePageNavigationTitle() {} }, '../../ui/OperatingPane':{useFocusOnOperatingPane(){}},
   };
   const exports: Props = {}, source = ts.transpileModule(readFileSync(new URL('../src/features/campus/CampusWorkspace.tsx', import.meta.url), 'utf8'), { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } }).outputText;
   runInNewContext(source, { exports, requestAnimationFrame: (callback: () => void) => callback(), require(name: string) {
     if (name.startsWith('phosphor-react-native/src/icons/')) return { [name.split('/').at(-1)! + 'Icon']: () => null };
     assert.ok(name in dependencies, name); return dependencies[name];
   } });
+  if(components)components.CampusChoices=exports.CampusChoices;
   return exports.CampusWorkspace;
 }
 
@@ -68,19 +69,22 @@ test('a retained fullscreen campus yields to its source route on blur and restor
   });
 });
 
-test('selecting a new interior destination returns expanded details to their map-first resting height', async () => {
+test('entering an interior returns expanded details to their map-first resting height, while selecting a room on that floor does not undo the chosen detent', async () => {
   const Screen = workspace(() => true);
   await mounted(async (container, renderer) => {
-    let selectionKey = 'building:ground';
-    const render = () => act(async () => renderer.render(React.createElement(Screen, { ...props(), selectionKey, map: () => React.createElement('p', null, 'Floor plan') })));
+    let selectionKey = 'building', floorControls:React.ReactNode=undefined;
+    const render = () => act(async () => renderer.render(React.createElement(Screen, { ...props(), floorControls, selectionKey, map: () => React.createElement('p', null, 'Floor plan') })));
     const panelHeight = () => Number(container.querySelector('[data-panel-height]')?.getAttribute('data-panel-height'));
-    await render(); assert.ok(Math.abs(panelHeight() - 168) < 1e-6);
-    const expand = container.querySelector<HTMLButtonElement>('[aria-label="Expand map details"]')!; assert.ok(expand);
-    await act(async () => expand.click()); assert.equal(panelHeight(), 240);
-    await render(); assert.equal(panelHeight(), 240, 'ordinary rerenders preserve the chosen detail height');
-    selectionKey = 'building:ground:registry'; await render();
-    assert.ok(Math.abs(panelHeight() - 168) < 1e-6, 'the newly selected floor/room gets readable map space immediately');
-    assert.ok(container.querySelector('[aria-label="Expand map details"]'));
+    await render(); assert.equal(panelHeight(),layout.campusPanelHeight(600,false,false));
+    const expand = () => container.querySelector<HTMLButtonElement>('[aria-label="Expand map details"]')!;
+    await act(async () => expand().click()); assert.equal(panelHeight(),layout.campusPanelHeight(600,true,false));
+    await render(); assert.equal(panelHeight(),layout.campusPanelHeight(600,true,false),'ordinary rerenders preserve the chosen detail height');
+    selectionKey='building:ground';floorControls=React.createElement('p',null,'Campus · Ground floor');await render();
+    assert.equal(panelHeight(),layout.campusPanelHeight(600,false,false,true),'new floor gets readable map space immediately');
+    await act(async()=>expand().click());
+    selectionKey='building:ground:registry';await render();
+    assert.equal(panelHeight(),layout.campusPanelHeight(600,true,false,true),'same floor selection retains reading detent');
+    assert.ok(container.querySelector('[aria-label="Collapse map details"]'));
   });
 });
 
@@ -119,4 +123,55 @@ test('the visible campus map Search control opens its manual search panel', asyn
     await act(async () => button.click());
     assert.deepEqual(opened, ['search']);
   });
+});
+
+test('marker selection keeps general tools inactive and opens the tools sheet rather than dismissing it',async()=>{
+ const Screen=workspace(()=>true);const opened:(string|null)[]=[];
+ await mounted(async(container,renderer)=>{
+  const render=(panelKind:'selection'|'standard')=>act(async()=>renderer.render(React.createElement(Screen,{...props(),expanded:false,panel:'layers',panelKind,onPanel:(value:string|null)=>opened.push(value),map:()=>null})));
+  await render('selection');
+  const tools=()=>container.querySelector<HTMLButtonElement>('button[aria-label="Map tools"]')!;
+  assert.equal(tools().getAttribute('aria-pressed'),'false');await act(async()=>tools().click());assert.deepEqual(opened,['layers']);
+  await render('standard');assert.equal(tools().getAttribute('aria-pressed'),'true');await act(async()=>tools().click());assert.deepEqual(opened,['layers',null]);
+ });
+});
+
+test('quick actions stay outside the independent details scroll and the handle snaps between the two accessible detents',async()=>{
+ const gestures:Props={};const Screen=workspace(()=>true,0,gestures);
+ await mounted(async(container,renderer)=>{
+  await act(async()=>renderer.render(React.createElement(Screen,{...props(),expanded:false,panelActions:React.createElement('button',{id:'primary-action'},'Open floor'),panelSubtitle:'Teaching building',map:()=>React.createElement('p',null,'Actual map')})));
+  const scroll=container.querySelector('[data-panel-scroll-flex]')!;
+  const action=container.querySelector('#primary-action')!;
+  assert.ok(action&&!scroll.contains(action),'primary action is always available above independently scrolling details');
+  assert.match(container.textContent!,/Teaching building/);
+  assert.equal(gestures.onMoveShouldSetPanResponder(null,{dx:20,dy:1}),false);
+  assert.equal(gestures.onMoveShouldSetPanResponder(null,{dx:1,dy:-28}),true);
+  const panelHeight=()=>Number(container.querySelector('[data-panel-height]')?.getAttribute('data-panel-height'));
+  assert.equal(panelHeight(),layout.campusPanelHeight(600,false,false,true));
+  await act(async()=>gestures.onPanResponderRelease(null,{dy:-50}));
+  assert.equal(panelHeight(),layout.campusPanelHeight(600,true,false,true));assert.ok(container.querySelector('[aria-label="Collapse map details"]'));
+  await act(async()=>gestures.onPanResponderRelease(null,{dy:50}));
+  assert.equal(panelHeight(),layout.campusPanelHeight(600,false,false,true));assert.ok(container.querySelector('[aria-label="Expand map details"]'));
+ });
+});
+
+test('short campus choices use a compact transparent picker, preserve the exact selected option and dismiss after selection',async()=>{
+ const components:Props={};workspace(()=>true,0,undefined,components,1100);const Choose=components.CampusChoices;
+ await mounted(async(container,renderer)=>{
+  const selected:string[]=[];let closed=0;
+  await act(async()=>renderer.render(React.createElement(Choose,{visible:true,title:'Academic Block',options:[{id:'ground',name:'Ground floor'},{id:'first',name:'First floor'},{id:'second',name:'Second floor'}],selected:'first',onSelect:(id:string)=>selected.push(id),onClose:()=>{closed++;}})));
+  const modal=container.querySelector('[data-campus-modal]')!;assert.equal(modal.getAttribute('data-modal-transparent'),'true');assert.ok(container.querySelector('[data-choice-width="440"]'),'desktop picker is bounded');assert.equal(container.querySelector('input'),null);
+  const buttons=[...container.querySelectorAll<HTMLButtonElement>('button')];const current=buttons.find(b=>b.textContent==='First floor')!;assert.equal(current.getAttribute('aria-pressed'),'true');
+  await act(async()=>buttons.find(b=>b.textContent==='Second floor')!.click());assert.deepEqual(selected,['second']);assert.equal(closed,1);
+ });
+});
+
+test('long campus choices retain the searchable modal and the Back/Escape dismissal callback',async()=>{
+ const components:Props={};workspace(()=>true,0,undefined,components);const Choose=components.CampusChoices;
+ await mounted(async(container,renderer)=>{
+  let closed=0;
+  await act(async()=>renderer.render(React.createElement(Choose,{visible:true,title:'Choose campus',options:Array.from({length:10},(_,i)=>({id:`${i}`,name:`Campus ${i}`})),onSelect(){},onClose:()=>{closed++;}})));
+  const modal=container.querySelector('[data-campus-modal]')!;assert.equal(modal.getAttribute('data-modal-transparent'),'false');assert.ok(container.querySelector('input[aria-label="Search campuses"]'));
+  await act(async()=>modal.dispatchEvent(new window.KeyboardEvent('keydown',{key:'Escape',bubbles:true})));assert.equal(closed,1);
+ });
 });
