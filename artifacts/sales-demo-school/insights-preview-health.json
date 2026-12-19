@@ -1,0 +1,10 @@
+{
+  "origin": "http://localhost:8082",
+  "verifiedAt": "2026-12-19T06:22:43.882970+00:00",
+  "page": 200,
+  "config": 200,
+  "salesEnabled": false,
+  "workspaceWithoutSession": 401,
+  "previewDatabase": "thatcampus_feedback_test_8cc55231",
+  "sourceRevision": 692
+}

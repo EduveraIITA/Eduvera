@@ -1,0 +1,196 @@
+{
+  "schoolId": "833b2ac4-befe-458c-96ab-9001469981d1",
+  "campusId": "12b13108-d506-4646-9ec7-1a469cc518f2",
+  "version": 2,
+  "layoutHash": "49fc6518906cc4822e7778246fb83c29d91d4b8445791bf1a1f95d3946138fb1",
+  "elements": 767,
+  "places": 36,
+  "rooms": 24,
+  "holdings": 160,
+  "individual": 127,
+  "units": 1511,
+  "roomInventory": [
+    {
+      "code": "BUILDING",
+      "holdings": 0,
+      "units": 0
+    },
+    {
+      "code": "ADMIN-BLOCK",
+      "holdings": 0,
+      "units": 0
+    },
+    {
+      "code": "MULTIPURPOSE-HALL",
+      "holdings": 3,
+      "units": 3
+    },
+    {
+      "code": "DINING",
+      "holdings": 3,
+      "units": 141
+    },
+    {
+      "code": "OUTDOORS",
+      "holdings": 0,
+      "units": 0
+    },
+    {
+      "code": "SPORTS-FIELD",
+      "holdings": 1,
+      "units": 1
+    },
+    {
+      "code": "PLAYGROUND",
+      "holdings": 1,
+      "units": 1
+    },
+    {
+      "code": "MAIN-GATE",
+      "holdings": 1,
+      "units": 1
+    },
+    {
+      "code": "CLASS-6A",
+      "holdings": 6,
+      "units": 40
+    },
+    {
+      "code": "CLASS-6B",
+      "holdings": 6,
+      "units": 40
+    },
+    {
+      "code": "CLASS-7A",
+      "holdings": 6,
+      "units": 40
+    },
+    {
+      "code": "CLASS-7B",
+      "holdings": 6,
+      "units": 40
+    },
+    {
+      "code": "LIBRARY",
+      "holdings": 18,
+      "units": 719
+    },
+    {
+      "code": "STORAGE",
+      "holdings": 3,
+      "units": 26
+    },
+    {
+      "code": "WC-G",
+      "holdings": 0,
+      "units": 0
+    },
+    {
+      "code": "CLASS-8A",
+      "holdings": 6,
+      "units": 40
+    },
+    {
+      "code": "CLASS-8B",
+      "holdings": 6,
+      "units": 40
+    },
+    {
+      "code": "CLASS-9A",
+      "holdings": 6,
+      "units": 40
+    },
+    {
+      "code": "CLASS-9B",
+      "holdings": 6,
+      "units": 40
+    },
+    {
+      "code": "COMPUTER-LAB",
+      "holdings": 27,
+      "units": 67
+    },
+    {
+      "code": "STAFF",
+      "holdings": 4,
+      "units": 4
+    },
+    {
+      "code": "WC-1",
+      "holdings": 0,
+      "units": 0
+    },
+    {
+      "code": "CLASS-10A",
+      "holdings": 6,
+      "units": 40
+    },
+    {
+      "code": "CLASS-10B",
+      "holdings": 6,
+      "units": 40
+    },
+    {
+      "code": "SCIENCE-LAB",
+      "holdings": 14,
+      "units": 63
+    },
+    {
+      "code": "ART-ROOM",
+      "holdings": 2,
+      "units": 62
+    },
+    {
+      "code": "WC-2",
+      "holdings": 0,
+      "units": 0
+    },
+    {
+      "code": "ADMIN",
+      "holdings": 6,
+      "units": 6
+    },
+    {
+      "code": "COUNSELLING",
+      "holdings": 0,
+      "units": 0
+    },
+    {
+      "code": "INFIRMARY",
+      "holdings": 2,
+      "units": 2
+    },
+    {
+      "code": "RECEPTION",
+      "holdings": 3,
+      "units": 3
+    },
+    {
+      "code": "STAFF-PANTRY",
+      "holdings": 0,
+      "units": 0
+    },
+    {
+      "code": "GROUND",
+      "holdings": 4,
+      "units": 4
+    },
+    {
+      "code": "FIRST",
+      "holdings": 4,
+      "units": 4
+    },
+    {
+      "code": "SECOND",
+      "holdings": 4,
+      "units": 4
+    },
+    {
+      "code": "ADMIN-FLOOR",
+      "holdings": 0,
+      "units": 0
+    }
+  ],
+  "memberAccessVerified": true,
+  "operationalAssets": 127
+}

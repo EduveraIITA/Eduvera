@@ -1,0 +1,11 @@
+{
+  "database": "thatcampus_sales_demo_test_1797659364",
+  "zone": "UTC",
+  "schoolId": "833b2ac4-befe-458c-96ab-9001469981d1",
+  "priorPlan": "485f328e-9209-48bf-bc84-6694fac45516",
+  "datedService": "862be7ba-1ec1-5c23-8342-abfff871544c",
+  "retrySame": true,
+  "successor": "503a9dc6-7e8d-400c-a54d-1d3a79b323b9",
+  "priorReceiptUnchanged": true,
+  "successorProofMatches": true
+}

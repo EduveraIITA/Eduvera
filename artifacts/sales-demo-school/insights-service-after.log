@@ -1,0 +1,4 @@
+{"label":"school","elapsed_ms":502,"attendance":{"expected":2880,"recorded":2856,"scored":2827,"points":2712},"classes":10,"learning":20,"upcoming":10,"fee_bands":2}
+{"label":"campus","elapsed_ms":339,"attendance":{"expected":2880,"recorded":2856,"scored":2827,"points":2712},"classes":10,"learning":20,"upcoming":10,"fee_bands":2}
+{"label":"class6A","elapsed_ms":132,"attendance":{"expected":288,"recorded":288,"scored":287,"points":274},"classes":1,"learning":2,"upcoming":1,"fee_bands":2}
+{"label":"56 days","elapsed_ms":596,"attendance":{"expected":2880,"recorded":2856,"scored":2827,"points":2712},"classes":10,"learning":20,"upcoming":10,"fee_bands":2}

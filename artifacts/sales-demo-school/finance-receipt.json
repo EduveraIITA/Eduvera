@@ -1,0 +1,15 @@
+{
+  "invoices": 241,
+  "paid": 168,
+  "partial": 25,
+  "unpaid": 48,
+  "billedPaise": 130080000,
+  "receivedPaise": 97305000,
+  "outstandingPaise": 32775000,
+  "currency": "INR",
+  "onlinePaymentsEnabled": false,
+  "familyAccessVerified": {
+    "student": true,
+    "parent": true
+  }
+}

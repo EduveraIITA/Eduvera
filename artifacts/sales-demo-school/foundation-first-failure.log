@@ -1,0 +1,11 @@
+/Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/test/isolated-app-http.test-support.ts:175
+    if (!response.ok) throw new Error(`${method} ${path}: ${response.status} ${content.slice(0, 2000)}${response.status>=500 ? `\n${this.app.failureDiagnostics()}` : ""}`);
+                            ^
+
+Error: POST /api/v1/schools/a9320ce6-b758-4ba4-8047-9fcc0a115895/catalog/terms/: 400 {"error":{"status":400,"code":"request_error","detail":"Choose a period type when saving a term in a named calendar.","request_id":"bfdf6f47-358b-4fdb-8add-6d9a8077a076"}}
+    at IsolatedHttpSession.json (/Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/test/isolated-app-http.test-support.ts:175:29)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async seedFoundation (/Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/scripts/sales-demo-school/foundation.ts:133:16)
+    at async <anonymous> (/Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/scripts/sales-demo-school/run.ts:118:17)
+
+Node.js v24.22.1

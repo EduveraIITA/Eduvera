@@ -195,8 +195,7 @@ dedicated sales service, where the salesperson enters a four-digit PIN, chooses 
 fictional institution type (Coaching centre, School or Engineering institute),
 then selects an available account. Account choice creates the ordinary writable
 session for the exact existing synthetic user and institution. The chooser shows
-unprovisioned institutions as Coming soon. The user approved activating the
-coaching option now, while school and engineering data remain to be provisioned.
+unprovisioned institutions as Coming soon. The coaching and school fixtures are active, with eight accounts each. Engineering institute remains to be provisioned.
 
 The PIN is a deployment-owned secret. The server enforces service/database
 isolation, three consecutive incorrect PIN attempts per client before a 15-minute

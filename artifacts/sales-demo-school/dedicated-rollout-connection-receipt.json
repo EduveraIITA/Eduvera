@@ -1,0 +1,10 @@
+{
+  "database": "thatcampus_sales_demo_ready",
+  "instance": "thatcampus-sales-demo-db",
+  "runtimeRole": "thatcampus_sales_demo_runtime",
+  "previousRoleConnectionLimit": 12,
+  "newRoleConnectionLimit": 20,
+  "serverConnectionLimit": 100,
+  "reason": "Two ordinary overlapping Cloud Run revision pools (up to eight connections each plus event listeners) exceeded the previous 12-role limit. The new 20-role limit fits the existing dedicated server capacity and permits release overlap. No customer binding or instance capacity changed.",
+  "verifiedAt": "2026-12-19T06:15:05.071754+00:00"
+}

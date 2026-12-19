@@ -1,0 +1,39 @@
+{
+  "verifiedAt": "2026-12-19T06:29:03.140103+00:00",
+  "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "releaseSha": "36addae47396b0bab157b3b9c90d97f3a8b1371c",
+  "image": "asia-south1-docker.pkg.dev/eduera-511111/thatcampus-dt/app@sha256:1a2ea4c1dc184c935a788b08e5789e1eeb42d68b2aab7e9dcaa8eefac41c6ea7",
+  "revision": "thatcampus-sales-demo-school-36addae47396",
+  "trafficPercent": 100,
+  "candidateTagRemoved": true,
+  "environmentKeysChanged": [
+    "RELEASE_SHA",
+    "SALES_DEMO_CATALOG"
+  ],
+  "catalogue": [
+    {
+      "slot": "coaching",
+      "accounts": 8
+    },
+    {
+      "slot": "school",
+      "accounts": 8
+    }
+  ],
+  "engineeringAvailable": false,
+  "readyStatus": 200,
+  "configStatus": 200,
+  "customerOrigin": "https://app2.thatcampus.com",
+  "customerReleaseUnchanged": true,
+  "customerRelease": {
+    "release_sha": "01c8879b818bb6bcbf8ca76d7e6003abf34ada38",
+    "environment": "production"
+  },
+  "customerReadyStatus": 200,
+  "schemaMigrationRun": false,
+  "nativeReceipt": "hosted-native-final-receipt.json",
+  "candidateReceipt": "corrected-candidate-native-receipt.json",
+  "browserReceipt": "live/workspace-browser-receipt.json",
+  "campusReceipt": "live/campus-browser-receipt.json",
+  "freshPublicScreenshots": 44
+}

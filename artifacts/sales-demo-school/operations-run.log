@@ -1,0 +1,55 @@
+Operations: connected inventory created {
+  CHAIR: 368,
+  DESK: 160,
+  PC: 33,
+  PROJECTOR: 12,
+  BOARD: 12,
+  FAN: 25,
+  REFERENCE: 650,
+  BOOK: 10,
+  CCTV: 8,
+  EXT: 9,
+  PRINTER: 3,
+  MICROSCOPE: 8,
+  'SCIENCE-KIT': 12,
+  SPORTS: 24,
+  ART: 30,
+  'FIRST-AID': 4,
+  'DINING-TABLE': 20,
+  'DINING-CHAIR': 120,
+  PA: 3
+}
+Operations: 4 borrowing records, 1 returned, pending student question
+Operations: 5 repair lifecycles linked to actual rooms or assets
+Operations: campus calendar and 2 published events
+Operations: planned visits and completed movement evidence
+Operations: guardian collection plans and one pending family change request
+Operations: leave requests awaiting guardian, school review and approved
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
++ actual - expected
+
++ undefined
+- 'published'
+
+    at <anonymous> (/Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/scripts/sales-demo-school/operations.ts:352:12)
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async stage (/Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/scripts/sales-demo-school/operations.ts:101:20)
+    at async seedOperations (/Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/scripts/sales-demo-school/operations.ts:326:18)
+    at async <anonymous> (/Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/scripts/sales-demo-school/run.ts:144:40) {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: undefined,
+  expected: 'published',
+  operator: 'strictEqual',
+  diff: 'simple'
+}
+
+Node.js v24.22.1
+Operations: 4 published updates and a completed acknowledgement
+Operations: connected academic conversations 2
+Operations: 2 restricted wellbeing cases; learner and guardian access denied
+{"phase":"operations","receipt":{"organization":{"revision":1,"nodes":5},"inventory":{"CHAIR":368,"DESK":160,"PC":33,"PROJECTOR":12,"BOARD":12,"FAN":25,"REFERENCE":650,"BOOK":10,"CCTV":8,"EXT":9,"PRINTER":3,"MICROSCOPE":8,"SCIENCE-KIT":12,"SPORTS":24,"ART":30,"FIRST-AID":4,"DINING-TABLE":20,"DINING-CHAIR":120,"PA":3},"holdings":160,"loans":["39ad84af-bbbf-4cc6-a05e-6e5c25e1e17f","745631ae-d23d-4b3f-b2bb-ac5118e145b0","adede8ba-cda4-4984-9db8-5f3e83e763a2","e9a23e4c-b4d6-4538-95c7-1d4db727fb57"],"repairs":[{"id":"c20a8966-322e-4f7d-8f6b-ebbe45f52e59","state":"reported"},{"id":"187f2fc3-d5cc-4bba-aecb-751cdb4d1ba7","state":"waiting"},{"id":"c159b3f4-cd10-407f-9435-e20fb7447ba0","state":"in_progress"},{"id":"74161baa-9763-4dc9-94c3-d503d7715ecb","state":"awaiting_verification"},{"id":"a3aa52bf-485e-406f-9ea5-dfa5847a8436","state":"closed"}],"calendar":["15d66642-a86e-5d55-915a-54293b634a40","49a210ac-320d-59f8-9654-06a4fca92648","e4234d7c-7e8b-5741-959b-ed1537dc5f2f","2a14ec42-ab5a-50a1-946c-779b3b818958"],"events":["8750a1aa-c014-42ef-9c6f-7560dd20538b","f2647d6e-0f91-49b4-a7d6-33d08c8e1331"],"visits":["b2d7fc36-87e3-4588-b16a-06fc492700cc","7dd17b9c-96de-4a91-a2c8-1289e06e3c52","9ad06aa7-ca04-4d70-8139-d929d8f4666b"],"departures":{"authorities":["a0f8165d-266b-4d0b-8d01-9080ecea0fe6","15c7434e-0d77-49f7-af92-6214f3658bad","1cbe8bdf-c740-47e2-aa31-3f1fda39e379","a2583d21-507f-48a3-be72-267135799921","44e10e62-0568-4718-a412-b632fedf33e0","f1489fed-b721-497b-8f75-90f4be5732f3","fc096538-1540-44dd-8c65-9ec9a97acde5","03a49cce-6316-42ec-9f34-86ff79aef704","f38a7ae5-eda3-43bf-b6b6-c71bd18ea77a","f6af4aaa-05d2-461c-a425-d82e6f5f10a4","f6dc277a-3a83-4aea-b4d6-5842c7799641","1696bc05-8494-467a-855e-bf735dcd3fd9","87641164-0d97-4f25-bdf4-1650ebf048b7","d93a7736-5475-4646-92d4-aa7fa47df3e7","4328aacc-7f28-4974-b89d-4c41eb51f914","17286244-2970-406c-abea-d5c8f3bb4c81","19fc394d-4bad-494f-97ba-54b6cab62777","cdad3dd1-e06c-420a-8f9d-d89794b474b3","614268c7-f759-470e-963c-bb04b1fb94c7","262f2132-d35a-493b-9ed4-a799d2208e46"],"plans":["da14ef64-6771-4660-af64-7ef29e5ee095","f3e6c579-4c56-4db6-aff3-05333671f7cf","e8f8c6a5-bd21-44e5-bc30-ac6611eea244","90869982-fa54-4926-b12e-cb98794ccd6a","ae4fb942-8f0c-427b-a6af-2679e29f586e","a8b76dc7-d776-4828-ab58-6199b343f7dc","f3dc2815-5bba-4818-890d-c13b8ff0ee63","8163269b-b595-4ff3-8b65-6adc5b22b5d7","bd336eb6-815c-4c44-b3a6-5d525c5c8a46","38b9c03f-27d6-427b-91d4-c08daef2ab19","c78a16e8-4b3d-4a36-988e-5d7d6e4aaa85","3fd8c33d-8073-4783-9dbe-3cae4dd53cbe","8005afbe-e361-46b9-a773-bf9a277dd715","6c04cbd8-f325-4d41-bcb8-ca14c8e7e567","2cfbccd4-cc51-4b9a-aa28-9c0108ea3e30","ed0e3d9c-bfe4-4c32-997f-53e5d6500fc3","f58d9e18-f17e-4411-9204-1ee07657f76c","51c79866-9b8e-4e17-bb5a-8eb120bfffb6","35f4ff27-64d1-4058-9eb8-85de87692bfe","91d8f038-6782-4b58-8035-a17cc4724d80","a8b4264a-d4da-4b2c-8cb0-cf5052632a34","3aad14cd-2bd5-4162-8207-46403356f1fc","3243a544-92ae-4304-9ceb-d5860c282c02","604a617f-3833-4808-a276-f2ff863c5546","3d2d6da4-dd1d-4296-886f-21147b4d5670","20be433a-8b45-45aa-951e-d3a6f392353f","0137e0c4-cbea-4150-8f30-4f1be0a7e813","789bd7d9-91d1-4089-8a13-cd5d2c1bcafd","bd3f963a-c785-4fc2-af20-237fae5eba81","6f2c1ea8-636b-4fba-b7df-987757038ca3","866c6bde-14dd-4acb-8106-fb484cddf0a9","8cf20ccc-f03a-4633-95ee-b8f9367e1b64","77187c6a-fc0d-4310-9685-da006373cbb0","f7965e21-658f-4ce0-b568-95e9376d324c","90520260-d482-4855-a681-0f42aa21cc00","548d675e-3cb8-43f7-a24a-c004bb83b648","28700850-008b-4f41-89c0-8ef89ebb552e","a5cedfb6-f30f-4058-87d5-7a0dcae3dcb9","008ba0a4-46ac-4cab-9d5c-657661dce4f4","e2d3f743-221c-48c7-8aab-f9fb2b78cc25"],"pendingRequest":"37685df8-c7fe-4ae3-8a92-976c9fcd6eda"},"leaves":[{"id":"2629a2a5-109f-4fb4-9d3e-907cd4f1572e","status":"pending_guardian"},{"id":"8fe9c4eb-8336-43b3-b400-7d6130b46cbf","status":"authorized"},{"id":"6af0df0e-1f05-4eae-ba25-e0d4f1feca96","status":"school_approved"}],"dining":{"service":"307d1a09-04cc-4fd9-b1b4-6787602f9e7d","plan":"485f328e-9209-48bf-bc84-6694fac45516","series":"485f328e-9209-48bf-bc84-6694fac45516"},"staffLeave":{"policy":"0fce1b00-8bc1-49d3-8562-0c334d8e5040","requests":[],"limitation":"Staff leave policy is configured; request review is unavailable: No confirmed decision route is effective for staff leave."},"notices":["84d80170-d117-4253-a459-8f229380280b","10dc0983-e48f-462e-a0e1-87239bf64439","312c0089-af65-4c9d-ba4c-d6568a1d2c79","617b7318-cedc-4e28-a35e-fa9917610a12"],"conversations":["95d92530-9784-4a42-a9b1-897626ac9a18","5ca457dd-2e39-4396-bddd-dd46f64b0d8a"],"care":["48ea8dba-91f4-46bc-b818-7b4c18d9cb77","96c0a7f5-212d-435e-ac51-4facbc22db68"],"policies":["0a9d5ffa-0277-4d85-ad6f-36452921d518","93127fb5-282c-4836-82d3-398d19691a68"],"limitations":["Staff leave policy is configured; request review is unavailable: No confirmed decision route is effective for staff leave."]}}

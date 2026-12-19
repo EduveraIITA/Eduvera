@@ -1,0 +1,8 @@
+/Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/scripts/sales-demo-school/settle.ts:40
+    if(worker.exitCode!==null) throw new Error('Ordinary demo worker stopped before settling. Inspect its private log.');
+                                     ^
+
+Error: Ordinary demo worker stopped before settling. Inspect its private log.
+    at <anonymous> (/Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/scripts/sales-demo-school/settle.ts:40:38)
+
+Node.js v24.22.1

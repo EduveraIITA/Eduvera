@@ -1,0 +1,16 @@
+{
+  "scope": "dedicated sales demo only",
+  "sha": "36addae47396b0bab157b3b9c90d97f3a8b1371c",
+  "buildId": "bbd0765f-ebae-492b-8446-bddcefc68eb9",
+  "status": "SUCCESS",
+  "start": "2026-12-19T06:17:37.497084090Z",
+  "finished": "2026-12-19T06:23:20.816807Z",
+  "image": "asia-south1-docker.pkg.dev/eduera-511111/thatcampus-dt/app@sha256:1a2ea4c1dc184c935a788b08e5789e1eeb42d68b2aab7e9dcaa8eefac41c6ea7",
+  "sourceArchive": {
+    "bucket": "eduera-511111-thatcampus-dt-build",
+    "generation": "1797661054967721",
+    "object": "sources/1797661051.824573-7881e3448fb3430589f0478cb458a497.tgz"
+  },
+  "schemaMigrationsChanged": false,
+  "migrationRun": false
+}

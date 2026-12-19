@@ -22,23 +22,27 @@ care recovery and other existing responsibilities using their current domain acc
 Existing owner actions, receipts and source states remain authoritative. The current
 local implementation has authenticated multi-role and isolated domain verification.
 See [Today and Work capability verification](../VERIFICATION.md#today-and-work-capability-verification)
-for scope, complete evidence and remaining release gates. The dedicated sales demo has been published and verified on all eight existing
-accounts. Customer deployment and native-device acceptance are separate release gates.
+for scope, complete evidence and remaining release gates. The dedicated sales demo was published and verified on eight coaching accounts. Customer deployment and native-device acceptance are separate release gates.
 
 ## Sales demo entry
 
 The [sales entry contract](PROGRESSIVE_CAPABILITY_ONBOARDING.md#sales-demonstration-entry)
-uses PIN, institution and account selection. The existing fictional coaching
-campus is available with its exact eight accounts. School and engineering slots
-are displayed as Coming soon until their own institution and accounts are
-provisioned and verified. The ordinary customer authentication and dedicated
-sales isolation remain governed by their respective contracts.
+uses PIN, institution and account selection. Aaroh Learning Centre (coaching)
+and Nirvaan Grove School are available with eight distinct accounts each.
+Engineering institute remains Coming soon. The dedicated service uses the
+ordinary tenant-scoped authentication and domain workflows.
 
-The dedicated service has published and verified the coaching PIN flow. Three
-consecutive incorrect PIN attempts per validated ingress client trigger a
+Nirvaan Grove School contains 240 learners, 240 linked guardians, 24 active staff,
+ten classes, published timetables, attendance, assessments and reports, connected
+operations, fictional fees, and a published navigable campus with 36 mapped places.
+See the [school fixture and live checks](../VERIFICATION.md#sales-demonstration-fixture-nirvaan-grove-school).
+The transfer preserved the existing coaching business records. Staff leave approval
+remains a known capability gap in the school fixture.
+
+Three consecutive incorrect PIN attempts per validated ingress client trigger a
 15-minute lockout, shared across web and native. The signed selection grant
 expires after five minutes and is restricted to server-verified demo accounts.
-See the [release evidence](../VERIFICATION.md#sales-demo-pin-entry-19-december-2026).
+See the [PIN verification](../VERIFICATION.md#sales-demo-pin-entry-19-december-2026).
 
 ## International institution setup
 

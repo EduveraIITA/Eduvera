@@ -1,0 +1,689 @@
+{
+  "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "schoolId": "833b2ac4-befe-458c-96ab-9001469981d1",
+  "campusId": "12b13108-d506-4646-9ec7-1a469cc518f2",
+  "startedAt": "2026-12-19T06:28:23.894Z",
+  "checks": [
+    {
+      "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/campus-scenes/12b13108-d506-4646-9ec7-1a469cc518f2/published/",
+      "status": 200
+    },
+    {
+      "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/campus-view/operations?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2",
+      "status": 200
+    },
+    {
+      "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/campus-scenes/12b13108-d506-4646-9ec7-1a469cc518f2/resources/?tracking_mode=all&space_id=00e07800-3e45-4e34-906f-245192bd1cac&page=1",
+      "status": 200
+    }
+  ],
+  "screens": [
+    {
+      "name": "mobile-overview",
+      "file": "campus-mobile-overview.png",
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "horizontalOverflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 634
+        }
+      ],
+      "observed": [
+        "Published 2.5D campus map"
+      ]
+    },
+    {
+      "name": "mobile-fit-overview",
+      "file": "campus-mobile-fit-overview.png",
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "horizontalOverflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 634
+        }
+      ],
+      "observed": [
+        "Entire campus fit using ordinary map control"
+      ]
+    },
+    {
+      "name": "mobile-building",
+      "file": "campus-mobile-building.png",
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2&map_context=12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1&map_panel=place&map_search=Academic+Block&map_place=place-building&map_space=bd6b9015-005e-47fa-bcdd-7b772018dfb5&campus_space=bd6b9015-005e-47fa-bcdd-7b772018dfb5&campus_view=place&campus_focus=explore",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "horizontalOverflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 361
+        }
+      ],
+      "observed": [
+        "Canonical building, walking directions enabled",
+        "Academic Block"
+      ]
+    },
+    {
+      "name": "mobile-ground-floor",
+      "file": "campus-mobile-ground-floor.png",
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2&map_context=12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1&map_panel=place&map_search=Academic+Block&map_place=place-building&map_space=be4d2c66-5b9b-43ca-93fb-5e79ebb5825c&campus_space=be4d2c66-5b9b-43ca-93fb-5e79ebb5825c&campus_view=place&campus_focus=explore&map_inside=place-building&map_view_floor=be4d2c66-5b9b-43ca-93fb-5e79ebb5825c",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "horizontalOverflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 464
+        }
+      ],
+      "observed": [
+        "Ground floor",
+        "Published floor plan"
+      ]
+    },
+    {
+      "name": "mobile-second-floor",
+      "file": "campus-mobile-second-floor.png",
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2&map_context=12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1&map_panel=place&map_search=Academic+Block&map_place=place-building&map_space=3b6b1a7a-b658-4397-bdbf-5016ec12f685&campus_view=place&campus_focus=explore&map_inside=place-building&map_view_floor=3b6b1a7a-b658-4397-bdbf-5016ec12f685",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "horizontalOverflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 464
+        }
+      ],
+      "observed": [
+        "Second floor",
+        "Published floor plan"
+      ]
+    },
+    {
+      "name": "mobile-first-floor",
+      "file": "campus-mobile-first-floor.png",
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2&map_context=12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1&map_panel=place&map_search=Academic+Block&map_place=place-building&map_space=cb274c61-380e-4b6a-984f-ed74987af5b1&campus_view=place&campus_focus=explore&map_inside=place-building&map_view_floor=cb274c61-380e-4b6a-984f-ed74987af5b1",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "horizontalOverflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 464
+        }
+      ],
+      "observed": [
+        "First floor",
+        "Published floor plan"
+      ]
+    },
+    {
+      "name": "mobile-room-inventory",
+      "file": "campus-mobile-room-inventory.png",
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2&map_context=12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1&map_panel=place&map_search=Academic+Block&map_place=place-computer-lab&map_space=00e07800-3e45-4e34-906f-245192bd1cac&campus_space=00e07800-3e45-4e34-906f-245192bd1cac&campus_view=place&campus_focus=explore&map_inside=place-building&map_view_floor=cb274c61-380e-4b6a-984f-ed74987af5b1",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "horizontalOverflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 380
+        }
+      ],
+      "observed": [
+        "Computer science laboratory",
+        "Room inventory",
+        "Desktop computer 001"
+      ]
+    },
+    {
+      "name": "mobile-resource",
+      "file": "campus-mobile-resource.png",
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2&map_context=12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1&map_panel=place&map_search=Academic+Block&map_place=resource-7c751419-55ed-40b4-b098-ad2cc1d09869&map_space=00e07800-3e45-4e34-906f-245192bd1cac&campus_view=place&campus_focus=explore&map_inside=place-building&map_view_floor=cb274c61-380e-4b6a-984f-ed74987af5b1&campus_asset=resource-7c751419-55ed-40b4-b098-ad2cc1d09869&campus_asset_context=833b2ac4-befe-458c-96ab-9001469981d1%3A0a365cb3-36a9-4ee2-b324-df391adbe7bb%3A12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1%3A12b13108-d506-4646-9ec7-1a469cc518f2%3A5",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "horizontalOverflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 380
+        }
+      ],
+      "observed": [
+        "Desktop computer 001",
+        "Asset status",
+        "Report problem",
+        "Connected walking route"
+      ]
+    },
+    {
+      "name": "mobile-facility-link",
+      "file": "campus-mobile-facility-link.png",
+      "route": "/areas/facilities?action=report&holding_id=7c751419-55ed-40b4-b098-ad2cc1d09869&space_id=00e07800-3e45-4e34-906f-245192bd1cac",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "horizontalOverflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 380
+        }
+      ],
+      "observed": [
+        "Existing facility report form prefilled from exact holding and space IDs; no submission",
+        "NGS-PC-001",
+        "Linked to this report"
+      ]
+    },
+    {
+      "name": "mobile-administration-building",
+      "file": "campus-mobile-administration-building.png",
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2&map_context=12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1&map_panel=place&map_search=Administration+and+student+services&map_place=place-admin-block&map_space=03715c9c-3a52-4bf1-9a48-2dc24ace41a4&campus_space=03715c9c-3a52-4bf1-9a48-2dc24ace41a4&campus_view=place&campus_focus=explore",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "horizontalOverflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 361
+        }
+      ],
+      "observed": []
+    },
+    {
+      "name": "mobile-administration-floor",
+      "file": "campus-mobile-administration-floor.png",
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2&map_context=12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1&map_panel=place&map_search=Administration+and+student+services&map_place=place-admin-block&map_space=f08e4068-2990-41be-b4ae-806a30803a79&campus_space=f08e4068-2990-41be-b4ae-806a30803a79&campus_view=place&campus_focus=explore&map_inside=place-admin-block&map_view_floor=f08e4068-2990-41be-b4ae-806a30803a79",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "horizontalOverflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 464
+        }
+      ],
+      "observed": [
+        "Administration floor"
+      ]
+    },
+    {
+      "name": "desktop-overview",
+      "file": "campus-desktop-overview.png",
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "horizontalOverflow": 0,
+      "canvas": [
+        {
+          "width": 1036,
+          "height": 652
+        }
+      ],
+      "observed": [
+        "Published 2.5D campus map"
+      ]
+    },
+    {
+      "name": "desktop-fullscreen",
+      "file": "campus-desktop-fullscreen.png",
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2&map_context=12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1&map_full=1",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "horizontalOverflow": 0,
+      "canvas": [
+        {
+          "width": 1280,
+          "height": 763
+        }
+      ],
+      "observed": [
+        "Campus panorama with full available canvas"
+      ]
+    },
+    {
+      "name": "desktop-building",
+      "file": "campus-desktop-building.png",
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2&map_context=12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1&map_panel=place&map_search=Academic+Block&map_place=place-building&map_space=bd6b9015-005e-47fa-bcdd-7b772018dfb5&campus_space=bd6b9015-005e-47fa-bcdd-7b772018dfb5&campus_view=place&campus_focus=explore",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "horizontalOverflow": 0,
+      "canvas": [
+        {
+          "width": 696,
+          "height": 652
+        }
+      ],
+      "observed": [
+        "Canonical building, walking directions enabled",
+        "Academic Block"
+      ]
+    },
+    {
+      "name": "desktop-ground-floor",
+      "file": "campus-desktop-ground-floor.png",
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2&map_context=12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1&map_panel=place&map_search=Academic+Block&map_place=place-building&map_space=be4d2c66-5b9b-43ca-93fb-5e79ebb5825c&campus_space=be4d2c66-5b9b-43ca-93fb-5e79ebb5825c&campus_view=place&campus_focus=explore&map_inside=place-building&map_view_floor=be4d2c66-5b9b-43ca-93fb-5e79ebb5825c",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "horizontalOverflow": 0,
+      "canvas": [
+        {
+          "width": 696,
+          "height": 652
+        }
+      ],
+      "observed": [
+        "Ground floor",
+        "Published floor plan"
+      ]
+    },
+    {
+      "name": "desktop-second-floor",
+      "file": "campus-desktop-second-floor.png",
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2&map_context=12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1&map_panel=place&map_search=Academic+Block&map_place=place-building&map_space=3b6b1a7a-b658-4397-bdbf-5016ec12f685&campus_view=place&campus_focus=explore&map_inside=place-building&map_view_floor=3b6b1a7a-b658-4397-bdbf-5016ec12f685",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "horizontalOverflow": 0,
+      "canvas": [
+        {
+          "width": 696,
+          "height": 652
+        }
+      ],
+      "observed": [
+        "Second floor",
+        "Published floor plan"
+      ]
+    },
+    {
+      "name": "desktop-first-floor",
+      "file": "campus-desktop-first-floor.png",
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2&map_context=12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1&map_panel=place&map_search=Academic+Block&map_place=place-building&map_space=cb274c61-380e-4b6a-984f-ed74987af5b1&campus_view=place&campus_focus=explore&map_inside=place-building&map_view_floor=cb274c61-380e-4b6a-984f-ed74987af5b1",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "horizontalOverflow": 0,
+      "canvas": [
+        {
+          "width": 696,
+          "height": 652
+        }
+      ],
+      "observed": [
+        "First floor",
+        "Published floor plan"
+      ]
+    },
+    {
+      "name": "desktop-room-inventory",
+      "file": "campus-desktop-room-inventory.png",
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2&map_context=12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1&map_panel=place&map_search=Academic+Block&map_place=place-computer-lab&map_space=00e07800-3e45-4e34-906f-245192bd1cac&campus_space=00e07800-3e45-4e34-906f-245192bd1cac&campus_view=place&campus_focus=explore&map_inside=place-building&map_view_floor=cb274c61-380e-4b6a-984f-ed74987af5b1",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "horizontalOverflow": 0,
+      "canvas": [
+        {
+          "width": 696,
+          "height": 652
+        }
+      ],
+      "observed": [
+        "Computer science laboratory",
+        "Room inventory",
+        "Desktop computer 001"
+      ]
+    },
+    {
+      "name": "desktop-resource",
+      "file": "campus-desktop-resource.png",
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2&map_context=12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1&map_panel=place&map_search=Academic+Block&map_place=resource-7c751419-55ed-40b4-b098-ad2cc1d09869&map_space=00e07800-3e45-4e34-906f-245192bd1cac&campus_view=place&campus_focus=explore&map_inside=place-building&map_view_floor=cb274c61-380e-4b6a-984f-ed74987af5b1&campus_asset=resource-7c751419-55ed-40b4-b098-ad2cc1d09869&campus_asset_context=833b2ac4-befe-458c-96ab-9001469981d1%3A0a365cb3-36a9-4ee2-b324-df391adbe7bb%3A12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1%3A12b13108-d506-4646-9ec7-1a469cc518f2%3A5",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "horizontalOverflow": 0,
+      "canvas": [
+        {
+          "width": 696,
+          "height": 652
+        }
+      ],
+      "observed": [
+        "Desktop computer 001",
+        "Asset status",
+        "Report problem",
+        "Connected walking route"
+      ]
+    },
+    {
+      "name": "desktop-facility-link",
+      "file": "campus-desktop-facility-link.png",
+      "route": "/areas/facilities?action=report&holding_id=7c751419-55ed-40b4-b098-ad2cc1d09869&space_id=00e07800-3e45-4e34-906f-245192bd1cac",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "horizontalOverflow": 0,
+      "canvas": [
+        {
+          "width": 696,
+          "height": 652
+        }
+      ],
+      "observed": [
+        "Existing facility report form prefilled from exact holding and space IDs; no submission",
+        "NGS-PC-001",
+        "Linked to this report"
+      ]
+    },
+    {
+      "name": "desktop-administration-building",
+      "file": "campus-desktop-administration-building.png",
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2&map_context=12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1&map_panel=place&map_search=Administration+and+student+services&map_place=place-admin-block&map_space=03715c9c-3a52-4bf1-9a48-2dc24ace41a4&campus_space=03715c9c-3a52-4bf1-9a48-2dc24ace41a4&campus_view=place&campus_focus=explore",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "horizontalOverflow": 0,
+      "canvas": [
+        {
+          "width": 696,
+          "height": 652
+        }
+      ],
+      "observed": []
+    },
+    {
+      "name": "desktop-administration-floor",
+      "file": "campus-desktop-administration-floor.png",
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2&map_context=12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1&map_panel=place&map_search=Administration+and+student+services&map_place=place-admin-block&map_space=f08e4068-2990-41be-b4ae-806a30803a79&campus_space=f08e4068-2990-41be-b4ae-806a30803a79&campus_view=place&campus_focus=explore&map_inside=place-admin-block&map_view_floor=f08e4068-2990-41be-b4ae-806a30803a79",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "horizontalOverflow": 0,
+      "canvas": [
+        {
+          "width": 696,
+          "height": 652
+        }
+      ],
+      "observed": [
+        "Administration floor"
+      ]
+    },
+    {
+      "name": "desktop-step-free-directions",
+      "file": "campus-desktop-step-free-directions.png",
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2&map_context=12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1&map_panel=directions&map_search=Academic+Block&map_place=place-computer-lab&map_space=00e07800-3e45-4e34-906f-245192bd1cac&campus_space=00e07800-3e45-4e34-906f-245192bd1cac&campus_view=place&campus_focus=explore&map_inside=place-building&map_view_floor=cb274c61-380e-4b6a-984f-ed74987af5b1&map_to=00e07800-3e45-4e34-906f-245192bd1cac&map_from=c7a98639-c858-4e89-889d-66eda3d16188&map_step_free=1",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "horizontalOverflow": 0,
+      "canvas": [
+        {
+          "width": 696,
+          "height": 652
+        }
+      ],
+      "observed": [
+        "Main gate to computer lab",
+        "Reviewed walking route",
+        "Declared step-free lift"
+      ]
+    },
+    {
+      "name": "desktop-step-free-first-floor",
+      "file": "campus-desktop-step-free-first-floor.png",
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2&map_context=12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1&map_panel=directions&map_search=Academic+Block&map_place=place-building&map_space=cb274c61-380e-4b6a-984f-ed74987af5b1&campus_view=place&campus_focus=explore&map_inside=place-building&map_view_floor=cb274c61-380e-4b6a-984f-ed74987af5b1&map_to=00e07800-3e45-4e34-906f-245192bd1cac&map_from=c7a98639-c858-4e89-889d-66eda3d16188&map_step_free=1&map_floor=cb274c61-380e-4b6a-984f-ed74987af5b1",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "horizontalOverflow": 0,
+      "canvas": [
+        {
+          "width": 696,
+          "height": 652
+        }
+      ],
+      "observed": [
+        "Highlighted first-floor route segment"
+      ]
+    },
+    {
+      "name": "desktop-dark-overview",
+      "file": "campus-desktop-dark-overview.png",
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "horizontalOverflow": 0,
+      "canvas": [
+        {
+          "width": 1036,
+          "height": 652
+        }
+      ],
+      "observed": [
+        "Published 2.5D campus map",
+        "Dark appearance"
+      ]
+    }
+  ],
+  "errors": [],
+  "apiErrors": [],
+  "unexpectedRequests": [],
+  "unexpectedMutations": [],
+  "status": "passed",
+  "shortRoomLabels": [
+    {
+      "code": "CLASS-6A",
+      "label": "Class 6A"
+    },
+    {
+      "code": "CLASS-6B",
+      "label": "Class 6B"
+    },
+    {
+      "code": "CLASS-7A",
+      "label": "Class 7A"
+    },
+    {
+      "code": "CLASS-7B",
+      "label": "Class 7B"
+    },
+    {
+      "code": "CLASS-8A",
+      "label": "Class 8A"
+    },
+    {
+      "code": "CLASS-8B",
+      "label": "Class 8B"
+    },
+    {
+      "code": "CLASS-9A",
+      "label": "Class 9A"
+    },
+    {
+      "code": "CLASS-9B",
+      "label": "Class 9B"
+    },
+    {
+      "code": "CLASS-10A",
+      "label": "Class 10A"
+    },
+    {
+      "code": "CLASS-10B",
+      "label": "Class 10B"
+    }
+  ],
+  "publication": {
+    "id": "12b13108-d506-4646-9ec7-1a469cc518f2",
+    "version": 5,
+    "building": "Academic Block",
+    "mappedElements": 809,
+    "canonicalPlaces": 36,
+    "linkedAssets": 127
+  },
+  "target": {
+    "room": "Computer science laboratory",
+    "spaceId": "00e07800-3e45-4e34-906f-245192bd1cac",
+    "resource": "Desktop computer 001",
+    "holdingId": "7c751419-55ed-40b4-b098-ad2cc1d09869",
+    "tag": "NGS-PC-001",
+    "firstFloor": "First floor",
+    "groundFloor": "Ground floor",
+    "roomInventory": {
+      "total": 27,
+      "items": [
+        {
+          "name": "Desktop computer 001",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 002",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 003",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 004",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 005",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 006",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 007",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 008",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 009",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 010",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 011",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 012",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 013",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 014",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 015",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 016",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 017",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 018",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 019",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 020",
+          "mode": "individual",
+          "quantity": 1
+        }
+      ]
+    }
+  },
+  "logout": 204,
+  "finishedAt": "2026-12-19T06:29:39.944Z"
+}

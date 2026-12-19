@@ -1,0 +1,87 @@
+{
+  "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "schoolId": "833b2ac4-befe-458c-96ab-9001469981d1",
+  "startedAt": "2026-12-19T06:13:30.424Z",
+  "checks": [
+    {
+      "method": "GET",
+      "path": "/releasez",
+      "status": 200,
+      "durationMs": 181
+    },
+    {
+      "method": "GET",
+      "path": "/readyz",
+      "status": 200,
+      "durationMs": 159
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/sales-demo-config/",
+      "status": 200,
+      "durationMs": 62
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 401,
+      "durationMs": 63
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 227
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 120
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 225
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 85
+    }
+  ],
+  "roles": [
+    {
+      "role": "owner",
+      "reads": [
+        {
+          "method": "GET",
+          "path": "/api/v1/workspace",
+          "status": 503,
+          "durationMs": 1298
+        }
+      ],
+      "passed": false,
+      "failure": "GET /api/v1/workspace: 503"
+    },
+    {
+      "role": "teacher",
+      "reads": [
+        {
+          "method": "GET",
+          "path": "/api/v1/workspace",
+          "status": 503,
+          "durationMs": 1580
+        }
+      ],
+      "passed": false,
+      "failure": "GET /api/v1/workspace: 503"
+    }
+  ],
+  "pin": [],
+  "passed": false,
+  "failure": "At least one school role failed exact read verification",
+  "finishedAt": "2026-12-19T06:13:34.428Z"
+}

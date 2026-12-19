@@ -1,0 +1,60 @@
+{
+  "origin": "https://school-candidate---thatcampus-sales-demo-g4mo4unk4a-el.a.run.app",
+  "schoolId": "833b2ac4-befe-458c-96ab-9001469981d1",
+  "startedAt": "2026-12-19T06:13:17.451Z",
+  "checks": [
+    {
+      "method": "GET",
+      "path": "/releasez",
+      "status": 200,
+      "durationMs": 266
+    },
+    {
+      "method": "GET",
+      "path": "/readyz",
+      "status": 200,
+      "durationMs": 161
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/sales-demo-config/",
+      "status": 200,
+      "durationMs": 64
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 401,
+      "durationMs": 67
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/sales-demo/unlock/",
+      "status": 200,
+      "durationMs": 210
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/sales-demo/login/",
+      "status": 200,
+      "durationMs": 177
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 503,
+      "durationMs": 1204
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 121
+    }
+  ],
+  "roles": [],
+  "pin": [],
+  "passed": false,
+  "failure": "GET /api/v1/workspace: 503",
+  "finishedAt": "2026-12-19T06:13:19.736Z"
+}

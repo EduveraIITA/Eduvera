@@ -1,0 +1,189 @@
+{
+  "origin": "http://localhost:8086",
+  "schoolId": "833b2ac4-befe-458c-96ab-9001469981d1",
+  "campusId": "12b13108-d506-4646-9ec7-1a469cc518f2",
+  "startedAt": "2026-12-19T05:58:41.942Z",
+  "checks": [
+    {
+      "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/campus-scenes/12b13108-d506-4646-9ec7-1a469cc518f2/published/",
+      "status": 200
+    },
+    {
+      "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/campus-view/operations?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2",
+      "status": 200
+    },
+    {
+      "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/campus-scenes/12b13108-d506-4646-9ec7-1a469cc518f2/resources/?tracking_mode=all&space_id=00e07800-3e45-4e34-906f-245192bd1cac&page=1",
+      "status": 200
+    }
+  ],
+  "screens": [
+    {
+      "name": "mobile-fit-overview",
+      "file": "campus-mobile-fit-overview.png",
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "horizontalOverflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 634
+        }
+      ],
+      "observed": [
+        "Fit map control pressed in initial mobile viewer"
+      ]
+    },
+    {
+      "name": "mobile-fullscreen-fit",
+      "file": "campus-mobile-fullscreen-fit.png",
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2&map_context=12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1&map_full=1",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "horizontalOverflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 815
+        }
+      ],
+      "observed": [
+        "Full screen mobile campus fit"
+      ]
+    }
+  ],
+  "errors": [],
+  "apiErrors": [],
+  "unexpectedRequests": [],
+  "unexpectedMutations": [],
+  "status": "passed",
+  "publication": {
+    "id": "12b13108-d506-4646-9ec7-1a469cc518f2",
+    "version": 2,
+    "building": "Academic Block",
+    "mappedElements": 767,
+    "canonicalPlaces": 36,
+    "linkedAssets": 127
+  },
+  "target": {
+    "room": "Computer science laboratory",
+    "spaceId": "00e07800-3e45-4e34-906f-245192bd1cac",
+    "resource": "Desktop computer 001",
+    "holdingId": "7c751419-55ed-40b4-b098-ad2cc1d09869",
+    "tag": "NGS-PC-001",
+    "firstFloor": "First floor",
+    "groundFloor": "Ground floor",
+    "roomInventory": {
+      "total": 27,
+      "items": [
+        {
+          "name": "Desktop computer 001",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 002",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 003",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 004",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 005",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 006",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 007",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 008",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 009",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 010",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 011",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 012",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 013",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 014",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 015",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 016",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 017",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 018",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 019",
+          "mode": "individual",
+          "quantity": 1
+        },
+        {
+          "name": "Desktop computer 020",
+          "mode": "individual",
+          "quantity": 1
+        }
+      ]
+    }
+  },
+  "logout": 204,
+  "finishedAt": "2026-12-19T05:58:52.494Z"
+}

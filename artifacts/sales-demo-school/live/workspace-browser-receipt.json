@@ -1,0 +1,869 @@
+{
+  "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "roles": [
+    {
+      "role": "owner",
+      "screens": [
+        {
+          "file": "workspace-owner-pin-entry.png",
+          "viewport": {
+            "width": 393,
+            "height": 852
+          },
+          "overflow": 0,
+          "text": "Sales demo\nEnter your four-digit sales PIN.\nSales PIN\nContinue\nUse account credentials\nBack to ThatCampus"
+        },
+        {
+          "file": "workspace-owner-demonstration-chooser.png",
+          "viewport": {
+            "width": 393,
+            "height": 852
+          },
+          "overflow": 0,
+          "text": "Choose a demo\nChoose the institution you want to demonstrate.\nCoaching centre\nSchool\nEngineering institute\nComing soon\nStart over\nUse account credentials\nBack to ThatCampus"
+        },
+        {
+          "file": "workspace-owner-school-accounts.png",
+          "viewport": {
+            "width": 393,
+            "height": 852
+          },
+          "overflow": 0,
+          "text": "Choose an account\nAll demos\nSchool\nPrincipal\nAdministrator\nVice principal\nAdministrator\nTeacher\nStaff\nStudent\nParent / guardian\nGuardian\nOperations manager\nStaff\nReception\nStaff\nCounsellor\nStaff\nStart over\nUse account credentials\nBack to ThatCampus"
+        },
+        {
+          "file": "workspace-owner-today-mobile.png",
+          "viewport": {
+            "width": 393,
+            "height": 852
+          },
+          "overflow": 0,
+          "text": "NGS\nNirvaan Grove School\n19\nToday\nSaturday, 19 Dec 2026\nCurrent as of 11:58 am\nToday's schedule\nCalendar\n2:30–3:00 pm\nLeadership academic and attendance review\nScheduled at School office · 3 scheduled people\n3:15–3:35 pm\nCampus readiness and safety check-in\nScheduled at School office · 3 scheduled people\nCampus at a glance\nAll day\nCampus timetable\n40 scheduled classes · 0 in progress · 0 upcoming\nToday\nNeeds attention\nAll work\nAttendance and register certification\nAcknowledgement needed\nCommunications and acceptable use\nAcknowledgement needed\nDeparture change\nReview requested\n3 other items in Work\nComing up\nCalendar\nMonday, 21 Dec 2026\n8:00–8:15 am\nSchool leadership morning check-in\nScheduled at School office · 3 scheduled people\n8:30–9:05 am\nMathematics class test — revision\nClass 8B · Mathematics\nScheduled\n8:30–9:05 am\nMathematics class test — revision\nClass 10B · Mathematics\nScheduled\nShow all 13\nTuesday, 22 Dec 2026\n8:00–8:15 am\nSchool leadership morning check-in\nScheduled at School office · 3 scheduled people\n12:00–12:30 pm\nParent progress meeting\nStudent counselling room\nScheduled visit\n2:45–3:30 pm\nLibrary reading and storytelling workshop\nLibrary and reading room\nScheduled\nMore days · 4\nToday\n6\nWork\nAreas\nMore"
+        },
+        {
+          "file": "workspace-owner-today-desktop.png",
+          "viewport": {
+            "width": 1280,
+            "height": 800
+          },
+          "overflow": 0,
+          "text": "NGS\nNirvaan Grove School\nToday\n6\nWork\nAreas\nMore\nYour workspace\nNirvaan Grove School\nTools available through your responsibilities.\n19\nToday\nSaturday, 19 Dec 2026\nCurrent as of 11:58 am\nToday's schedule\nCalendar\n2:30–3:00 pm\nLeadership academic and attendance review\nScheduled at School office · 3 scheduled people\n3:15–3:35 pm\nCampus readiness and safety check-in\nScheduled at School office · 3 scheduled people\nCampus at a glance\nAll day\nCampus timetable\n40 scheduled classes · 0 in progress · 0 upcoming\nToday\nNeeds attention\nAll work\nAttendance and register certification\nAcknowledgement needed\nCommunications and acceptable use\nAcknowledgement needed\nDeparture change\nReview requested\n3 other items in Work\nComing up\nCalendar\nMonday, 21 Dec 2026\n8:00–8:15 am\nSchool leadership morning check-in\nScheduled at School office · 3 scheduled people\n8:30–9:05 am\nMathematics class test — revision\nClass 8B · Mathematics\nScheduled\n8:30–9:05 am\nMathematics class test — revision\nClass 10B · Mathematics\nScheduled\nShow all 13\nTuesday, 22 Dec 2026\n8:00–8:15 am\nSchool leadership morning check-in\nScheduled at School office · 3 scheduled people\n12:00–12:30 pm\nParent progress meeting\nStudent counselling room\nScheduled visit\n2:45–3:30 pm\nLibrary reading and storytelling workshop\nLibrary and reading room\nScheduled\nMore days · 4"
+        },
+        {
+          "file": "workspace-owner-work-mobile.png",
+          "viewport": {
+            "width": 393,
+            "height": 852
+          },
+          "overflow": 0,
+          "text": "NGS\nNirvaan Grove School\n19\nWork\nNeeds me\n6\nWaiting\n0\nCompleted\n0\nFilters\nOpen work\n6 items\nLibrary reading and storytelling workshop\nAssigned event duty\nDue in 3d 2h\norganizer duty\nEvents\nOpen duty\nStaff safeguarding and attendance reminder\nAcknowledgement needed\nDue Wed, Dec 23 · 11:24 AM\nRead and acknowledge the update.\nAnnouncements\nAcknowledge update\nScience and art project showcase\nAssigned event duty\nDue in 4d 2h\norganizer duty\nEvents\nOpen duty\nAttendance and register certification\nAcknowledgement needed\nRead and acknowledge the published policy.\nGovernance\nReview policy\nCommunications and acceptable use\nAcknowledgement needed\nRead and acknowledge the published policy.\nGovernance\nReview policy\nDeparture change\nReview requested\nAarav Deshmukh\nExternal transport\nIn & out\nReview change\nToday\n6\nWork\nAreas\nMore"
+        },
+        {
+          "file": "workspace-owner-work-desktop.png",
+          "viewport": {
+            "width": 1280,
+            "height": 800
+          },
+          "overflow": 0,
+          "text": "NGS\nNirvaan Grove School\nToday\n6\nWork\nAreas\nMore\nYour workspace\nNirvaan Grove School\nTools available through your responsibilities.\n19\nWork\nNeeds me\n6\nWaiting\n0\nCompleted\n0\nFilters\nOpen work\n6 items\nLibrary reading and storytelling workshop\nAssigned event duty\nDue in 3d 2h\norganizer duty\nEvents\nOpen duty\nStaff safeguarding and attendance reminder\nAcknowledgement needed\nDue Wed, Dec 23 · 11:24 AM\nRead and acknowledge the update.\nAnnouncements\nAcknowledge update\nScience and art project showcase\nAssigned event duty\nDue in 4d 2h\norganizer duty\nEvents\nOpen duty\nAttendance and register certification\nAcknowledgement needed\nRead and acknowledge the published policy.\nGovernance\nReview policy\nCommunications and acceptable use\nAcknowledgement needed\nRead and acknowledge the published policy.\nGovernance\nReview policy\nDeparture change\nReview requested\nAarav Deshmukh\nExternal transport\nIn & out\nReview change"
+        }
+      ],
+      "errors": [],
+      "apiErrors": [],
+      "catalogue": [
+        {
+          "id": "coaching",
+          "label": "Coaching centre",
+          "available": true,
+          "accounts": [
+            {
+              "id": "owner",
+              "label": "Director",
+              "role": "admin"
+            },
+            {
+              "id": "admin",
+              "label": "Academic coordinator",
+              "role": "admin"
+            },
+            {
+              "id": "teacher",
+              "label": "Teacher",
+              "role": "staff"
+            },
+            {
+              "id": "student",
+              "label": "Student",
+              "role": "student"
+            },
+            {
+              "id": "parent",
+              "label": "Parent / guardian",
+              "role": "guardian"
+            },
+            {
+              "id": "ops",
+              "label": "Operations manager",
+              "role": "staff"
+            },
+            {
+              "id": "reception",
+              "label": "Reception",
+              "role": "staff"
+            },
+            {
+              "id": "counsellor",
+              "label": "Counsellor",
+              "role": "staff"
+            }
+          ]
+        },
+        {
+          "id": "school",
+          "label": "School",
+          "available": true,
+          "accounts": [
+            {
+              "id": "owner",
+              "label": "Principal",
+              "role": "admin"
+            },
+            {
+              "id": "admin",
+              "label": "Vice principal",
+              "role": "admin"
+            },
+            {
+              "id": "teacher",
+              "label": "Teacher",
+              "role": "staff"
+            },
+            {
+              "id": "student",
+              "label": "Student",
+              "role": "student"
+            },
+            {
+              "id": "parent",
+              "label": "Parent / guardian",
+              "role": "guardian"
+            },
+            {
+              "id": "ops",
+              "label": "Operations manager",
+              "role": "staff"
+            },
+            {
+              "id": "reception",
+              "label": "Reception",
+              "role": "staff"
+            },
+            {
+              "id": "counsellor",
+              "label": "Counsellor",
+              "role": "staff"
+            }
+          ]
+        },
+        {
+          "id": "engineering",
+          "label": "Engineering institute",
+          "available": false,
+          "accounts": []
+        }
+      ],
+      "manifest": {
+        "date": "2026-12-19",
+        "work": 6,
+        "priority": 3,
+        "now": 1,
+        "next": 24,
+        "notice": "Staff safeguarding and attendance reminder",
+        "coverage": "complete",
+        "workItems": [
+          {
+            "title": "Library reading and storytelling workshop",
+            "href": "/areas/events/assigned/8750a1aa-c014-42ef-9c6f-7560dd20538b?focus=duty"
+          },
+          {
+            "title": "Staff safeguarding and attendance reminder",
+            "direction": "needs_me",
+            "href": "/areas/messages/updates/617b7318-cedc-4e28-a35e-fa9917610a12"
+          },
+          {
+            "title": "Science and art project showcase",
+            "href": "/areas/events/assigned/f2647d6e-0f91-49b4-a7d6-33d08c8e1331?focus=duty"
+          },
+          {
+            "title": "Attendance and register certification",
+            "href": "/more/policies?policy=0a9d5ffa-0277-4d85-ad6f-36452921d518&policy_revision=3"
+          },
+          {
+            "title": "Communications and acceptable use",
+            "href": "/more/policies?policy=93127fb5-282c-4836-82d3-398d19691a68&policy_revision=3"
+          },
+          {
+            "title": "Departure change",
+            "direction": "needs_me",
+            "href": "/areas/departure/manage?section=requests&request=37685df8-c7fe-4ae3-8a92-976c9fcd6eda"
+          }
+        ],
+        "areas": [
+          "attendance",
+          "timetable",
+          "calendar",
+          "in-out",
+          "assessments",
+          "events",
+          "messages",
+          "departure",
+          "reports",
+          "insights",
+          "people",
+          "fees",
+          "resources",
+          "facilities",
+          "accommodation",
+          "dining",
+          "care"
+        ]
+      },
+      "passed": true,
+      "logout": 204
+    },
+    {
+      "role": "teacher",
+      "screens": [
+        {
+          "file": "workspace-teacher-today-mobile.png",
+          "viewport": {
+            "width": 393,
+            "height": 852
+          },
+          "overflow": 0,
+          "text": "NGS\nNirvaan Grove School\n12\nToday\nSaturday, 19 Dec 2026\nCurrent as of 11:58 am\nNeeds attention\nAll work\nClass 7 B register is due\nNot started · 1h 29m overdue\nAttendance and register certification\nAcknowledgement needed\nCommunications and acceptable use\nAcknowledgement needed\nToday's schedule\nCalendar\n2:30–3:00 pm\nLeadership academic and attendance review\nScheduled at School office · 3 scheduled people\n5 other items in Work\nComing up\nCalendar\nMonday, 21 Dec 2026\n8:30–9:15 am\nEnglish · Class 7 B\nClassroom 7B\n9:20–10:05 am\nEnglish · Class 7 A\nClassroom 7A\n10:20–11:05 am\nEnglish · Class 7 A\nClassroom 7A\nShow all 7\nTuesday, 22 Dec 2026\n8:30–9:15 am\nEnglish · Class 7 B\nClassroom 7B\n9:20–10:05 am\nEnglish · Class 6 A\nClassroom 6A\n10:20–11:05 am\nEnglish · Class 7 A\nClassroom 7A\nShow all 7\nMore days · 4\nToday\n8\nWork\nAreas\nMore"
+        },
+        {
+          "file": "workspace-teacher-today-desktop.png",
+          "viewport": {
+            "width": 1280,
+            "height": 800
+          },
+          "overflow": 0,
+          "text": "NGS\nNirvaan Grove School\nToday\n8\nWork\nAreas\nMore\nYour workspace\nNirvaan Grove School\nTools available through your responsibilities.\n12\nToday\nSaturday, 19 Dec 2026\nCurrent as of 11:58 am\nNeeds attention\nAll work\nClass 7 B register is due\nNot started · 1h 29m overdue\nAttendance and register certification\nAcknowledgement needed\nCommunications and acceptable use\nAcknowledgement needed\nToday's schedule\nCalendar\n2:30–3:00 pm\nLeadership academic and attendance review\nScheduled at School office · 3 scheduled people\n5 other items in Work\nComing up\nCalendar\nMonday, 21 Dec 2026\n8:30–9:15 am\nEnglish · Class 7 B\nClassroom 7B\n9:20–10:05 am\nEnglish · Class 7 A\nClassroom 7A\n10:20–11:05 am\nEnglish · Class 7 A\nClassroom 7A\nShow all 7\nTuesday, 22 Dec 2026\n8:30–9:15 am\nEnglish · Class 7 B\nClassroom 7B\n9:20–10:05 am\nEnglish · Class 6 A\nClassroom 6A\n10:20–11:05 am\nEnglish · Class 7 A\nClassroom 7A\nShow all 7\nMore days · 4"
+        },
+        {
+          "file": "workspace-teacher-work-mobile.png",
+          "viewport": {
+            "width": 393,
+            "height": 852
+          },
+          "overflow": 0,
+          "text": "NGS\nNirvaan Grove School\n12\nWork\nNeeds me\n8\nWaiting\n2\nCompleted\n1\nFilters\nOpen work\n8 items\nClass 7 B register is due\nNot started\n1h 29m overdue\nNirvaan Grove School · Pune\n0/24 students marked for ENG.\nAttendance\nTake attendance\nReturn Projector 012\nReturn due\nDue Dec 20, 11:23 AM\nNGS-PROJECTOR-012 · 1 outstanding\nResources\nView borrowed item\nLibrary reading and storytelling workshop\nAssigned event duty\nDue in 3d 2h\nattendance taker duty\nEvents\nOpen duty\nStaff safeguarding and attendance reminder\nAcknowledgement needed\nDue Wed, Dec 23 · 11:24 AM\nRead and acknowledge the update.\nAnnouncements\nAcknowledge update\nScience and art project showcase\nAssigned event duty\nDue in 4d 2h\nattendance taker duty\nEvents\nOpen duty\nAttendance and register certification\nAcknowledgement needed\nRead and acknowledge the published policy.\nGovernance\nReview policy\nCommunications and acceptable use\nAcknowledgement needed\nRead and acknowledge the published policy.\nGovernance\nReview policy\nWriting workshop: paragraph draft\nSubmission to review\nAarav Deshmukh\nAssignments\nReview submission\nToday\n8\nWork\nAreas\nMore"
+        },
+        {
+          "file": "workspace-teacher-work-desktop.png",
+          "viewport": {
+            "width": 1280,
+            "height": 800
+          },
+          "overflow": 0,
+          "text": "NGS\nNirvaan Grove School\nToday\n8\nWork\nAreas\nMore\nYour workspace\nNirvaan Grove School\nTools available through your responsibilities.\n12\nWork\nNeeds me\n8\nWaiting\n2\nCompleted\n1\nFilters\nOpen work\n8 items\nClass 7 B register is due\nNot started\n1h 29m overdue\nNirvaan Grove School · Pune\n0/24 students marked for ENG.\nAttendance\nTake attendance\nReturn Projector 012\nReturn due\nDue Dec 20, 11:23 AM\nNGS-PROJECTOR-012 · 1 outstanding\nResources\nView borrowed item\nLibrary reading and storytelling workshop\nAssigned event duty\nDue in 3d 2h\nattendance taker duty\nEvents\nOpen duty\nStaff safeguarding and attendance reminder\nAcknowledgement needed\nDue Wed, Dec 23 · 11:24 AM\nRead and acknowledge the update.\nAnnouncements\nAcknowledge update\nScience and art project showcase\nAssigned event duty\nDue in 4d 2h\nattendance taker duty\nEvents\nOpen duty\nAttendance and register certification\nAcknowledgement needed\nRead and acknowledge the published policy.\nGovernance\nReview policy\nCommunications and acceptable use\nAcknowledgement needed\nRead and acknowledge the published policy.\nGovernance\nReview policy\nWriting workshop: paragraph draft\nSubmission to review\nAarav Deshmukh\nAssignments\nReview submission"
+        }
+      ],
+      "errors": [],
+      "apiErrors": [],
+      "catalogue": [
+        {
+          "id": "coaching",
+          "label": "Coaching centre",
+          "available": true,
+          "accounts": [
+            {
+              "id": "owner",
+              "label": "Director",
+              "role": "admin"
+            },
+            {
+              "id": "admin",
+              "label": "Academic coordinator",
+              "role": "admin"
+            },
+            {
+              "id": "teacher",
+              "label": "Teacher",
+              "role": "staff"
+            },
+            {
+              "id": "student",
+              "label": "Student",
+              "role": "student"
+            },
+            {
+              "id": "parent",
+              "label": "Parent / guardian",
+              "role": "guardian"
+            },
+            {
+              "id": "ops",
+              "label": "Operations manager",
+              "role": "staff"
+            },
+            {
+              "id": "reception",
+              "label": "Reception",
+              "role": "staff"
+            },
+            {
+              "id": "counsellor",
+              "label": "Counsellor",
+              "role": "staff"
+            }
+          ]
+        },
+        {
+          "id": "school",
+          "label": "School",
+          "available": true,
+          "accounts": [
+            {
+              "id": "owner",
+              "label": "Principal",
+              "role": "admin"
+            },
+            {
+              "id": "admin",
+              "label": "Vice principal",
+              "role": "admin"
+            },
+            {
+              "id": "teacher",
+              "label": "Teacher",
+              "role": "staff"
+            },
+            {
+              "id": "student",
+              "label": "Student",
+              "role": "student"
+            },
+            {
+              "id": "parent",
+              "label": "Parent / guardian",
+              "role": "guardian"
+            },
+            {
+              "id": "ops",
+              "label": "Operations manager",
+              "role": "staff"
+            },
+            {
+              "id": "reception",
+              "label": "Reception",
+              "role": "staff"
+            },
+            {
+              "id": "counsellor",
+              "label": "Counsellor",
+              "role": "staff"
+            }
+          ]
+        },
+        {
+          "id": "engineering",
+          "label": "Engineering institute",
+          "available": false,
+          "accounts": []
+        }
+      ],
+      "manifest": {
+        "date": "2026-12-19",
+        "work": 10,
+        "priority": 3,
+        "now": 0,
+        "next": 36,
+        "notice": "Staff safeguarding and attendance reminder",
+        "coverage": "complete",
+        "workItems": [
+          {
+            "title": "Loose handrail at the first-floor landing; facilities inspection requested",
+            "direction": "waiting",
+            "href": "/areas/facilities?repair_id=c20a8966-322e-4f7d-8f6b-ebbe45f52e59"
+          },
+          {
+            "title": "Class 7 B register is due",
+            "href": "/areas/attendance/registers?class_section_id=3b5288cb-d557-44cc-87e8-6a8d82ad7448&date=2026-12-19"
+          },
+          {
+            "title": "Return Projector 012",
+            "direction": "needs_me",
+            "href": "/areas/resources?loan_id=adede8ba-cda4-4984-9db8-5f3e83e763a2&view=mine"
+          },
+          {
+            "title": "Library reading and storytelling workshop",
+            "href": "/areas/events/assigned/8750a1aa-c014-42ef-9c6f-7560dd20538b?focus=duty"
+          },
+          {
+            "title": "Staff safeguarding and attendance reminder",
+            "direction": "needs_me",
+            "href": "/areas/messages/updates/617b7318-cedc-4e28-a35e-fa9917610a12"
+          },
+          {
+            "title": "Science and art project showcase",
+            "href": "/areas/events/assigned/f2647d6e-0f91-49b4-a7d6-33d08c8e1331?focus=duty"
+          },
+          {
+            "title": "Attendance and register certification",
+            "href": "/more/policies?policy=0a9d5ffa-0277-4d85-ad6f-36452921d518&policy_revision=3"
+          },
+          {
+            "title": "Classroom 6B projector flickers after 20 minutes",
+            "direction": "waiting",
+            "href": "/areas/facilities?repair_id=187f2fc3-d5cc-4bba-aecb-751cdb4d1ba7"
+          },
+          {
+            "title": "Communications and acceptable use",
+            "href": "/more/policies?policy=93127fb5-282c-4836-82d3-398d19691a68&policy_revision=3"
+          },
+          {
+            "title": "Writing workshop: paragraph draft",
+            "direction": "needs_me",
+            "href": "/areas/messages/assignments?scope=class&class_section_id=c51b4d75-4c87-4271-821f-97ce296dbfbe&assignment=a8e4bc90-85b4-4d37-b7ee-c3417178e2ba&learner=f8a0158e-03e3-45ef-868c-d4b63d257f96"
+          }
+        ],
+        "areas": [
+          "attendance",
+          "timetable",
+          "calendar",
+          "assessments",
+          "events",
+          "messages",
+          "reports",
+          "insights",
+          "people",
+          "resources",
+          "facilities",
+          "dining",
+          "responsibilities",
+          "care"
+        ]
+      },
+      "passed": true,
+      "logout": 204
+    },
+    {
+      "role": "parent",
+      "screens": [
+        {
+          "file": "workspace-parent-today-mobile.png",
+          "viewport": {
+            "width": 393,
+            "height": 852
+          },
+          "overflow": 0,
+          "text": "NGS\nNirvaan Grove School\n10\nToday\nSaturday, 19 Dec 2026\nCurrent as of 11:59 am\nClass 6 A\nCampus at a glance\nAll day\nGuardian pickup\nAarav Deshmukh\nPlanned\nNeeds attention\nAll work\nRespond to Library reading and storytelling workshop\nRSVP pending · Due in 3d 2h\nAarav Deshmukh · Student leave\nGuardian authorization needed · Due in 5d 5h\n1 other item in Work\nComing up\nCalendar\nMonday, 21 Dec 2026\n8:30–9:15 am\nSocial Science\nAarav Deshmukh · Class 6 A · Classroom 6A\n9:20–10:05 am\nMathematics\nAarav Deshmukh · Class 6 A · Classroom 6A\n9:20–9:55 am\nMathematics class test — revision\nAarav Deshmukh · Class 6A · Mathematics\nScheduled\nShow all 8\nTuesday, 22 Dec 2026\nAll day\nGuardian pickup\nAarav Deshmukh\nChange pending\n8:30–9:15 am\nHindi\nAarav Deshmukh · Class 6 A · Classroom 6A\n9:20–10:05 am\nEnglish\nAarav Deshmukh · Class 6 A · Classroom 6A · Aditi Kulkarni\nShow all 8\nMore days · 4\nToday\n4\nWork\nAreas\nMore"
+        },
+        {
+          "file": "workspace-parent-today-desktop.png",
+          "viewport": {
+            "width": 1280,
+            "height": 800
+          },
+          "overflow": 0,
+          "text": "NGS\nNirvaan Grove School\nToday\n4\nWork\nAreas\nMore\nYour workspace\nNirvaan Grove School\nTools available through your responsibilities.\n10\nToday\nSaturday, 19 Dec 2026\nCurrent as of 11:59 am\nClass 6 A\nCampus at a glance\nAll day\nGuardian pickup\nAarav Deshmukh\nPlanned\nNeeds attention\nAll work\nRespond to Library reading and storytelling workshop\nRSVP pending · Due in 3d 2h\nAarav Deshmukh · Student leave\nGuardian authorization needed · Due in 5d 5h\n1 other item in Work\nComing up\nCalendar\nMonday, 21 Dec 2026\n8:30–9:15 am\nSocial Science\nAarav Deshmukh · Class 6 A · Classroom 6A\n9:20–10:05 am\nMathematics\nAarav Deshmukh · Class 6 A · Classroom 6A\n9:20–9:55 am\nMathematics class test — revision\nAarav Deshmukh · Class 6A · Mathematics\nScheduled\nShow all 8\nTuesday, 22 Dec 2026\nAll day\nGuardian pickup\nAarav Deshmukh\nChange pending\n8:30–9:15 am\nHindi\nAarav Deshmukh · Class 6 A · Classroom 6A\n9:20–10:05 am\nEnglish\nAarav Deshmukh · Class 6 A · Classroom 6A · Aditi Kulkarni\nShow all 8\nMore days · 4"
+        },
+        {
+          "file": "workspace-parent-work-mobile.png",
+          "viewport": {
+            "width": 393,
+            "height": 852
+          },
+          "overflow": 0,
+          "text": "NGS\nNirvaan Grove School\n10\nWork\nClass 6 A\nNeeds me\n3\nWaiting\n1\nCompleted\n0\nFilters\nOpen work\n3 items\nRespond to Library reading and storytelling workshop\nRSVP pending\nDue in 3d 2h\nAarav Deshmukh\nAccept or decline the invitation so the school can plan the participant roster.\nEvents\nRespond now\nAarav Deshmukh · Student leave\nGuardian authorization needed\nDue in 5d 5h\nAarav Deshmukh\n24 Dec–24 Dec · Family event scheduled during the school day; requesting one day of leave.\nLeave\nReview leave\nParent progress meeting registration\nAcknowledgement needed\nDue Wed, Dec 23 · 11:24 AM\nAarav Deshmukh\nRead and acknowledge the update.\nAnnouncements\nAcknowledge update\nToday\n4\nWork\nAreas\nMore"
+        },
+        {
+          "file": "workspace-parent-work-desktop.png",
+          "viewport": {
+            "width": 1280,
+            "height": 800
+          },
+          "overflow": 0,
+          "text": "NGS\nNirvaan Grove School\nToday\n4\nWork\nAreas\nMore\nYour workspace\nNirvaan Grove School\nTools available through your responsibilities.\n10\nWork\nClass 6 A\nNeeds me\n3\nWaiting\n1\nCompleted\n0\nFilters\nOpen work\n3 items\nRespond to Library reading and storytelling workshop\nRSVP pending\nDue in 3d 2h\nAarav Deshmukh\nAccept or decline the invitation so the school can plan the participant roster.\nEvents\nRespond now\nAarav Deshmukh · Student leave\nGuardian authorization needed\nDue in 5d 5h\nAarav Deshmukh\n24 Dec–24 Dec · Family event scheduled during the school day; requesting one day of leave.\nLeave\nReview leave\nParent progress meeting registration\nAcknowledgement needed\nDue Wed, Dec 23 · 11:24 AM\nAarav Deshmukh\nRead and acknowledge the update.\nAnnouncements\nAcknowledge update"
+        }
+      ],
+      "errors": [],
+      "apiErrors": [],
+      "catalogue": [
+        {
+          "id": "coaching",
+          "label": "Coaching centre",
+          "available": true,
+          "accounts": [
+            {
+              "id": "owner",
+              "label": "Director",
+              "role": "admin"
+            },
+            {
+              "id": "admin",
+              "label": "Academic coordinator",
+              "role": "admin"
+            },
+            {
+              "id": "teacher",
+              "label": "Teacher",
+              "role": "staff"
+            },
+            {
+              "id": "student",
+              "label": "Student",
+              "role": "student"
+            },
+            {
+              "id": "parent",
+              "label": "Parent / guardian",
+              "role": "guardian"
+            },
+            {
+              "id": "ops",
+              "label": "Operations manager",
+              "role": "staff"
+            },
+            {
+              "id": "reception",
+              "label": "Reception",
+              "role": "staff"
+            },
+            {
+              "id": "counsellor",
+              "label": "Counsellor",
+              "role": "staff"
+            }
+          ]
+        },
+        {
+          "id": "school",
+          "label": "School",
+          "available": true,
+          "accounts": [
+            {
+              "id": "owner",
+              "label": "Principal",
+              "role": "admin"
+            },
+            {
+              "id": "admin",
+              "label": "Vice principal",
+              "role": "admin"
+            },
+            {
+              "id": "teacher",
+              "label": "Teacher",
+              "role": "staff"
+            },
+            {
+              "id": "student",
+              "label": "Student",
+              "role": "student"
+            },
+            {
+              "id": "parent",
+              "label": "Parent / guardian",
+              "role": "guardian"
+            },
+            {
+              "id": "ops",
+              "label": "Operations manager",
+              "role": "staff"
+            },
+            {
+              "id": "reception",
+              "label": "Reception",
+              "role": "staff"
+            },
+            {
+              "id": "counsellor",
+              "label": "Counsellor",
+              "role": "staff"
+            }
+          ]
+        },
+        {
+          "id": "engineering",
+          "label": "Engineering institute",
+          "available": false,
+          "accounts": []
+        }
+      ],
+      "manifest": {
+        "date": "2026-12-19",
+        "work": 5,
+        "priority": 3,
+        "now": 1,
+        "next": 40,
+        "notice": "Parent progress meeting registration",
+        "coverage": "complete",
+        "workItems": [
+          {
+            "title": "December tuition · fictional demo",
+            "href": "/areas/fees/account?scope=dependent&student_id=f8a0158e-03e3-45ef-868c-d4b63d257f96&invoice=993564d8-10ac-47b3-a3ee-958a8506094d"
+          },
+          {
+            "title": "Respond to Library reading and storytelling workshop",
+            "href": "/areas/events/calendar/8750a1aa-c014-42ef-9c6f-7560dd20538b?scope=dependent&student_id=f8a0158e-03e3-45ef-868c-d4b63d257f96&focus=rsvp"
+          },
+          {
+            "title": "Aarav Deshmukh · Student leave",
+            "href": "/areas/attendance/leave?scope=dependent&student_id=f8a0158e-03e3-45ef-868c-d4b63d257f96&leave_id=2629a2a5-109f-4fb4-9d3e-907cd4f1572e"
+          },
+          {
+            "title": "Parent progress meeting registration",
+            "direction": "needs_me",
+            "href": "/areas/messages/updates/312c0089-af65-4c9d-ba4c-d6568a1d2c79?scope=dependent&student_id=f8a0158e-03e3-45ef-868c-d4b63d257f96"
+          },
+          {
+            "title": "Departure change",
+            "direction": "waiting",
+            "href": "/areas/departure/plan?scope=dependent&student_id=f8a0158e-03e3-45ef-868c-d4b63d257f96&date=2026-12-22&request_id=37685df8-c7fe-4ae3-8a92-976c9fcd6eda"
+          }
+        ],
+        "areas": [
+          "attendance",
+          "timetable",
+          "calendar",
+          "assessments",
+          "events",
+          "messages",
+          "departure",
+          "reports",
+          "insights",
+          "fees",
+          "facilities",
+          "dining"
+        ]
+      },
+      "passed": true,
+      "logout": 204
+    },
+    {
+      "role": "student",
+      "screens": [
+        {
+          "file": "workspace-student-today-mobile.png",
+          "viewport": {
+            "width": 393,
+            "height": 852
+          },
+          "overflow": 0,
+          "text": "NGS\nNirvaan Grove School\n14\nToday\nSaturday, 19 Dec 2026\nCurrent as of 11:59 am\nClass 6 A\nNeeds attention\nAll work\nVocabulary and sentence revision\nReady to work on · Due Dec 18, 7:00 PM\nRespond to Library reading and storytelling workshop\nRSVP pending · Due in 3d 2h\nCeiling fan in Classroom 6A makes a rattling noise\nRepair ready to check\nCampus at a glance\nAll day\nGuardian pickup\nPlanned\n3 other items in Work\nComing up\nCalendar\nMonday, 21 Dec 2026\n8:30–9:15 am\nSocial Science\nMy · Class 6 A · Classroom 6A\n9:20–10:05 am\nMathematics\nMy · Class 6 A · Classroom 6A\n9:20–9:55 am\nMathematics class test — revision\nAarav Deshmukh · Class 6A · Mathematics\nScheduled\nShow all 8\nTuesday, 22 Dec 2026\nAll day\nGuardian pickup\nChange pending\n8:30–9:15 am\nHindi\nMy · Class 6 A · Classroom 6A\n9:20–10:05 am\nEnglish\nMy · Class 6 A · Classroom 6A · Aditi Kulkarni\nShow all 8\nMore days · 4\nToday\n7\nWork\nAreas\nMore"
+        },
+        {
+          "file": "workspace-student-today-desktop.png",
+          "viewport": {
+            "width": 1280,
+            "height": 800
+          },
+          "overflow": 0,
+          "text": "NGS\nNirvaan Grove School\nToday\n7\nWork\nAreas\nMore\nYour workspace\nNirvaan Grove School\nTools available through your responsibilities.\n14\nToday\nSaturday, 19 Dec 2026\nCurrent as of 11:59 am\nClass 6 A\nNeeds attention\nAll work\nVocabulary and sentence revision\nReady to work on · Due Dec 18, 7:00 PM\nRespond to Library reading and storytelling workshop\nRSVP pending · Due in 3d 2h\nCeiling fan in Classroom 6A makes a rattling noise\nRepair ready to check\nCampus at a glance\nAll day\nGuardian pickup\nPlanned\n3 other items in Work\nComing up\nCalendar\nMonday, 21 Dec 2026\n8:30–9:15 am\nSocial Science\nMy · Class 6 A · Classroom 6A\n9:20–10:05 am\nMathematics\nMy · Class 6 A · Classroom 6A\n9:20–9:55 am\nMathematics class test — revision\nAarav Deshmukh · Class 6A · Mathematics\nScheduled\nShow all 8\nTuesday, 22 Dec 2026\nAll day\nGuardian pickup\nChange pending\n8:30–9:15 am\nHindi\nMy · Class 6 A · Classroom 6A\n9:20–10:05 am\nEnglish\nMy · Class 6 A · Classroom 6A · Aditi Kulkarni\nShow all 8\nMore days · 4"
+        },
+        {
+          "file": "workspace-student-work-mobile.png",
+          "viewport": {
+            "width": 393,
+            "height": 852
+          },
+          "overflow": 0,
+          "text": "NGS\nNirvaan Grove School\n14\nWork\nClass 6 A\nNeeds me\n6\nWaiting\n2\nCompleted\n1\nFilters\nOpen work\n6 items\nVocabulary and sentence revision\nReady to work on\nDue Dec 18, 7:00 PM\nAarav Deshmukh\nAssignments\nOpen assignment\nRespond to Library reading and storytelling workshop\nRSVP pending\nDue in 3d 2h\nAarav Deshmukh\nAccept or decline the invitation so the school can plan the participant roster.\nEvents\nRespond now\nReturn The Blue Umbrella\nReturn due\nDue Dec 22, 11:23 AM\nNGS-BOOK-001 · 1 outstanding\nResources\nView borrowed item\nIndependent reading journal\nReady to work on\nDue Dec 22, 7:00 PM\nAarav Deshmukh\nAssignments\nOpen assignment\nReading challenge and project display\nAcknowledgement needed\nDue Wed, Dec 23 · 11:24 AM\nAarav Deshmukh\nRead and acknowledge the update.\nAnnouncements\nAcknowledge update\nCeiling fan in Classroom 6A makes a rattling noise\nRepair ready to check\nWork reported complete · awaiting verification · Aarav Deshmukh\nRepairs\nCheck repair\nToday\n7\nWork\nAreas\nMore"
+        },
+        {
+          "file": "workspace-student-work-desktop.png",
+          "viewport": {
+            "width": 1280,
+            "height": 800
+          },
+          "overflow": 0,
+          "text": "NGS\nNirvaan Grove School\nToday\n7\nWork\nAreas\nMore\nYour workspace\nNirvaan Grove School\nTools available through your responsibilities.\n14\nWork\nClass 6 A\nNeeds me\n6\nWaiting\n2\nCompleted\n1\nFilters\nOpen work\n6 items\nVocabulary and sentence revision\nReady to work on\nDue Dec 18, 7:00 PM\nAarav Deshmukh\nAssignments\nOpen assignment\nRespond to Library reading and storytelling workshop\nRSVP pending\nDue in 3d 2h\nAarav Deshmukh\nAccept or decline the invitation so the school can plan the participant roster.\nEvents\nRespond now\nReturn The Blue Umbrella\nReturn due\nDue Dec 22, 11:23 AM\nNGS-BOOK-001 · 1 outstanding\nResources\nView borrowed item\nIndependent reading journal\nReady to work on\nDue Dec 22, 7:00 PM\nAarav Deshmukh\nAssignments\nOpen assignment\nReading challenge and project display\nAcknowledgement needed\nDue Wed, Dec 23 · 11:24 AM\nAarav Deshmukh\nRead and acknowledge the update.\nAnnouncements\nAcknowledge update\nCeiling fan in Classroom 6A makes a rattling noise\nRepair ready to check\nWork reported complete · awaiting verification · Aarav Deshmukh\nRepairs\nCheck repair"
+        }
+      ],
+      "errors": [],
+      "apiErrors": [],
+      "catalogue": [
+        {
+          "id": "coaching",
+          "label": "Coaching centre",
+          "available": true,
+          "accounts": [
+            {
+              "id": "owner",
+              "label": "Director",
+              "role": "admin"
+            },
+            {
+              "id": "admin",
+              "label": "Academic coordinator",
+              "role": "admin"
+            },
+            {
+              "id": "teacher",
+              "label": "Teacher",
+              "role": "staff"
+            },
+            {
+              "id": "student",
+              "label": "Student",
+              "role": "student"
+            },
+            {
+              "id": "parent",
+              "label": "Parent / guardian",
+              "role": "guardian"
+            },
+            {
+              "id": "ops",
+              "label": "Operations manager",
+              "role": "staff"
+            },
+            {
+              "id": "reception",
+              "label": "Reception",
+              "role": "staff"
+            },
+            {
+              "id": "counsellor",
+              "label": "Counsellor",
+              "role": "staff"
+            }
+          ]
+        },
+        {
+          "id": "school",
+          "label": "School",
+          "available": true,
+          "accounts": [
+            {
+              "id": "owner",
+              "label": "Principal",
+              "role": "admin"
+            },
+            {
+              "id": "admin",
+              "label": "Vice principal",
+              "role": "admin"
+            },
+            {
+              "id": "teacher",
+              "label": "Teacher",
+              "role": "staff"
+            },
+            {
+              "id": "student",
+              "label": "Student",
+              "role": "student"
+            },
+            {
+              "id": "parent",
+              "label": "Parent / guardian",
+              "role": "guardian"
+            },
+            {
+              "id": "ops",
+              "label": "Operations manager",
+              "role": "staff"
+            },
+            {
+              "id": "reception",
+              "label": "Reception",
+              "role": "staff"
+            },
+            {
+              "id": "counsellor",
+              "label": "Counsellor",
+              "role": "staff"
+            }
+          ]
+        },
+        {
+          "id": "engineering",
+          "label": "Engineering institute",
+          "available": false,
+          "accounts": []
+        }
+      ],
+      "manifest": {
+        "date": "2026-12-19",
+        "work": 9,
+        "priority": 4,
+        "now": 1,
+        "next": 40,
+        "notice": "Reading challenge and project display",
+        "coverage": "complete",
+        "workItems": [
+          {
+            "title": "December tuition · fictional demo",
+            "href": "/areas/fees/account?scope=self&student_id=f8a0158e-03e3-45ef-868c-d4b63d257f96&invoice=993564d8-10ac-47b3-a3ee-958a8506094d"
+          },
+          {
+            "title": "Vocabulary and sentence revision",
+            "direction": "needs_me",
+            "href": "/areas/messages/assignments?scope=self&student_id=f8a0158e-03e3-45ef-868c-d4b63d257f96&assignment=32b4c0e6-07d0-4d47-a9db-c506f59daca7"
+          },
+          {
+            "title": "Respond to Library reading and storytelling workshop",
+            "href": "/areas/events/calendar/8750a1aa-c014-42ef-9c6f-7560dd20538b?scope=self&student_id=f8a0158e-03e3-45ef-868c-d4b63d257f96&focus=rsvp"
+          },
+          {
+            "title": "Return The Blue Umbrella",
+            "direction": "needs_me",
+            "href": "/areas/resources?loan_id=39ad84af-bbbf-4cc6-a05e-6e5c25e1e17f&view=mine"
+          },
+          {
+            "title": "Independent reading journal",
+            "direction": "needs_me",
+            "href": "/areas/messages/assignments?scope=self&student_id=f8a0158e-03e3-45ef-868c-d4b63d257f96&assignment=87768570-e167-406c-8dc1-b1accba58deb"
+          },
+          {
+            "title": "Reading challenge and project display",
+            "direction": "needs_me",
+            "href": "/areas/messages/updates/84d80170-d117-4253-a459-8f229380280b?scope=self&student_id=f8a0158e-03e3-45ef-868c-d4b63d257f96"
+          },
+          {
+            "title": "Borrowing question · The Blue Umbrella",
+            "direction": "waiting",
+            "href": "/areas/resources?loan_id=39ad84af-bbbf-4cc6-a05e-6e5c25e1e17f&question_id=baf48674-b3bd-45f7-9df8-552c59ca9377"
+          },
+          {
+            "title": "Ceiling fan in Classroom 6A makes a rattling noise",
+            "direction": "needs_me",
+            "href": "/areas/facilities?repair_id=74161baa-9763-4dc9-94c3-d503d7715ecb"
+          },
+          {
+            "title": "Writing workshop: paragraph draft",
+            "direction": "waiting",
+            "href": "/areas/messages/assignments?scope=self&student_id=f8a0158e-03e3-45ef-868c-d4b63d257f96&assignment=a8e4bc90-85b4-4d37-b7ee-c3417178e2ba"
+          }
+        ],
+        "areas": [
+          "attendance",
+          "timetable",
+          "calendar",
+          "assessments",
+          "events",
+          "messages",
+          "departure",
+          "reports",
+          "insights",
+          "fees",
+          "resources",
+          "facilities",
+          "dining"
+        ]
+      },
+      "passed": true,
+      "logout": 204
+    }
+  ],
+  "unexpectedRequests": [],
+  "unexpectedMutations": [],
+  "startedAt": "2026-12-19T06:28:23.895Z",
+  "release": "36addae47396b0bab157b3b9c90d97f3a8b1371c",
+  "finishedAt": "2026-12-19T06:29:25.975Z"
+}

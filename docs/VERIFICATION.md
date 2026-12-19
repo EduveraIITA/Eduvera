@@ -96,7 +96,7 @@ are separate acceptance activities. The isolated acceptance run wrote only to di
 
 ### Dedicated sales demonstration release
 
-The actual Aaroh Learning Centre sales demo serves revision
+The earlier Aaroh Learning Centre workspace release served revision
 `thatcampus-sales-demo-workspace-c448e30b42fc` (source `c448e30b42fc8cec9fafe9600360cad317a9814a`)
 with 100% traffic and ready database/events. The [build](../artifacts/today-work-coverage/sales-demo-build.json),
 [candidate](../artifacts/today-work-coverage/sales-demo-candidate.json) and
@@ -122,6 +122,135 @@ both typechecks, [backend build](../artifacts/today-work-coverage/sales-build.lo
 [Android bundle export](../artifacts/today-work-coverage/sales-android-export.log).
 Native hardware installation and device testing remain separate acceptance checks.
 
+
+## Sales demonstration fixture: Nirvaan Grove School
+
+The 19 December 2026 fictional school is a Pune day school with ten sections in
+grades 6–10, 240 students, 240 linked guardians, 24 active staff, eight subjects
+and eight exact synthetic login accounts. The principal, vice principal, teacher,
+student, guardian, operations manager, reception and counsellor have distinct
+membership and authority. See the [foundation receipt](../artifacts/sales-demo-school/foundation-receipt.json)
+and [identity and role checks](../artifacts/sales-demo-school/role-verification.json).
+The existing coaching demo remains active, and Engineering institute remains
+Coming soon. Actual school accreditation, regulation compliance, people and fees
+are fictional.
+
+### Connected records and workflows
+
+- [Academic receipts](../artifacts/sales-demo-school/academics-receipt.json) and
+  [current attendance](../artifacts/sales-demo-school/current-attendance-receipt.json)
+  record ten recurring timetables with 340 weekly periods, 2,856 historical and
+  current attendance marks, 20 published assessments and 480 results, ten upcoming
+  tests, ten completed physical exams, 22 assignments, and 240 published report
+  cards. Attendance and assignment histories include realistic incomplete states.
+- [Operational records](../artifacts/sales-demo-school/operations-receipt.json)
+  include five repairs in different lifecycle stages, four resource loans, three
+  visits, 20 guardian pickup authorities and 40 departure plans, three student
+  leaves, four important dates, two events, four notices, two campus conversations,
+  two restricted care cases, two policies, a five-node organization and a weekly
+  cafeteria menu. Staff leave policy exists but a staff leave approval workflow
+  was not established. Residential housing is irrelevant to this day school.
+- [Finance receipt](../artifacts/sales-demo-school/finance-receipt.json) records
+  241 INR invoices (168 paid, 25 partly paid, 48 unpaid), synthetic offline
+  receipts and family-scoped reads. No payment provider is enabled.
+  [Agenda receipt](../artifacts/sales-demo-school/agenda-receipt.json) records
+  23 occurrences, including meetings, examination activity and daily school life.
+- [Published campus version 5](../artifacts/sales-demo-school/layout-receipt.json)
+  has 809 editable scene elements, all 36 canonical places, 24 mapped interiors,
+  127 exactly linked individually tracked assets and 160 holdings representing
+  1,511 units across 19 types. Campus buildings, floors, classrooms, labs, library,
+  administrative rooms, dining, sports grounds, landscape and walking routes
+  connect to the ordinary facility and inventory records. The 36 walking paths
+  and six connectors support directions from the gate to all other mapped places,
+  with a fictional lift and step-free route. This is a designed fictional layout.
+  [Version 5 scene](../artifacts/sales-demo-school/virtual-campus-layout.json),
+  [previous local screen tour](../artifacts/sales-demo-school/local/campus-browser-receipt.json)
+  and [local role screens](../artifacts/sales-demo-school/local/workspace-browser-receipt.json)
+  retain earlier visual evidence. The local layout screenshots predate version 5.
+
+### Controlled provisioning and isolation
+
+The fixture entry points in `backend/scripts/sales-demo-school/` use ordinary
+owning APIs and a strictly named disposable loopback sales-test database. The
+private state directory contains the supplied shared password, exact fixture
+identities and keys, external to source. The disposable compiled fixture clock
+creates dated history through current domain APIs. Run `run.ts foundation`,
+`run.ts academics`, `run.ts operations`, the finance, agenda and layout phases,
+`run.ts verify` and `settle.ts` using the isolated test environment. The final
+[ordinary worker receipt](../artifacts/sales-demo-school/ordinary-worker-receipt.json)
+records 5,954 published events, no pending/dead letters, 93 notifications and
+revocation of 97 fixture sessions. A private settled archive is identified by the
+[baseline hash receipt](../artifacts/sales-demo-school/settled-school-baseline-receipt.json).
+
+The reviewed additive transfer rehearsed from a school-only donor against a
+copy of the separate coaching sales store, retaining exact source and target
+institution identities. The [final rehearsal](../artifacts/sales-demo-school/append-final-rehearsal-receipt.json)
+and [hosted transaction](../artifacts/sales-demo-school/hosted-append-receipt.json)
+record 202,194 transferred school rows across 184 tables, 450 existing target
+business table hashes unchanged, 24 shared registry identifiers resolved by exact
+contract contents, and 12 sequence advancements. Foreign keys and SQL row
+constraints remained active. Forty specific historical-replay/derived-write
+triggers were temporarily suspended inside the atomic snapshot transfer, then
+restored. Source checks retained all 5,954 published events, including donor
+Asia/Kolkata time and destination UTC. [Ordinary merged-runtime checks](../artifacts/sales-demo-school/append-utc-role-proof.json)
+passed all 16 school and coaching role logins, and the [UTC dining check](../artifacts/sales-demo-school/append-utc-dining-proof.json)
+verified the normal revision and idempotency behavior. The hosted transfer used
+only the existing approved fictional database on `thatcampus-sales-demo-db`.
+
+### Release and acceptance
+
+The [first hosted native receipt](../artifacts/sales-demo-school/hosted-native-initial-failure.json)
+exposed a principal Insights timeout and an incorrect assessment selection in
+the teacher probe. The first zero-traffic candidate encountered a connection
+exhaustion during revision overlap. The [connection receipt](../artifacts/sales-demo-school/dedicated-rollout-connection-receipt.json)
+records a dedicated runtime role limit change from 12 to 20 within the existing
+100-connection sales instance, with no customer or instance capacity change.
+The correct teacher assignment was subsequently verified. The [hosted write receipt](../artifacts/sales-demo-school/hosted-write-receipt.json)
+records a teacher repair report, an idempotent retry, operations acceptance and
+completion, and teacher verification/closure using ordinary roles and APIs.
+
+The generic Insights repository query now materializes the authorized window
+of attendance records once. [Exact equivalence](../artifacts/sales-demo-school/insights-attendance-equivalence.log)
+verified 2,880 observations with zero differences in either direction. The
+[before plan](../artifacts/sales-demo-school/insights-attendance-explain.log)
+and [after plan](../artifacts/sales-demo-school/insights-attendance-materialized-explain.log)
+measure 24.177 s and 0.367 s for the attendance SQL. The
+[merged service check](../artifacts/sales-demo-school/insights-service-after.log)
+measured 0.502 s for the complete school report. All
+[14 focused tests](../artifacts/sales-demo-school/insights-tests.log),
+[backend typecheck](../artifacts/sales-demo-school/insights-release-typecheck.log)
+and [conformance revision 692](../artifacts/sales-demo-school/insights-conformance-check.log)
+passed. The [Cloud Build receipt](../artifacts/sales-demo-school/insights-cloud-build-receipt.json)
+identifies source `36addae47396b0bab157b3b9c90d97f3a8b1371c` and immutable image.
+The [corrected candidate](../artifacts/sales-demo-school/corrected-candidate-native-receipt.json)
+passed actual owner and teacher native reads and successful exact PIN selection
+for both fictional institutions, and [web artifact smoke](../artifacts/sales-demo-school/corrected-candidate-smoke.json)
+passed before promotion. The [current dedicated deployment receipt](../artifacts/sales-demo-school/school-final-deployment-receipt.json)
+records 100% traffic on `thatcampus-sales-demo-school-36addae47396`, readiness,
+the two eight-account slots, and unchanged healthy customer release at app2.
+No schema migration was required. The [public native receipt](../artifacts/sales-demo-school/hosted-native-final-receipt.json)
+confirms all eight exact school role sessions and 38 domain reads, including
+expected cross-tenant and unrelated learner denials, with Insights in 1.292 s.
+The [local preview check](../artifacts/sales-demo-school/insights-preview-health.json)
+confirms port 8082 remains an isolated ordinary customer preview with PIN disabled.
+The previously installed iPhone build 51 already consumes the server-side slot
+catalogue. This release has no native-source changes or fresh hardware acceptance.
+
+The [public browser role receipt](../artifacts/sales-demo-school/live/workspace-browser-receipt.json)
+verified principal, teacher, parent and student via the PIN chooser on the actual
+production sales origin. The [current campus browser receipt](../artifacts/sales-demo-school/live/campus-browser-receipt.json)
+verified version 5, exact places and assets, all mapped floors, linked inventory,
+the repair entry and the step-free route from the gate to the computer lab.
+The 44 captured public mobile/desktop images include the [school account chooser](../artifacts/sales-demo-school/live/workspace-owner-school-accounts.png),
+[principal Today](../artifacts/sales-demo-school/live/workspace-owner-today-mobile.png),
+[campus overview](../artifacts/sales-demo-school/live/campus-desktop-fullscreen.png)
+and [step-free directions](../artifacts/sales-demo-school/live/campus-desktop-step-free-directions.png).
+The public sessions logged out successfully with no unexpected origin, mutation,
+API or JavaScript error, or horizontal overflow. At mobile floor-fit zoom the
+renderer still abbreviates some class labels. The directions panel displays a
+misleading generic parent-entrance message after changing to the first floor,
+even though the exact lab route remains highlighted. These visual findings are
+open UI polish items. The connected route and exact inventory links were verified. See the [visual audit](../artifacts/sales-demo-school/live/visual-audit.md).
 
 ## Sales demonstration fixture: Aaroh Learning Centre
 
@@ -352,8 +481,9 @@ and do not establish full physical-device acceptance.
 
 ## Sales demo PIN entry, 19 December 2026
 
-The owner selected one available Coaching centre and two Coming soon slots
-(School and Engineering institute). The [entry contract](blueprint/PROGRESSIVE_CAPABILITY_ONBOARDING.md#sales-demonstration-entry)
+The initial selection contained one available Coaching centre and two Coming soon slots
+(School and Engineering institute). The current school release is covered in
+[the Nirvaan Grove School fixture](#sales-demonstration-fixture-nirvaan-grove-school). The [entry contract](blueprint/PROGRESSIVE_CAPABILITY_ONBOARDING.md#sales-demonstration-entry)
 uses the dedicated sales service PIN, server catalogue and exact ordinary
 account session. The PIN and short-lived grant are never shipped in client
 source, persisted in browser storage, or logged. The managed backend gate
@@ -396,7 +526,7 @@ a successful PIN before the third failure resets the counter.
 
 ### Dedicated release
 
-The dedicated sales service now serves source `cfde735653395745e69de997989d6d232c5233d2`
+The initial dedicated PIN release served source `cfde735653395745e69de997989d6d232c5233d2`
 from Cloud Run revision `thatcampus-sales-demo-pin-cfde73565339` at 100% traffic.
 The [final deployment receipt](../artifacts/sales-pin-login/final-deployment-receipt.json)
 references the immutable [build](../artifacts/sales-pin-login/cloud-build-three-attempt-receipt.json),

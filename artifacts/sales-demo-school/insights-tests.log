@@ -1,0 +1,10 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/principal-insights.integration.test.ts (9 tests) 15446ms
+ ✓ test/principal-insights.test.ts (5 tests) 7ms
+
+ Test Files  2 passed (2)
+      Tests  14 passed (14)
+   Start at  11:44:10
+   Duration  18.10s (transform 555ms, setup 0ms, collect 1.75s, tests 15.45s, environment 0ms, prepare 603ms)

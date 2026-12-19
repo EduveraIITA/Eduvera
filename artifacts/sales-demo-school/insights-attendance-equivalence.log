@@ -1,0 +1,11 @@
+BEGIN
+SET
+Timing is on.
+ original_rows | optimized_rows | missing_from_optimized | extra_in_optimized | original_recorded | optimized_recorded | original_points | optimized_points
+---------------+----------------+------------------------+--------------------+-------------------+--------------------+-----------------+------------------
+          2880 |           2880 |                      0 |                  0 |              2856 |               2856 |          2712.0 |           2712.0
+(1 row)
+
+Time: 22442.844 ms (00:22.443)
+ROLLBACK
+Time: 0.479 ms

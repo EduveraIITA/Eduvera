@@ -1,0 +1,91 @@
+{
+  "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "schoolId": "833b2ac4-befe-458c-96ab-9001469981d1",
+  "startedAt": "2026-12-19T06:17:39.798Z",
+  "checks": [
+    {
+      "role": "teacher",
+      "method": "GET",
+      "endpoint": "/api/v1/workspace",
+      "status": 200
+    },
+    {
+      "role": "teacher",
+      "method": "POST",
+      "endpoint": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/facilities/repairs",
+      "status": 200
+    },
+    {
+      "role": "teacher",
+      "method": "POST",
+      "endpoint": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/facilities/repairs",
+      "status": 200
+    },
+    {
+      "role": "ops",
+      "method": "GET",
+      "endpoint": "/api/v1/workspace",
+      "status": 200
+    },
+    {
+      "role": "ops",
+      "method": "POST",
+      "endpoint": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/facilities/repairs/61c8a6a6-27c0-47e8-8e41-b37f6b25e470/actions",
+      "status": 200
+    },
+    {
+      "role": "ops",
+      "method": "POST",
+      "endpoint": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/facilities/repairs/61c8a6a6-27c0-47e8-8e41-b37f6b25e470/actions",
+      "status": 200
+    },
+    {
+      "role": "teacher",
+      "method": "POST",
+      "endpoint": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/facilities/repairs/61c8a6a6-27c0-47e8-8e41-b37f6b25e470/actions",
+      "status": 200
+    },
+    {
+      "role": "teacher",
+      "method": "GET",
+      "endpoint": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/facilities/repairs/61c8a6a6-27c0-47e8-8e41-b37f6b25e470",
+      "status": 200
+    },
+    {
+      "role": "teacher",
+      "method": "POST",
+      "endpoint": "/api/v1/auth/native/logout/",
+      "status": 204
+    },
+    {
+      "role": "ops",
+      "method": "POST",
+      "endpoint": "/api/v1/auth/native/logout/",
+      "status": 204
+    }
+  ],
+  "commands": [
+    {
+      "command_id": "61c8a6a6-27c0-47e8-8e41-b37f6b25e470",
+      "action": "report"
+    },
+    {
+      "command_id": "5381ed7b-e0f8-4a3d-960d-ab607d4ba0bb",
+      "action": "accept",
+      "state": "accepted"
+    },
+    {
+      "command_id": "8ca8741a-46cd-4600-a10d-9210c875800f",
+      "action": "complete",
+      "state": "awaiting_verification"
+    },
+    {
+      "command_id": "dd438013-fef0-4124-8b4a-27f934388057",
+      "action": "verify",
+      "state": "closed"
+    }
+  ],
+  "status": "passed",
+  "repairId": "61c8a6a6-27c0-47e8-8e41-b37f6b25e470",
+  "finishedAt": "2026-12-19T06:17:49.346Z"
+}

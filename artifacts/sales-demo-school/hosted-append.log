@@ -1,0 +1,2 @@
+Read 202194 school-owned rows in 184 tables; scope proved.
+{"source":"thatcampus_sales_demo_test_1797659284","target":"thatcampus_sales_demo_ready","schoolId":"833b2ac4-befe-458c-96ab-9001469981d1","rows":202194,"tables":184,"existingTargetTablesVerified":450,"settled":true,"receiptPath":"/Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/../artifacts/sales-demo-school/hosted-append-receipt.json"}

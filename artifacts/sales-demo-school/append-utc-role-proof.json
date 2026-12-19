@@ -1,0 +1,556 @@
+{
+  "database": "thatcampus_sales_demo_test_1797660279",
+  "verifiedRoleCount": 16,
+  "roles": [
+    {
+      "fixture": "school",
+      "role": "owner",
+      "account": "ds@thatcampus.com",
+      "schoolId": "833b2ac4-befe-458c-96ab-9001469981d1",
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "in-out",
+        "assessments",
+        "events",
+        "messages",
+        "departure",
+        "reports",
+        "insights",
+        "people",
+        "fees",
+        "resources",
+        "facilities",
+        "accommodation",
+        "dining",
+        "care"
+      ],
+      "actorMatched": true,
+      "crossTenantDenied": 403,
+      "loggedOut": true,
+      "reads": [
+        {
+          "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/principal-insights/?days=28&threshold=50",
+          "status": 200,
+          "elapsedMs": 22779
+        },
+        {
+          "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/institution-setup/",
+          "status": 200,
+          "elapsedMs": 26
+        },
+        {
+          "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/governance/workspace/",
+          "status": 200,
+          "elapsedMs": 6
+        },
+        {
+          "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/fees/workspace/",
+          "status": 200,
+          "elapsedMs": 26
+        },
+        {
+          "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/campus-scenes/12b13108-d506-4646-9ec7-1a469cc518f2/published/",
+          "status": 200,
+          "elapsedMs": 19
+        },
+        {
+          "path": "/api/v1/notices/84d80170-d117-4253-a459-8f229380280b?scope=responsibility",
+          "status": 200,
+          "elapsedMs": 8
+        },
+        {
+          "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/facilities/repairs/c20a8966-322e-4f7d-8f6b-ebbe45f52e59",
+          "status": 403,
+          "elapsedMs": 14
+        }
+      ]
+    },
+    {
+      "fixture": "school",
+      "role": "admin",
+      "account": "ds_admin@thatcampus.com",
+      "schoolId": "833b2ac4-befe-458c-96ab-9001469981d1",
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "in-out",
+        "assessments",
+        "events",
+        "messages",
+        "departure",
+        "reports",
+        "insights",
+        "people",
+        "fees",
+        "resources",
+        "facilities",
+        "accommodation",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "actorMatched": true,
+      "crossTenantDenied": 403,
+      "loggedOut": true,
+      "reads": [
+        {
+          "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/assessments/664bf5d2-f962-4a37-859c-0131af8f7777/",
+          "status": 200,
+          "elapsedMs": 10
+        }
+      ]
+    },
+    {
+      "fixture": "school",
+      "role": "teacher",
+      "account": "ds_teacher@thatcampus.com",
+      "schoolId": "833b2ac4-befe-458c-96ab-9001469981d1",
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "assessments",
+        "events",
+        "messages",
+        "reports",
+        "insights",
+        "people",
+        "resources",
+        "facilities",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "actorMatched": true,
+      "crossTenantDenied": 403,
+      "loggedOut": true,
+      "reads": [
+        {
+          "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/assessments/afb40772-675b-4ffa-9bbe-33a0178f37ec/",
+          "status": 200,
+          "elapsedMs": 26
+        },
+        {
+          "path": "/api/v1/learning/assignments/?class_section_id=c51b4d75-4c87-4271-821f-97ce296dbfbe",
+          "status": 200,
+          "elapsedMs": 16
+        },
+        {
+          "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/facilities/repairs/c20a8966-322e-4f7d-8f6b-ebbe45f52e59",
+          "status": 200,
+          "elapsedMs": 25
+        }
+      ]
+    },
+    {
+      "fixture": "school",
+      "role": "student",
+      "account": "ds_student@thatcampus.com",
+      "schoolId": "833b2ac4-befe-458c-96ab-9001469981d1",
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "assessments",
+        "events",
+        "messages",
+        "departure",
+        "reports",
+        "insights",
+        "fees",
+        "resources",
+        "facilities",
+        "dining"
+      ],
+      "actorMatched": true,
+      "crossTenantDenied": 403,
+      "loggedOut": true,
+      "reads": [
+        {
+          "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/assessments/family/?student_id=f8a0158e-03e3-45ef-868c-d4b63d257f96",
+          "status": 200,
+          "elapsedMs": 10
+        },
+        {
+          "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/academic-reports/family/?student_id=f8a0158e-03e3-45ef-868c-d4b63d257f96",
+          "status": 200,
+          "elapsedMs": 12
+        },
+        {
+          "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/fees/workspace/?student_id=f8a0158e-03e3-45ef-868c-d4b63d257f96",
+          "status": 200,
+          "elapsedMs": 12
+        },
+        {
+          "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/assessments/family/?student_id=ab4068e1-1ce0-4367-8db3-b6e220f88223",
+          "status": 403,
+          "elapsedMs": 2
+        },
+        {
+          "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/academic-reports/family/?student_id=ab4068e1-1ce0-4367-8db3-b6e220f88223",
+          "status": 403,
+          "elapsedMs": 1
+        },
+        {
+          "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/fees/workspace/?student_id=ab4068e1-1ce0-4367-8db3-b6e220f88223",
+          "status": 403,
+          "elapsedMs": 1
+        },
+        {
+          "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/restricted-care/cases/48ea8dba-91f4-46bc-b818-7b4c18d9cb77/",
+          "status": 403,
+          "elapsedMs": 3
+        },
+        {
+          "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/campus-scenes/12b13108-d506-4646-9ec7-1a469cc518f2/published/",
+          "status": 200,
+          "elapsedMs": 13
+        },
+        {
+          "path": "/api/v1/notices/84d80170-d117-4253-a459-8f229380280b?scope=self&student_id=f8a0158e-03e3-45ef-868c-d4b63d257f96",
+          "status": 200,
+          "elapsedMs": 2
+        }
+      ]
+    },
+    {
+      "fixture": "school",
+      "role": "parent",
+      "account": "ds_parent@thatcampus.com",
+      "schoolId": "833b2ac4-befe-458c-96ab-9001469981d1",
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "assessments",
+        "events",
+        "messages",
+        "departure",
+        "reports",
+        "insights",
+        "fees",
+        "facilities",
+        "dining"
+      ],
+      "actorMatched": true,
+      "crossTenantDenied": 403,
+      "loggedOut": true,
+      "reads": [
+        {
+          "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/assessments/family/?student_id=f8a0158e-03e3-45ef-868c-d4b63d257f96",
+          "status": 200,
+          "elapsedMs": 9
+        },
+        {
+          "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/academic-reports/family/?student_id=f8a0158e-03e3-45ef-868c-d4b63d257f96",
+          "status": 200,
+          "elapsedMs": 6
+        },
+        {
+          "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/fees/workspace/?student_id=f8a0158e-03e3-45ef-868c-d4b63d257f96",
+          "status": 200,
+          "elapsedMs": 11
+        },
+        {
+          "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/assessments/family/?student_id=ab4068e1-1ce0-4367-8db3-b6e220f88223",
+          "status": 403,
+          "elapsedMs": 1
+        },
+        {
+          "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/academic-reports/family/?student_id=ab4068e1-1ce0-4367-8db3-b6e220f88223",
+          "status": 403,
+          "elapsedMs": 1
+        },
+        {
+          "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/fees/workspace/?student_id=ab4068e1-1ce0-4367-8db3-b6e220f88223",
+          "status": 403,
+          "elapsedMs": 2
+        },
+        {
+          "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/restricted-care/cases/48ea8dba-91f4-46bc-b818-7b4c18d9cb77/",
+          "status": 403,
+          "elapsedMs": 3
+        }
+      ]
+    },
+    {
+      "fixture": "school",
+      "role": "reception",
+      "account": "ds_reception@thatcampus.com",
+      "schoolId": "833b2ac4-befe-458c-96ab-9001469981d1",
+      "areas": [
+        "timetable",
+        "calendar",
+        "in-out",
+        "messages",
+        "departure",
+        "facilities",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "actorMatched": true,
+      "crossTenantDenied": 403,
+      "loggedOut": true,
+      "reads": [
+        {
+          "path": "/api/v1/gate/schools/833b2ac4-befe-458c-96ab-9001469981d1/visit-arrangements/b2d7fc36-87e3-4588-b16a-06fc492700cc/",
+          "status": 200,
+          "elapsedMs": 16
+        }
+      ]
+    },
+    {
+      "fixture": "school",
+      "role": "ops",
+      "account": "ds_ops@thatcampus.com",
+      "schoolId": "833b2ac4-befe-458c-96ab-9001469981d1",
+      "areas": [
+        "timetable",
+        "calendar",
+        "messages",
+        "resources",
+        "facilities",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "actorMatched": true,
+      "crossTenantDenied": 403,
+      "loggedOut": true,
+      "reads": [
+        {
+          "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/facilities/repairs/187f2fc3-d5cc-4bba-aecb-751cdb4d1ba7",
+          "status": 200,
+          "elapsedMs": 24
+        },
+        {
+          "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/resources/loans/39ad84af-bbbf-4cc6-a05e-6e5c25e1e17f",
+          "status": 200,
+          "elapsedMs": 15
+        },
+        {
+          "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/dining/plans/485f328e-9209-48bf-bc84-6694fac45516",
+          "status": 200,
+          "elapsedMs": 8
+        }
+      ]
+    },
+    {
+      "fixture": "school",
+      "role": "counsellor",
+      "account": "ds_counsellor@thatcampus.com",
+      "schoolId": "833b2ac4-befe-458c-96ab-9001469981d1",
+      "areas": [
+        "timetable",
+        "calendar",
+        "messages",
+        "people",
+        "facilities",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "actorMatched": true,
+      "crossTenantDenied": 403,
+      "loggedOut": true,
+      "reads": [
+        {
+          "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/restricted-care/cases/48ea8dba-91f4-46bc-b818-7b4c18d9cb77/",
+          "status": 200,
+          "elapsedMs": 10
+        }
+      ]
+    },
+    {
+      "fixture": "coaching",
+      "role": "owner",
+      "account": "dc@thatcampus.com",
+      "schoolId": "8f52dca3-0779-403b-aa98-ddd7fac2d47b",
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "in-out",
+        "assessments",
+        "events",
+        "messages",
+        "departure",
+        "reports",
+        "insights",
+        "people",
+        "fees",
+        "resources",
+        "facilities",
+        "accommodation",
+        "dining",
+        "care"
+      ],
+      "actorMatched": true,
+      "crossTenantDenied": 403,
+      "loggedOut": true,
+      "reads": []
+    },
+    {
+      "fixture": "coaching",
+      "role": "admin",
+      "account": "dc_admin@thatcampus.com",
+      "schoolId": "8f52dca3-0779-403b-aa98-ddd7fac2d47b",
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "in-out",
+        "assessments",
+        "events",
+        "messages",
+        "departure",
+        "reports",
+        "insights",
+        "people",
+        "fees",
+        "resources",
+        "facilities",
+        "accommodation",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "actorMatched": true,
+      "crossTenantDenied": 403,
+      "loggedOut": true,
+      "reads": []
+    },
+    {
+      "fixture": "coaching",
+      "role": "teacher",
+      "account": "dc_teacher@thatcampus.com",
+      "schoolId": "8f52dca3-0779-403b-aa98-ddd7fac2d47b",
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "assessments",
+        "events",
+        "messages",
+        "reports",
+        "insights",
+        "people",
+        "resources",
+        "facilities",
+        "responsibilities",
+        "care"
+      ],
+      "actorMatched": true,
+      "crossTenantDenied": 403,
+      "loggedOut": true,
+      "reads": []
+    },
+    {
+      "fixture": "coaching",
+      "role": "student",
+      "account": "dc_student@thatcampus.com",
+      "schoolId": "8f52dca3-0779-403b-aa98-ddd7fac2d47b",
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "assessments",
+        "events",
+        "messages",
+        "departure",
+        "reports",
+        "insights",
+        "fees",
+        "resources",
+        "facilities"
+      ],
+      "actorMatched": true,
+      "crossTenantDenied": 403,
+      "loggedOut": true,
+      "reads": []
+    },
+    {
+      "fixture": "coaching",
+      "role": "parent",
+      "account": "dc_parent@thatcampus.com",
+      "schoolId": "8f52dca3-0779-403b-aa98-ddd7fac2d47b",
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "assessments",
+        "events",
+        "messages",
+        "departure",
+        "reports",
+        "insights",
+        "fees",
+        "facilities"
+      ],
+      "actorMatched": true,
+      "crossTenantDenied": 403,
+      "loggedOut": true,
+      "reads": []
+    },
+    {
+      "fixture": "coaching",
+      "role": "reception",
+      "account": "dc_reception@thatcampus.com",
+      "schoolId": "8f52dca3-0779-403b-aa98-ddd7fac2d47b",
+      "areas": [
+        "calendar",
+        "in-out",
+        "messages",
+        "facilities",
+        "responsibilities",
+        "care"
+      ],
+      "actorMatched": true,
+      "crossTenantDenied": 403,
+      "loggedOut": true,
+      "reads": []
+    },
+    {
+      "fixture": "coaching",
+      "role": "ops",
+      "account": "dc_ops@thatcampus.com",
+      "schoolId": "8f52dca3-0779-403b-aa98-ddd7fac2d47b",
+      "areas": [
+        "timetable",
+        "calendar",
+        "messages",
+        "resources",
+        "facilities",
+        "responsibilities",
+        "care"
+      ],
+      "actorMatched": true,
+      "crossTenantDenied": 403,
+      "loggedOut": true,
+      "reads": []
+    },
+    {
+      "fixture": "coaching",
+      "role": "counsellor",
+      "account": "dc_counsellor@thatcampus.com",
+      "schoolId": "8f52dca3-0779-403b-aa98-ddd7fac2d47b",
+      "areas": [
+        "timetable",
+        "calendar",
+        "messages",
+        "people",
+        "facilities",
+        "responsibilities",
+        "care"
+      ],
+      "actorMatched": true,
+      "crossTenantDenied": 403,
+      "loggedOut": true,
+      "reads": []
+    }
+  ]
+}

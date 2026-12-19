@@ -1,0 +1,3992 @@
+{
+  "schedules": [
+    {
+      "batchId": "c51b4d75-4c87-4271-821f-97ce296dbfbe",
+      "versionId": "59ccecfa-bae9-46a6-84cd-2af67254f142",
+      "periods": [
+        {
+          "weekday": 1,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Social Science",
+            "teacherIndex": 6
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 1
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Computer Science",
+            "teacherIndex": 7
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 2
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 2
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "Physical Education",
+            "teacherIndex": 8
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 3
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 2
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Social Science",
+            "teacherIndex": 6
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 1
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 0
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "Computer Science",
+            "teacherIndex": 7
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 3
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 1
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 2
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 0
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "Art",
+            "teacherIndex": 9
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "Physical Education",
+            "teacherIndex": 8
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 1
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 0
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 3
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 1
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 2
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 0
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 3
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 1
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Social Science",
+            "teacherIndex": 6
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 2
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 3
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "Art",
+            "teacherIndex": 9
+          }
+        },
+        {
+          "weekday": 6,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Physical Education",
+            "teacherIndex": 8
+          }
+        },
+        {
+          "weekday": 6,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 0
+          }
+        },
+        {
+          "weekday": 6,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Social Science",
+            "teacherIndex": 6
+          }
+        },
+        {
+          "weekday": 6,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Computer Science",
+            "teacherIndex": 7
+          }
+        }
+      ]
+    },
+    {
+      "batchId": "0e78092e-b327-4a86-aa72-002bceef15f7",
+      "versionId": "efa31951-0179-4d1f-b36a-d0834d5292af",
+      "periods": [
+        {
+          "weekday": 1,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Computer Science",
+            "teacherIndex": 7
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Social Science",
+            "teacherIndex": 6
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Physical Education",
+            "teacherIndex": 8
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 3
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 1
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 1
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Physical Education",
+            "teacherIndex": 8
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 3
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 0
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Computer Science",
+            "teacherIndex": 7
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "Art",
+            "teacherIndex": 9
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 1
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 2
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Art",
+            "teacherIndex": 9
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Social Science",
+            "teacherIndex": 6
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 2
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 3
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 2
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Computer Science",
+            "teacherIndex": 7
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 2
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 0
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Social Science",
+            "teacherIndex": 6
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 1
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "Social Science",
+            "teacherIndex": 6
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 2
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Physical Education",
+            "teacherIndex": 8
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 3
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 0
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 1
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 0
+          }
+        },
+        {
+          "weekday": 6,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 1
+          }
+        },
+        {
+          "weekday": 6,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 3
+          }
+        },
+        {
+          "weekday": 6,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 2
+          }
+        },
+        {
+          "weekday": 6,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 0
+          }
+        }
+      ]
+    },
+    {
+      "batchId": "dd0620ac-c826-4946-8837-436c8ed2f54e",
+      "versionId": "2c11574c-c90f-4aa8-9e5e-b45eebc653ba",
+      "periods": [
+        {
+          "weekday": 1,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 3
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 2
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 2
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Physical Education",
+            "teacherIndex": 8
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "Computer Science",
+            "teacherIndex": 7
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 4
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 5
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Computer Science",
+            "teacherIndex": 7
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 2
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 3
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 5
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "Social Science",
+            "teacherIndex": 6
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 4
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 5
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Art",
+            "teacherIndex": 9
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 4
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 2
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 3
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Social Science",
+            "teacherIndex": 6
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 4
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 5
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Physical Education",
+            "teacherIndex": 8
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "Physical Education",
+            "teacherIndex": 8
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 3
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Social Science",
+            "teacherIndex": 6
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 2
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 4
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Art",
+            "teacherIndex": 9
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "Computer Science",
+            "teacherIndex": 7
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 2
+          }
+        },
+        {
+          "weekday": 6,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 3
+          }
+        },
+        {
+          "weekday": 6,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Social Science",
+            "teacherIndex": 6
+          }
+        },
+        {
+          "weekday": 6,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 4
+          }
+        },
+        {
+          "weekday": 6,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 5
+          }
+        }
+      ]
+    },
+    {
+      "batchId": "3b5288cb-d557-44cc-87e8-6a8d82ad7448",
+      "versionId": "dcbea7aa-2524-4019-9bfd-a66c6a3b3ae7",
+      "periods": [
+        {
+          "weekday": 1,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 2
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 4
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 5
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Computer Science",
+            "teacherIndex": 7
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 3
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "Social Science",
+            "teacherIndex": 6
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 2
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 4
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Physical Education",
+            "teacherIndex": 8
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Physical Education",
+            "teacherIndex": 8
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 2
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 3
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 5
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 2
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 3
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 5
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 4
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "Social Science",
+            "teacherIndex": 6
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 4
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Computer Science",
+            "teacherIndex": 7
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Art",
+            "teacherIndex": 9
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 3
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "Computer Science",
+            "teacherIndex": 7
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "Physical Education",
+            "teacherIndex": 8
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Art",
+            "teacherIndex": 9
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Social Science",
+            "teacherIndex": 6
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 2
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 5
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 4
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "Social Science",
+            "teacherIndex": 6
+          }
+        },
+        {
+          "weekday": 6,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 2
+          }
+        },
+        {
+          "weekday": 6,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 5
+          }
+        },
+        {
+          "weekday": 6,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 3
+          }
+        },
+        {
+          "weekday": 6,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 4
+          }
+        }
+      ]
+    },
+    {
+      "batchId": "b8625447-9113-4a03-ab14-1cb1df5ba2bf",
+      "versionId": "2e99b624-cafd-4c38-a6c1-75da2f3ab032",
+      "periods": [
+        {
+          "weekday": 1,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 5
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Computer Science",
+            "teacherIndex": 7
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 3
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 4
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "Physical Education",
+            "teacherIndex": 8
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 2
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Computer Science",
+            "teacherIndex": 7
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 5
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 5
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 2
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 4
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 2
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Art",
+            "teacherIndex": 9
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 3
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 4
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Physical Education",
+            "teacherIndex": 8
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "Social Science",
+            "teacherIndex": 6
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "Computer Science",
+            "teacherIndex": 7
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 3
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Social Science",
+            "teacherIndex": 6
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 2
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 2
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 3
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 4
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 4
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 5
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 5
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Physical Education",
+            "teacherIndex": 8
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "Social Science",
+            "teacherIndex": 6
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 3
+          }
+        },
+        {
+          "weekday": 6,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Social Science",
+            "teacherIndex": 6
+          }
+        },
+        {
+          "weekday": 6,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 4
+          }
+        },
+        {
+          "weekday": 6,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Art",
+            "teacherIndex": 9
+          }
+        },
+        {
+          "weekday": 6,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 2
+          }
+        }
+      ]
+    },
+    {
+      "batchId": "f2bac0e6-7e8d-4cf6-97a2-aed8b424fa31",
+      "versionId": "cdab9eca-53ee-4ba6-8a99-68a46b77e8e4",
+      "periods": [
+        {
+          "weekday": 1,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 4
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 11
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 4
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 5
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 5
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 10
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 4
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Physical Education",
+            "teacherIndex": 8
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 4
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 5
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 11
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 10
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Computer Science",
+            "teacherIndex": 7
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 10
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Physical Education",
+            "teacherIndex": 8
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 10
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "Social Science",
+            "teacherIndex": 14
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 4
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Social Science",
+            "teacherIndex": 14
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 11
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Computer Science",
+            "teacherIndex": 7
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Social Science",
+            "teacherIndex": 14
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 5
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "Art",
+            "teacherIndex": 9
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 11
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 11
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Art",
+            "teacherIndex": 9
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 4
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "Social Science",
+            "teacherIndex": 14
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 10
+          }
+        },
+        {
+          "weekday": 6,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 5
+          }
+        },
+        {
+          "weekday": 6,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Physical Education",
+            "teacherIndex": 8
+          }
+        },
+        {
+          "weekday": 6,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Computer Science",
+            "teacherIndex": 7
+          }
+        },
+        {
+          "weekday": 6,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 10
+          }
+        }
+      ]
+    },
+    {
+      "batchId": "a2e65d04-b98b-467f-947a-745b723f84b4",
+      "versionId": "8cb63841-7d88-44b8-895a-734d3d087374",
+      "periods": [
+        {
+          "weekday": 1,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Social Science",
+            "teacherIndex": 14
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 10
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 10
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 11
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 12
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 12
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 10
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 13
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 13
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 11
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "Computer Science",
+            "teacherIndex": 7
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "Physical Education",
+            "teacherIndex": 8
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Social Science",
+            "teacherIndex": 14
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 12
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 11
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 12
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "Computer Science",
+            "teacherIndex": 7
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 10
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 13
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Physical Education",
+            "teacherIndex": 8
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 12
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Art",
+            "teacherIndex": 9
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 11
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 10
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 13
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Computer Science",
+            "teacherIndex": 7
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 12
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Social Science",
+            "teacherIndex": 14
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "Physical Education",
+            "teacherIndex": 8
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 13
+          }
+        },
+        {
+          "weekday": 6,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 10
+          }
+        },
+        {
+          "weekday": 6,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 11
+          }
+        },
+        {
+          "weekday": 6,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Social Science",
+            "teacherIndex": 14
+          }
+        },
+        {
+          "weekday": 6,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Art",
+            "teacherIndex": 9
+          }
+        }
+      ]
+    },
+    {
+      "batchId": "75588bb0-bbee-40d0-b88c-39c7341924e4",
+      "versionId": "a28f961c-eb50-4f9e-a232-24653f9bbcc8",
+      "periods": [
+        {
+          "weekday": 1,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 10
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Physical Education",
+            "teacherIndex": 8
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 12
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Social Science",
+            "teacherIndex": 14
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 11
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "Computer Science",
+            "teacherIndex": 7
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 11
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 10
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 12
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Social Science",
+            "teacherIndex": 14
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 10
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 12
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 11
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 13
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 10
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Computer Science",
+            "teacherIndex": 7
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "Physical Education",
+            "teacherIndex": 8
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 12
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Art",
+            "teacherIndex": 9
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Social Science",
+            "teacherIndex": 14
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 13
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 13
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "Social Science",
+            "teacherIndex": 14
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 13
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 10
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 12
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Physical Education",
+            "teacherIndex": 8
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 10
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "Art",
+            "teacherIndex": 9
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "Computer Science",
+            "teacherIndex": 7
+          }
+        },
+        {
+          "weekday": 6,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 11
+          }
+        },
+        {
+          "weekday": 6,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 12
+          }
+        },
+        {
+          "weekday": 6,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 11
+          }
+        },
+        {
+          "weekday": 6,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 13
+          }
+        }
+      ]
+    },
+    {
+      "batchId": "85a7eca7-fdb3-410b-81d4-e92afcde9908",
+      "versionId": "1573405a-fa9e-40aa-876d-04cfdf101c5d",
+      "periods": [
+        {
+          "weekday": 1,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 11
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 12
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 13
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 10
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "Social Science",
+            "teacherIndex": 14
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 13
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 12
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 11
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 11
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 12
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "Social Science",
+            "teacherIndex": 14
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 13
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Physical Education",
+            "teacherIndex": 8
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Physical Education",
+            "teacherIndex": 8
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Computer Science",
+            "teacherIndex": 7
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Art",
+            "teacherIndex": 9
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 12
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 11
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 10
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 10
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 10
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Computer Science",
+            "teacherIndex": 7
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 10
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 12
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Computer Science",
+            "teacherIndex": 7
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Social Science",
+            "teacherIndex": 14
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 11
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 13
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 10
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "Physical Education",
+            "teacherIndex": 8
+          }
+        },
+        {
+          "weekday": 6,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Social Science",
+            "teacherIndex": 14
+          }
+        },
+        {
+          "weekday": 6,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Art",
+            "teacherIndex": 9
+          }
+        },
+        {
+          "weekday": 6,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 13
+          }
+        },
+        {
+          "weekday": 6,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 12
+          }
+        }
+      ]
+    },
+    {
+      "batchId": "90f4be4b-ce92-4ff5-93dc-375e3effd0e9",
+      "versionId": "3c9069f5-97c1-4fd1-a1b2-05cdd1a53c78",
+      "periods": [
+        {
+          "weekday": 1,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 12
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 13
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 11
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 12
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 10
+          }
+        },
+        {
+          "weekday": 1,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 11
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Social Science",
+            "teacherIndex": 14
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 12
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 10
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 10
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "Physical Education",
+            "teacherIndex": 8
+          }
+        },
+        {
+          "weekday": 2,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 11
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 12
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Computer Science",
+            "teacherIndex": 7
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 13
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Social Science",
+            "teacherIndex": 14
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 10
+          }
+        },
+        {
+          "weekday": 3,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 13
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Physical Education",
+            "teacherIndex": 8
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Art",
+            "teacherIndex": 9
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 11
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 10
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 12
+          }
+        },
+        {
+          "weekday": 4,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "Computer Science",
+            "teacherIndex": 7
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Social Science",
+            "teacherIndex": 14
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Art",
+            "teacherIndex": 9
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 13
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Computer Science",
+            "teacherIndex": 7
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 5,
+          "starts_at": "12:35",
+          "ends_at": "13:20",
+          "lesson": {
+            "subject": "Mathematics",
+            "teacherIndex": 12
+          }
+        },
+        {
+          "weekday": 5,
+          "period_number": 6,
+          "starts_at": "13:25",
+          "ends_at": "14:10",
+          "lesson": {
+            "subject": "Hindi",
+            "teacherIndex": 11
+          }
+        },
+        {
+          "weekday": 6,
+          "period_number": 1,
+          "starts_at": "08:30",
+          "ends_at": "09:15",
+          "lesson": {
+            "subject": "Science",
+            "teacherIndex": 13
+          }
+        },
+        {
+          "weekday": 6,
+          "period_number": 2,
+          "starts_at": "09:20",
+          "ends_at": "10:05",
+          "lesson": {
+            "subject": "Social Science",
+            "teacherIndex": 14
+          }
+        },
+        {
+          "weekday": 6,
+          "period_number": 3,
+          "starts_at": "10:20",
+          "ends_at": "11:05",
+          "lesson": {
+            "subject": "English",
+            "teacherIndex": 10
+          }
+        },
+        {
+          "weekday": 6,
+          "period_number": 4,
+          "starts_at": "11:10",
+          "ends_at": "11:55",
+          "lesson": {
+            "subject": "Physical Education",
+            "teacherIndex": 8
+          }
+        }
+      ]
+    }
+  ],
+  "assignments": [
+    {
+      "id": "6e8f9a19-ae8e-44e9-8649-c06e27a70a7d",
+      "batchId": "c51b4d75-4c87-4271-821f-97ce296dbfbe",
+      "audience": 24,
+      "submitted": true,
+      "reviewed": true
+    },
+    {
+      "id": "a8e4bc90-85b4-4d37-b7ee-c3417178e2ba",
+      "batchId": "c51b4d75-4c87-4271-821f-97ce296dbfbe",
+      "audience": 24,
+      "submitted": true,
+      "reviewed": false
+    },
+    {
+      "id": "32b4c0e6-07d0-4d47-a9db-c506f59daca7",
+      "batchId": "c51b4d75-4c87-4271-821f-97ce296dbfbe",
+      "audience": 24,
+      "submitted": false,
+      "reviewed": false
+    },
+    {
+      "id": "87768570-e167-406c-8dc1-b1accba58deb",
+      "batchId": "c51b4d75-4c87-4271-821f-97ce296dbfbe",
+      "audience": 24,
+      "submitted": false,
+      "reviewed": false
+    },
+    {
+      "id": "13b03c67-ebbb-4723-86f8-bfafcc266daf",
+      "batchId": "0e78092e-b327-4a86-aa72-002bceef15f7",
+      "audience": 24,
+      "submitted": false,
+      "reviewed": false
+    },
+    {
+      "id": "5787ef5e-4945-470e-8967-4601fe65488a",
+      "batchId": "0e78092e-b327-4a86-aa72-002bceef15f7",
+      "audience": 24,
+      "submitted": false,
+      "reviewed": false
+    },
+    {
+      "id": "751a330b-6c40-419d-88c5-9a0bb26038a2",
+      "batchId": "dd0620ac-c826-4946-8837-436c8ed2f54e",
+      "audience": 24,
+      "submitted": false,
+      "reviewed": false
+    },
+    {
+      "id": "d42e2655-bb1a-4782-89df-12563796978c",
+      "batchId": "dd0620ac-c826-4946-8837-436c8ed2f54e",
+      "audience": 24,
+      "submitted": false,
+      "reviewed": false
+    },
+    {
+      "id": "ab9810a6-a616-4519-a851-dcd6056e947b",
+      "batchId": "3b5288cb-d557-44cc-87e8-6a8d82ad7448",
+      "audience": 24,
+      "submitted": false,
+      "reviewed": false
+    },
+    {
+      "id": "0ae37fd5-b7cc-4bbe-8a5c-af967b9e123d",
+      "batchId": "3b5288cb-d557-44cc-87e8-6a8d82ad7448",
+      "audience": 24,
+      "submitted": false,
+      "reviewed": false
+    },
+    {
+      "id": "309d636f-f739-4b91-9e07-a7ff765dfc1a",
+      "batchId": "b8625447-9113-4a03-ab14-1cb1df5ba2bf",
+      "audience": 24,
+      "submitted": false,
+      "reviewed": false
+    },
+    {
+      "id": "27a77fab-1584-47da-add0-0f3c8f7f8c9b",
+      "batchId": "b8625447-9113-4a03-ab14-1cb1df5ba2bf",
+      "audience": 24,
+      "submitted": false,
+      "reviewed": false
+    },
+    {
+      "id": "8abb2b9d-d059-490a-bc26-0f900bcf3030",
+      "batchId": "f2bac0e6-7e8d-4cf6-97a2-aed8b424fa31",
+      "audience": 24,
+      "submitted": false,
+      "reviewed": false
+    },
+    {
+      "id": "85cb4973-9793-4b3f-9a3c-bc079808e716",
+      "batchId": "f2bac0e6-7e8d-4cf6-97a2-aed8b424fa31",
+      "audience": 24,
+      "submitted": false,
+      "reviewed": false
+    },
+    {
+      "id": "66c824e2-0099-4b4f-a227-39bd361cc381",
+      "batchId": "a2e65d04-b98b-467f-947a-745b723f84b4",
+      "audience": 24,
+      "submitted": false,
+      "reviewed": false
+    },
+    {
+      "id": "7d58b85a-bbe1-4b9e-8ac6-1cac910c341e",
+      "batchId": "a2e65d04-b98b-467f-947a-745b723f84b4",
+      "audience": 24,
+      "submitted": false,
+      "reviewed": false
+    },
+    {
+      "id": "5c202212-c920-4c3f-8418-4872fc6bf639",
+      "batchId": "75588bb0-bbee-40d0-b88c-39c7341924e4",
+      "audience": 24,
+      "submitted": false,
+      "reviewed": false
+    },
+    {
+      "id": "5b03682e-3d44-4ee7-855b-0b77c8b8d510",
+      "batchId": "75588bb0-bbee-40d0-b88c-39c7341924e4",
+      "audience": 24,
+      "submitted": false,
+      "reviewed": false
+    },
+    {
+      "id": "0b7e21a8-4b14-42dc-8d67-2d006c61eb55",
+      "batchId": "85a7eca7-fdb3-410b-81d4-e92afcde9908",
+      "audience": 24,
+      "submitted": false,
+      "reviewed": false
+    },
+    {
+      "id": "f361aab9-f7cd-4ec5-9520-98593dad96e0",
+      "batchId": "85a7eca7-fdb3-410b-81d4-e92afcde9908",
+      "audience": 24,
+      "submitted": false,
+      "reviewed": false
+    },
+    {
+      "id": "031aae47-6c6a-4bd1-8894-1d6976a9c38d",
+      "batchId": "90f4be4b-ce92-4ff5-93dc-375e3effd0e9",
+      "audience": 24,
+      "submitted": false,
+      "reviewed": false
+    },
+    {
+      "id": "f43ff687-9166-4867-be33-cd288caf87ca",
+      "batchId": "90f4be4b-ce92-4ff5-93dc-375e3effd0e9",
+      "audience": 24,
+      "submitted": false,
+      "reviewed": false
+    }
+  ],
+  "gradingPolicyId": "4c77156c-4f70-441a-8fd9-3d121244e040",
+  "cycleId": "e5ae0c82-83d1-446d-ad84-afbae036bfb8",
+  "attendance": {
+    "days": 11,
+    "registers": 110,
+    "marks": 2640,
+    "present": 2430,
+    "late": 77,
+    "absent": 105,
+    "excused": 28,
+    "awaitingReview": 1,
+    "completedExaminations": 10,
+    "examinationCandidates": 240
+  },
+  "assessments": [
+    {
+      "assessmentId": "664bf5d2-f962-4a37-859c-0131af8f7777",
+      "batchId": "c51b4d75-4c87-4271-821f-97ce296dbfbe",
+      "subject": "Mathematics",
+      "subjectId": "e43d5de9-6699-43f8-9325-b70643b86f87",
+      "examiner": "admin",
+      "scheduledAt": "2026-12-14T03:50:00.000Z",
+      "published": true,
+      "physical": false
+    },
+    {
+      "assessmentId": "1662b9ee-c79b-4125-9e1b-eabef3273350",
+      "batchId": "c51b4d75-4c87-4271-821f-97ce296dbfbe",
+      "subject": "Mathematics",
+      "subjectId": "e43d5de9-6699-43f8-9325-b70643b86f87",
+      "examiner": "admin",
+      "scheduledAt": "2026-12-21T03:50:00.000Z",
+      "published": false,
+      "physical": false
+    },
+    {
+      "assessmentId": "afb40772-675b-4ffa-9bbe-33a0178f37ec",
+      "batchId": "c51b4d75-4c87-4271-821f-97ce296dbfbe",
+      "subject": "English",
+      "subjectId": "6f602e7a-6dde-4149-a3a0-328af65b8d89",
+      "examiner": "teacher",
+      "scheduledAt": "2026-12-08T08:55:00.000Z",
+      "published": true,
+      "physical": true
+    },
+    {
+      "assessmentId": "af445b6d-b677-4c55-bdf8-c8231e2afc78",
+      "batchId": "0e78092e-b327-4a86-aa72-002bceef15f7",
+      "subject": "Mathematics",
+      "subjectId": "e43d5de9-6699-43f8-9325-b70643b86f87",
+      "examiner": "admin",
+      "scheduledAt": "2026-12-14T07:05:00.000Z",
+      "published": true,
+      "physical": false
+    },
+    {
+      "assessmentId": "5070ef56-c795-4ccf-82c3-021280990c28",
+      "batchId": "0e78092e-b327-4a86-aa72-002bceef15f7",
+      "subject": "Mathematics",
+      "subjectId": "e43d5de9-6699-43f8-9325-b70643b86f87",
+      "examiner": "admin",
+      "scheduledAt": "2026-12-21T07:05:00.000Z",
+      "published": false,
+      "physical": false
+    },
+    {
+      "assessmentId": "64f215e9-61a0-4a5b-857f-2aeda20f9549",
+      "batchId": "0e78092e-b327-4a86-aa72-002bceef15f7",
+      "subject": "English",
+      "subjectId": "6f602e7a-6dde-4149-a3a0-328af65b8d89",
+      "examiner": "teacher",
+      "scheduledAt": "2026-12-08T08:55:00.000Z",
+      "published": true,
+      "physical": true
+    },
+    {
+      "assessmentId": "c709d3e0-abb3-4e73-87c8-6212444c2f45",
+      "batchId": "dd0620ac-c826-4946-8837-436c8ed2f54e",
+      "subject": "Mathematics",
+      "subjectId": "e43d5de9-6699-43f8-9325-b70643b86f87",
+      "examiner": "admin",
+      "scheduledAt": "2026-12-14T07:55:00.000Z",
+      "published": true,
+      "physical": false
+    },
+    {
+      "assessmentId": "505e0c6e-64b5-455f-9ab5-f3c9795d1617",
+      "batchId": "dd0620ac-c826-4946-8837-436c8ed2f54e",
+      "subject": "Mathematics",
+      "subjectId": "e43d5de9-6699-43f8-9325-b70643b86f87",
+      "examiner": "admin",
+      "scheduledAt": "2026-12-21T07:55:00.000Z",
+      "published": false,
+      "physical": false
+    },
+    {
+      "assessmentId": "d6e4e6ec-53d9-47ec-8c9f-7e30506ae2f3",
+      "batchId": "dd0620ac-c826-4946-8837-436c8ed2f54e",
+      "subject": "English",
+      "subjectId": "6f602e7a-6dde-4149-a3a0-328af65b8d89",
+      "examiner": "teacher",
+      "scheduledAt": "2026-12-09T08:55:00.000Z",
+      "published": true,
+      "physical": true
+    },
+    {
+      "assessmentId": "cc67d028-d82f-4d7d-ba3a-87dbeeb4acdf",
+      "batchId": "3b5288cb-d557-44cc-87e8-6a8d82ad7448",
+      "subject": "Mathematics",
+      "subjectId": "e43d5de9-6699-43f8-9325-b70643b86f87",
+      "examiner": "admin",
+      "scheduledAt": "2026-12-14T03:50:00.000Z",
+      "published": true,
+      "physical": false
+    },
+    {
+      "assessmentId": "f961ab43-15ec-465d-8f7d-a169abea5828",
+      "batchId": "3b5288cb-d557-44cc-87e8-6a8d82ad7448",
+      "subject": "Mathematics",
+      "subjectId": "e43d5de9-6699-43f8-9325-b70643b86f87",
+      "examiner": "admin",
+      "scheduledAt": "2026-12-21T03:50:00.000Z",
+      "published": false,
+      "physical": false
+    },
+    {
+      "assessmentId": "4ae6cc2f-b4ac-4df2-94a5-cbfea6d8ea9b",
+      "batchId": "3b5288cb-d557-44cc-87e8-6a8d82ad7448",
+      "subject": "English",
+      "subjectId": "6f602e7a-6dde-4149-a3a0-328af65b8d89",
+      "examiner": "teacher",
+      "scheduledAt": "2026-12-09T08:55:00.000Z",
+      "published": true,
+      "physical": true
+    },
+    {
+      "assessmentId": "cd8cc214-569f-4911-86ec-77e50d4ebf78",
+      "batchId": "b8625447-9113-4a03-ab14-1cb1df5ba2bf",
+      "subject": "Mathematics",
+      "subjectId": "e43d5de9-6699-43f8-9325-b70643b86f87",
+      "examiner": "admin",
+      "scheduledAt": "2026-12-14T05:40:00.000Z",
+      "published": true,
+      "physical": false
+    },
+    {
+      "assessmentId": "764258d6-c133-4176-9630-5152f2366a03",
+      "batchId": "b8625447-9113-4a03-ab14-1cb1df5ba2bf",
+      "subject": "Mathematics",
+      "subjectId": "e43d5de9-6699-43f8-9325-b70643b86f87",
+      "examiner": "admin",
+      "scheduledAt": "2026-12-21T05:40:00.000Z",
+      "published": false,
+      "physical": false
+    },
+    {
+      "assessmentId": "430ac5d3-7a6b-4128-a48d-f24fa53045ce",
+      "batchId": "b8625447-9113-4a03-ab14-1cb1df5ba2bf",
+      "subject": "English",
+      "subjectId": "6f602e7a-6dde-4149-a3a0-328af65b8d89",
+      "examiner": "teacher",
+      "scheduledAt": "2026-12-10T08:55:00.000Z",
+      "published": true,
+      "physical": true
+    },
+    {
+      "assessmentId": "cc1fc35b-0fef-4994-a2c5-83478f8d50dc",
+      "batchId": "f2bac0e6-7e8d-4cf6-97a2-aed8b424fa31",
+      "subject": "Mathematics",
+      "subjectId": "e43d5de9-6699-43f8-9325-b70643b86f87",
+      "examiner": "admin",
+      "scheduledAt": "2026-12-14T03:00:00.000Z",
+      "published": true,
+      "physical": false
+    },
+    {
+      "assessmentId": "45e2a7ab-becc-409f-9d0d-21206b095f6b",
+      "batchId": "f2bac0e6-7e8d-4cf6-97a2-aed8b424fa31",
+      "subject": "Mathematics",
+      "subjectId": "e43d5de9-6699-43f8-9325-b70643b86f87",
+      "examiner": "admin",
+      "scheduledAt": "2026-12-21T03:00:00.000Z",
+      "published": false,
+      "physical": false
+    },
+    {
+      "assessmentId": "8685dba4-7247-46d1-accb-d143739c2f9a",
+      "batchId": "f2bac0e6-7e8d-4cf6-97a2-aed8b424fa31",
+      "subject": "English",
+      "subjectId": "6f602e7a-6dde-4149-a3a0-328af65b8d89",
+      "examiner": "teacher",
+      "scheduledAt": "2026-12-10T08:55:00.000Z",
+      "published": true,
+      "physical": true
+    },
+    {
+      "assessmentId": "92f3ffbd-b7a7-4746-8472-0dc609941a31",
+      "batchId": "a2e65d04-b98b-467f-947a-745b723f84b4",
+      "subject": "Mathematics",
+      "subjectId": "e43d5de9-6699-43f8-9325-b70643b86f87",
+      "examiner": "admin",
+      "scheduledAt": "2026-12-14T07:05:00.000Z",
+      "published": true,
+      "physical": false
+    },
+    {
+      "assessmentId": "60187825-699e-4497-8474-2af772852f4f",
+      "batchId": "a2e65d04-b98b-467f-947a-745b723f84b4",
+      "subject": "Mathematics",
+      "subjectId": "e43d5de9-6699-43f8-9325-b70643b86f87",
+      "examiner": "admin",
+      "scheduledAt": "2026-12-21T07:05:00.000Z",
+      "published": false,
+      "physical": false
+    },
+    {
+      "assessmentId": "bd37d9e6-bb84-4f25-aa87-fb063a0d46ae",
+      "batchId": "a2e65d04-b98b-467f-947a-745b723f84b4",
+      "subject": "English",
+      "subjectId": "6f602e7a-6dde-4149-a3a0-328af65b8d89",
+      "examiner": "teacher",
+      "scheduledAt": "2026-12-11T08:55:00.000Z",
+      "published": true,
+      "physical": true
+    },
+    {
+      "assessmentId": "74bac576-717c-4a75-8cff-2b5e0e393ac1",
+      "batchId": "75588bb0-bbee-40d0-b88c-39c7341924e4",
+      "subject": "Mathematics",
+      "subjectId": "e43d5de9-6699-43f8-9325-b70643b86f87",
+      "examiner": "admin",
+      "scheduledAt": "2026-12-14T04:50:00.000Z",
+      "published": true,
+      "physical": false
+    },
+    {
+      "assessmentId": "2ee4cc03-8061-4a4d-81e9-801e96d1b89b",
+      "batchId": "75588bb0-bbee-40d0-b88c-39c7341924e4",
+      "subject": "Mathematics",
+      "subjectId": "e43d5de9-6699-43f8-9325-b70643b86f87",
+      "examiner": "admin",
+      "scheduledAt": "2026-12-21T04:50:00.000Z",
+      "published": false,
+      "physical": false
+    },
+    {
+      "assessmentId": "dac60b86-d42f-4c06-952e-c4f5e0c36c0e",
+      "batchId": "75588bb0-bbee-40d0-b88c-39c7341924e4",
+      "subject": "English",
+      "subjectId": "6f602e7a-6dde-4149-a3a0-328af65b8d89",
+      "examiner": "teacher",
+      "scheduledAt": "2026-12-11T08:55:00.000Z",
+      "published": true,
+      "physical": true
+    },
+    {
+      "assessmentId": "cc859f90-956c-4877-baa4-f8576e415951",
+      "batchId": "85a7eca7-fdb3-410b-81d4-e92afcde9908",
+      "subject": "Mathematics",
+      "subjectId": "e43d5de9-6699-43f8-9325-b70643b86f87",
+      "examiner": "admin",
+      "scheduledAt": "2026-12-14T03:50:00.000Z",
+      "published": true,
+      "physical": false
+    },
+    {
+      "assessmentId": "43084911-f24c-4874-934e-32682680c572",
+      "batchId": "85a7eca7-fdb3-410b-81d4-e92afcde9908",
+      "subject": "Mathematics",
+      "subjectId": "e43d5de9-6699-43f8-9325-b70643b86f87",
+      "examiner": "admin",
+      "scheduledAt": "2026-12-21T03:50:00.000Z",
+      "published": false,
+      "physical": false
+    },
+    {
+      "assessmentId": "d7b7812e-c46a-429b-aea2-5df7f5067d47",
+      "batchId": "85a7eca7-fdb3-410b-81d4-e92afcde9908",
+      "subject": "English",
+      "subjectId": "6f602e7a-6dde-4149-a3a0-328af65b8d89",
+      "examiner": "teacher",
+      "scheduledAt": "2026-12-12T06:45:00.000Z",
+      "published": true,
+      "physical": true
+    },
+    {
+      "assessmentId": "c3f4eed0-2bd1-4962-87f5-150bf7d25f8b",
+      "batchId": "90f4be4b-ce92-4ff5-93dc-375e3effd0e9",
+      "subject": "Mathematics",
+      "subjectId": "e43d5de9-6699-43f8-9325-b70643b86f87",
+      "examiner": "admin",
+      "scheduledAt": "2026-12-14T03:00:00.000Z",
+      "published": true,
+      "physical": false
+    },
+    {
+      "assessmentId": "58f46367-727b-4bab-a64b-3d852fe0b01a",
+      "batchId": "90f4be4b-ce92-4ff5-93dc-375e3effd0e9",
+      "subject": "Mathematics",
+      "subjectId": "e43d5de9-6699-43f8-9325-b70643b86f87",
+      "examiner": "admin",
+      "scheduledAt": "2026-12-21T03:00:00.000Z",
+      "published": false,
+      "physical": false
+    },
+    {
+      "assessmentId": "f74453ef-1fc2-4eec-a639-db4f82b5cf17",
+      "batchId": "90f4be4b-ce92-4ff5-93dc-375e3effd0e9",
+      "subject": "English",
+      "subjectId": "6f602e7a-6dde-4149-a3a0-328af65b8d89",
+      "examiner": "teacher",
+      "scheduledAt": "2026-12-12T06:45:00.000Z",
+      "published": true,
+      "physical": true
+    }
+  ],
+  "reports": [
+    {
+      "batchId": "c51b4d75-4c87-4271-821f-97ce296dbfbe",
+      "reportId": "c2c99908-3789-47ab-a528-9cc5ca989f78",
+      "learners": 24
+    },
+    {
+      "batchId": "0e78092e-b327-4a86-aa72-002bceef15f7",
+      "reportId": "634f140a-c4a7-4dab-993a-0427af40222d",
+      "learners": 24
+    },
+    {
+      "batchId": "dd0620ac-c826-4946-8837-436c8ed2f54e",
+      "reportId": "a78afe65-4788-4d3f-a373-4b9d6d1aae54",
+      "learners": 24
+    },
+    {
+      "batchId": "3b5288cb-d557-44cc-87e8-6a8d82ad7448",
+      "reportId": "5ec4aa15-ac9a-4367-86e0-f6b76124bef8",
+      "learners": 24
+    },
+    {
+      "batchId": "b8625447-9113-4a03-ab14-1cb1df5ba2bf",
+      "reportId": "0f91bccb-356b-4a4a-84db-06304cf13b60",
+      "learners": 24
+    },
+    {
+      "batchId": "f2bac0e6-7e8d-4cf6-97a2-aed8b424fa31",
+      "reportId": "6c71cddb-84c6-4fff-ac25-4b1391caa1cf",
+      "learners": 24
+    },
+    {
+      "batchId": "a2e65d04-b98b-467f-947a-745b723f84b4",
+      "reportId": "b96c5964-f914-4481-9640-d7db781d2058",
+      "learners": 24
+    },
+    {
+      "batchId": "75588bb0-bbee-40d0-b88c-39c7341924e4",
+      "reportId": "474326d2-ca1d-4099-8f4d-c42c67b02dca",
+      "learners": 24
+    },
+    {
+      "batchId": "85a7eca7-fdb3-410b-81d4-e92afcde9908",
+      "reportId": "9ec0726c-ad0e-47fc-9612-1a43952c46a5",
+      "learners": 24
+    },
+    {
+      "batchId": "90f4be4b-ce92-4ff5-93dc-375e3effd0e9",
+      "reportId": "f0672b31-2df6-4b16-a939-b002c58d9f4a",
+      "learners": 24
+    }
+  ],
+  "family": {
+    "results": 2,
+    "reports": 1
+  }
+}

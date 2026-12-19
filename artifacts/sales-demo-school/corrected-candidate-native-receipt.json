@@ -1,0 +1,263 @@
+{
+  "origin": "https://school-candidate---thatcampus-sales-demo-g4mo4unk4a-el.a.run.app",
+  "schoolId": "833b2ac4-befe-458c-96ab-9001469981d1",
+  "startedAt": "2026-12-19T06:26:27.097Z",
+  "checks": [
+    {
+      "method": "GET",
+      "path": "/releasez",
+      "status": 200,
+      "durationMs": 263
+    },
+    {
+      "method": "GET",
+      "path": "/readyz",
+      "status": 200,
+      "durationMs": 156
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/sales-demo-config/",
+      "status": 200,
+      "durationMs": 60
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 401,
+      "durationMs": 65
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 272
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 106
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 241
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 91
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/sales-demo/unlock/",
+      "status": 200,
+      "durationMs": 187
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/sales-demo/login/",
+      "status": 200,
+      "durationMs": 228
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 1716
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 93
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/sales-demo/unlock/",
+      "status": 200,
+      "durationMs": 178
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/sales-demo/login/",
+      "status": 200,
+      "durationMs": 166
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 1627
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 102
+    }
+  ],
+  "roles": [
+    {
+      "role": "owner",
+      "reads": [
+        {
+          "method": "GET",
+          "path": "/api/v1/workspace",
+          "status": 200,
+          "durationMs": 1995
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/institution-setup/",
+          "status": 200,
+          "durationMs": 286
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/governance/workspace/",
+          "status": 200,
+          "durationMs": 107
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/principal-insights/?days=28&threshold=50",
+          "status": 200,
+          "durationMs": 1306
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/campus-scenes/12b13108-d506-4646-9ec7-1a469cc518f2/published/",
+          "status": 200,
+          "durationMs": 168
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/campus-scenes/12b13108-d506-4646-9ec7-1a469cc518f2/resource-states/",
+          "status": 200,
+          "durationMs": 137
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/fees/?limit=100",
+          "status": 200,
+          "durationMs": 214
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/institution-setup/",
+          "status": 403,
+          "durationMs": 74
+        }
+      ],
+      "passed": true,
+      "contextVerified": true,
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "in-out",
+        "assessments",
+        "events",
+        "messages",
+        "departure",
+        "reports",
+        "insights",
+        "people",
+        "fees",
+        "resources",
+        "facilities",
+        "accommodation",
+        "dining",
+        "care"
+      ],
+      "workTotals": {
+        "needs_me": 6,
+        "waiting": 0
+      },
+      "verified": {
+        "layoutVersion": 5,
+        "mappedPlaces": 36,
+        "assets": 127,
+        "ledgerInvoices": 241,
+        "insights": true
+      }
+    },
+    {
+      "role": "teacher",
+      "reads": [
+        {
+          "method": "GET",
+          "path": "/api/v1/workspace",
+          "status": 200,
+          "durationMs": 2246
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/resources/loans/adede8ba-cda4-4984-9db8-5f3e83e763a2",
+          "status": 200,
+          "durationMs": 184
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/assessments/afb40772-675b-4ffa-9bbe-33a0178f37ec/",
+          "status": 200,
+          "durationMs": 239
+        },
+        {
+          "method": "GET",
+          "path": "/api/v1/learning/assignments/?class_section_id=c51b4d75-4c87-4271-821f-97ce296dbfbe",
+          "status": 200,
+          "durationMs": 165
+        }
+      ],
+      "passed": true,
+      "contextVerified": true,
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "assessments",
+        "events",
+        "messages",
+        "reports",
+        "insights",
+        "people",
+        "resources",
+        "facilities",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "workTotals": {
+        "needs_me": 8,
+        "waiting": 2
+      }
+    }
+  ],
+  "pin": [
+    {
+      "slot": "school",
+      "account": "owner",
+      "exactScope": true,
+      "availableSlots": [
+        "coaching",
+        "school"
+      ]
+    },
+    {
+      "slot": "coaching",
+      "account": "owner",
+      "exactScope": true,
+      "availableSlots": [
+        "coaching",
+        "school"
+      ]
+    }
+  ],
+  "passed": true,
+  "finishedAt": "2026-12-19T06:26:39.883Z"
+}

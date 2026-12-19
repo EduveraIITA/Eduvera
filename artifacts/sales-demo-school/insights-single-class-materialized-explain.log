@@ -1,0 +1,221 @@
+BEGIN
+SET
+                                                                                                                                                                           QUERY PLAN
+----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ Aggregate  (cost=17097.24..17097.25 rows=1 width=104) (actual rows=1 loops=1)
+   Buffers: shared hit=24408 read=14
+   I/O Timings: shared read=1.472
+   CTE cohort
+     ->  Unique  (cost=23.29..23.35 rows=3 width=64) (actual rows=24 loops=1)
+           Buffers: shared hit=147 read=3
+           I/O Timings: shared read=1.090
+           ->  Sort  (cost=23.29..23.30 rows=3 width=64) (actual rows=24 loops=1)
+                 Sort Key: s.id, e.term_id, e.enrolled_on, e.inactive_from, t.starts_on, t.ends_on
+                 Sort Method: quicksort  Memory: 26kB
+                 Buffers: shared hit=147 read=3
+                 I/O Timings: shared read=1.090
+                 ->  Nested Loop  (cost=4.97..23.27 rows=3 width=64) (actual rows=24 loops=1)
+                       Buffers: shared hit=147 read=3
+                       I/O Timings: shared read=1.090
+                       ->  Nested Loop  (cost=4.70..21.58 rows=3 width=96) (actual rows=24 loops=1)
+                             Buffers: shared hit=75 read=3
+                             I/O Timings: shared read=1.090
+                             ->  Nested Loop  (cost=4.43..13.07 rows=4 width=80) (actual rows=24 loops=1)
+                                   Buffers: shared hit=4 read=2
+                                   I/O Timings: shared read=0.944
+                                   ->  Nested Loop  (cost=0.00..2.28 rows=1 width=56) (actual rows=1 loops=1)
+                                         Join Filter: ((NOT (t.calendar_id IS DISTINCT FROM c.calendar_id)) AND ((t.academic_year)::text = (c.academic_year)::text))
+                                         Buffers: shared hit=2
+                                         ->  Seq Scan on class_sections c  (cost=0.00..1.23 rows=1 width=56) (actual rows=1 loops=1)
+                                               Filter: ((school_id = '833b2ac4-befe-458c-96ab-9001469981d1'::uuid) AND (id = 'c51b4d75-4c87-4271-821f-97ce296dbfbe'::uuid))
+                                               Rows Removed by Filter: 14
+                                               Buffers: shared hit=1
+                                         ->  Seq Scan on academic_terms t  (cost=0.00..1.04 rows=1 width=64) (actual rows=1 loops=1)
+                                               Filter: ((starts_on <= '2026-12-19'::date) AND (ends_on >= '2026-10-25'::date) AND (school_id = '833b2ac4-befe-458c-96ab-9001469981d1'::uuid) AND (period_kind = 'teaching'::text))
+                                               Rows Removed by Filter: 1
+                                               Buffers: shared hit=1
+                                   ->  Bitmap Heap Scan on enrollments e  (cost=4.43..10.67 rows=12 width=56) (actual rows=24 loops=1)
+                                         Recheck Cond: ((class_section_id = 'c51b4d75-4c87-4271-821f-97ce296dbfbe'::uuid) AND (t.id = term_id) AND (enrolled_on <= '2026-12-19'::date))
+                                         Filter: ((is_active OR (inactive_from IS NOT NULL)) AND ((inactive_from IS NULL) OR (inactive_from > '2026-10-25'::date)))
+                                         Heap Blocks: exact=2
+                                         Buffers: shared hit=2 read=2
+                                         I/O Timings: shared read=0.944
+                                         ->  Bitmap Index Scan on enrollments_class_term_history_idx  (cost=0.00..4.42 rows=12 width=0) (actual rows=24 loops=1)
+                                               Index Cond: ((class_section_id = 'c51b4d75-4c87-4271-821f-97ce296dbfbe'::uuid) AND (term_id = t.id) AND (enrolled_on <= '2026-12-19'::date))
+                                               Buffers: shared read=2
+                                               I/O Timings: shared read=0.944
+                             ->  Index Scan using students_pkey on students s  (cost=0.27..2.13 rows=1 width=48) (actual rows=1 loops=24)
+                                   Index Cond: (id = e.student_id)
+                                   Filter: (school_id = '833b2ac4-befe-458c-96ab-9001469981d1'::uuid)
+                                   Buffers: shared hit=71 read=1
+                                   I/O Timings: shared read=0.145
+                       ->  Index Scan using school_people_pkey on school_people p  (cost=0.28..0.56 rows=1 width=32) (actual rows=1 loops=24)
+                             Index Cond: (id = s.person_id)
+                             Filter: (school_id = '833b2ac4-befe-458c-96ab-9001469981d1'::uuid)
+                             Buffers: shared hit=72
+   CTE days
+     ->  Unique  (cost=15072.59..15080.09 rows=200 width=36) (actual rows=12 loops=1)
+           Buffers: shared hit=15320 read=11
+           I/O Timings: shared read=0.383
+           ->  Sort  (cost=15072.59..15075.09 rows=1000 width=36) (actual rows=68 loops=1)
+                 Sort Key: ((d.d)::date), sch.term_id
+                 Sort Method: quicksort  Memory: 28kB
+                 Buffers: shared hit=15320 read=11
+                 I/O Timings: shared read=0.383
+                 ->  Nested Loop  (cost=0.26..15022.76 rows=1000 width=36) (actual rows=68 loops=1)
+                       Buffers: shared hit=15317 read=11
+                       I/O Timings: shared read=0.383
+                       ->  Function Scan on generate_series d  (cost=0.01..10.01 rows=1000 width=8) (actual rows=56 loops=1)
+                       ->  Function Scan on effective_school_schedule sch  (cost=0.25..15.25 rows=1 width=32) (actual rows=1 loops=56)
+                             Filter: ((NOT cancelled) AND ((slot_type)::text = ANY ('{class,activity}'::text[])) AND (class_section_id = 'c51b4d75-4c87-4271-821f-97ce296dbfbe'::uuid))
+                             Rows Removed by Filter: 11
+                             Buffers: shared hit=15317 read=11
+                             I/O Timings: shared read=0.383
+   CTE attendance_window
+     ->  Nested Loop Semi Join  (cost=0.01..678.77 rows=2 width=80) (actual rows=288 loops=1)
+           Join Filter: ("*SELECT* 1".class_section_id = cohort.class_id)
+           Rows Removed by Join Filter: 61632
+           Buffers: shared hit=8938
+           ->  Append  (cost=0.01..678.61 rows=2 width=80) (actual rows=2856 loops=1)
+                 Buffers: shared hit=8938
+                 ->  Subquery Scan on "*SELECT* 1"  (cost=0.01..107.73 rows=1 width=102) (actual rows=0 loops=1)
+                       ->  Hash Right Anti Join  (cost=0.01..107.72 rows=1 width=686) (actual rows=0 loops=1)
+                             Hash Cond: ((((link.context_snapshot -> 'context'::text) ->> 'class_id'::text) = (original.class_section_id)::text) AND (((link.context_snapshot -> 'context'::text) ->> 'date'::text) = (original.date)::text))
+                             ->  Subquery Scan on link  (cost=0.00..105.58 rows=121 width=1109) (never executed)
+                                   Filter: (((link.state)::text = 'active'::text) AND ((link.source_kind)::text = 'daily_class'::text))
+                                   ->  Seq Scan on activity_attendance_registers  (cost=0.00..99.83 rows=383 width=1475) (never executed)
+                                         Filter: (context_source_kind IS NOT NULL)
+                             ->  Hash  (cost=0.00..0.00 rows=1 width=102) (actual rows=0 loops=1)
+                                   Buckets: 1024  Batches: 1  Memory Usage: 8kB
+                                   ->  Seq Scan on attendance_records_legacy_source original  (cost=0.00..0.00 rows=1 width=102) (actual rows=0 loops=1)
+                                         Filter: ((date >= '2026-10-25'::date) AND (date <= '2026-12-19'::date))
+                 ->  Subquery Scan on "*SELECT* 2"  (cost=115.45..570.87 rows=1 width=59) (actual rows=2856 loops=1)
+                       Buffers: shared hit=8938
+                       ->  Nested Loop  (cost=115.45..570.86 rows=1 width=643) (actual rows=2856 loops=1)
+                             Join Filter: ((link_1.register_id = entry.register_id) AND (link_1.school_id = entry.school_id))
+                             Buffers: shared hit=8938
+                             ->  Hash Join  (cost=115.16..560.28 rows=24 width=1189) (actual rows=2880 loops=1)
+                                   Hash Cond: (activity_attendance_roster.register_id = link_1.register_id)
+                                   Buffers: shared hit=322
+                                   ->  Seq Scan on activity_attendance_roster  (cost=0.00..318.16 rows=9216 width=84) (actual rows=9216 loops=1)
+                                         Filter: (academic_student_id IS NOT NULL)
+                                         Buffers: shared hit=226
+                                   ->  Hash  (cost=115.15..115.15 rows=1 width=1141) (actual rows=120 loops=1)
+                                         Buckets: 1024  Batches: 1  Memory Usage: 128kB
+                                         Buffers: shared hit=96
+                                         ->  Subquery Scan on link_1  (cost=0.00..115.15 rows=1 width=1141) (actual rows=120 loops=1)
+                                               Filter: (((link_1.state)::text = 'active'::text) AND ((link_1.source_kind)::text = 'daily_class'::text) AND ((((link_1.context_snapshot -> 'context'::text) ->> 'date'::text))::date >= '2026-10-25'::date) AND ((((link_1.context_snapshot -> 'context'::text) ->> 'date'::text))::date <= '2026-12-19'::date))
+                                               Rows Removed by Filter: 263
+                                               Buffers: shared hit=96
+                                               ->  Seq Scan on activity_attendance_registers activity_attendance_registers_1  (cost=0.00..99.83 rows=383 width=1475) (actual rows=383 loops=1)
+                                                     Filter: (context_source_kind IS NOT NULL)
+                                                     Buffers: shared hit=96
+                             ->  Index Scan using activity_attendance_entries_register_id_person_id_key on activity_attendance_entries entry  (cost=0.29..0.42 rows=1 width=71) (actual rows=1 loops=2880)
+                                   Index Cond: ((register_id = activity_attendance_roster.register_id) AND (person_id = activity_attendance_roster.person_id))
+                                   Filter: (status IS NOT NULL)
+                                   Buffers: shared hit=8616
+           ->  CTE Scan on cohort  (cost=0.00..0.06 rows=3 width=16) (actual rows=22 loops=2856)
+   CTE observations
+     ->  Nested Loop Left Join  (cost=0.10..5.71 rows=1 width=134) (actual rows=288 loops=1)
+           Join Filter: ((ar_1.student_id = c_1.id) AND (ar_1.class_section_id = c_1.class_id) AND (ar_1.date = d_1.date))
+           Rows Removed by Join Filter: 82656
+           Buffers: shared hit=24405 read=14
+           I/O Timings: shared read=1.472
+           ->  Hash Join  (cost=0.10..5.62 rows=1 width=36) (actual rows=288 loops=1)
+                 Hash Cond: ((d_1.class_section_id = c_1.class_id) AND (d_1.term_id = c_1.term_id))
+                 Join Filter: ((d_1.date <= c_1.ends_on) AND ((c_1.inactive_from IS NULL) OR (d_1.date < c_1.inactive_from)) AND (d_1.date >= GREATEST(c_1.enrolled_on, c_1.starts_on)))
+                 Buffers: shared hit=15467 read=14
+                 I/O Timings: shared read=1.472
+                 ->  CTE Scan on days d_1  (cost=0.00..4.00 rows=200 width=36) (actual rows=12 loops=1)
+                       Buffers: shared hit=15320 read=11
+                       I/O Timings: shared read=0.383
+                 ->  Hash  (cost=0.06..0.06 rows=3 width=64) (actual rows=24 loops=1)
+                       Buckets: 1024  Batches: 1  Memory Usage: 11kB
+                       Buffers: shared hit=147 read=3
+                       I/O Timings: shared read=1.090
+                       ->  CTE Scan on cohort c_1  (cost=0.00..0.06 rows=3 width=64) (actual rows=24 loops=1)
+                             Buffers: shared hit=147 read=3
+                             I/O Timings: shared read=1.090
+           ->  CTE Scan on attendance_window ar_1  (cost=0.00..0.04 rows=2 width=102) (actual rows=288 loops=288)
+                 Buffers: shared hit=8938
+   ->  GroupAggregate  (cost=0.03..1309.31 rows=1 width=68) (actual rows=24 loops=1)
+         Group Key: o.id
+         Buffers: shared hit=24408 read=14
+         I/O Timings: shared read=1.472
+         ->  Sort  (cost=0.03..0.04 rows=1 width=64) (actual rows=288 loops=1)
+               Sort Key: o.id
+               Sort Method: quicksort  Memory: 40kB
+               Buffers: shared hit=24408 read=14
+               I/O Timings: shared read=1.472
+               ->  CTE Scan on observations o  (cost=0.00..0.02 rows=1 width=64) (actual rows=288 loops=1)
+                     Buffers: shared hit=24405 read=14
+                     I/O Timings: shared read=1.472
+         SubPlan 5
+           ->  Aggregate  (cost=1309.24..1309.25 rows=1 width=4) (actual rows=1 loops=24)
+                 ->  Nested Loop  (cost=0.57..1309.23 rows=1 width=0) (actual rows=0 loops=24)
+                       ->  Nested Loop  (cost=0.57..1308.00 rows=1 width=1141) (actual rows=0 loops=24)
+                             ->  Nested Loop  (cost=0.30..1306.74 rows=3 width=1173) (actual rows=0 loops=24)
+                                   ->  Nested Loop Left Join  (cost=0.30..1282.50 rows=1 width=1157) (actual rows=0 loops=24)
+                                         Join Filter: ("*SELECT* 1_1".id = f.attendance_record_id)
+                                         Filter: (COALESCE((((link_2.context_snapshot -> 'context'::text) ->> 'class_id'::text))::uuid, "*SELECT* 1_1".class_section_id) = 'c51b4d75-4c87-4271-821f-97ce296dbfbe'::uuid)
+                                         ->  Nested Loop Left Join  (cost=0.29..572.43 rows=1 width=1157) (actual rows=0 loops=24)
+                                               Join Filter: ((represented.student_id IS NOT NULL) AND (link_2.register_id = participation.register_id) AND (((link_2.context_snapshot -> 'context'::text) ->> 'date'::text) = (f.attendance_date)::text))
+                                               ->  Nested Loop Left Join  (cost=0.29..464.85 rows=1 width=84) (actual rows=0 loops=24)
+                                                     Join Filter: ((represented.register_id = participation.register_id) AND (represented.person_id = participation.person_id))
+                                                     ->  Nested Loop Left Join  (cost=0.29..8.31 rows=1 width=84) (actual rows=0 loops=24)
+                                                           ->  Seq Scan on attendance_followups f  (cost=0.00..0.00 rows=1 width=68) (actual rows=0 loops=24)
+                                                                 Filter: ((state <> 'resolved'::text) AND (student_id = o.id) AND (school_id = '833b2ac4-befe-458c-96ab-9001469981d1'::uuid))
+                                                           ->  Index Scan using activity_attendance_entries_pkey on activity_attendance_entries participation  (cost=0.29..8.30 rows=1 width=64) (never executed)
+                                                                 Index Cond: (id = COALESCE(f.participation_entry_id, f.attendance_record_id))
+                                                                 Filter: (school_id = '833b2ac4-befe-458c-96ab-9001469981d1'::uuid)
+                                                     ->  Subquery Scan on represented  (cost=0.00..456.40 rows=9 width=64) (never executed)
+                                                           Filter: ((represented.school_id = '833b2ac4-befe-458c-96ab-9001469981d1'::uuid) AND (represented.student_id = o.id))
+                                                           ->  Seq Scan on activity_attendance_roster activity_attendance_roster_1  (cost=0.00..318.16 rows=9216 width=84) (never executed)
+                                                                 Filter: (academic_student_id IS NOT NULL)
+                                               ->  Subquery Scan on link_2  (cost=0.00..106.53 rows=42 width=1141) (never executed)
+                                                     Filter: (((link_2.source_kind)::text = 'daily_class'::text) AND ((link_2.state)::text = 'active'::text) AND (link_2.school_id = '833b2ac4-befe-458c-96ab-9001469981d1'::uuid))
+                                                     ->  Seq Scan on activity_attendance_registers activity_attendance_registers_2  (cost=0.00..99.83 rows=383 width=1475) (never executed)
+                                                           Filter: (context_source_kind IS NOT NULL)
+                                         ->  Append  (cost=0.01..710.02 rows=2 width=48) (never executed)
+                                               ->  Subquery Scan on "*SELECT* 1_1"  (cost=0.01..107.73 rows=1 width=48) (never executed)
+                                                     ->  Hash Right Anti Join  (cost=0.01..107.72 rows=1 width=686) (never executed)
+                                                           Hash Cond: ((((link_3.context_snapshot -> 'context'::text) ->> 'class_id'::text) = (original_1.class_section_id)::text) AND (((link_3.context_snapshot -> 'context'::text) ->> 'date'::text) = (original_1.date)::text))
+                                                           ->  Subquery Scan on link_3  (cost=0.00..105.58 rows=121 width=1109) (never executed)
+                                                                 Filter: (((link_3.state)::text = 'active'::text) AND ((link_3.source_kind)::text = 'daily_class'::text))
+                                                                 ->  Seq Scan on activity_attendance_registers activity_attendance_registers_3  (cost=0.00..99.83 rows=383 width=1475) (never executed)
+                                                                       Filter: (context_source_kind IS NOT NULL)
+                                                           ->  Hash  (cost=0.00..0.00 rows=1 width=52) (never executed)
+                                                                 ->  Seq Scan on attendance_records_legacy_source original_1  (cost=0.00..0.00 rows=1 width=52) (never executed)
+                                                                       Filter: (student_id = o.id)
+                                               ->  Subquery Scan on "*SELECT* 2_1"  (cost=107.37..602.28 rows=1 width=48) (never executed)
+                                                     ->  Nested Loop  (cost=107.37..602.27 rows=1 width=686) (never executed)
+                                                           Join Filter: ((link_4.register_id = entry_1.register_id) AND (link_4.school_id = entry_1.school_id))
+                                                           ->  Hash Join  (cost=107.09..540.62 rows=8 width=1189) (never executed)
+                                                                 Hash Cond: (person.register_id = link_4.register_id)
+                                                                 ->  Subquery Scan on person  (cost=0.00..433.36 rows=26 width=48) (never executed)
+                                                                       Filter: (person.student_id = o.id)
+                                                                       ->  Seq Scan on activity_attendance_roster activity_attendance_roster_2  (cost=0.00..318.16 rows=9216 width=84) (never executed)
+                                                                             Filter: (academic_student_id IS NOT NULL)
+                                                                 ->  Hash  (cost=105.58..105.58 rows=121 width=1141) (never executed)
+                                                                       ->  Subquery Scan on link_4  (cost=0.00..105.58 rows=121 width=1141) (never executed)
+                                                                             Filter: (((link_4.state)::text = 'active'::text) AND ((link_4.source_kind)::text = 'daily_class'::text))
+                                                                             ->  Seq Scan on activity_attendance_registers activity_attendance_registers_4  (cost=0.00..99.83 rows=383 width=1475) (never executed)
+                                                                                   Filter: (context_source_kind IS NOT NULL)
+                                                           ->  Index Scan using activity_attendance_entries_register_id_person_id_key on activity_attendance_entries entry_1  (cost=0.29..7.69 rows=1 width=64) (never executed)
+                                                                 Index Cond: ((register_id = person.register_id) AND (person_id = person.person_id))
+                                                                 Filter: (status IS NOT NULL)
+                                   ->  Seq Scan on school_people p_1  (cost=0.00..19.20 rows=504 width=32) (never executed)
+                                         Filter: (school_id = '833b2ac4-befe-458c-96ab-9001469981d1'::uuid)
+                             ->  Index Scan using students_person_unique on students s_1  (cost=0.27..0.38 rows=1 width=48) (never executed)
+                                   Index Cond: (person_id = p_1.id)
+                                   Filter: ((id = o.id) AND (school_id = '833b2ac4-befe-458c-96ab-9001469981d1'::uuid))
+                       ->  Seq Scan on class_sections context  (cost=0.00..1.23 rows=1 width=32) (never executed)
+                             Filter: ((school_id = '833b2ac4-befe-458c-96ab-9001469981d1'::uuid) AND (id = 'c51b4d75-4c87-4271-821f-97ce296dbfbe'::uuid))
+ Planning:
+   Buffers: shared hit=1717 read=18
+   I/O Timings: shared read=2.686
+ Planning Time: 16.899 ms
+ Execution Time: 106.481 ms
+(214 rows)
+
+ROLLBACK

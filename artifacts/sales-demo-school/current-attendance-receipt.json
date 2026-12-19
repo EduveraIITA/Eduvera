@@ -1,0 +1,66 @@
+{
+  "date": "2026-12-19",
+  "receipts": [
+    {
+      "batchId": "85a7eca7-fdb3-410b-81d4-e92afcde9908",
+      "registerId": "cdee5a74-1482-47ca-bf41-10135aeeceaf",
+      "state": "locked",
+      "recorded": 24
+    },
+    {
+      "batchId": "90f4be4b-ce92-4ff5-93dc-375e3effd0e9",
+      "registerId": "ba8c46a9-df0f-44db-a6d3-4348e000eca8",
+      "state": "submitted",
+      "recorded": 24
+    },
+    {
+      "batchId": "c51b4d75-4c87-4271-821f-97ce296dbfbe",
+      "registerId": "b6ea2b02-d0fb-47e5-9437-9eb4042cfcda",
+      "state": "locked",
+      "recorded": 24
+    },
+    {
+      "batchId": "0e78092e-b327-4a86-aa72-002bceef15f7",
+      "registerId": "80e2ea3b-a10a-47aa-bce2-306f49d76820",
+      "state": "locked",
+      "recorded": 24
+    },
+    {
+      "batchId": "dd0620ac-c826-4946-8837-436c8ed2f54e",
+      "registerId": "1a189117-b0ba-43d6-983b-2ab40535fb96",
+      "state": "locked",
+      "recorded": 24
+    },
+    {
+      "batchId": "3b5288cb-d557-44cc-87e8-6a8d82ad7448",
+      "registerId": "04462a36-ccb8-465f-86ad-1a5e16f4783f",
+      "state": "draft",
+      "recorded": 0
+    },
+    {
+      "batchId": "b8625447-9113-4a03-ab14-1cb1df5ba2bf",
+      "registerId": "4f9ea4d8-c8df-4bfc-af51-3e2514aae9c4",
+      "state": "locked",
+      "recorded": 24
+    },
+    {
+      "batchId": "f2bac0e6-7e8d-4cf6-97a2-aed8b424fa31",
+      "registerId": "69fd989b-3ce5-4814-843c-50bd0831f365",
+      "state": "locked",
+      "recorded": 24
+    },
+    {
+      "batchId": "a2e65d04-b98b-467f-947a-745b723f84b4",
+      "registerId": "eae8b0b8-4842-4fd7-be05-4501b82924f8",
+      "state": "locked",
+      "recorded": 24
+    },
+    {
+      "batchId": "75588bb0-bbee-40d0-b88c-39c7341924e4",
+      "registerId": "7e537bee-0263-4602-8ef3-67443672f272",
+      "state": "locked",
+      "recorded": 24
+    }
+  ],
+  "marked": 216
+}

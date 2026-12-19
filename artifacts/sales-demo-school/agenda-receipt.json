@@ -1,0 +1,170 @@
+{
+  "date": "2026-12-19",
+  "plans": [
+    {
+      "id": "856fe80a-0327-415d-a354-6da33503f1f1",
+      "title": "Leadership academic and attendance review",
+      "revision": 2,
+      "date": "2026-12-19"
+    },
+    {
+      "id": "142e654d-6d8d-4e69-acaf-4fd403947987",
+      "title": "Campus readiness and safety check-in",
+      "revision": 2,
+      "date": "2026-12-19"
+    },
+    {
+      "id": "4efdfcd0-2e48-4620-ac2b-46d283918b88",
+      "title": "Family learning progress meeting",
+      "revision": 2,
+      "date": "2026-12-21"
+    },
+    {
+      "id": "00314ee5-fa09-4cc3-ab06-4987312916e5",
+      "title": "School leadership morning check-in",
+      "revision": 2,
+      "date": "2026-12-21"
+    }
+  ],
+  "occurrences": [
+    {
+      "id": "8e2a6024-6376-5f3a-a37e-1a11a1ca3709",
+      "planId": "856fe80a-0327-415d-a354-6da33503f1f1",
+      "date": "2026-12-19",
+      "title": "Leadership academic and attendance review"
+    },
+    {
+      "id": "4818f9d4-4d40-58d5-96f3-24a26df64dd8",
+      "planId": "142e654d-6d8d-4e69-acaf-4fd403947987",
+      "date": "2026-12-19",
+      "title": "Campus readiness and safety check-in"
+    },
+    {
+      "id": "9e045729-4dd7-550c-b2c0-54d509878d76",
+      "planId": "00314ee5-fa09-4cc3-ab06-4987312916e5",
+      "date": "2026-12-21",
+      "title": "School leadership morning check-in"
+    },
+    {
+      "id": "600c75ce-c833-5fbd-85a7-78c9319d95bd",
+      "planId": "4efdfcd0-2e48-4620-ac2b-46d283918b88",
+      "date": "2026-12-21",
+      "title": "Family learning progress meeting"
+    },
+    {
+      "id": "0c1afc75-e96c-569d-a094-fe093d5d2034",
+      "planId": "00314ee5-fa09-4cc3-ab06-4987312916e5",
+      "date": "2026-12-22",
+      "title": "School leadership morning check-in"
+    },
+    {
+      "id": "52d4d0d4-8640-51c5-84f6-70a81427df5d",
+      "planId": "00314ee5-fa09-4cc3-ab06-4987312916e5",
+      "date": "2026-12-23",
+      "title": "School leadership morning check-in"
+    },
+    {
+      "id": "601bdb68-decd-5ca5-bbd8-5e3aefcb0e27",
+      "planId": "00314ee5-fa09-4cc3-ab06-4987312916e5",
+      "date": "2026-12-24",
+      "title": "School leadership morning check-in"
+    },
+    {
+      "id": "66d6c694-d07b-5175-a863-4686bea5a844",
+      "planId": "00314ee5-fa09-4cc3-ab06-4987312916e5",
+      "date": "2026-12-26",
+      "title": "School leadership morning check-in"
+    },
+    {
+      "id": "f44c820b-a780-5e96-aea4-748c97349e7f",
+      "planId": "00314ee5-fa09-4cc3-ab06-4987312916e5",
+      "date": "2026-12-28",
+      "title": "School leadership morning check-in"
+    },
+    {
+      "id": "29ad7ba2-32b4-5290-bc0d-527642fcbecc",
+      "planId": "00314ee5-fa09-4cc3-ab06-4987312916e5",
+      "date": "2026-12-29",
+      "title": "School leadership morning check-in"
+    },
+    {
+      "id": "5ddd5ef8-5e6c-59ea-83e0-b362a6b17d61",
+      "planId": "00314ee5-fa09-4cc3-ab06-4987312916e5",
+      "date": "2026-12-30",
+      "title": "School leadership morning check-in"
+    },
+    {
+      "id": "a96cbf6b-29e5-5bd2-a136-d9106c5d62fb",
+      "planId": "00314ee5-fa09-4cc3-ab06-4987312916e5",
+      "date": "2026-12-31",
+      "title": "School leadership morning check-in"
+    },
+    {
+      "id": "7e9ce327-eb2d-59ef-8daa-48c79d76b65c",
+      "planId": "00314ee5-fa09-4cc3-ab06-4987312916e5",
+      "date": "2027-01-02",
+      "title": "School leadership morning check-in"
+    },
+    {
+      "id": "4b973940-c4f0-521d-8cba-80510cbe2d4e",
+      "planId": "00314ee5-fa09-4cc3-ab06-4987312916e5",
+      "date": "2027-01-04",
+      "title": "School leadership morning check-in"
+    },
+    {
+      "id": "f1f0c877-1163-5a30-83e7-0009d2ae1376",
+      "planId": "00314ee5-fa09-4cc3-ab06-4987312916e5",
+      "date": "2027-01-05",
+      "title": "School leadership morning check-in"
+    },
+    {
+      "id": "11d4a21c-1f76-570a-96f6-062bd6e9fbc0",
+      "planId": "00314ee5-fa09-4cc3-ab06-4987312916e5",
+      "date": "2027-01-06",
+      "title": "School leadership morning check-in"
+    },
+    {
+      "id": "65789011-63a8-5c70-af88-4b9ad7b7a44c",
+      "planId": "00314ee5-fa09-4cc3-ab06-4987312916e5",
+      "date": "2027-01-07",
+      "title": "School leadership morning check-in"
+    },
+    {
+      "id": "939f32d3-033a-5800-8908-a13700f9d56c",
+      "planId": "00314ee5-fa09-4cc3-ab06-4987312916e5",
+      "date": "2027-01-09",
+      "title": "School leadership morning check-in"
+    },
+    {
+      "id": "5ec17823-c311-54e5-ae77-7f51f69d89de",
+      "planId": "00314ee5-fa09-4cc3-ab06-4987312916e5",
+      "date": "2027-01-11",
+      "title": "School leadership morning check-in"
+    },
+    {
+      "id": "3ef17e76-0e14-5651-9ffb-d376f11bea02",
+      "planId": "00314ee5-fa09-4cc3-ab06-4987312916e5",
+      "date": "2027-01-12",
+      "title": "School leadership morning check-in"
+    },
+    {
+      "id": "520bc05a-ae37-5534-a6d9-338569bef581",
+      "planId": "00314ee5-fa09-4cc3-ab06-4987312916e5",
+      "date": "2027-01-13",
+      "title": "School leadership morning check-in"
+    },
+    {
+      "id": "fc249056-db9c-513c-b846-1e090a7a843a",
+      "planId": "00314ee5-fa09-4cc3-ab06-4987312916e5",
+      "date": "2027-01-14",
+      "title": "School leadership morning check-in"
+    },
+    {
+      "id": "c59c0509-ceb4-5140-b1de-6f43ae3b46b1",
+      "planId": "00314ee5-fa09-4cc3-ab06-4987312916e5",
+      "date": "2027-01-16",
+      "title": "School leadership morning check-in"
+    }
+  ],
+  "total": 23
+}
