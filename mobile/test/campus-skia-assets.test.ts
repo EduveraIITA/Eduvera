@@ -161,6 +161,29 @@ test('large buildings and scenery use bounded detail, while contextual trees hav
   assert.equal(sceneElementHeight(input.elements[0]!), 360);
 });
 
+test('surrounding groves are deterministic, smaller than map scale and clear of the authored ground', () => {
+  const bounds = { width: 200, height: 160, unit: 'metres' as const }, input = scene([element('building')], { bounds });
+  const options = { mode: '2.5d' as const, lighting: 'day' as const, detail: 'balanced' as const };
+  const first = compileCampusSceneDrawing(input, options), second = compileCampusSceneDrawing(input, options);
+  const exterior = first.parts.find(part => part.role === 'surroundings')!;
+  assert.deepEqual(exterior, second.parts.find(part => part.role === 'surroundings'));
+  assert.ok(first.stats.decorativeTrees > 40 && first.stats.decorativeTrees <= 280);
+  assert.ok(exterior.commands.some(command => command.detail === 'woodland-ground'));
+  assert.ok(exterior.commands.every(command => command.decorative));
+  const groundHeight = projectScenePoint({ x: 0, y: bounds.height }).y;
+  for (const crown of exterior.commands.filter(command => command.detail === 'organic-canopy')) {
+    if (crown.kind !== 'path' || !crown.transform) continue;
+    const [sx, , , sy, x, y] = crown.transform;
+    const left = x + crown.bounds.x * sx, right = left + crown.bounds.width * sx;
+    const top = y + crown.bounds.y * sy, bottom = top + crown.bounds.height * sy;
+    assert.ok(right <= 0 || left >= bounds.width || bottom <= 0 || top >= groundHeight);
+  }
+  const regional = compileCampusSceneDrawing(scene([], { bounds: { width: 10000, height: 8000, unit: 'metres' } }), options);
+  const crowns = regional.parts.find(part => part.role === 'surroundings')!.commands.filter(command => command.detail === 'organic-canopy');
+  assert.ok(crowns.every(command => (command.transform?.[0] ?? 0) <= 12));
+  assert.deepEqual(asset(first.parts, 'building'), asset(compileCampusSceneDrawing(input, { ...options, includeSurroundings: false }).parts, 'building'));
+});
+
 test('retained resource slots preserve the full painter sequence, including shadows and source-plan boundary', () => {
   const lamp = element('mutable-lamp', { kind: 'fixture', asset_key: 'lamp', holding_id: 'lamp-holding', geometry: { type: 'point', points: [{ x: 60, y: 70 }] } });
   const input = scene([element('static-building'), lamp]), drawing = compileCampusSceneDrawing(input, { mode: '2.5d', lighting: 'night', includeSurroundings: false });

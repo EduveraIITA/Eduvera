@@ -59,14 +59,20 @@ export default function CampusSkiaMap(props: CampusMapCanvasProps) {
   const unavailableKey = JSON.stringify([...new Set([...props.unavailable, ...assetStates.filter(state => state.suppressNightGlow).map(state => state.elementId)])].sort());
   const unavailable = useMemo(() => new Set<string>(JSON.parse(unavailableKey)), [unavailableKey]);
   const drawing = useMemo(() => compileCampusSceneDrawing(scene, { elements, floorId: floor, mode, lighting, sunlight: effectiveSunlight,
-    interiorOutline: activeOutline ?? undefined, includeSurroundings: !scrollPreview && !interior && props.includeSurroundings !== false,
-    detail: 'full', includeBase: !draftPlan && !scrollPreview, editorPlan: draftPlan, interiorGroundColor: night ? '#202a31' : colors.row }),
-  [scene, elements, floor, mode, lighting, effectiveSunlight, activeOutline, interior, colors.row, night, props.includeSurroundings, draftPlan, scrollPreview]);
-  // Fit only authored visible scenery in the Today canvas. The full published
-  // viewer and editor retain their established margins and ambient terrain.
-  const bounds = useMemo(() => scrollPreview && validCampusCameraBounds(drawing.bounds) ? drawing.bounds
-    : nativeCampusFramingBounds(scene, elements, mode, { publishedInterior: !draftPreview && !!floor, outline: activeOutline, viewBounds: activeBounds }),
-    [scrollPreview, drawing.bounds, scene, elements, mode, draftPreview, floor, activeOutline, activeBounds?.x, activeBounds?.y, activeBounds?.width, activeBounds?.height]);
+    interiorOutline: activeOutline ?? undefined, includeSurroundings: !interior && props.includeSurroundings !== false,
+    detail: 'full', includeBase: !draftPlan, editorPlan: draftPlan, interiorGroundColor: night ? '#202a31' : colors.row }),
+  [scene, elements, floor, mode, lighting, effectiveSunlight, activeOutline, interior, colors.row, night, props.includeSurroundings, draftPlan]);
+  // Fit the authored campus tightly without letting the landscape or synthetic
+  // shadows expand the camera. The surrounding drawing remains visible.
+  const campusBounds = useMemo(() => {
+    if (!scrollPreview || !drawing.elementBounds.size) return null;
+    const points = [...drawing.elementBounds.values()].flatMap(({ x, y, width, height }) => [{ x, y }, { x: x + width, y: y + height }]);
+    const extent = scenePointBounds(points);
+    return validCampusCameraBounds(extent) ? extent : null;
+  }, [scrollPreview, drawing.elementBounds]);
+  const bounds = useMemo(() => campusBounds
+    ?? nativeCampusFramingBounds(scene, elements, mode, { publishedInterior: !draftPreview && !!floor, outline: activeOutline, viewBounds: activeBounds }),
+    [campusBounds, scene, elements, mode, draftPreview, floor, activeOutline, activeBounds?.x, activeBounds?.y, activeBounds?.width, activeBounds?.height]);
   const mutableElements = useMemo(() => new Map(elements.filter(element => element.kind === 'fixture' && element.holding_id).map(element => [element.id, element])), [elements]);
   const retained = useMemo(() => createCampusSceneRetainedPictures(drawing, { mutableElementIds: new Set(mutableElements.keys()) }), [drawing, mutableElements]);
   const layers = useMemo(() => retained.resolve(unavailable, (id, isUnavailable) => compileCampusSceneDrawing(scene, {
@@ -147,7 +153,7 @@ export default function CampusSkiaMap(props: CampusMapCanvasProps) {
   const lineHalo = useDerivedValue(() => 5 / controller.viewport.value.scale);
   const editSelectionBox = useMemo(() => direct ? campusHandleBox(direct.box, controller.settledViewport.scale) : undefined,
     [direct, controller.settledViewport.scale]);
-  const groundColor = scrollPreview ? colors.row : draftPlan ? (dark ? colors.canvas : colors.row) : drawing.groundColor;
+  const groundColor = draftPlan ? (dark ? colors.canvas : colors.row) : drawing.groundColor;
   return <GestureHandlerRootView style={{ flex: 1, minWidth: 0, minHeight: 0, alignSelf: 'stretch' }}>
     <GestureDetector gesture={controller.gesture} touchAction={scrollPreview ? 'pan-y' : 'none'} userSelect="none">
       <View ref={controller.surface} collapsable={false} onLayout={event => { const { width, height } = event.nativeEvent.layout; setSize(previous => previous.width === width && previous.height === height ? previous : { width, height }); }}

@@ -86,7 +86,7 @@ export function TodayCampusOverview({ campus, publication, refreshVersion, onCol
         onSelectMarker={selectMarker} onSelect={id => {
           const marker = overview.markers.find(item => item.elementId === id);
           if (marker) selectMarker(marker.id); else fullMap(id);
-        }} includeSurroundings={false} viewportInsets={{ top: 8, bottom: 4, right: compact ? 54 : 0 }} floor={null} mode="2.5d" selected={null} route={null} unavailable={[]} camera={camera}
+        }} viewportInsets={{ top: 8, bottom: 4, right: compact ? 54 : 0 }} floor={null} mode="2.5d" selected={null} route={null} unavailable={[]} camera={camera}
         onCameraChange={setCamera} lighting={lighting.lighting} sunlight={lighting.sunlight} />
         : query.isFetching ? <View style={styles.placeholder}><ActivityIndicator accessibilityLabel="Loading campus map" color={colors.link} /></View> : null}
     </View>
