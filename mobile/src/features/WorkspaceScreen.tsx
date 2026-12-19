@@ -117,7 +117,7 @@ function TodayWorkspacePage({ manifest, retained, refreshing, onRefresh, onNavig
   const legacyPublication = useApi<CampusScenePublished>(root && candidate && candidate.has_published_scene === undefined ? `${root}/${encodeURIComponent(candidate.id)}/published/` : null, { refetchInterval: 60_000 });
   const confirmedLegacy = candidate && !legacyPublication.isError && nativeCampusPublicationMatches(legacyPublication.data, candidate.id) && legacyPublication.data?.scene ? legacyPublication.data : undefined;
   const campus = candidate && (candidate.has_published_scene === true || confirmedLegacy) ? candidate : undefined;
-  const height = campus ? (width >= 900 ? 370 : 300) : 0;
+  const height = campus ? (width >= 900 ? 240 : 210) : 0;
   const revealKey = campus?.id ?? '';
   const visible = !!campus && visibleKey === revealKey;
   const toggle = (show: boolean) => scroll.current?.scrollTo({ y: show ? 0 : height, animated: true });

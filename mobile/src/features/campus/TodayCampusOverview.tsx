@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { CaretUpIcon } from 'phosphor-react-native/src/icons/CaretUp';
 import { MapTrifoldIcon } from 'phosphor-react-native/src/icons/MapTrifold';
 import { ArrowUpRightIcon } from 'phosphor-react-native/src/icons/ArrowUpRight';
@@ -31,6 +31,7 @@ export function TodayCampusOverview({ campus, publication, refreshVersion, onCol
   campus: SceneCampus; publication?: CampusScenePublished; refreshVersion: number; onCollapse(): void; onNavigate(href: string): void;
 }) {
   const { colors } = useTheme();
+  const compact = useWindowDimensions().width < 600;
   const { schoolId, scopeKey, environment, memberships } = useSession();
   const isAdmin = memberships.some(row => row.school_id === schoolId && row.role === 'admin' && row.access_scope !== 'assigned_work');
   const root = `/api/v1/schools/${encodeURIComponent(schoolId ?? '')}`;
@@ -85,11 +86,11 @@ export function TodayCampusOverview({ campus, publication, refreshVersion, onCol
         onSelectMarker={selectMarker} onSelect={id => {
           const marker = overview.markers.find(item => item.elementId === id);
           if (marker) selectMarker(marker.id); else fullMap(id);
-        }} viewportInsets={{ top: 48, bottom: 8 }} floor={null} mode="2.5d" selected={null} route={null} unavailable={[]} camera={camera}
+        }} includeSurroundings={false} viewportInsets={{ top: 8, bottom: 4, right: compact ? 54 : 0 }} floor={null} mode="2.5d" selected={null} route={null} unavailable={[]} camera={camera}
         onCameraChange={setCamera} lighting={lighting.lighting} sunlight={lighting.sunlight} />
         : query.isFetching ? <View style={styles.placeholder}><ActivityIndicator accessibilityLabel="Loading campus map" color={colors.link} /></View> : null}
     </View>
-    <View pointerEvents="box-none" style={styles.controls}>
+    <View pointerEvents="box-none" style={[styles.controls, compact && styles.compactControls]}>
       {needsRetry ? <Pressable accessibilityRole="button" accessibilityLabel={`Retry campus updates. ${status}`} onPress={refresh} style={({pressed}) => [styles.iconControl, { backgroundColor: colors.surface, opacity: pressed ? .7 : 1 }]}><ArrowClockwiseIcon size={20} color={colors.warning} /></Pressable> : null}
       <Pressable accessibilityRole="button" accessibilityLabel="Open full campus map" accessibilityHint={status} onPress={() => fullMap()} style={({pressed}) => [styles.iconControl, { backgroundColor: colors.surface, opacity: pressed ? .7 : 1 }]}><ArrowUpRightIcon size={20} color={colors.link} /></Pressable>
       <Pressable accessibilityRole="button" accessibilityLabel="Hide campus map" onPress={onCollapse} style={({pressed}) => [styles.iconControl, { backgroundColor: colors.surface, opacity: pressed ? .7 : 1 }]}><CaretUpIcon size={20} color={colors.ink} /></Pressable>
@@ -100,6 +101,7 @@ export function TodayCampusOverview({ campus, publication, refreshVersion, onCol
 const styles = StyleSheet.create({
   iconControl: { width: 44, height: 44, borderRadius: 14, alignItems: 'center', justifyContent: 'center' },
   map: { flex: 1, minHeight: 0, overflow: 'hidden' },
-  controls: { position: 'absolute', top: 8, right: 10, flexDirection: 'row', gap: 5 },
+  controls: { position: 'absolute', top: 8, right: 8, flexDirection: 'row', gap: 5 },
+  compactControls: { flexDirection: 'column' },
   placeholder: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 });
