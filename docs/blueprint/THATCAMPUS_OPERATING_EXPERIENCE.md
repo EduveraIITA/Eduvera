@@ -357,7 +357,9 @@ back into Today hides it. An accessible icon beside the date opens the map witho
 a gesture; the map contains its own hide and open controls. The reveal is a
 full-bleed drawing with its spatial markers, followed directly by the local date,
 time and ordinary campus briefing. No Today heading or separate map header,
-legend or detail panel occupies the briefing. Loading the drawing and ongoing operational reads
+legend or detail panel occupies the briefing. The compact window fits the
+reviewed campus and its markers, excluding illustrative exterior landscaping.
+Loading the drawing and ongoing operational reads
 is deferred until the overview enters view. No draft or unavailable campus
 appears as a published map. Multi-campus Today uses one named authorized published
 campus, preferring the primary; an exact campus choice never substitutes another.

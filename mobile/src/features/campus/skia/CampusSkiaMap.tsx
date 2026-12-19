@@ -11,7 +11,7 @@ import { isSceneIndoorAssetKey, sceneIndoorFootprint } from '../../../../../pack
 import { DEFAULT_SCENE_SUNLIGHT } from '../../../../../packages/contracts/src/campus-scenes/sceneSunlight';
 import { campusEditBox, campusEditLimits, campusRotationCenter, campusRotationPoints, type CampusEditBox } from '../../../lib/campus-direct-edit';
 import { nativeEditorVisibleElements } from '../../../lib/campus-scene-editor-view';
-import { nativeCampusCameraFromViewport, nativeCampusFramingBounds } from '../../../lib/campus-camera';
+import { nativeCampusCameraFromViewport, nativeCampusFramingBounds, validCampusCameraBounds } from '../../../lib/campus-camera';
 import { useTheme } from '../../../ui/theme';
 import { compileCampusSceneDrawing, pickCampusDrawing } from './compileCampusSceneDrawing';
 import { createCampusSceneRetainedPictures } from './createCampusScenePicture';
@@ -51,8 +51,6 @@ export default function CampusSkiaMap(props: CampusMapCanvasProps) {
     return mode === '2d' ? [...ordered.filter(element => element.kind === 'room'), ...ordered.filter(element => element.kind !== 'room')] : ordered;
   }, [scene, floor, mode, draftPreview, editorInterior]);
   const unit = useMemo(() => sceneUnitScale(scene), [scene]);
-  const bounds = useMemo(() => nativeCampusFramingBounds(scene, elements, mode, { publishedInterior: !draftPreview && !!floor, outline: activeOutline, viewBounds: activeBounds }),
-    [scene, elements, mode, draftPreview, floor, activeOutline, activeBounds?.x, activeBounds?.y, activeBounds?.width, activeBounds?.height]);
   const insets = props.viewportInsets;
   const viewportSize = useMemo(() => ({ width: Math.max(1, size.width), height: Math.max(1, size.height),
     topInset: insets?.top ?? (scrollPreview ? 8 : interior ? 120 : 72), bottomInset: (insets?.bottom ?? (scrollPreview ? 8 : 76)) + bottomOverlap,
@@ -61,9 +59,14 @@ export default function CampusSkiaMap(props: CampusMapCanvasProps) {
   const unavailableKey = JSON.stringify([...new Set([...props.unavailable, ...assetStates.filter(state => state.suppressNightGlow).map(state => state.elementId)])].sort());
   const unavailable = useMemo(() => new Set<string>(JSON.parse(unavailableKey)), [unavailableKey]);
   const drawing = useMemo(() => compileCampusSceneDrawing(scene, { elements, floorId: floor, mode, lighting, sunlight: effectiveSunlight,
-    interiorOutline: activeOutline ?? undefined, includeSurroundings: !interior && props.includeSurroundings !== false,
-    detail: 'full', includeBase: !draftPlan, editorPlan: draftPlan, interiorGroundColor: night ? '#202a31' : colors.row }),
-  [scene, elements, floor, mode, lighting, effectiveSunlight, activeOutline, interior, colors.row, night, props.includeSurroundings, draftPlan]);
+    interiorOutline: activeOutline ?? undefined, includeSurroundings: !scrollPreview && !interior && props.includeSurroundings !== false,
+    detail: 'full', includeBase: !draftPlan && !scrollPreview, editorPlan: draftPlan, interiorGroundColor: night ? '#202a31' : colors.row }),
+  [scene, elements, floor, mode, lighting, effectiveSunlight, activeOutline, interior, colors.row, night, props.includeSurroundings, draftPlan, scrollPreview]);
+  // Fit only authored visible scenery in the Today canvas. The full published
+  // viewer and editor retain their established margins and ambient terrain.
+  const bounds = useMemo(() => scrollPreview && validCampusCameraBounds(drawing.bounds) ? drawing.bounds
+    : nativeCampusFramingBounds(scene, elements, mode, { publishedInterior: !draftPreview && !!floor, outline: activeOutline, viewBounds: activeBounds }),
+    [scrollPreview, drawing.bounds, scene, elements, mode, draftPreview, floor, activeOutline, activeBounds?.x, activeBounds?.y, activeBounds?.width, activeBounds?.height]);
   const mutableElements = useMemo(() => new Map(elements.filter(element => element.kind === 'fixture' && element.holding_id).map(element => [element.id, element])), [elements]);
   const retained = useMemo(() => createCampusSceneRetainedPictures(drawing, { mutableElementIds: new Set(mutableElements.keys()) }), [drawing, mutableElements]);
   const layers = useMemo(() => retained.resolve(unavailable, (id, isUnavailable) => compileCampusSceneDrawing(scene, {
@@ -144,7 +147,7 @@ export default function CampusSkiaMap(props: CampusMapCanvasProps) {
   const lineHalo = useDerivedValue(() => 5 / controller.viewport.value.scale);
   const editSelectionBox = useMemo(() => direct ? campusHandleBox(direct.box, controller.settledViewport.scale) : undefined,
     [direct, controller.settledViewport.scale]);
-  const groundColor = draftPlan ? (dark ? colors.canvas : colors.row) : drawing.groundColor;
+  const groundColor = scrollPreview ? colors.row : draftPlan ? (dark ? colors.canvas : colors.row) : drawing.groundColor;
   return <GestureHandlerRootView style={{ flex: 1, minWidth: 0, minHeight: 0, alignSelf: 'stretch' }}>
     <GestureDetector gesture={controller.gesture} touchAction={scrollPreview ? 'pan-y' : 'none'} userSelect="none">
       <View ref={controller.surface} collapsable={false} onLayout={event => { const { width, height } = event.nativeEvent.layout; setSize(previous => previous.width === width && previous.height === height ? previous : { width, height }); }}
