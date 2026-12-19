@@ -19,7 +19,7 @@ export class ActivityWorkspaceProjection {
     private readonly attendance: ActivityAttendanceService,
     @Inject(HUMAN_AGENT_IDENTITY_PORT) private readonly identities: HumanAgentIdentityPort) {}
 
-  async load(user: AuthUser, snapshot: WorkspaceRepositorySnapshot, at: Date, date: string, _navigationOnly = false, campusId?: string): Promise<{
+  async load(user: AuthUser, snapshot: WorkspaceRepositorySnapshot, at: Date, date: string, ...[, campusId]: [navigationOnly?: boolean, campusId?: string]): Promise<{
     assignments: ResponsibilityAssignmentProjection[]; now: WorkspaceRecord[]; next: WorkspaceRecord[]; work: WorkspaceWorkRecord[];
   }> {
     const schoolId = snapshot.institution.id;

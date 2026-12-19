@@ -10,7 +10,7 @@ import { StaffLeaveWorkProjection } from "../staff-operations/staff-leave-work.p
 import type { WorkspaceContributionContext, WorkspaceDomainContribution, WorkspaceRecord, WorkspaceWorkRecord } from "./workspace.contracts.js";
 
 function searchHref(path: string, values: Record<string, string | number>) {
-  return `${path}?${new URLSearchParams(Object.entries(values).map(([key,value]):[string,string]=>[key,String(value)]))}`;
+  return `${path}?${new URLSearchParams(Object.entries(values).map(([key,value]):[string,string]=>[key,String(value)])).toString()}`;
 }
 
 function dayAfter(day: string, count: number) {

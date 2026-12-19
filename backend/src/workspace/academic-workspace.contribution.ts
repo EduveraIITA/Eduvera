@@ -40,7 +40,7 @@ export function assessmentAgendaRecord(item: CalendarAssessment, context: Worksp
   }
   const href = assigned
     ? assessmentWorkHref(context.snapshot.membership_roles.includes("admin") ? "manage" : "assigned", item.id)
-    : `/areas/calendar?${calendar}`;
+    : `/areas/calendar?${calendar.toString()}`;
   return { id: `assessment-calendar:${item.id}${relationship ? `:${relationship.student_id}` : ""}`, title: item.title,
     detail: [relationship?.student_label, item.class_name, item.subject_name, item.venue].filter(Boolean).join(" · "),
     starts_at: starts.toISOString(), ...(ends ? { ends_at: ends.toISOString() } : {}), local_date: day, time_zone: zone,
@@ -120,12 +120,12 @@ export class AcademicWorkspaceContribution {
       detail: [`${summary.total} scheduled ${summary.total === 1 ? "class" : "classes"}`,
         `${summary.active} in progress`, `${summary.upcoming} upcoming`].join(" · "),
       status_label: "Today", ...(summary.next_start ? { time_label: `Next class at ${timeLabel(summary.next_start, timeZone)}` } : {}),
-      local_date: localDate, time_zone: timeZone, href: `/areas/timetable?${query}`,
+      local_date: localDate, time_zone: timeZone, href: `/areas/timetable?${query.toString()}`,
       action_label: "Open timetable", source_label: "Timetable", tone: "info" };
   }
 
   async load(context: WorkspaceContributionContext): Promise<WorkspaceDomainContribution> {
-    const { user, snapshot, at, campusId, localDate, timeZone } = context;
+    const { user, snapshot, campusId, localDate, timeZone } = context;
     const schoolId = snapshot.institution.id;
     const work: WorkspaceWorkRecord[] = [], now: WorkspaceRecord[] = [], next: WorkspaceRecord[] = [];
     if (context.navigationOnly || !user.is_active || user.active_school_id !== schoolId || snapshot.access_scope === "assigned_work") {

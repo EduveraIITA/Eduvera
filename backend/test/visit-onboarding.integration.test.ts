@@ -40,9 +40,10 @@ async function fixture(wholeCampus=false) {
 async function mailbox(onboarding: VisitOnboardingService, token: string, address: string) {
   let code = '', deliveries = 0; const settings = appConfig.config();
   vi.spyOn(appConfig, 'config').mockReturnValue({ ...settings, INVITATION_EMAIL_ENABLED: true });
-  vi.spyOn(email, 'sendTransactionalEmail').mockImplementation(async message => {
-    if (message.to !== address || !address.endsWith('@example.test')) throw new Error('Unexpected synthetic recipient.');
+  vi.spyOn(email, 'sendTransactionalEmail').mockImplementation(message => {
+    if (message.to !== address || !address.endsWith('@example.test')) return Promise.reject(new Error('Unexpected synthetic recipient.'));
     code = /confirmation code is:\s*(\d{6})/.exec(message.text)?.[1] ?? ''; deliveries++;
+    return Promise.resolve();
   });
   const proof = await onboarding.proof({ token, email: address }, `fixture:${randomUUID()}`);
   expect(proof.delivery).toBe('email_accepted'); expect(deliveries).toBe(1); expect(code).toMatch(/^\d{6}$/);

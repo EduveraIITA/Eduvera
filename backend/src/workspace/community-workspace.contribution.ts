@@ -31,7 +31,7 @@ function noticeHref(item: NoticeWorkspaceSource) {
   const href = `/areas/messages/updates/${encodeURIComponent(item.notice_id)}`;
   if (item.kind === "follow_up") return `${href}?focus=attention`;
   if ((item.recipient_role === "guardian" || item.recipient_role === "student") && item.student_id) {
-    return `${href}?${new URLSearchParams({ scope: item.recipient_role === "guardian" ? "dependent" : "self", student_id: item.student_id })}`;
+    return `${href}?${new URLSearchParams({ scope: item.recipient_role === "guardian" ? "dependent" : "self", student_id: item.student_id }).toString()}`;
   }
   return href;
 }
@@ -112,7 +112,7 @@ function calendarHref(day: string, entry: string, context: WorkspaceContribution
     const relationship = scope.relationships[0]!;
     calendar.set("scope",relationship.relationship); calendar.set("student_id",relationship.student_id);
   }
-  return `/areas/calendar?${calendar}`;
+  return `/areas/calendar?${calendar.toString()}`;
 }
 
 @Injectable()
@@ -167,7 +167,7 @@ export class CommunityWorkspaceContribution {
       if (!policy.acknowledged_at) continue;
       completed.push({ id: `policy-acknowledged:${policy.id}`, title: policy.title, status_label: "Acknowledged",
         starts_at: new Date(policy.acknowledged_at).toISOString(), local_date: localDate, time_zone: timeZone,
-        href: `/more/policies?${new URLSearchParams({policy:policy.id,policy_revision:String(policy.revision)})}`,
+        href: `/more/policies?${new URLSearchParams({policy:policy.id,policy_revision:String(policy.revision)}).toString()}`,
         action_label: "View policy", source_label: "Policies", tone: "success" });
     }
     return { work,now,next,completed, ...(limitations.length ? { limitations } : {}), ...(noticeSources.direct_updates ? { surfaces: [{ area: "messages", capability: "notices.received",

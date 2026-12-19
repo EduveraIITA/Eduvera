@@ -1,0 +1,12 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/visit-onboarding-identity.test.ts (19 tests) 144ms
+ ✓ test/workspace-manifest.test.ts (54 tests) 38ms
+ ✓ test/resource-loans.contracts.test.ts (5 tests) 6ms
+ ✓ test/community-workspace.contribution.test.ts (5 tests) 5ms
+
+ Test Files  4 passed (4)
+      Tests  83 passed (83)
+   Start at  12:43:38
+   Duration  1.43s (transform 361ms, setup 0ms, collect 793ms, tests 193ms, environment 0ms, prepare 101ms)
