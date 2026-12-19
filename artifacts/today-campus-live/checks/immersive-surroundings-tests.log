@@ -1,0 +1,23 @@
+✔ native vector compilation preserves editable dimensions, exact DT bindings and input document (2.715209ms)
+✔ resource-state updates extinguish only affected lights and retain exact interaction identity (3.621125ms)
+✔ roof and facade hit candidates follow actual projected geometry and visual paint order (9.170708ms)
+✔ holding/place eligibility is identity based, while draft mode allows visual-only selection (0.26975ms)
+✔ same-anchor workstation ordering remains desk then computer regardless of arbitrary IDs (0.728417ms)
+✔ rotated furniture and floors reuse shared physical geometry without cross-floor leakage (0.234791ms)
+✔ wall render fragments preserve one original editable ID and culling retains global painter order (1.819875ms)
+✔ every editable asset kind has a native vector representation without a campus-specific catalogue (16.669375ms)
+✔ draft Plan distinguishes asset families and draws the campus boundary as a background outline in both appearances (3.092375ms)
+✔ sunlight shifts shadows at compile boundaries and night never casts daylight shadows (1.585792ms)
+✔ large buildings and scenery use bounded detail, while contextual trees have no identities (29.576708ms)
+✔ surrounding groves are deterministic, smaller than map scale and clear of the authored ground (71.702208ms)
+✔ retained resource slots preserve the full painter sequence, including shadows and source-plan boundary (3.427417ms)
+✔ only exact reviewed closed navigation adds route/gate treatment; open and unknown remain unchanged (1.383208ms)
+✔ stairs, lifts and entrances show reviewed connector closure without changing authored identity or destinations (0.47025ms)
+ℹ tests 15
+ℹ suites 0
+ℹ pass 15
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1881.051292

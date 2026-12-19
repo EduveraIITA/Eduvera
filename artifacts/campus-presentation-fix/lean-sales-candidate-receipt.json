@@ -1,0 +1,215 @@
+{
+  "origin": "https://campus-candidate---thatcampus-sales-demo-g4mo4unk4a-el.a.run.app",
+  "release": "a6d6e5f974a95117829564f6eb4c245c33450321",
+  "startedAt": "2026-12-19T07:48:31.041Z",
+  "http": [
+    {
+      "method": "GET",
+      "path": "/releasez",
+      "status": 200,
+      "durationMs": 302
+    },
+    {
+      "method": "GET",
+      "path": "/readyz",
+      "status": 200,
+      "durationMs": 153
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/sales-demo-config/",
+      "status": 200,
+      "durationMs": 62
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 401,
+      "durationMs": 61
+    },
+    {
+      "method": "GET",
+      "path": "/login",
+      "status": 200,
+      "durationMs": 68
+    },
+    {
+      "method": "HEAD",
+      "path": "/_expo/static/js/web/__expo-metro-runtime-8c088df87a31e4e6accd81c554ec290d.js",
+      "status": 200,
+      "durationMs": 60
+    },
+    {
+      "method": "GET",
+      "path": "/skia/canvaskit-0.41.0-eb68c7a7f602.wasm",
+      "status": 200,
+      "durationMs": 601
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 306
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 2562
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/institution-setup/",
+      "status": 403,
+      "durationMs": 75
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/campus-view/operations?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2",
+      "status": 200,
+      "durationMs": 1706
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/staff/leave-authority/",
+      "status": 200,
+      "durationMs": 191
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/staff/workspace/?request_id=d46ba265-a991-478c-aff3-be6bd121cbcd",
+      "status": 200,
+      "durationMs": 514
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 85
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 224
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 1957
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/institution-setup/",
+      "status": 403,
+      "durationMs": 67
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/campus-view/operations?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2",
+      "status": 200,
+      "durationMs": 1991
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 82
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 202
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 1657
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/institution-setup/",
+      "status": 403,
+      "durationMs": 68
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/campus-view/operations?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2",
+      "status": 200,
+      "durationMs": 3379
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/facilities/repairs/74161baa-9763-4dc9-94c3-d503d7715ecb",
+      "status": 200,
+      "durationMs": 206
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 79
+    }
+  ],
+  "roles": [
+    {
+      "role": "owner",
+      "exactActorScope": true,
+      "crossInstitutionDenied": true,
+      "maintenance": 0,
+      "managedPresent": true,
+      "managedReports": 4,
+      "managedUrgent": 1,
+      "managedAwaiting": 1,
+      "mapVersion": 5,
+      "linkedAssets": 127,
+      "leaveAuthority": "confirmed",
+      "exactLeaveReviewer": true,
+      "pendingLeavePreserved": true,
+      "approvedLeaveNotPending": true,
+      "passed": true,
+      "logout": 204
+    },
+    {
+      "role": "ops",
+      "exactActorScope": true,
+      "crossInstitutionDenied": true,
+      "maintenance": 4,
+      "managedPresent": true,
+      "managedReports": 0,
+      "managedUrgent": 0,
+      "managedAwaiting": 0,
+      "mapVersion": 5,
+      "linkedAssets": 127,
+      "passed": true,
+      "logout": 204
+    },
+    {
+      "role": "student",
+      "exactActorScope": true,
+      "crossInstitutionDenied": true,
+      "maintenance": 1,
+      "managedPresent": false,
+      "managedReports": 0,
+      "managedUrgent": 0,
+      "managedAwaiting": 0,
+      "mapVersion": 5,
+      "linkedAssets": 127,
+      "ownRepairSources": 1,
+      "passed": true,
+      "logout": 204
+    }
+  ],
+  "businessMutations": 0,
+  "status": "passed",
+  "web": {
+    "loginHtml": true,
+    "script": true,
+    "wasmBytes": 8076553,
+    "wasmSha256": "eb68c7a7f602d8cb89915352c4471a2d26edfd72000f78202cb1fe32ce1f9dc4"
+  },
+  "finishedAt": "2026-12-19T07:48:48.084Z"
+}

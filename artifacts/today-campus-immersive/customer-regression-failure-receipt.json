@@ -1,0 +1,16 @@
+{
+  "runId": 50462385717,
+  "sourceSha": "c948252b644aab22350b4e6a9e93016aea413889",
+  "result": "failed",
+  "testFiles": 63,
+  "tests": 363,
+  "passed": 362,
+  "failed": 1,
+  "skipped": 0,
+  "failure": "learning-elective-change.integration.test.ts:143: reading revision of uncreated attendance register",
+  "cause": "Prior fixture depended on passive workspace manifest persisting a future attendance register. Today now uses read-only occurrence projection.",
+  "correction": "Assert no register exists after manifest and first-mark preview; record exact two participants through existing authorized initialMarks command and retain stale finance approval, explicit review and final enrollment/history assertions. No production behavior change.",
+  "localCorrectedIntegrationTests": 6,
+  "localCorrectedPassed": 6,
+  "customerDeploymentOccurred": false
+}

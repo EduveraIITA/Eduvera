@@ -1,0 +1,59 @@
+{
+  "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "release": "c77ddf1bea107099c7d990c15fac013667c95285",
+  "startedAt": "2026-12-19T07:19:42.505Z",
+  "http": [
+    {
+      "method": "GET",
+      "path": "/releasez",
+      "status": 200,
+      "durationMs": 203
+    },
+    {
+      "method": "GET",
+      "path": "/readyz",
+      "status": 200,
+      "durationMs": 147
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/sales-demo-config/",
+      "status": 200,
+      "durationMs": 63
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 401,
+      "durationMs": 57
+    },
+    {
+      "method": "GET",
+      "path": "/login",
+      "status": 200,
+      "durationMs": 59
+    },
+    {
+      "method": "HEAD",
+      "path": "/_expo/static/js/web/__expo-metro-runtime-8c088df87a31e4e6accd81c554ec290d.js",
+      "status": 200,
+      "durationMs": 63
+    },
+    {
+      "method": "GET",
+      "path": "/skia/canvaskit-0.41.0-eb68c7a7f602.wasm",
+      "status": 200,
+      "durationMs": 617
+    }
+  ],
+  "roles": [],
+  "businessMutations": 0,
+  "status": "passed",
+  "web": {
+    "loginHtml": true,
+    "script": true,
+    "wasmBytes": 8076553,
+    "wasmSha256": "eb68c7a7f602d8cb89915352c4471a2d26edfd72000f78202cb1fe32ce1f9dc4"
+  },
+  "finishedAt": "2026-12-19T07:19:44.126Z"
+}

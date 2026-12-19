@@ -1,0 +1,49 @@
+{
+  "origin": "http://localhost:8086",
+  "startedAt": "2026-12-19T07:42:02.499Z",
+  "roles": [],
+  "screens": [
+    {
+      "name": "owner-collapsed-mobile",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "overflow": 0,
+      "canvases": []
+    },
+    {
+      "name": "owner-swipe-reveal-mobile",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "overflow": 0,
+      "canvases": [
+        {
+          "x": 0,
+          "y": 64,
+          "width": 393,
+          "height": 210
+        }
+      ]
+    },
+    {
+      "name": "owner-swipe-hide-mobile",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "overflow": 0,
+      "canvases": []
+    }
+  ],
+  "errors": [
+    "owner: locator.click: Timeout 60000ms exceeded."
+  ],
+  "apiErrors": [],
+  "unexpectedRequests": [],
+  "unexpectedMutations": [],
+  "status": "failed",
+  "finishedAt": "2026-12-19T07:43:13.699Z"
+}

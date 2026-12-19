@@ -1,0 +1,56 @@
+{
+  "origin": "http://localhost:8082",
+  "database": "thatcampus_feedback_test_8cc55231",
+  "startedAt": "2026-12-19T08:03:12.806Z",
+  "status": "passed",
+  "businessMutations": 0,
+  "apiErrors": [],
+  "pageErrors": [],
+  "blockedMutations": [],
+  "blockedOtherOrigins": [],
+  "bundles": [
+    {
+      "path": "/node_modules/expo-router/entry.bundle",
+      "status": 200
+    },
+    {
+      "path": "/src/features/campus/skia/CampusSkiaMap.bundle",
+      "status": 200
+    }
+  ],
+  "screens": [
+    {
+      "name": "collapsed-mobile",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "canvas": []
+    },
+    {
+      "name": "immersive-map-mobile",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "canvas": [
+        {
+          "width": 393,
+          "height": 210,
+          "x": 0,
+          "y": 64
+        }
+      ]
+    }
+  ],
+  "login": 200,
+  "activeSchool": 200,
+  "workspace": 200,
+  "institutionMatches": true,
+  "campusDirectory": 200,
+  "campuses": 297,
+  "publishedCampuses": 5,
+  "immersiveMapVisible": true,
+  "logout": 204,
+  "finishedAt": "2026-12-19T08:03:17.053Z"
+}

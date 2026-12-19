@@ -20,8 +20,8 @@ Today starts with the date and time, with the campus tucked above the normal
 scroll range. Pulling down or selecting the map icon reveals a full-bleed campus
 window containing its markers and icon controls. Scrolling back into the briefing
 hides it. There is no separate Today heading or map header, legend or detail panel.
-The drawing and operations fetches and renderer are deferred until reveal. The same accessible explicit control is available, preview gestures
-allow parent scrolling, and exact publication/campus/world access is confirmed.
+The drawing, operations fetches and renderer are deferred until reveal. Preview
+gestures allow parent scrolling, and exact publication/campus/world access is confirmed.
 The full viewer's default combined live activity uses reviewed place ancestry,
 exact source links, authorized anonymous manager issue totals, and known current
 planned load against room capacity. Private repair case details remain restricted.
@@ -43,6 +43,93 @@ counts, while selected source groups retain the complete record count.
   and [desktop overview](../artifacts/today-campus-live/local/owner-today-live-desktop.png)
   document the initial combined live marker presentation. The final count refinement
   also distinguishes an issue count from planned records in a mixed group.
+- The first headerless map-only refinement has a separate [rendered browser receipt](../artifacts/today-campus-live/refined-local/receipt.json),
+  based on ten current mobile/desktop views. The [mobile view](../artifacts/today-campus-live/refined-local/owner-map-only-mobile.png),
+  [desktop view](../artifacts/today-campus-live/refined-local/owner-map-only-desktop.png)
+  and [guardian dark view](../artifacts/today-campus-live/refined-local/parent-map-only-mobile.png)
+  show the actual full-width map followed by the date and time. Touch and wheel
+  reveal/hide, explicit controls, zero hidden publication/operation fetches and
+  guardian exclusion of the manager issue layer passed. An independent
+  [marker tap receipt](../artifacts/today-campus-live/refined-local/marker-tap-receipt.json)
+  verifies selection of the exact authorized record group and removal of that
+  selection by All layer records. No horizontal overflow or unexpected browser,
+  API, network or business mutation errors were recorded.
+  The headerless [mobile regression](../artifacts/today-campus-live/checks/refined-mobile-test.log)
+  passed 2,469 tests with [typecheck](../artifacts/today-campus-live/checks/refined-mobile-typecheck.log),
+  [iOS export](../artifacts/today-campus-live/checks/refined-ios-export.log) and
+  [Android export](../artifacts/today-campus-live/checks/refined-android-export.log)
+  passing. These screenshots retain the earlier 300/370-point window and illustrative surroundings; the compact preview is verified separately.
+- The earlier compact cutout preview fits the authored campus elements and markers in a
+  210-point mobile and 240-point desktop window, suppressing the illustrative
+  exterior landscape and using the theme's neutral row background. Actual mapped
+  trees and facilities remain on the drawing. The full viewer retains its existing
+  presentation. [Final browser receipt](../artifacts/today-campus-live/lean-local-visible/receipt.json),
+  [mobile](../artifacts/today-campus-live/lean-local-visible/owner-map-only-mobile.png),
+  [desktop](../artifacts/today-campus-live/lean-local-visible/owner-map-only-desktop.png)
+  and [dark guardian](../artifacts/today-campus-live/lean-local-visible/parent-map-only-mobile.png)
+  verify its eight rendered screens. A separate [marker tap](../artifacts/today-campus-live/lean-local-final/marker-tap-receipt.json)
+  opens the exact authorized building group. Actual touch [reveal](../artifacts/today-campus-live/lean-local-final-2/owner-swipe-reveal-mobile.png)
+  and [hide](../artifacts/today-campus-live/lean-local-final-2/owner-swipe-hide-mobile.png)
+  are retained from a gesture run whose follow-on automated click failed because
+  the date row was scrolled offscreen. The first run used a stale browser bundle;
+  the next had an insufficient hide gesture. These are historical failures; the
+  final explicit-control run and separate gesture screenshots verify the compact
+  layout with no unexpected business mutations. The earlier
+  [mobile regression](../artifacts/today-campus-live/checks/lean-mobile-test.log)
+  passed 2,469 tests, and both [iOS](../artifacts/today-campus-live/checks/lean-ios-export.log)
+  and [Android](../artifacts/today-campus-live/checks/lean-android-export.log) exports passed.
+- The owner subsequently clarified that the landscape should remain immersive and
+  only the camera should fit the campus. The earlier cutout was published to the
+  dedicated sales service ([superseded release receipt](../artifacts/campus-presentation-fix/lean-sales-final-deployment-receipt.json)).
+  The corrected compact map retains landscape context with smaller naturally
+  clustered trees, clearings and a gentler river. Its fixed camera uses only the
+  actual rendered asset bounds. [Geometry evidence](../artifacts/today-campus-live/immersive-frame-receipt.json)
+  verifies identical authored geometry with and without decorative surroundings,
+  with the campus occupying 186 of 210 mobile points and 214 of 240 desktop
+  points. [Final local browser receipt](../artifacts/today-campus-live/immersive-local-final/receipt.json)
+  covers eight views with no API/browser/egress errors or unexpected business
+  mutations and zero hidden operation/publication reads. The [mobile](../artifacts/today-campus-live/immersive-local-final/owner-map-only-mobile.png),
+  [desktop](../artifacts/today-campus-live/immersive-local-final/owner-map-only-desktop.png)
+  and [dark guardian](../artifacts/today-campus-live/immersive-local-final/parent-map-only-mobile.png)
+  screenshots document the corrected presentation. The [focused rendering tests](../artifacts/today-campus-live/checks/immersive-surroundings-tests.log)
+  passed 15 cases including deterministic landscaping, canopy clearance, physical
+  size limits across different campus scales and preservation of authored geometry.
+  [Full mobile regression](../artifacts/today-campus-live/checks/immersive-mobile-test.log)
+  passed 2,469 tests and [typecheck](../artifacts/today-campus-live/checks/immersive-mobile-typecheck.log) passed.
+- The corrected immersive layout was published to the dedicated sales service on
+  exact release `2ab27646b2011acdfafab9f4eff95429d57581db`. The
+  [immutable rollout receipt](../artifacts/campus-presentation-fix/immersive-sales-final-deployment-receipt.json)
+  records 25 candidate checks, seven public smoke checks, the role-scoped actual
+  owner and guardian browser maps, and 11 rendered screenshots including the
+  [public marker tap](../artifacts/today-campus-live/immersive-public/marker-tap-receipt.json).
+  [Published mobile](../artifacts/today-campus-live/immersive-public/owner-map-only-mobile.png)
+  and [desktop](../artifacts/today-campus-live/immersive-public/owner-map-only-desktop.png)
+  visibly retain the surrounding landscape and compact authored-campus framing.
+  An additional [published gesture receipt](../artifacts/today-campus-live/immersive-public-gestures/receipt.json)
+  passed the actual mobile touch reveal and hide, explicit map control after
+  returning to the date row, desktop wheel reveal and the full viewer.
+  The same verified candidate preserved the confirmed principal leave authority,
+  approved leave and pending teacher request. No hosted business mutations or
+  schema migrations were run in the dedicated rollout. Both final
+  [iOS](../artifacts/today-campus-live/checks/immersive-ios-export.log) and
+  [Android](../artifacts/today-campus-live/checks/immersive-android-export.log)
+  exports passed. An independent [8082 authenticated browser receipt](../artifacts/today-campus-live/feedback-immersive-final-api-auth/receipt.json)
+  confirms the final lazy canvas module loaded, a 393×210 rendered preview and
+  zero API/browser errors against the retained isolated feedback database.
+  [School preview cleanup](../artifacts/today-campus-live/immersive-public/school-isolated-preview-cleanup-receipt.json)
+  records retirement of the exact disposable school database and no changes to
+  the feedback or local development service processes.
+- The first complete customer verification attempt ran all 363 PostgreSQL cases;
+  [362 passed and one failed](../artifacts/today-campus-immersive/customer-regression-failure-receipt.json).
+  The elective change fixture previously relied on reading the workspace to create
+  a future attendance register. The new passive projection intentionally does not
+  write records. The corrected integration test asserts that both discovery and
+  first-mark preview leave the register absent; the ordinary authorized first-mark
+  command creates the exact roster and invalidates the old Finance approval. The
+  final enrollment, independent history and idempotency assertions are retained.
+  [Baseline failure reproduced](../artifacts/today-campus-immersive/elective-regression-before.log)
+  and [all six corrected isolated tests passed](../artifacts/today-campus-immersive/elective-regression-after.log).
+  This is a test-fixture correction; no production business behavior was changed.
 - [Rendered map correction](../artifacts/campus-presentation-fix/published-map-receipt.json)
   verifies distinct classroom names at mobile and desktop fit and preservation of
   the exact step-free room destination while changing floors. The
@@ -69,7 +156,10 @@ counts, while selected source groups retain the complete record count.
   checks, exact replay, one approved future leave and one submitted pending leave.
   [Setup screen](../artifacts/campus-presentation-fix/staff-leave-approval-setup.png)
   and [document form](../artifacts/campus-presentation-fix/staff-leave-approval-draft.png)
-  were rendered at 393×852.
+  were rendered at 393×852. The [hosted staff leave receipt](../artifacts/sales-demo-school/hosted-staff-leave-receipt.json)
+  records 40 API checks and six exact replays on the dedicated fictional school,
+  including independent delegation approval, a teacher request approved for 22
+  December and a pending request for 24 December.
 - [Full mobile regression](../artifacts/campus-presentation-fix/full-mobile-regression-final.log)
   passed 2,468 tests; [mobile typecheck](../artifacts/campus-presentation-fix/full-mobile-typecheck-final.log),
   [backend build](../artifacts/today-campus-live/checks/backend-build.log),
@@ -77,7 +167,10 @@ counts, while selected source groups retain the complete record count.
   passed. [8082 refresh](../artifacts/campus-presentation-fix/feedback-preview-refresh-receipt.json)
   preserves the existing isolated feedback test database, with page/config 200,
   sales PIN disabled and unauthenticated workspace 401. The school-only acceptance
-  preview is separately isolated.
+  preview is separately isolated. The [final authenticated 8082 check](../artifacts/today-campus-live/checks/feedback-preview-readiness.json)
+  passed sign-in, campus directory and workspace reads against the same isolated
+  feedback store. Its event worker remains intentionally disabled to preserve
+  existing tester data, so the event readiness endpoint returns 503.
 
 The final review also corrected 19 release lint findings in the existing
 Today/Work code and new projection mocks. [Final lint gate](../artifacts/today-campus-live/checks/customer-lint-final.log)

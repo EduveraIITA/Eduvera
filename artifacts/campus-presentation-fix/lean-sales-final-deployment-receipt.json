@@ -1,0 +1,139 @@
+{
+  "verifiedAt": "2026-12-19T07:50:32.399803+00:00",
+  "status": "passed",
+  "service": "thatcampus-sales-demo",
+  "region": "asia-south1",
+  "project": "eduera-511111",
+  "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "releaseSha": "a6d6e5f974a95117829564f6eb4c245c33450321",
+  "buildId": "c129ab4c-5aa4-4dd8-be85-9d1891c22f2d",
+  "buildStatus": "SUCCESS",
+  "immutableImage": "asia-south1-docker.pkg.dev/eduera-511111/thatcampus-dt/app@sha256:b88f0bda9fb9713cf2f632729f3674ebf5f0b0161bdec33d1314dfa8f257b875",
+  "revision": "thatcampus-sales-demo-lean-a6d6e5f974a9",
+  "previousRevision": "thatcampus-sales-demo-refined-c06f38d00681",
+  "trafficPercent": 100,
+  "candidateTagRemoved": true,
+  "runtimeUnchangedExceptReleaseAndImage": true,
+  "environmentKeysChanged": [
+    "RELEASE_SHA"
+  ],
+  "catalogue": [
+    {
+      "slot": "coaching",
+      "accountCount": 8
+    },
+    {
+      "slot": "school",
+      "accountCount": 8
+    }
+  ],
+  "engineeringAvailable": false,
+  "pinSecretReferencePreserved": true,
+  "candidateChecks": 25,
+  "nativeRoles": [
+    {
+      "role": "owner",
+      "exactActorScope": true,
+      "crossInstitutionDenied": true,
+      "maintenance": 0,
+      "managedPresent": true,
+      "managedReports": 4,
+      "managedUrgent": 1,
+      "managedAwaiting": 1,
+      "mapVersion": 5,
+      "linkedAssets": 127,
+      "leaveAuthority": "confirmed",
+      "exactLeaveReviewer": true,
+      "pendingLeavePreserved": true,
+      "approvedLeaveNotPending": true,
+      "passed": true,
+      "logout": 204
+    },
+    {
+      "role": "ops",
+      "exactActorScope": true,
+      "crossInstitutionDenied": true,
+      "maintenance": 4,
+      "managedPresent": true,
+      "managedReports": 0,
+      "managedUrgent": 0,
+      "managedAwaiting": 0,
+      "mapVersion": 5,
+      "linkedAssets": 127,
+      "passed": true,
+      "logout": 204
+    },
+    {
+      "role": "student",
+      "exactActorScope": true,
+      "crossInstitutionDenied": true,
+      "maintenance": 1,
+      "managedPresent": false,
+      "managedReports": 0,
+      "managedUrgent": 0,
+      "managedAwaiting": 0,
+      "mapVersion": 5,
+      "linkedAssets": 127,
+      "ownRepairSources": 1,
+      "passed": true,
+      "logout": 204
+    }
+  ],
+  "publicChecks": 7,
+  "publicWeb": {
+    "loginHtml": true,
+    "script": true,
+    "wasmBytes": 8076553,
+    "wasmSha256": "eb68c7a7f602d8cb89915352c4471a2d26edfd72000f78202cb1fe32ce1f9dc4"
+  },
+  "browserRoles": [
+    {
+      "role": "owner",
+      "identity": true,
+      "hiddenPublicationReads": 0,
+      "hiddenOperationsReads": 0,
+      "publicationReads": 1,
+      "operationReads": 2,
+      "managedIssueCount": 4,
+      "publicationVersion": 5
+    },
+    {
+      "role": "parent",
+      "identity": true,
+      "hiddenPublicationReads": 0,
+      "hiddenOperationsReads": 0,
+      "publicationReads": 1,
+      "operationReads": 1,
+      "managedIssueCount": 0,
+      "publicationVersion": 5
+    }
+  ],
+  "browserScreenshots": 11,
+  "mobileCanvas": {
+    "x": 0,
+    "y": 64,
+    "width": 393,
+    "height": 210
+  },
+  "desktopCanvas": {
+    "x": 244,
+    "y": 64,
+    "width": 1036,
+    "height": 240
+  },
+  "visualNoDecorativeSurroundings": true,
+  "exactMarker": "campus-live:place-admin-block",
+  "markerCleared": true,
+  "browserErrors": 0,
+  "apiErrors": 0,
+  "customerServiceTouched": false,
+  "schemaMigrationsRun": false,
+  "businessMutations": 0,
+  "evidence": {
+    "candidateConfig": "lean-sales-candidate-config-receipt.json",
+    "candidateNative": "lean-sales-candidate-receipt.json",
+    "publicSmoke": "lean-sales-public-smoke-receipt.json",
+    "publicBrowser": "../today-campus-live/lean-public/receipt.json",
+    "publicMarker": "../today-campus-live/lean-public/marker-tap-receipt.json"
+  }
+}

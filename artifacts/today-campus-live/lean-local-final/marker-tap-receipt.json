@@ -1,0 +1,22 @@
+{
+  "origin": "http://localhost:8086",
+  "status": "passed",
+  "tap": {
+    "x": 225,
+    "y": 96,
+    "reference": "owner-map-only-mobile.png"
+  },
+  "screens": [
+    "owner-marker-before-tap",
+    "owner-marker-exact-group",
+    "owner-marker-cleared-group"
+  ],
+  "errors": [],
+  "apiErrors": [],
+  "unexpectedRequests": [],
+  "unexpectedMutations": [],
+  "exactScope": true,
+  "exactMarker": "campus-live:place-admin-block",
+  "markerCleared": true,
+  "logout": 204
+}

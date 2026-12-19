@@ -1,0 +1,26 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ❯ test/learning-elective-change.integration.test.ts (6 tests | 1 failed | 5 skipped) 1682ms
+   ↓ dated elective change and authoritative Finance classification > commits only exact known terminal refusal outside rolled-back effects, replays it after response loss, and retains unknown server errors without false proof
+   ↓ dated elective change and authoritative Finance classification > finishes the common midterm case through real Finance then atomic Activity successors while retaining old frozen roster and earlier expectations
+   × dated elective change and authoritative Finance classification > requires explicit no-change even without invoices, applies exact future enrollment once and preserves parallel enrollment and submitted history 1681ms
+     → Cannot read properties of undefined (reading 'revision')
+   ↓ dated elective change and authoritative Finance classification > keeps missing Finance handoff visibly unassigned, supports explicit assignment and retains required financial work until an exact later no-change
+   ↓ dated elective change and authoritative Finance classification > changed real person invoice basis blocks apply; renewed explicit Finance review is required and null student IDs stay null
+   ↓ dated elective change and authoritative Finance classification > current authority, exact revised sources and immutable native/Core binding refuse forgery without effects
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/learning-elective-change.integration.test.ts > dated elective change and authoritative Finance classification > requires explicit no-change even without invoices, applies exact future enrollment once and preserves parallel enrollment and submitted history
+TypeError: Cannot read properties of undefined (reading 'revision')
+ ❯ test/learning-elective-change.integration.test.ts:143:29
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 5 skipped (6)
+   Start at  13:41:22
+   Duration  3.41s (transform 727ms, setup 0ms, collect 1.49s, tests 1.68s, environment 0ms, prepare 115ms)
