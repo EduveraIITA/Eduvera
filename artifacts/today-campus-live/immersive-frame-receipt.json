@@ -1,0 +1,30 @@
+{
+  "actualAuthoredBounds": {
+    "x": -1.6,
+    "y": -5.472555018380323,
+    "width": 123.2,
+    "height": 76.81150671257522
+  },
+  "decorativeTreeCount": 386,
+  "withSurroundingsBounds": {
+    "x": -71.49722185124455,
+    "y": -63.46314263360754,
+    "width": 264.2738620251816,
+    "height": 194.654256453955
+  },
+  "authoredGeometryUnchanged": true,
+  "frames": [
+    {
+      "width": 393,
+      "height": 210,
+      "visibleCampusWidth": 298.5227732324382,
+      "visibleCampusHeight": 186.11999999999998
+    },
+    {
+      "width": 1036,
+      "height": 240,
+      "visibleCampusWidth": 343.75349644947426,
+      "visibleCampusHeight": 214.31999999999996
+    }
+  ]
+}

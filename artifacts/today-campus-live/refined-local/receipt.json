@@ -1,0 +1,166 @@
+{
+  "origin": "http://localhost:8086",
+  "startedAt": "2026-12-19T07:26:17.363Z",
+  "roles": [
+    {
+      "role": "owner",
+      "identity": true,
+      "hiddenPublicationReads": 0,
+      "hiddenOperationsReads": 0,
+      "publicationReads": 3,
+      "operationReads": 3,
+      "managedIssueCount": 4,
+      "publicationVersion": 5
+    },
+    {
+      "role": "parent",
+      "identity": true,
+      "hiddenPublicationReads": 0,
+      "hiddenOperationsReads": 0,
+      "publicationReads": 1,
+      "operationReads": 1,
+      "managedIssueCount": 0,
+      "publicationVersion": 5
+    }
+  ],
+  "screens": [
+    {
+      "name": "owner-collapsed-mobile",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "overflow": 0,
+      "canvases": []
+    },
+    {
+      "name": "owner-swipe-reveal-mobile",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "overflow": 0,
+      "canvases": [
+        {
+          "x": 0,
+          "y": 64,
+          "width": 393,
+          "height": 300
+        }
+      ]
+    },
+    {
+      "name": "owner-swipe-hide-mobile",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "overflow": 0,
+      "canvases": []
+    },
+    {
+      "name": "owner-map-only-mobile",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "overflow": 0,
+      "canvases": [
+        {
+          "x": 0,
+          "y": 64,
+          "width": 393,
+          "height": 300
+        }
+      ]
+    },
+    {
+      "name": "owner-map-only-desktop",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "overflow": 0,
+      "canvases": [
+        {
+          "x": 244,
+          "y": 64,
+          "width": 1036,
+          "height": 370
+        }
+      ]
+    },
+    {
+      "name": "owner-collapsed-desktop",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "overflow": 0,
+      "canvases": []
+    },
+    {
+      "name": "owner-wheel-reveal-desktop",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "overflow": 0,
+      "canvases": [
+        {
+          "x": 244,
+          "y": 64,
+          "width": 1036,
+          "height": 370
+        }
+      ]
+    },
+    {
+      "name": "owner-full-map-desktop",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "overflow": 0,
+      "canvases": [
+        {
+          "x": 244,
+          "y": 148,
+          "width": 1036,
+          "height": 652
+        }
+      ]
+    },
+    {
+      "name": "parent-collapsed-mobile",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "overflow": 0,
+      "canvases": []
+    },
+    {
+      "name": "parent-map-only-mobile",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "overflow": 0,
+      "canvases": [
+        {
+          "x": 0,
+          "y": 64,
+          "width": 393,
+          "height": 300
+        }
+      ]
+    }
+  ],
+  "errors": [],
+  "apiErrors": [],
+  "unexpectedRequests": [],
+  "unexpectedMutations": [],
+  "status": "passed",
+  "finishedAt": "2026-12-19T07:27:16.263Z"
+}

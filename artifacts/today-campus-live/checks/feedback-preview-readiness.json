@@ -1,0 +1,49 @@
+{
+  "at": "2026-12-19T07:32:56.118Z",
+  "origin": "http://localhost:8082",
+  "upstream": "http://127.0.0.1:53991",
+  "database": "thatcampus_feedback_test_8cc55231",
+  "eventDatabase": "thatcampus_feedback_test_8cc55231",
+  "priorReceipt": "artifacts/campus-presentation-fix/feedback-preview-refresh-receipt.json",
+  "businessMutations": 0,
+  "configurationChanges": 0,
+  "checks": {
+    "upstream/healthz": {
+      "status": 200,
+      "result": "ok"
+    },
+    "upstream/readyz": {
+      "status": 503,
+      "detail": "The event delivery connection is not ready."
+    },
+    "/": {
+      "status": 200
+    },
+    "/login": {
+      "status": 200
+    },
+    "/api/v1/auth/csrf/": {
+      "status": 200
+    },
+    "/api/v1/auth/sales-demo-config/": {
+      "status": 200,
+      "enabled": false
+    },
+    "/api/v1/workspace": {
+      "status": 401
+    }
+  },
+  "auth": {
+    "csrf": 200,
+    "login": 200,
+    "activeSchool": 200,
+    "workspace": 200,
+    "scopeMatches": true,
+    "areaCount": 17,
+    "campusDirectory": 200,
+    "campusCount": 297,
+    "logout": 204
+  },
+  "readinessLimitation": "The isolated HTTP test launcher intentionally disables SchoolEventService.onApplicationBootstrap along with all background workers. The event listener is not started, so /readyz returns 503 even with a healthy application database. Keeping the worker disabled prevents overdue-work, event publication and cleanup jobs from changing tester data.",
+  "status": "passed_with_isolated_event_worker_limitation"
+}

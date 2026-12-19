@@ -1,0 +1,27 @@
+{
+  "service": "thatcampus-sales-demo",
+  "revision": "thatcampus-sales-demo-campus-c77ddf1bea10",
+  "previousRevision": "thatcampus-sales-demo-school-36addae47396",
+  "release": "c77ddf1bea107099c7d990c15fac013667c95285",
+  "image": "asia-south1-docker.pkg.dev/eduera-511111/thatcampus-dt/app@sha256:35bf4041d01ff9856bb48f815ff9174762795a59ee843ef01158010ade6ba27e",
+  "candidateUrl": "https://campus-candidate---thatcampus-sales-demo-g4mo4unk4a-el.a.run.app",
+  "candidateTrafficPercent": 0,
+  "previousTrafficPercent": 100,
+  "runtimeSpecUnchangedExceptReleaseAndImage": true,
+  "environmentKeysChanged": [
+    "RELEASE_SHA"
+  ],
+  "catalogue": [
+    {
+      "slot": "coaching",
+      "accountCount": 8
+    },
+    {
+      "slot": "school",
+      "accountCount": 8
+    }
+  ],
+  "pinSecretReferencePreserved": true,
+  "customerServiceTouched": false,
+  "schemaMigrationsRun": false
+}

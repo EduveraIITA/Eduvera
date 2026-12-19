@@ -1,0 +1,98 @@
+{
+  "verifiedAt": "2026-12-19T07:41:36.676270+00:00",
+  "status": "passed",
+  "interimRefinedRelease": true,
+  "service": "thatcampus-sales-demo",
+  "region": "asia-south1",
+  "project": "eduera-511111",
+  "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "releaseSha": "c06f38d00681a7618e1697ca186a9d711954c391",
+  "buildId": "e12c98ca-aa10-4464-9221-1517ca45ec29",
+  "buildStatus": "SUCCESS",
+  "immutableImage": "asia-south1-docker.pkg.dev/eduera-511111/thatcampus-dt/app@sha256:6703bc4a9cd3008a97fc89100c6fe93ea1ddc5cd8a59afcb7efc7ec96ee8b11c",
+  "revision": "thatcampus-sales-demo-refined-c06f38d00681",
+  "previousRevision": "thatcampus-sales-demo-campus-c77ddf1bea10",
+  "trafficPercent": 100,
+  "candidateTagRemoved": true,
+  "runtimeUnchangedExceptReleaseAndImage": true,
+  "environmentKeysChanged": [
+    "RELEASE_SHA"
+  ],
+  "catalogue": [
+    {
+      "slot": "coaching",
+      "accountCount": 8
+    },
+    {
+      "slot": "school",
+      "accountCount": 8
+    }
+  ],
+  "engineeringAvailable": false,
+  "pinSecretReferencePreserved": true,
+  "candidateChecks": 25,
+  "roles": [
+    {
+      "role": "owner",
+      "exactActorScope": true,
+      "crossInstitutionDenied": true,
+      "maintenance": 0,
+      "managedPresent": true,
+      "managedReports": 4,
+      "managedUrgent": 1,
+      "managedAwaiting": 1,
+      "mapVersion": 5,
+      "linkedAssets": 127,
+      "leaveAuthority": "confirmed",
+      "exactLeaveReviewer": true,
+      "pendingLeavePreserved": true,
+      "approvedLeaveNotPending": true,
+      "passed": true,
+      "logout": 204
+    },
+    {
+      "role": "ops",
+      "exactActorScope": true,
+      "crossInstitutionDenied": true,
+      "maintenance": 4,
+      "managedPresent": true,
+      "managedReports": 0,
+      "managedUrgent": 0,
+      "managedAwaiting": 0,
+      "mapVersion": 5,
+      "linkedAssets": 127,
+      "passed": true,
+      "logout": 204
+    },
+    {
+      "role": "student",
+      "exactActorScope": true,
+      "crossInstitutionDenied": true,
+      "maintenance": 1,
+      "managedPresent": false,
+      "managedReports": 0,
+      "managedUrgent": 0,
+      "managedAwaiting": 0,
+      "mapVersion": 5,
+      "linkedAssets": 127,
+      "ownRepairSources": 1,
+      "passed": true,
+      "logout": 204
+    }
+  ],
+  "publicChecks": 7,
+  "publicWeb": {
+    "loginHtml": true,
+    "script": true,
+    "wasmBytes": 8076553,
+    "wasmSha256": "eb68c7a7f602d8cb89915352c4471a2d26edfd72000f78202cb1fe32ce1f9dc4"
+  },
+  "customerServiceTouched": false,
+  "schemaMigrationsRun": false,
+  "businessMutations": 0,
+  "evidence": {
+    "candidateConfig": "sales-refined-candidate-config-receipt.json",
+    "candidateNative": "sales-refined-candidate-receipt.json",
+    "publicSmoke": "sales-refined-public-smoke-receipt.json"
+  }
+}
