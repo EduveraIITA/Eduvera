@@ -1,0 +1,27 @@
+{
+  "verifiedAt": "2026-12-19T08:43:28.799320+00:00",
+  "origin": "https://app2.thatcampus.com",
+  "releaseSha": "c6058f6956826c7288a45d7b01d3fdfaf071f049",
+  "checks": {
+    "/releasez": {
+      "status": 200,
+      "releaseSha": "c6058f6956826c7288a45d7b01d3fdfaf071f049"
+    },
+    "/readyz": {
+      "status": 200,
+      "result": {
+        "status": "ready",
+        "database": "ok",
+        "events": "ok"
+      }
+    },
+    "/login": {
+      "status": 200
+    },
+    "/api/v1/workspace": {
+      "status": 401
+    }
+  },
+  "businessMutations": 0,
+  "status": "passed"
+}
