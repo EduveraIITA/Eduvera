@@ -48,8 +48,11 @@ export const CampusSkiaLabels = memo(function CampusSkiaLabels({ elements, mode,
   const { colors, dark } = useTheme(), isNight = night ?? dark;
   const planColors = draftColors ?? colors;
   const smallFont = useFont(fontSource, 11), labelFont = useFont(fontSource, 11.5);
-  const selectedLabels = useMemo(() => editSelectionBox || !labelFont ? [] : layoutSceneLabels(elements, mode, unit, viewport, size, selected, text => labelFont.measureText(text).width),
-    [editSelectionBox, elements, mode, unit, viewport, size, selected, labelFont]);
+  const placements = useMemo(() => countFont ? placeSceneMarkers(markers.slice(0, 64), elements, mode, unit, viewport, size, selectedMarkerId, text => countFont.measureText(text).width) : [],
+    [markers, elements, mode, unit, viewport, size, selectedMarkerId, countFont]);
+  const selectedLabels = useMemo(() => editSelectionBox || !labelFont ? [] : layoutSceneLabels(elements, mode, unit, viewport, size, selected, text => labelFont.measureText(text).width,
+    placements.map(marker => ({ x: marker.x - marker.width / 2, y: marker.y - 15, width: marker.width, height: 30 }))),
+    [editSelectionBox, elements, mode, unit, viewport, size, selected, labelFont, placements]);
   const footprintLabels = useMemo(() => {
     if (!smallFont) return [];
     const layout = { elements, viewport, size, unit, selectedId: selected, measure: (text: string) => smallFont.measureText(text).width };
@@ -66,8 +69,6 @@ export const CampusSkiaLabels = memo(function CampusSkiaLabels({ elements, mode,
     draftMarkerHitTest.current = hit;
     return () => { if (draftMarkerHitTest.current === hit) draftMarkerHitTest.current = null; };
   }, [draftPlan, draftMarkerHitTest, labelsReady, draftMarkers, editInProgress, size, viewport.scale]);
-  const placements = useMemo(() => countFont ? placeSceneMarkers(markers.slice(0, 64), elements, mode, unit, viewport, size, selectedMarkerId, text => countFont.measureText(text).width) : [],
-    [markers, elements, mode, unit, viewport, size, selectedMarkerId, countFont]);
   const assetDots = useMemo(() => {
     const byId = new Map(elements.map(element => [element.id, element]));
     return assetStates.filter(state => ['reported_fault', 'awaiting_verification'].includes(state.reportState) || ['unavailable', 'retired'].includes(state.availability)).slice(0, 64).flatMap(state => {
@@ -85,13 +86,13 @@ export const CampusSkiaLabels = memo(function CampusSkiaLabels({ elements, mode,
       halo={draftPlan ? planColors.surface : isNight ? '#202a31' : '#ffffff'} />)}
       {draftMarkers.map(marker => <DraftMarker key={marker.id} {...{ marker, camera, size, viewport }} font={smallFont} colors={planColors} dark={isNight} />)}
     </Group>
-    {placements.map(placement => <EvidenceMarker key={placement.marker.id} {...{ placement, camera, viewport, size, font: countFont,
-      color: placement.marker.tone === 'fault' ? colors.danger : placement.marker.tone === 'attention' ? colors.warning : colors.action,
-      surface: colors.surface, selected: selectedMarkerId === placement.marker.id }} />)}
+    {selectedLabels.map(label => <SelectedLabel key={label.id} {...{ label, font: labelFont, camera, viewport, size, color: selectionColor ?? colors.action, textColor: selectionTextColor ?? colors.onAction }} />)}
     {assetDots.map(({ state, anchor }) => <AssetDot key={state.elementId} {...{ state, anchor, camera, size,
       color: state.impact === 'not_working' || state.availability === 'unavailable' ? colors.danger : colors.warning,
       surface: colors.surface }} />)}
-    {selectedLabels.map(label => <SelectedLabel key={label.id} {...{ label, font: labelFont, camera, viewport, size, color: selectionColor ?? colors.action, textColor: selectionTextColor ?? colors.onAction }} />)}
+    {placements.map(placement => <EvidenceMarker key={placement.marker.id} {...{ placement, camera, viewport, size, font: countFont,
+      color: placement.marker.tone === 'fault' ? colors.danger : placement.marker.tone === 'attention' ? colors.warning : colors.action,
+      surface: colors.surface, selected: selectedMarkerId === placement.marker.id }} />)}
   </>;
 });
 

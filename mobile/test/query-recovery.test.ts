@@ -21,7 +21,7 @@ function hook(fetcher: (path: string) => Promise<unknown>, current = context()) 
   const source = ts.transpileModule(readFileSync(new URL('../src/lib/query.ts', import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const dependencies: Record<string, any> = { '@tanstack/react-query': { useQuery: (options: unknown) => options, useQueryClient: () => client }, 'expo-router': { useIsFocused: () => current.focused, useUnstableGlobalHref: () => current.href }, '../auth/SessionProvider': { useSession: () => current }, './api': { apiFetch: fetcher }, './api-client': { ApiConnectionError }, './api-policy': { isExecutionRequest } };
   runInNewContext(source, { exports, URLSearchParams, require(name: string) { assert.ok(name in dependencies, name); return dependencies[name]; } });
-  return { client, context: current, pollInterval: exports.campusReadPollInterval, options: (path = '/api/v1/workspace', options: Record<string, unknown> = {}) => exports.useApi(path, options) };
+  return { client, context: current, pollInterval: exports.campusReadPollInterval, shouldRetry: exports.campusReadShouldRetry, options: (path = '/api/v1/workspace', options: Record<string, unknown> = {}) => exports.useApi(path, options) };
 }
 
 test('shared workspace reads use a separate passive projection on Assistant destinations only', async () => {
@@ -68,11 +68,11 @@ function campusSnapshotHook(fetcher: (path: string, init: { signal: AbortSignal 
   const dependencies: Record<string, unknown> = Object.fromEntries(parsed.statements.filter(ts.isImportDeclaration).map(item => [(item.moduleSpecifier as ts.StringLiteral).text, {}]));
   Object.assign(dependencies, {
     'react/jsx-runtime': {},
-    '@tanstack/react-query': { useQuery: (options: unknown) => options },
+    '@tanstack/react-query': { useQuery: (options: unknown) => options, useQueryClient: () => shared.client },
     'expo-router': { useIsFocused: () => current.focused },
     '../auth/SessionProvider': { useSession: () => current },
     '../lib/api': { apiFetch: fetcher },
-    '../lib/query': { campusReadPollInterval: shared.pollInterval },
+    '../lib/query': { campusReadPollInterval: shared.pollInterval, campusReadShouldRetry: shared.shouldRetry },
   });
   const compiled = ts.transpileModule(`${source}\nexport { useCampusSnapshot as campusSnapshotForTest };`, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   runInNewContext(compiled, { exports, require(name: string) { assert.ok(name in dependencies, name); return dependencies[name]; } }, { filename: filename.pathname, timeout: 1_000 });
@@ -183,7 +183,7 @@ test('native foreground starts a fresh bounded recovery and explicit polling/foc
   } finally { read.stop(); client.unmount(); client.clear(); focusManager.setFocused(undefined); }
 });
 
-test('the actual campus snapshot settles an initial failure without timer retries, then explicit refresh restores polling', async () => {
+test('the actual campus snapshot retries a first transient read once, settles, then explicit refresh restores polling', async () => {
   const path = '/api/v1/schools/campus/campus-view/mine?campus_id=published';
   let available = false, calls = 0;
   const snapshot = Object.freeze({ campus_id: 'published', activities: [] });
@@ -192,26 +192,34 @@ test('the actual campus snapshot settles an initial failure without timer retrie
     return available ? Promise.resolve(snapshot) : Promise.reject(new ApiConnectionError('Campus unavailable', 502));
   });
   const options = source.options(path), client = source.client;
-  assert.equal(options.retry, false); assert.equal(options.staleTime, 15_000);
+  assert.equal(options.retryDelay, 1_000); assert.equal(options.staleTime, 15_000);
   assert.equal(options.refetchInterval({ state: { status: 'success' } }), 30_000);
   const read = observed(client, scaledSnapshotOptions(options));
   try {
     const failed = await settled(read.observer);
-    assert.equal(failed.status, 'error'); assert.equal(failed.data, undefined); assert.equal(calls, 1);
+    assert.equal(failed.status, 'error'); assert.equal(failed.data, undefined); assert.equal(calls, 2);
     const terminal = read.states.findIndex(state => state.status === 'error'); assert.ok(terminal >= 0);
     available = true; await wait(65);
-    assert.equal(calls, 1, 'A settled initial error must await a deliberate recovery read');
+    assert.equal(calls, 2, 'A settled initial error must await a deliberate recovery read');
     assert.equal(read.states.slice(terminal).some(state => state.status === 'pending'), false);
     const refreshed = await read.observer.refetch();
-    assert.equal(refreshed.status, 'success'); assert.equal(refreshed.error, null); assert.equal(refreshed.data, snapshot); assert.equal(calls, 2);
-    await polled(() => calls, 3);
+    assert.equal(refreshed.status, 'success'); assert.equal(refreshed.error, null); assert.equal(refreshed.data, snapshot); assert.equal(calls, 3);
+    await polled(() => calls, 4);
   } finally { read.stop(); client.clear(); }
+});
+
+test('the actual campus snapshot does not retry an initial authorization failure', async () => {
+  let calls=0;
+  const source=campusSnapshotHook(()=>{calls++;return Promise.reject(new ApiError('Forbidden',403));});
+  const read=observed(source.client,scaledSnapshotOptions(source.options('/api/v1/schools/campus/campus-view/operations?campus_id=published')));
+  try { assert.equal((await settled(read.observer)).status,'error');assert.equal(calls,1); }
+  finally { read.stop(); source.client.clear(); }
 });
 
 test('the actual campus operations snapshot retains cached data as errored and refreshes only on explicit recovery', async () => {
   const path = '/api/v1/schools/campus/campus-view/operations?campus_id=published';
   let available = false, calls = 0;
-  const saved = Object.freeze({ campus_id: 'published', scene_version: 4, assets: [] }), failure = new ApiError('The request could not be completed.', 500);
+  const saved = Object.freeze({ campus_id: 'published', scene_version: 4, assets: [] }), failure = new ApiConnectionError('The request could not be completed.', 502);
   const source = campusSnapshotHook(() => { calls++; return available ? Promise.resolve(saved) : Promise.reject(failure); });
   const options = source.options(path), client = source.client;
   client.setQueryData(options.queryKey, saved, { updatedAt: Date.now() - 16_000 });

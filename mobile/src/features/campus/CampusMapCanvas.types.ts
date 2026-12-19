@@ -30,6 +30,8 @@ export interface CampusMapCanvasProps {
   draftPreview?: boolean;
   /** A fitted, tappable overview inside a vertically scrolling page. */
   scrollPreview?: boolean;
+  /** Start a dedicated map at the complete campus extent before any place focus. */
+  fitCampusOnOpen?: boolean;
   /** Keep the selected anchor in view when the editor opens its properties. */
   revealSelection?: boolean;
   includeSurroundings?: boolean;

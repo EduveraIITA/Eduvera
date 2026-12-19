@@ -176,12 +176,25 @@ space so a route is not fitted behind its controls. Deep source/evidence actions
 retain their existing authorized modal or domain destination and restore context
 on return. Missing or unsafe routes remain explicit beside the route choice.
 
-An optional full-screen map keeps search, layers, perspective, zoom/fit and the
+Owner navigation direction, 19 December 2026: the published map is a focused
+operating workspace. Shared Back and the compact campus identity remain visible;
+the application dock or sidebar yields its space while the published workspace
+is focused and returns on leaving it. Search and map tools are distinct from the
+selected place, asset or marker. The map is the primary surface. A selection opens
+its own named details, with the meaningful current status and the next authorized
+actions immediately visible before longer scrollable evidence. On phones the
+sheet has a useful resting height and explicit expansion, collapse and close.
+Larger screens show the same independently scrollable inspector alongside the map.
+Choosing a floor retains the building context, with a direct return to the campus
+and an explicit floor choice. Map gestures and the browser wheel act on the
+published drawing; scrolling the Today preview reveals or hides that preview.
+
+Full-screen map presentation keeps search, layers, perspective, zoom/fit and the
 contextual panel together. A visible exit, Escape and browser Back restore the
-ordinary app without changing campus or authority. The ordinary shared shell is
-retained by default. Full-screen Simulation retains the existing selected-world
-clock, status and recovery controls; a presentation URL never selects a world.
-Expanded display is not a new campus view, location tracker or domain editor.
+previous view without changing campus or authority. Full-screen Simulation retains
+the existing selected-world clock, status and recovery controls; a presentation URL
+never selects a world. Expanded display is not a new campus view, location tracker
+or domain editor.
 
 Full institution-wide operational evidence controls and layers are restricted to an
 administrator of the exact currently active institution. The owner-approved member
@@ -460,8 +473,13 @@ separate verification gates.
 Owner direction, 27 October 2026: keep a selected building's context in the map's
 existing side panel or mobile sheet. A collapsible canonical floor/place/resource
 list selects the corresponding map view; viewing another floor or room retains
-the building hierarchy. The ordinary shared shell owns the page title and institution
-brand. The map does not repeat the institution name in a second page header.
+the building hierarchy. The shared application header provides Back and account access. The focused
+map identifies the selected campus in a compact header. Selecting a building,
+floor, room or resource names that exact item in the inspector. Entering an
+authored floor or reviewing an authorized activity or issue is immediately
+available when the corresponding current source supports it. A marker opens
+its exact scoped records without first traversing general map tools. Source
+semantics and limitations remain discoverable in context and About this map.
 
 Administrators may compose the current authorized campus directory with published
 map links to show unmapped places explicitly. Members use published mapped places

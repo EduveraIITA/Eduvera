@@ -1,0 +1,104 @@
+{
+  "origin": "http://localhost:8086",
+  "startedAt": "2026-12-19T09:23:56.042Z",
+  "screens": [
+    {
+      "name": "member-overview",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2",
+      "canvas": [
+        {
+          "x": 0,
+          "y": 116,
+          "width": 393,
+          "height": 736
+        }
+      ],
+      "text": "More\n10\nNirvaan Grove School · Pune\nVirtual campus\nFind a place",
+      "overflow": 0
+    },
+    {
+      "name": "member-tools",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2&map_context=12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1&map_panel=layers",
+      "canvas": [
+        {
+          "x": 0,
+          "y": 116,
+          "width": 393,
+          "height": 368
+        }
+      ],
+      "text": "More\n10\nNirvaan Grove School · Pune\nVirtual campus\nFind a place\nMap tools\nLive activity\nCampus layout\nClasses\nEvents\nMaintenance\nAll activity records\nNo current or upcoming authorized activity records in this view.\nAbout activity records\nSchedules show expected activity, not measured presence.\nAsset faults are explicit reports. Work reported complete still needs the configured verification.\nResource availability and verified repair closure do not certify that an asset is currently working.\nMy campus day\nMap settings\n2.5D\nFlat plan\nCampus life illustration\nAbout campus life\nYour figure illustrates your published plans and mapped journeys. Scan rings show recorded events, not live positions.\nNo mapped plans or recent scan events in this snapshot.\nAbout this map",
+      "overflow": 0
+    },
+    {
+      "name": "member-building",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2&map_context=12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1&map_panel=place&map_search=Academic+Block&map_place=place-building&map_space=bd6b9015-005e-47fa-bcdd-7b772018dfb5&campus_view=place&campus_focus=explore",
+      "canvas": [
+        {
+          "x": 0,
+          "y": 116,
+          "width": 393,
+          "height": 368
+        }
+      ],
+      "text": "More\n10\nNirvaan Grove School · Pune\nVirtual campus\nFind a place\nAcademic Block\nBuilding\nExplore floors\nDirections\n3 floors · 109 mapped resources\nPlaces & equipment\nFirst floor\nFloor plan\nGround floor\nFloor plan\nSecond floor\nFloor plan",
+      "overflow": 0
+    }
+  ],
+  "checks": [
+    {
+      "name": "parent only authorized marker records",
+      "managedIssues": 0
+    },
+    {
+      "name": "actual browser operation source confirmed",
+      "http": 200,
+      "elapsedMs": 3232,
+      "publication": {
+        "id": "12b13108-d506-4646-9ec7-1a469cc518f2",
+        "version": 5
+      },
+      "assets": 127,
+      "managed": 0
+    },
+    {
+      "name": "member building floors",
+      "inFirstView": true,
+      "x": 16,
+      "y": 570,
+      "width": 177,
+      "height": 48,
+      "visibleHeight": 48,
+      "visibleWidth": 177,
+      "hit": true
+    },
+    {
+      "name": "member has no administrator controls",
+      "passed": true
+    }
+  ],
+  "errors": [],
+  "apiErrors": [],
+  "unexpectedMutations": [],
+  "unexpectedOrigins": [],
+  "status": "passed",
+  "targets": {
+    "building": "Academic Block",
+    "floor": "First floor",
+    "room": "Computer science laboratory"
+  },
+  "logout": 204,
+  "finishedAt": "2026-12-19T09:24:08.520Z"
+}

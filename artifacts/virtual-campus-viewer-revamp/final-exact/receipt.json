@@ -1,0 +1,574 @@
+{
+  "origin": "http://localhost:8086",
+  "startedAt": "2026-12-19T09:23:25.099Z",
+  "screens": [
+    {
+      "name": "mobile-overview",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2",
+      "canvas": [
+        {
+          "x": 0,
+          "y": 116,
+          "width": 393,
+          "height": 736
+        }
+      ],
+      "text": "More\n19\nNirvaan Grove School · Pune\nVirtual campus\nFind a place",
+      "overflow": 0
+    },
+    {
+      "name": "mobile-tools",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2&map_context=12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1&map_panel=layers",
+      "canvas": [
+        {
+          "x": 0,
+          "y": 116,
+          "width": 393,
+          "height": 368
+        }
+      ],
+      "text": "More\n19\nNirvaan Grove School · Pune\nVirtual campus\nFind a place\nMap tools\nLive activity\nCampus layout\nClasses\nEvents\nMaintenance\nMap updates\nNeeds attention · Academic Block\n3 operational records\nNeeds attention · Administration and student services\n1 scheduled now · 1 upcoming · 1 operational record · 3/10 planned places\nAll activity records\n4 open issues in the current oversight summary. Select a map marker for the reviewed place and counts.\nLeadership academic and attendance review\nScheduled now · Your scheduled activity\n19 Dec, 2:30 pm\nExpected plan\nShow recorded place\nCampus readiness and safety check-in\nUpcoming · Your scheduled activity\n19 Dec, 3:15 pm\nExpected plan\nShow recorded place\nAbout activity records\nSchedules show expected activity, not measured presence.\nAsset faults are explicit reports. Work reported complete still needs the configured verification.\nResource availability and verified repair closure do not certify that an asset is currently working.\nMy campus day\nCampus oversight\nMap settings\n2.5D\nFlat plan\nCampus life illustration\nAbout campus life\nAnonymous figures illustrate authorized published plans and mapped journeys. Scan rings show recorded events, not live positions.\nLayout only\nExpected activity\nObservations\nAccepted records\nUnknown state\nAbout this map\nMap building interiors\nEdit layout",
+      "overflow": 0
+    },
+    {
+      "name": "mobile-search",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2&map_context=12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1&map_panel=search&map_search=Academic+Block",
+      "canvas": [
+        {
+          "x": 0,
+          "y": 116,
+          "width": 393,
+          "height": 368
+        }
+      ],
+      "text": "More\n19\nNirvaan Grove School · Pune\nVirtual campus\nFind a place\nFind a place\nAcademic Block\nAcademic Block (BUILDING)\nGround floor circulation\nAcademic Block › Ground floor (GROUND)\nFirst floor circulation\nAcademic Block › First floor (FIRST)\nSecond floor circulation\nAcademic Block › Second floor (SECOND)\nClass 6A\nAcademic Block › Ground floor › Classroom 6A (CLASS-6A)\nClass 6B\nAcademic Block › Ground floor › Classroom 6B (CLASS-6B)\nClass 7A\nAcademic Block › Ground floor › Classroom 7A (CLASS-7A)\nClass 7B\nAcademic Block › Ground floor › Classroom 7B (CLASS-7B)\nPrevious\nPage 1\nNext",
+      "overflow": 0
+    },
+    {
+      "name": "mobile-building",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2&map_context=12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1&map_panel=place&map_search=Academic+Block&map_place=place-building&map_space=bd6b9015-005e-47fa-bcdd-7b772018dfb5&campus_view=place&campus_focus=explore",
+      "canvas": [
+        {
+          "x": 0,
+          "y": 116,
+          "width": 393,
+          "height": 368
+        }
+      ],
+      "text": "More\n19\nNirvaan Grove School · Pune\nVirtual campus\nFind a place\nAcademic Block\nBuilding\nExplore floors\nDirections\n3 floors · 109 mapped resources\nPlaces & equipment\nFirst floor\nFloor plan\nGround floor\nFloor plan\nSecond floor\nFloor plan\nPlace records",
+      "overflow": 0
+    },
+    {
+      "name": "mobile-sheet-expanded",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2&map_context=12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1&map_panel=place&map_search=Academic+Block&map_place=place-building&map_space=bd6b9015-005e-47fa-bcdd-7b772018dfb5&campus_view=place&campus_focus=explore",
+      "canvas": [
+        {
+          "x": 0,
+          "y": 116,
+          "width": 393,
+          "height": 177
+        }
+      ],
+      "text": "More\n19\nNirvaan Grove School · Pune\nVirtual campus\nFind a place\nAcademic Block\nBuilding\nExplore floors\nDirections\n3 floors · 109 mapped resources\nPlaces & equipment\nFirst floor\nFloor plan\nGround floor\nFloor plan\nSecond floor\nFloor plan\nPlace records",
+      "overflow": 0
+    },
+    {
+      "name": "mobile-sheet-collapsed",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2&map_context=12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1&map_panel=place&map_search=Academic+Block&map_place=place-building&map_space=bd6b9015-005e-47fa-bcdd-7b772018dfb5&campus_view=place&campus_focus=explore",
+      "canvas": [
+        {
+          "x": 0,
+          "y": 116,
+          "width": 393,
+          "height": 368
+        }
+      ],
+      "text": "More\n19\nNirvaan Grove School · Pune\nVirtual campus\nFind a place\nAcademic Block\nBuilding\nExplore floors\nDirections\n3 floors · 109 mapped resources\nPlaces & equipment\nFirst floor\nFloor plan\nGround floor\nFloor plan\nSecond floor\nFloor plan\nPlace records",
+      "overflow": 0
+    },
+    {
+      "name": "mobile-floor-picker",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2&map_context=12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1&map_panel=place&map_search=Academic+Block&map_place=place-building&map_space=bd6b9015-005e-47fa-bcdd-7b772018dfb5&campus_view=place&campus_focus=explore",
+      "canvas": [
+        {
+          "x": 0,
+          "y": 116,
+          "width": 393,
+          "height": 368
+        }
+      ],
+      "text": "More\n19\nNirvaan Grove School · Pune\nVirtual campus\nFind a place\nAcademic Block\nBuilding\nExplore floors\nDirections\n3 floors · 109 mapped resources\nPlaces & equipment\nFirst floor\nFloor plan\nGround floor\nFloor plan\nSecond floor\nFloor plan\nPlace records\nAcademic Block\nGround floor\nFirst floor\nSecond floor",
+      "overflow": 0
+    },
+    {
+      "name": "mobile-floor",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2&map_context=12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1&map_panel=place&map_search=Academic+Block&map_place=place-building&map_space=cb274c61-380e-4b6a-984f-ed74987af5b1&campus_view=place&campus_focus=explore&map_inside=place-building&map_view_floor=cb274c61-380e-4b6a-984f-ed74987af5b1",
+      "canvas": [
+        {
+          "x": 0,
+          "y": 116,
+          "width": 393,
+          "height": 478
+        }
+      ],
+      "text": "More\n19\nNirvaan Grove School · Pune\nVirtual campus\nFind a place\nCampus\nFirst floor\nFirst floor\nFloor · Academic Block\nPlace records\nAcademic Block\nRooms & equipment\nClassroom 8A\nclassroom\nClassroom 8B\nclassroom\nClassroom 9A\nclassroom\nClassroom 9B\nclassroom\nComputer science laboratory\nlaboratory\nFaculty workroom\nstaff room\nFirst-floor washrooms\nother\nFire extinguisher 003\nNGS-EXT-003 · Available\nPrevious\n1 of 2\nNext",
+      "overflow": 0
+    },
+    {
+      "name": "mobile-room",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2&map_context=12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1&map_panel=place&map_search=Academic+Block&map_place=place-computer-lab&map_space=00e07800-3e45-4e34-906f-245192bd1cac&campus_view=place&campus_focus=explore&map_inside=place-building&map_view_floor=cb274c61-380e-4b6a-984f-ed74987af5b1",
+      "canvas": [
+        {
+          "x": 0,
+          "y": 116,
+          "width": 393,
+          "height": 478
+        }
+      ],
+      "text": "More\n19\nNirvaan Grove School · Pune\nVirtual campus\nFind a place\nCampus\nFirst floor\nComputer science laboratory\nLaboratory · Academic Block\nDirections\nPlace records\nFirst floor\nInside Computer science laboratory\nDesktop computer 001\nNGS-PC-001 · Available\nDesktop computer 002\nNGS-PC-002 · Available\nDesktop computer 003\nNGS-PC-003 · Available\nDesktop computer 004\nNGS-PC-004 · Available\nDesktop computer 005\nNGS-PC-005 · Available\nDesktop computer 006\nNGS-PC-006 · Available\nDesktop computer 007\nNGS-PC-007 · Available\nDesktop computer 008\nNGS-PC-008 · Available\nPrevious\n1 of 4\nNext\nRoom inventory\nDesktop computer 001\nNGS-PC-001\nDesktop computer 002\nNGS-PC-002\nDesktop computer 003\nNGS-PC-003\nDesktop computer 004\nNGS-PC-004\nDesktop computer 005\nNGS-PC-005\nDesktop computer 006\nNGS-PC-006\nDesktop computer 007\nNGS-PC-007\nDesktop computer 008\nNGS-PC-008\nDesktop computer 009\nNGS-PC-009\nDesktop computer 010\nNGS-PC-010\nDesktop computer 011\nNGS-PC-011\nDesktop computer 012\nNGS-PC-012\nDesktop computer 013\nNGS-PC-013\nDesktop computer 014\nNGS-PC-014\nDesktop computer 015\nNGS-PC-015\nDesktop computer 016\nNGS-PC-016\nDesktop computer 017\nNGS-PC-017\nDesktop computer 018\nNGS-PC-018\nDesktop computer 019\nNGS-PC-019\nDesktop computer 020\nNGS-PC-020\nRecorded equipment and quantities. Map positions appear only for linked items.\nPrevious\nPage 1\nNext",
+      "overflow": 0
+    },
+    {
+      "name": "mobile-resource",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2&map_context=12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1&map_panel=place&map_search=Academic+Block&map_place=resource-7c751419-55ed-40b4-b098-ad2cc1d09869&map_space=00e07800-3e45-4e34-906f-245192bd1cac&campus_view=place&campus_focus=explore&map_inside=place-building&map_view_floor=cb274c61-380e-4b6a-984f-ed74987af5b1&campus_asset=resource-7c751419-55ed-40b4-b098-ad2cc1d09869&campus_asset_context=833b2ac4-befe-458c-96ab-9001469981d1%3A0a365cb3-36a9-4ee2-b324-df391adbe7bb%3A12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1%3A12b13108-d506-4646-9ec7-1a469cc518f2%3A5",
+      "canvas": [
+        {
+          "x": 0,
+          "y": 116,
+          "width": 393,
+          "height": 478
+        }
+      ],
+      "text": "More\n19\nNirvaan Grove School · Pune\nVirtual campus\nFind a place\nCampus\nFirst floor\nDesktop computer 001\nNo current shared asset status · Computer science laboratory\nReport problem\nDirections\nEquipment status\nAvailability\nAvailable\nReported status\nNo current shared asset status\nAbout this status\nResource availability and reported problems are separate records. Reports are not verified physical measurements. Descriptions, photos and people remain private.\nComputer science laboratory\nInside Computer science laboratory\nDesktop computer 001\nNGS-PC-001 · Available\nDesktop computer 002\nNGS-PC-002 · Available\nDesktop computer 003\nNGS-PC-003 · Available\nDesktop computer 004\nNGS-PC-004 · Available\nDesktop computer 005\nNGS-PC-005 · Available\nDesktop computer 006\nNGS-PC-006 · Available\nDesktop computer 007\nNGS-PC-007 · Available\nDesktop computer 008\nNGS-PC-008 · Available\nPrevious\n1 of 4\nNext\nPlace records\nRoom inventory\nDesktop computer 001\nNGS-PC-001\nDesktop computer 002\nNGS-PC-002\nDesktop computer 003\nNGS-PC-003\nDesktop computer 004\nNGS-PC-004\nDesktop computer 005\nNGS-PC-005\nDesktop computer 006\nNGS-PC-006\nDesktop computer 007\nNGS-PC-007\nDesktop computer 008\nNGS-PC-008\nDesktop computer 009\nNGS-PC-009\nDesktop computer 010\nNGS-PC-010\nDesktop computer 011\nNGS-PC-011\nDesktop computer 012\nNGS-PC-012\nDesktop computer 013\nNGS-PC-013\nDesktop computer 014\nNGS-PC-014\nDesktop computer 015\nNGS-PC-015\nDesktop computer 016\nNGS-PC-016\nDesktop computer 017\nNGS-PC-017\nDesktop computer 018\nNGS-PC-018\nDesktop computer 019\nNGS-PC-019\nDesktop computer 020\nNGS-PC-020\nRecorded equipment and quantities. Map positions appear only for linked items.\nPrevious\nPage 1\nNext",
+      "overflow": 0
+    },
+    {
+      "name": "mobile-facility-link",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "route": "/areas/facilities?action=report&holding_id=7c751419-55ed-40b4-b098-ad2cc1d09869&space_id=00e07800-3e45-4e34-906f-245192bd1cac",
+      "canvas": [
+        {
+          "x": 0,
+          "y": 116,
+          "width": 393,
+          "height": 433
+        }
+      ],
+      "text": "Virtual campus\n19\nReport a problem\nReports go to Vikram S Chavan.\nWhere?\nDesktop computer 001 · NGS-PC-001 · Nirvaan Grove School · Pune › Academic Block › First floor › Computer science laboratory\nNirvaan Grove School · Pune › Academic Block › First floor › Computer science laboratory\nLinked to this report\nChoose a place\nLink an item\nClear selection\nShared asset status\nOnly this status is shared on the campus map; your description stays private.\nNo shared status\nNot working\nReduced service\nWhat’s wrong?\nPhoto · optional\nPrivate JPEG or PNG · up to 5 MiB. Check that the photo contains only what this repair needs.\nChoose photo from Files\nTake a photo\nThe report is saved first. Your selected photo is then uploaded privately; its result appears separately.\nUrgent safety concern\nRecording for someone else\nChoose the person reporting\nThe affected reporter stays separate from your authenticated recorder identity.\nSubmitting a report does not grant permission to enter a room. Arrange access with the handler.\nSend report\nNirvaan Grove School · Pune\nVirtual campus\nFind a place\nCampus\nFirst floor\nDesktop computer 001\nNo current shared asset status · Computer science laboratory\nReport problem\nDirections\nEquipment status\nAvailability\nAvailable\nReported status\nNo current shared asset status\nAbout this status\nResource availability and reported problems are separate records. Reports are not verified physical measurements. Descriptions, photos and people remain private.\nComputer science laboratory\nInside Computer science laboratory\nDesktop computer 001\nNGS-PC-001 · Available\nDesktop computer 002\nNGS-PC-002 · Available\nDesktop computer 003\nNGS-PC-003 · Available\nDesktop computer 004\nNGS-PC-004 · Available\nDesktop computer 005\nNGS-PC-005 · Available\nDesktop computer 006\nNGS-PC-006 · Available\nDesktop computer 007\nNGS-PC-007 · Available\nDesktop computer 008\nNGS-PC-008 · Available\nPrevious\n1 of 4\nNext\nPlace records\nRoom inventory\nDesktop computer 001\nNGS-PC-001\nDesktop computer 002\nNGS-PC-002\nDesktop computer 003\nNGS-PC-003\nDesktop computer 004\nNGS-PC-004\nDesktop computer 005\nNGS-PC-005\nDesktop computer 006\nNGS-PC-006\nDesktop computer 007\nNGS-PC-007\nDesktop computer 008\nNGS-PC-008\nDesktop computer 009\nNGS-PC-009\nDesktop computer 010\nNGS-PC-010\nDesktop computer 011\nNGS-PC-011\nDesktop computer 012\nNGS-PC-012\nDesktop computer 013\nNGS-PC-013\nDesktop computer 014\nNGS-PC-014\nDesktop computer 015\nNGS-PC-015\nDesktop computer 016\nNGS-PC-016\nDesktop computer 017\nNGS-PC-017\nDesktop computer 018\nNGS-PC-018\nDesktop computer 019\nNGS-PC-019\nDesktop computer 020\nNGS-PC-020\nRecorded equipment and quantities. Map positions appear only for linked items.\nPrevious\nPage 1\nNext\nToday\n6\nWork\nAreas\nMore",
+      "overflow": 0
+    },
+    {
+      "name": "desktop-overview",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2",
+      "canvas": [
+        {
+          "x": 0,
+          "y": 116,
+          "width": 1280,
+          "height": 684
+        }
+      ],
+      "text": "More\n19\nNirvaan Grove School · Pune\nVirtual campus\nFind a place",
+      "overflow": 0
+    },
+    {
+      "name": "desktop-wheel-zoom",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2",
+      "canvas": [
+        {
+          "x": 0,
+          "y": 116,
+          "width": 1280,
+          "height": 684
+        }
+      ],
+      "text": "More\n19\nNirvaan Grove School · Pune\nVirtual campus\nFind a place",
+      "overflow": 0
+    },
+    {
+      "name": "desktop-tools",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2&map_context=12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1&map_panel=layers",
+      "canvas": [
+        {
+          "x": 0,
+          "y": 116,
+          "width": 860,
+          "height": 684
+        }
+      ],
+      "text": "More\n19\nNirvaan Grove School · Pune\nVirtual campus\nFind a place\nMap tools\nLive activity\nCampus layout\nClasses\nEvents\nMaintenance\nMap updates\nNeeds attention · Academic Block\n3 operational records\nNeeds attention · Administration and student services\n1 scheduled now · 1 upcoming · 1 operational record · 3/10 planned places\nAll activity records\n4 open issues in the current oversight summary. Select a map marker for the reviewed place and counts.\nLeadership academic and attendance review\nScheduled now · Your scheduled activity\n19 Dec, 2:30 pm\nExpected plan\nShow recorded place\nCampus readiness and safety check-in\nUpcoming · Your scheduled activity\n19 Dec, 3:15 pm\nExpected plan\nShow recorded place\nAbout activity records\nSchedules show expected activity, not measured presence.\nAsset faults are explicit reports. Work reported complete still needs the configured verification.\nResource availability and verified repair closure do not certify that an asset is currently working.\nMy campus day\nCampus oversight\nMap settings\n2.5D\nFlat plan\nCampus life illustration\nAbout campus life\nAnonymous figures illustrate authorized published plans and mapped journeys. Scan rings show recorded events, not live positions.\nLayout only\nExpected activity\nObservations\nAccepted records\nUnknown state\nAbout this map\nMap building interiors\nEdit layout",
+      "overflow": 0
+    },
+    {
+      "name": "desktop-search",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2&map_context=12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1&map_panel=search&map_search=Academic+Block",
+      "canvas": [
+        {
+          "x": 0,
+          "y": 116,
+          "width": 860,
+          "height": 684
+        }
+      ],
+      "text": "More\n19\nNirvaan Grove School · Pune\nVirtual campus\nFind a place\nFind a place\nAcademic Block\nAcademic Block (BUILDING)\nGround floor circulation\nAcademic Block › Ground floor (GROUND)\nFirst floor circulation\nAcademic Block › First floor (FIRST)\nSecond floor circulation\nAcademic Block › Second floor (SECOND)\nClass 6A\nAcademic Block › Ground floor › Classroom 6A (CLASS-6A)\nClass 6B\nAcademic Block › Ground floor › Classroom 6B (CLASS-6B)\nClass 7A\nAcademic Block › Ground floor › Classroom 7A (CLASS-7A)\nClass 7B\nAcademic Block › Ground floor › Classroom 7B (CLASS-7B)\nPrevious\nPage 1\nNext",
+      "overflow": 0
+    },
+    {
+      "name": "desktop-building",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2&map_context=12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1&map_panel=place&map_search=Academic+Block&map_place=place-building&map_space=bd6b9015-005e-47fa-bcdd-7b772018dfb5&campus_view=place&campus_focus=explore",
+      "canvas": [
+        {
+          "x": 0,
+          "y": 116,
+          "width": 860,
+          "height": 684
+        }
+      ],
+      "text": "More\n19\nNirvaan Grove School · Pune\nVirtual campus\nFind a place\nAcademic Block\nBuilding\nExplore floors\nDirections\n3 floors · 109 mapped resources\nPlaces & equipment\nFirst floor\nFloor plan\nGround floor\nFloor plan\nSecond floor\nFloor plan\nPlace records",
+      "overflow": 0
+    },
+    {
+      "name": "desktop-floor-picker",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2&map_context=12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1&map_panel=place&map_search=Academic+Block&map_place=place-building&map_space=bd6b9015-005e-47fa-bcdd-7b772018dfb5&campus_view=place&campus_focus=explore",
+      "canvas": [
+        {
+          "x": 0,
+          "y": 116,
+          "width": 860,
+          "height": 684
+        }
+      ],
+      "text": "More\n19\nNirvaan Grove School · Pune\nVirtual campus\nFind a place\nAcademic Block\nBuilding\nExplore floors\nDirections\n3 floors · 109 mapped resources\nPlaces & equipment\nFirst floor\nFloor plan\nGround floor\nFloor plan\nSecond floor\nFloor plan\nPlace records\nAcademic Block\nGround floor\nFirst floor\nSecond floor",
+      "overflow": 0
+    },
+    {
+      "name": "desktop-floor",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2&map_context=12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1&map_panel=place&map_search=Academic+Block&map_place=place-building&map_space=cb274c61-380e-4b6a-984f-ed74987af5b1&campus_view=place&campus_focus=explore&map_inside=place-building&map_view_floor=cb274c61-380e-4b6a-984f-ed74987af5b1",
+      "canvas": [
+        {
+          "x": 0,
+          "y": 116,
+          "width": 860,
+          "height": 684
+        }
+      ],
+      "text": "More\n19\nNirvaan Grove School · Pune\nVirtual campus\nFind a place\nCampus\nFirst floor\nFirst floor\nFloor · Academic Block\nPlace records\nAcademic Block\nRooms & equipment\nClassroom 8A\nclassroom\nClassroom 8B\nclassroom\nClassroom 9A\nclassroom\nClassroom 9B\nclassroom\nComputer science laboratory\nlaboratory\nFaculty workroom\nstaff room\nFirst-floor washrooms\nother\nFire extinguisher 003\nNGS-EXT-003 · Available\nPrevious\n1 of 2\nNext",
+      "overflow": 0
+    },
+    {
+      "name": "desktop-room",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2&map_context=12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1&map_panel=place&map_search=Academic+Block&map_place=place-computer-lab&map_space=00e07800-3e45-4e34-906f-245192bd1cac&campus_view=place&campus_focus=explore&map_inside=place-building&map_view_floor=cb274c61-380e-4b6a-984f-ed74987af5b1",
+      "canvas": [
+        {
+          "x": 0,
+          "y": 116,
+          "width": 860,
+          "height": 684
+        }
+      ],
+      "text": "More\n19\nNirvaan Grove School · Pune\nVirtual campus\nFind a place\nCampus\nFirst floor\nComputer science laboratory\nLaboratory · Academic Block\nDirections\nPlace records\nFirst floor\nInside Computer science laboratory\nDesktop computer 001\nNGS-PC-001 · Available\nDesktop computer 002\nNGS-PC-002 · Available\nDesktop computer 003\nNGS-PC-003 · Available\nDesktop computer 004\nNGS-PC-004 · Available\nDesktop computer 005\nNGS-PC-005 · Available\nDesktop computer 006\nNGS-PC-006 · Available\nDesktop computer 007\nNGS-PC-007 · Available\nDesktop computer 008\nNGS-PC-008 · Available\nPrevious\n1 of 4\nNext\nRoom inventory\nDesktop computer 001\nNGS-PC-001\nDesktop computer 002\nNGS-PC-002\nDesktop computer 003\nNGS-PC-003\nDesktop computer 004\nNGS-PC-004\nDesktop computer 005\nNGS-PC-005\nDesktop computer 006\nNGS-PC-006\nDesktop computer 007\nNGS-PC-007\nDesktop computer 008\nNGS-PC-008\nDesktop computer 009\nNGS-PC-009\nDesktop computer 010\nNGS-PC-010\nDesktop computer 011\nNGS-PC-011\nDesktop computer 012\nNGS-PC-012\nDesktop computer 013\nNGS-PC-013\nDesktop computer 014\nNGS-PC-014\nDesktop computer 015\nNGS-PC-015\nDesktop computer 016\nNGS-PC-016\nDesktop computer 017\nNGS-PC-017\nDesktop computer 018\nNGS-PC-018\nDesktop computer 019\nNGS-PC-019\nDesktop computer 020\nNGS-PC-020\nRecorded equipment and quantities. Map positions appear only for linked items.\nPrevious\nPage 1\nNext",
+      "overflow": 0
+    },
+    {
+      "name": "desktop-resource",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2&map_context=12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1&map_panel=place&map_search=Academic+Block&map_place=resource-7c751419-55ed-40b4-b098-ad2cc1d09869&map_space=00e07800-3e45-4e34-906f-245192bd1cac&campus_view=place&campus_focus=explore&map_inside=place-building&map_view_floor=cb274c61-380e-4b6a-984f-ed74987af5b1&campus_asset=resource-7c751419-55ed-40b4-b098-ad2cc1d09869&campus_asset_context=833b2ac4-befe-458c-96ab-9001469981d1%3A0a365cb3-36a9-4ee2-b324-df391adbe7bb%3A12b13108-d506-4646-9ec7-1a469cc518f2%3Alive%3Alive%3A833b2ac4-befe-458c-96ab-9001469981d1%3A12b13108-d506-4646-9ec7-1a469cc518f2%3A5",
+      "canvas": [
+        {
+          "x": 0,
+          "y": 116,
+          "width": 860,
+          "height": 684
+        }
+      ],
+      "text": "More\n19\nNirvaan Grove School · Pune\nVirtual campus\nFind a place\nCampus\nFirst floor\nDesktop computer 001\nNo current shared asset status · Computer science laboratory\nReport problem\nDirections\nEquipment status\nAvailability\nAvailable\nReported status\nNo current shared asset status\nAbout this status\nResource availability and reported problems are separate records. Reports are not verified physical measurements. Descriptions, photos and people remain private.\nComputer science laboratory\nInside Computer science laboratory\nDesktop computer 001\nNGS-PC-001 · Available\nDesktop computer 002\nNGS-PC-002 · Available\nDesktop computer 003\nNGS-PC-003 · Available\nDesktop computer 004\nNGS-PC-004 · Available\nDesktop computer 005\nNGS-PC-005 · Available\nDesktop computer 006\nNGS-PC-006 · Available\nDesktop computer 007\nNGS-PC-007 · Available\nDesktop computer 008\nNGS-PC-008 · Available\nPrevious\n1 of 4\nNext\nPlace records\nRoom inventory\nDesktop computer 001\nNGS-PC-001\nDesktop computer 002\nNGS-PC-002\nDesktop computer 003\nNGS-PC-003\nDesktop computer 004\nNGS-PC-004\nDesktop computer 005\nNGS-PC-005\nDesktop computer 006\nNGS-PC-006\nDesktop computer 007\nNGS-PC-007\nDesktop computer 008\nNGS-PC-008\nDesktop computer 009\nNGS-PC-009\nDesktop computer 010\nNGS-PC-010\nDesktop computer 011\nNGS-PC-011\nDesktop computer 012\nNGS-PC-012\nDesktop computer 013\nNGS-PC-013\nDesktop computer 014\nNGS-PC-014\nDesktop computer 015\nNGS-PC-015\nDesktop computer 016\nNGS-PC-016\nDesktop computer 017\nNGS-PC-017\nDesktop computer 018\nNGS-PC-018\nDesktop computer 019\nNGS-PC-019\nDesktop computer 020\nNGS-PC-020\nRecorded equipment and quantities. Map positions appear only for linked items.\nPrevious\nPage 1\nNext",
+      "overflow": 0
+    },
+    {
+      "name": "desktop-facility-link",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "route": "/areas/facilities?action=report&holding_id=7c751419-55ed-40b4-b098-ad2cc1d09869&space_id=00e07800-3e45-4e34-906f-245192bd1cac",
+      "canvas": [
+        {
+          "x": 244,
+          "y": 116,
+          "width": 676,
+          "height": 684
+        }
+      ],
+      "text": "NGS\nNirvaan Grove School\nToday\n6\nWork\nAreas\nMore\nYour workspace\nNirvaan Grove School\nTools available through your responsibilities.\nVirtual campus\n19\nReport a problem\nReports go to Vikram S Chavan.\nWhere?\nDesktop computer 001 · NGS-PC-001 · Nirvaan Grove School · Pune › Academic Block › First floor › Computer science laboratory\nNirvaan Grove School · Pune › Academic Block › First floor › Computer science laboratory\nLinked to this report\nChoose a place\nLink an item\nClear selection\nShared asset status\nOnly this status is shared on the campus map; your description stays private.\nNo shared status\nNot working\nReduced service\nWhat’s wrong?\nPhoto · optional\nPrivate JPEG or PNG · up to 5 MiB. Check that the photo contains only what this repair needs.\nChoose photo from Files\nTake a photo\nThe report is saved first. Your selected photo is then uploaded privately; its result appears separately.\nUrgent safety concern\nRecording for someone else\nChoose the person reporting\nThe affected reporter stays separate from your authenticated recorder identity.\nSubmitting a report does not grant permission to enter a room. Arrange access with the handler.\nSend report\nNirvaan Grove School · Pune\nVirtual campus\nFind a place\nCampus\nFirst floor\nDesktop computer 001\nNo current shared asset status · Computer science laboratory\nReport problem\nDirections\nEquipment status\nAvailability\nAvailable\nReported status\nNo current shared asset status\nAbout this status\nResource availability and reported problems are separate records. Reports are not verified physical measurements. Descriptions, photos and people remain private.\nComputer science laboratory\nInside Computer science laboratory\nDesktop computer 001\nNGS-PC-001 · Available\nDesktop computer 002\nNGS-PC-002 · Available\nDesktop computer 003\nNGS-PC-003 · Available\nDesktop computer 004\nNGS-PC-004 · Available\nDesktop computer 005\nNGS-PC-005 · Available\nDesktop computer 006\nNGS-PC-006 · Available\nDesktop computer 007\nNGS-PC-007 · Available\nDesktop computer 008\nNGS-PC-008 · Available\nPrevious\n1 of 4\nNext\nPlace records\nRoom inventory\nDesktop computer 001\nNGS-PC-001\nDesktop computer 002\nNGS-PC-002\nDesktop computer 003\nNGS-PC-003\nDesktop computer 004\nNGS-PC-004\nDesktop computer 005\nNGS-PC-005\nDesktop computer 006\nNGS-PC-006\nDesktop computer 007\nNGS-PC-007\nDesktop computer 008\nNGS-PC-008\nDesktop computer 009\nNGS-PC-009\nDesktop computer 010\nNGS-PC-010\nDesktop computer 011\nNGS-PC-011\nDesktop computer 012\nNGS-PC-012\nDesktop computer 013\nNGS-PC-013\nDesktop computer 014\nNGS-PC-014\nDesktop computer 015\nNGS-PC-015\nDesktop computer 016\nNGS-PC-016\nDesktop computer 017\nNGS-PC-017\nDesktop computer 018\nNGS-PC-018\nDesktop computer 019\nNGS-PC-019\nDesktop computer 020\nNGS-PC-020\nRecorded equipment and quantities. Map positions appear only for linked items.\nPrevious\nPage 1\nNext",
+      "overflow": 0
+    }
+  ],
+  "checks": [
+    {
+      "name": "actual browser operation source confirmed",
+      "http": 200,
+      "elapsedMs": 5359,
+      "publication": {
+        "id": "12b13108-d506-4646-9ec7-1a469cc518f2",
+        "version": 5
+      },
+      "assets": 127,
+      "managed": 4
+    },
+    {
+      "name": "mobile building explore floors",
+      "inFirstView": true,
+      "x": 16,
+      "y": 570,
+      "width": 177,
+      "height": 48,
+      "visibleHeight": 48,
+      "visibleWidth": 177,
+      "hit": true
+    },
+    {
+      "name": "mobile building directions",
+      "inFirstView": true,
+      "x": 201,
+      "y": 570,
+      "width": 177,
+      "height": 48,
+      "visibleHeight": 48,
+      "visibleWidth": 177,
+      "hit": true
+    },
+    {
+      "name": "mobile expanded action",
+      "inFirstView": true,
+      "x": 16,
+      "y": 379,
+      "width": 177,
+      "height": 48,
+      "visibleHeight": 48,
+      "visibleWidth": 177,
+      "hit": true
+    },
+    {
+      "name": "mobile collapsed action",
+      "inFirstView": true,
+      "x": 16,
+      "y": 570,
+      "width": 177,
+      "height": 48,
+      "visibleHeight": 48,
+      "visibleWidth": 177,
+      "hit": true
+    },
+    {
+      "name": "mobile sheet expand and collapse retains primary action",
+      "passed": true
+    },
+    {
+      "name": "mobile room directions",
+      "inFirstView": true,
+      "x": 16,
+      "y": 680,
+      "width": 177,
+      "height": 48,
+      "visibleHeight": 48,
+      "visibleWidth": 177,
+      "hit": true
+    },
+    {
+      "name": "mobile room place records",
+      "inFirstView": true,
+      "x": 201,
+      "y": 680,
+      "width": 177,
+      "height": 48,
+      "visibleHeight": 48,
+      "visibleWidth": 177,
+      "hit": true
+    },
+    {
+      "name": "mobile equipment report problem",
+      "inFirstView": true,
+      "x": 16,
+      "y": 680,
+      "width": 177,
+      "height": 48,
+      "visibleHeight": 48,
+      "visibleWidth": 177,
+      "hit": true
+    },
+    {
+      "name": "mobile exact report form prefilled",
+      "passed": true
+    },
+    {
+      "name": "actual browser operation source confirmed",
+      "http": 200,
+      "elapsedMs": 2179,
+      "publication": {
+        "id": "12b13108-d506-4646-9ec7-1a469cc518f2",
+        "version": 5
+      },
+      "assets": 127,
+      "managed": 4
+    },
+    {
+      "name": "desktop wheel changes map zoom",
+      "passed": true
+    },
+    {
+      "name": "desktop panel wheel does not zoom map",
+      "passed": true
+    },
+    {
+      "name": "desktop building explore floors",
+      "inFirstView": true,
+      "x": 877,
+      "y": 183,
+      "width": 190,
+      "height": 48,
+      "visibleHeight": 48,
+      "visibleWidth": 190,
+      "hit": true
+    },
+    {
+      "name": "desktop building directions",
+      "inFirstView": true,
+      "x": 1075,
+      "y": 183,
+      "width": 190,
+      "height": 48,
+      "visibleHeight": 48,
+      "visibleWidth": 190,
+      "hit": true
+    },
+    {
+      "name": "desktop room directions",
+      "inFirstView": true,
+      "x": 877,
+      "y": 183,
+      "width": 190,
+      "height": 48,
+      "visibleHeight": 48,
+      "visibleWidth": 190,
+      "hit": true
+    },
+    {
+      "name": "desktop room place records",
+      "inFirstView": true,
+      "x": 1075,
+      "y": 183,
+      "width": 190,
+      "height": 48,
+      "visibleHeight": 48,
+      "visibleWidth": 190,
+      "hit": true
+    },
+    {
+      "name": "desktop equipment report problem",
+      "inFirstView": true,
+      "x": 877,
+      "y": 183,
+      "width": 190,
+      "height": 48,
+      "visibleHeight": 48,
+      "visibleWidth": 190,
+      "hit": true
+    },
+    {
+      "name": "desktop exact report form prefilled",
+      "passed": true
+    }
+  ],
+  "errors": [],
+  "apiErrors": [],
+  "unexpectedMutations": [],
+  "unexpectedOrigins": [],
+  "status": "passed",
+  "targets": {
+    "building": "Academic Block",
+    "floor": "First floor",
+    "room": "Computer science laboratory",
+    "asset": "Desktop computer 001",
+    "tag": "NGS-PC-001"
+  },
+  "logout": 204,
+  "finishedAt": "2026-12-19T09:24:19.913Z"
+}

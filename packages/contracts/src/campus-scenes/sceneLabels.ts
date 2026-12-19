@@ -1,5 +1,5 @@
 import type { CampusSceneElement } from "./types";
-import { projectScenePoint, sceneElementHeight, scenePolygonCenter, type SceneSize, type SceneViewMode, type SceneViewport } from "./sceneGeometry";
+import { projectScenePoint, sceneElementHeight, scenePolygonCenter, type SceneBounds, type SceneSize, type SceneViewMode, type SceneViewport } from "./sceneGeometry";
 
 export interface SceneFloatingLabel { id: string; name: string; lines: string[]; selected: boolean; x: number; y: number; width: number; height: number; anchorX: number; anchorY: number }
 function wrap(text: string, length: number): string[] {
@@ -58,7 +58,7 @@ export function wrapMeasuredSceneLabel(text: string, width: number, measure: (te
   return lines;
 }
 /** Only the selected entity receives a floating name; all objects retain accessible names. */
-export function layoutSceneLabels(elements: readonly CampusSceneElement[], mode: SceneViewMode, unit: number, viewport: SceneViewport, size: SceneSize, selectedId?: string | null, measure?: (text: string) => number): SceneFloatingLabel[] {
+export function layoutSceneLabels(elements: readonly CampusSceneElement[], mode: SceneViewMode, unit: number, viewport: SceneViewport, size: SceneSize, selectedId?: string | null, measure?: (text: string) => number, occupied: readonly SceneBounds[] = []): SceneFloatingLabel[] {
   const element = elements.find(item => item.id === selectedId && item.label.trim());
   if (!element) return [];
   const narrow = size.width < 600, top = (size.topInset ?? 0) + 8;
@@ -69,7 +69,17 @@ export function layoutSceneLabels(elements: readonly CampusSceneElement[], mode:
   if (!lines.length) return [];
   const lineWidth = measure ? Math.ceil(Math.max(...lines.map(measure))) : Math.max(...lines.map(line => line.length)) * 6.6;
   const width = Math.min(size.width - 24, Math.max(76, lineWidth + 22)), height = lines.length * 15 + 12;
-  return [{ id: element.id, name: element.label, selected: true, lines, width, height, anchorX, anchorY,
-    x: Math.max(8, Math.min(size.width - width - 8, anchorX - width / 2)),
-    y: Math.max(top, Math.min(Math.max(top, size.height - 90 - height), anchorY - height - 14)) }];
+  const bottom = Math.max(top, size.height - (size.bottomInset ?? 0) - 90 - height);
+  // The selection bubble must not hide a tappable activity or issue badge.
+  // The inspector also names the selected item when no safe map label fits.
+  const positions = [
+    { x: anchorX - width / 2, y: anchorY - height - 14 },
+    { x: anchorX - width / 2, y: anchorY + 20 },
+    { x: anchorX + 36, y: anchorY - height / 2 },
+    { x: anchorX - width - 36, y: anchorY - height / 2 },
+    { x: anchorX - width / 2, y: anchorY - height - 58 },
+  ].map(point => ({ x: Math.max(8, Math.min(size.width - width - 8, point.x)), y: Math.max(top, Math.min(bottom, point.y)) }));
+  const position = positions.find(point => !occupied.some(box => point.x < box.x + box.width + 4 && point.x + width + 4 > box.x
+    && point.y < box.y + box.height + 4 && point.y + height + 4 > box.y));
+  return position ? [{ id: element.id, name: element.label, selected: true, lines, width, height, anchorX, anchorY, ...position }] : [];
 }
