@@ -137,15 +137,29 @@ describe.skipIf(!enabled)("dated elective change and authoritative Finance class
     expect(detail.preview_changed).toBe(false);expect(detail.can_apply).toBe(true);expect(detail.current_preview!.fingerprint).toBe(stored.preview_fingerprint);
     expect(detail.current_preview!.prior_evidence.attendance_registers).toBe(0);
     expect(JSON.stringify(detail)).not.toContain("balance_paise"); expect(JSON.stringify(detail)).not.toContain(decision.body.reason);
-    const preparedRegister=(await sql<{id:string;revision:number}>`SELECT register.id,register.revision FROM activity_attendance_registers register
-      JOIN schedule_activity_occurrences occurrence ON occurrence.school_id=register.school_id AND occurrence.id=register.occurrence_id
-      WHERE register.school_id=${f.schoolId}::uuid AND occurrence.plan_version_id=${draft.id}::uuid AND occurrence.local_date=${f.date(2)}::date`.execute(db)).rows[0]!;
-    expect(preparedRegister.revision).toBe(0);
-    const roster=(await sql<{person_id:string}>`SELECT person_id FROM activity_attendance_roster WHERE school_id=${f.schoolId}::uuid AND register_id=${preparedRegister.id}::uuid ORDER BY person_id`.execute(db)).rows;
+    // Publication retains the occurrence. Passive workspace discovery must not
+    // open its attendance register before an authorized recording command.
+    const occurrences = (await sql<{ id: string }>`SELECT id FROM schedule_activity_occurrences
+      WHERE school_id=${f.schoolId}::uuid AND plan_version_id=${draft.id}::uuid AND local_date=${f.date(2)}::date`.execute(db)).rows;
+    expect(occurrences).toHaveLength(1);
+    const occurrenceId = occurrences[0]!.id;
+    const registers = async () => (await sql<{ id: string; revision: number }>`SELECT id,revision FROM activity_attendance_registers
+      WHERE school_id=${f.schoolId}::uuid AND occurrence_id=${occurrenceId}::uuid`.execute(db)).rows;
+    expect(await registers()).toEqual([]);
     const markedAt=`${f.date(2)}T08:30:00.000Z`,environment=createLiveExecutionEnvironment({institution_id:f.schoolId,clock:{now:()=>new Date(markedAt),nowIso:()=>markedAt}});
     await executionEnvironmentStorage.run(environment,async()=>{
-      await attendance.marks(f.owner,f.schoolId,preparedRegister.id,{expected_revision:0,records:roster.map(person=>({person_id:person.person_id,status:"present"}))},
-        {authUser:f.owner,requestId:randomUUID(),headers:{"idempotency-key":randomUUID()},ip:"127.0.0.1"} as unknown as AuthenticatedRequest);
+      const preview = await attendance.initialMarkPreview(f.owner, f.schoolId, occurrenceId, {});
+      expect(preview).toMatchObject({ existing_register_id: null, participants: 2, matches: 2 });
+      expect(preview.people.map(person => person.id).sort()).toEqual([f.learner.id, f.secondLearner.id].sort());
+      expect(await registers()).toEqual([]);
+      const marks = await attendance.initialMarks(f.owner, f.schoolId, occurrenceId, {
+        source_fingerprint: preview.source_fingerprint, records: preview.people.map(person => ({ person_id: person.id, status: "present" })),
+      }, {authUser:f.owner,requestId:randomUUID(),headers:{"idempotency-key":randomUUID()},ip:"127.0.0.1"} as unknown as AuthenticatedRequest);
+      const retained = await registers();
+      expect(retained).toHaveLength(1);
+      expect(retained[0]!.revision).toBe(1);
+      expect(marks).toMatchObject({ register: { id: retained[0]!.id, occurrence_id: occurrenceId, revision: 1, state: "draft" },
+        counts: { recorded: 2, unrecorded: 0 } });
       expect(await f.service.detail(f.owner,request.change_id)).toMatchObject({preview_changed:true,can_apply:false,current_preview:{prior_evidence:{attendance_registers:1}}});
     });
     await f.service.withdraw(f.owner,request.change_id,{command_id:randomUUID(),expected_revision:2,reason:"Review newly recorded participation before confirming this future course change."});

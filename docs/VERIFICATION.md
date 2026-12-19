@@ -235,6 +235,17 @@ counts, while selected source groups retain the complete record count.
   [School preview cleanup](../artifacts/today-campus-live/immersive-public/school-isolated-preview-cleanup-receipt.json)
   records retirement of the exact disposable school database and no changes to
   the feedback or local development service processes.
+- The first complete customer verification attempt ran all 363 PostgreSQL cases;
+  [362 passed and one failed](../artifacts/today-campus-immersive/customer-regression-failure-receipt.json).
+  The elective change fixture previously relied on reading the workspace to create
+  a future attendance register. The new passive projection intentionally does not
+  write records. The corrected integration test asserts that both discovery and
+  first-mark preview leave the register absent; the ordinary authorized first-mark
+  command creates the exact roster and invalidates the old Finance approval. The
+  final enrollment, independent history and idempotency assertions are retained.
+  [Baseline failure reproduced](../artifacts/today-campus-immersive/elective-regression-before.log)
+  and [all six corrected isolated tests passed](../artifacts/today-campus-immersive/elective-regression-after.log).
+  This is a test-fixture correction; no production business behavior was changed.
 - [Rendered map correction](../artifacts/campus-presentation-fix/published-map-receipt.json)
   verifies distinct classroom names at mobile and desktop fit and preservation of
   the exact step-free room destination while changing floors. The

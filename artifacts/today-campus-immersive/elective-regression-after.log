@@ -1,0 +1,15 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/learning-elective-change.integration.test.ts (6 tests) 12872ms
+   ✓ dated elective change and authoritative Finance classification > commits only exact known terminal refusal outside rolled-back effects, replays it after response loss, and retains unknown server errors without false proof  1054ms
+   ✓ dated elective change and authoritative Finance classification > finishes the common midterm case through real Finance then atomic Activity successors while retaining old frozen roster and earlier expectations  3565ms
+   ✓ dated elective change and authoritative Finance classification > requires explicit no-change even without invoices, applies exact future enrollment once and preserves parallel enrollment and submitted history  4589ms
+   ✓ dated elective change and authoritative Finance classification > keeps missing Finance handoff visibly unassigned, supports explicit assignment and retains required financial work until an exact later no-change  1394ms
+   ✓ dated elective change and authoritative Finance classification > changed real person invoice basis blocks apply; renewed explicit Finance review is required and null student IDs stay null  1474ms
+   ✓ dated elective change and authoritative Finance classification > current authority, exact revised sources and immutable native/Core binding refuse forgery without effects  794ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  13:42:40
+   Duration  14.53s (transform 690ms, setup 0ms, collect 1.46s, tests 12.87s, environment 0ms, prepare 88ms)
