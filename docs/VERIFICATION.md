@@ -194,6 +194,15 @@ counts, while selected source groups retain the complete record count.
   sales PIN disabled and unauthenticated workspace 401. The school-only acceptance
   preview is separately isolated.
 
+The final review also corrected 19 release lint findings in the existing
+Today/Work code and new projection mocks. [Final lint gate](../artifacts/today-campus-live/checks/customer-lint-final.log)
+accepted only 34 unchanged baseline errors, with zero new errors or warnings.
+[Fast backend tests](../artifacts/today-campus-live/checks/backend-fast-tests.log)
+passed 626 cases. [iOS export](../artifacts/today-campus-live/checks/ios-export.log)
+and [Android export](../artifacts/today-campus-live/checks/android-export.log)
+passed for the sales-compatible shared sources. No physical device installation
+or gesture hardware acceptance was performed in this release.
+
 During the first local HTTP test setup, the ordinary migrator inherited the local
 `.env` migration URL while only the application URL was overridden. It applied
 92 existing migrations (290–381) to local `thatcampus_live`. The

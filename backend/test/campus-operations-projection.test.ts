@@ -11,14 +11,14 @@ function fixture() {
   const buildingPlace = place(building, 'Building', null, 'building');
   const publication = { id: randomUUID(), version: 2 };
   const present = Date.now(), sessionId = randomUUID();
-  const personal = { mine: vi.fn(async () => ({ destinations: [{ id: sessionId, kind: 'teaching_session', title: 'Science', detail: 'Group A',
+  const personal = { mine: vi.fn(() => Promise.resolve({ destinations: [{ id: sessionId, kind: 'teaching_session', title: 'Science', detail: 'Group A',
     space_id: room, starts_at: new Date(present - 60_000).toISOString(), ends_at: new Date(present + 60_000).toISOString(), state: 'in_progress', target_path: '/areas/timetable',
     action_label: 'Open session', dimension: 'expected', source: { domain: 'timetable', record_id: randomUUID(), revision: 1, label: 'Published timetable' } }] })) };
-  const scenes = { published: vi.fn(async () => ({ scene: publication, can_edit: true, places: [buildingPlace] })),
-    resourceStates: vi.fn(async () => ({ publication, items: [] })) };
-  const facilities = { mapSignals: vi.fn(async () => []), mapIssueSummaries: vi.fn(async () => ({ items: [], has_more: false })), work: vi.fn(async () => ({ needs_me: [], waiting: [] })), detail: vi.fn(async () => ({ })) };
-  const events = { list: vi.fn(async () => ({ items: [], next_cursor: null })) };
-  const repository = { spaces: vi.fn(async () => [buildingPlace, place(floor, 'Floor', building, 'floor'), place(room, 'Exact room', floor, 'classroom'), place(sibling, 'Private sibling', floor, 'classroom')]) };
+  const scenes = { published: vi.fn(() => Promise.resolve({ scene: publication, can_edit: true, places: [buildingPlace] })),
+    resourceStates: vi.fn(() => Promise.resolve({ publication, items: [] })) };
+  const facilities = { mapSignals: vi.fn(() => Promise.resolve([])), mapIssueSummaries: vi.fn(() => Promise.resolve({ items: [], has_more: false })), work: vi.fn(() => Promise.resolve({ needs_me: [], waiting: [] })), detail: vi.fn(() => Promise.resolve({ })) };
+  const events = { list: vi.fn(() => Promise.resolve({ items: [], next_cursor: null })) };
+  const repository = { spaces: vi.fn(() => Promise.resolve([buildingPlace, place(floor, 'Floor', building, 'floor'), place(room, 'Exact room', floor, 'classroom'), place(sibling, 'Private sibling', floor, 'classroom')])) };
   const service = new CampusOperationsService(...[personal, scenes, facilities, events, repository] as unknown as ConstructorParameters<typeof CampusOperationsService>);
   return { service, user, school, campus, building, floor, room, sibling, publication, sessionId, personal, scenes, facilities, events, repository };
 }

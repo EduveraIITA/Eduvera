@@ -423,8 +423,7 @@ export class ResourceLoansService {
  async returnObligations(user:AuthUser,schoolId:string,scope:{campus_id?:string}={}) {
   try {return await this.db.transaction().execute(async tx=>{
    const actor=await this.access.campus(tx,user,schoolId),manager=await this.access.manages(tx,user,schoolId);
-   const rows=(await sql<{id:string;revision:number;item_name:string;asset_tag:string;due_at:Date;due_timezone:string|null;created_at:Date;borrower_person_id:string;custodian_person_id:string;borrower_name:string;outstanding_count:number}>
-    `SELECT loan.id,loan.revision,loan.item_name,loan.asset_tag,loan.due_at,loan.due_timezone,loan.created_at,
+   const rows=(await sql<{id:string;revision:number;item_name:string;asset_tag:string;due_at:Date;due_timezone:string|null;created_at:Date;borrower_person_id:string;custodian_person_id:string;borrower_name:string;outstanding_count:number}>`SELECT loan.id,loan.revision,loan.item_name,loan.asset_tag,loan.due_at,loan.due_timezone,loan.created_at,
        loan.borrower_person_id,loan.custodian_person_id,trim(concat_ws(' ',borrower.first_name,borrower.last_name)) borrower_name,
        state.outstanding_count
      FROM resource_loans loan JOIN resource_loan_status state ON state.school_id=loan.school_id AND state.id=loan.id

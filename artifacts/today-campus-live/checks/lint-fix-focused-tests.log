@@ -1,0 +1,20 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/activity-workspace-projection.test.ts (3 tests) 9ms
+[Nest] 83492  - 12/19/2026, 12:43:18 PM    WARN [CampusOperationsService] Object(3) {
+  event: 'campus_operation_layer_unavailable',
+  layer: 'events',
+  error_type: 'Error'
+}
+[Nest] 83492  - 12/19/2026, 12:43:18 PM    WARN [CampusOperationsService] Object(3) {
+  event: 'campus_operation_layer_unavailable',
+  layer: 'assets',
+  error_type: 'Error'
+}
+ ✓ test/campus-operations-projection.test.ts (3 tests) 9ms
+
+ Test Files  2 passed (2)
+      Tests  6 passed (6)
+   Start at  12:43:17
+   Duration  1.23s (transform 75ms, setup 0ms, collect 913ms, tests 18ms, environment 0ms, prepare 108ms)

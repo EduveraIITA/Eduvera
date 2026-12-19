@@ -1,0 +1,162 @@
+{
+  "status": "failed",
+  "filesChecked": 1306,
+  "errorCount": 53,
+  "warningCount": 0,
+  "acceptedExistingErrors": 34,
+  "removedExistingErrors": 32,
+  "failures": [
+    {
+      "path": "src/resource-loans/resource-loans.service.ts",
+      "ruleId": "no-unexpected-multiline",
+      "line": 427,
+      "column": 5,
+      "message": "Unexpected newline between template tag and template literal.",
+      "reason": "new-error"
+    },
+    {
+      "path": "src/workspace/academic-workspace.contribution.ts",
+      "ruleId": "@typescript-eslint/restrict-template-expressions",
+      "line": 43,
+      "column": 26,
+      "message": "Invalid type \"URLSearchParams\" of template literal expression.",
+      "reason": "new-error"
+    },
+    {
+      "path": "src/workspace/academic-workspace.contribution.ts",
+      "ruleId": "@typescript-eslint/restrict-template-expressions",
+      "line": 123,
+      "column": 77,
+      "message": "Invalid type \"URLSearchParams\" of template literal expression.",
+      "reason": "new-error"
+    },
+    {
+      "path": "src/workspace/academic-workspace.contribution.ts",
+      "ruleId": "@typescript-eslint/no-unused-vars",
+      "line": 128,
+      "column": 29,
+      "message": "'at' is assigned a value but never used.",
+      "reason": "new-error"
+    },
+    {
+      "path": "src/workspace/activity-workspace.projection.ts",
+      "ruleId": "@typescript-eslint/no-unused-vars",
+      "line": 22,
+      "column": 93,
+      "message": "'_navigationOnly' is assigned a value but never used.",
+      "reason": "new-error"
+    },
+    {
+      "path": "src/workspace/community-workspace.contribution.ts",
+      "ruleId": "@typescript-eslint/restrict-template-expressions",
+      "line": 34,
+      "column": 23,
+      "message": "Invalid type \"URLSearchParams\" of template literal expression.",
+      "reason": "new-error"
+    },
+    {
+      "path": "src/workspace/community-workspace.contribution.ts",
+      "ruleId": "@typescript-eslint/restrict-template-expressions",
+      "line": 115,
+      "column": 29,
+      "message": "Invalid type \"URLSearchParams\" of template literal expression.",
+      "reason": "new-error"
+    },
+    {
+      "path": "src/workspace/community-workspace.contribution.ts",
+      "ruleId": "@typescript-eslint/restrict-template-expressions",
+      "line": 170,
+      "column": 33,
+      "message": "Invalid type \"URLSearchParams\" of template literal expression.",
+      "reason": "new-error"
+    },
+    {
+      "path": "src/workspace/operations-workspace.contribution.ts",
+      "ruleId": "@typescript-eslint/restrict-template-expressions",
+      "line": 13,
+      "column": 21,
+      "message": "Invalid type \"URLSearchParams\" of template literal expression.",
+      "reason": "new-error"
+    },
+    {
+      "path": "test/campus-operations-projection.test.ts",
+      "ruleId": "@typescript-eslint/require-await",
+      "line": 14,
+      "column": 43,
+      "message": "Async arrow function has no 'await' expression.",
+      "reason": "new-error"
+    },
+    {
+      "path": "test/campus-operations-projection.test.ts",
+      "ruleId": "@typescript-eslint/require-await",
+      "line": 17,
+      "column": 46,
+      "message": "Async arrow function has no 'await' expression.",
+      "reason": "new-error"
+    },
+    {
+      "path": "test/campus-operations-projection.test.ts",
+      "ruleId": "@typescript-eslint/require-await",
+      "line": 18,
+      "column": 36,
+      "message": "Async arrow function has no 'await' expression.",
+      "reason": "new-error"
+    },
+    {
+      "path": "test/campus-operations-projection.test.ts",
+      "ruleId": "@typescript-eslint/require-await",
+      "line": 19,
+      "column": 51,
+      "message": "Async arrow function has no 'await' expression.",
+      "reason": "new-error"
+    },
+    {
+      "path": "test/campus-operations-projection.test.ts",
+      "ruleId": "@typescript-eslint/require-await",
+      "line": 19,
+      "column": 93,
+      "message": "Async arrow function has no 'await' expression.",
+      "reason": "new-error"
+    },
+    {
+      "path": "test/campus-operations-projection.test.ts",
+      "ruleId": "@typescript-eslint/require-await",
+      "line": 19,
+      "column": 152,
+      "message": "Async arrow function has no 'await' expression.",
+      "reason": "new-error"
+    },
+    {
+      "path": "test/campus-operations-projection.test.ts",
+      "ruleId": "@typescript-eslint/require-await",
+      "line": 19,
+      "column": 212,
+      "message": "Async arrow function has no 'await' expression.",
+      "reason": "new-error"
+    },
+    {
+      "path": "test/campus-operations-projection.test.ts",
+      "ruleId": "@typescript-eslint/require-await",
+      "line": 20,
+      "column": 41,
+      "message": "Async arrow function has no 'await' expression.",
+      "reason": "new-error"
+    },
+    {
+      "path": "test/campus-operations-projection.test.ts",
+      "ruleId": "@typescript-eslint/require-await",
+      "line": 21,
+      "column": 47,
+      "message": "Async arrow function has no 'await' expression.",
+      "reason": "new-error"
+    },
+    {
+      "path": "test/visit-onboarding.integration.test.ts",
+      "ruleId": "@typescript-eslint/require-await",
+      "line": 43,
+      "column": 78,
+      "message": "Async arrow function has no 'await' expression.",
+      "reason": "changed-source-with-existing-debt"
+    }
+  ]
+}
