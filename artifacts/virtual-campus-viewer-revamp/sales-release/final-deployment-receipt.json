@@ -1,0 +1,166 @@
+{
+  "status": "passed",
+  "verifiedAt": "2026-12-19T09:41:44.532784+00:00",
+  "service": "thatcampus-sales-demo",
+  "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "release": "864ed600ba327c850ab75e167e6067f8f3b24e7f",
+  "revision": "thatcampus-sales-demo-viewer-864ed600ba32",
+  "image": "asia-south1-docker.pkg.dev/eduera-511111/thatcampus-dt/app@sha256:80f37c21ecdfbb55d17984115aa81512fbd025d4c982b80aba75fa92eb4c4aae",
+  "previousRevision": "thatcampus-sales-demo-immersive-2ab27646b201",
+  "traffic": {
+    "candidate": 100,
+    "previous": 0,
+    "candidateTagRemoved": true
+  },
+  "runtimeConfiguration": {
+    "unchangedExceptImageAndRelease": true,
+    "pinReferencePreserved": true,
+    "catalogueAccountCounts": [
+      {
+        "slot": "coaching",
+        "accountCount": 8
+      },
+      {
+        "slot": "school",
+        "accountCount": 8
+      }
+    ]
+  },
+  "candidateNativeHttpChecks": 32,
+  "publicHttpChecks": 7,
+  "roles": {
+    "owner": {
+      "exactActorScope": true,
+      "crossInstitutionDenied": true,
+      "publicationMatches": true,
+      "maintenance": 0,
+      "managedReports": 4,
+      "managedUrgent": 1,
+      "managedAwaiting": 1,
+      "mapVersion": 5,
+      "linkedAssets": 127,
+      "leaveAuthority": "confirmed",
+      "exactLeaveReviewer": true,
+      "pendingLeavePreserved": true,
+      "approvedLeaveNotPending": true,
+      "passed": true,
+      "logout": 204
+    },
+    "ops": {
+      "exactActorScope": true,
+      "crossInstitutionDenied": true,
+      "publicationMatches": true,
+      "maintenance": 4,
+      "managedReports": 0,
+      "managedUrgent": 0,
+      "managedAwaiting": 0,
+      "mapVersion": 5,
+      "linkedAssets": 127,
+      "exactRepairSources": 4,
+      "passed": true,
+      "logout": 204
+    },
+    "student": {
+      "exactActorScope": true,
+      "crossInstitutionDenied": true,
+      "publicationMatches": true,
+      "maintenance": 1,
+      "managedReports": 0,
+      "managedUrgent": 0,
+      "managedAwaiting": 0,
+      "mapVersion": 5,
+      "linkedAssets": 127,
+      "ownRepairSources": 1,
+      "passed": true,
+      "logout": 204
+    }
+  },
+  "browser": {
+    "totalScreenshots": 36,
+    "totalChecks": 36,
+    "mobileViewport": [
+      393,
+      852
+    ],
+    "desktopViewport": [
+      1280,
+      800
+    ],
+    "sessions": {
+      "owner": {
+        "status": "passed",
+        "screenshots": 21,
+        "checks": 19,
+        "pageErrors": 0,
+        "apiErrors": 0,
+        "unexpectedOrigins": 0,
+        "forbiddenMutations": 0,
+        "logout": 204,
+        "receipt": "owner/receipt.json"
+      },
+      "map-taps": {
+        "status": "passed",
+        "screenshots": 12,
+        "checks": 13,
+        "pageErrors": 0,
+        "apiErrors": 0,
+        "unexpectedOrigins": 0,
+        "forbiddenMutations": 0,
+        "logout": 204,
+        "receipt": "map-taps/receipt.json"
+      },
+      "member": {
+        "status": "passed",
+        "screenshots": 3,
+        "checks": 4,
+        "pageErrors": 0,
+        "apiErrors": 0,
+        "unexpectedOrigins": 0,
+        "forbiddenMutations": 0,
+        "logout": 204,
+        "receipt": "member/receipt.json"
+      }
+    },
+    "visuallyInspected": [
+      "owner/mobile-overview.png",
+      "owner/mobile-building.png",
+      "owner/mobile-floor-picker.png",
+      "owner/mobile-room.png",
+      "owner/mobile-resource.png",
+      "owner/mobile-facility-link.png",
+      "owner/desktop-building.png",
+      "owner/desktop-resource.png",
+      "map-taps/mobile-marker.png",
+      "map-taps/desktop-marker.png",
+      "member/member-overview.png",
+      "member/member-building.png"
+    ]
+  },
+  "schemaMigrationsRun": false,
+  "businessMutationsPerformed": 0,
+  "customerServiceTouched": false,
+  "localPreviewTouched": false,
+  "finalHealthReleaseMatch": true,
+  "coachingBrowser": {
+    "status": "passed",
+    "campus": "Aaroh Learning Centre \u00b7 Nagpur",
+    "publishedVersion": 2,
+    "screenshots": 10,
+    "checks": 9,
+    "mappedAssets": 73,
+    "managedIssueReports": 4,
+    "visibleMarkerIssues": 6,
+    "markerUpdates": 7,
+    "missingReviewedWalkingRouteDisclosed": true,
+    "exactReportForm": "Air conditioner 007 / AAR-AC-007",
+    "apiErrors": 0,
+    "pageErrors": 0,
+    "unexpectedOrigins": 0,
+    "businessMutations": 0,
+    "logout": 204,
+    "receipt": "coaching/receipt.json",
+    "initialAuditAssertionCorrected": "The earlier audit expected a Directions action on a coaching map without a reviewed route. The completed audit confirmed the displayed alternative Place records and explicit explanation; no source or data change was required."
+  },
+  "allHostedBrowserScreenshots": 46,
+  "allHostedBrowserChecks": 45
+}

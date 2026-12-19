@@ -176,8 +176,37 @@ Today preview's ordinary scroll behavior. The owning interaction contract is
   passed. The [8082 authenticated final preview](../artifacts/virtual-campus-viewer-revamp/feedback-preview-final/receipt.json)
   verifies the lazy map bundle, actual selected building actions and compact
   floor picker on the retained synthetic feedback database. The product has no
-  new business write path in this refinement; physical hardware interaction and
-  published release acceptance have their own receipts.
+  new business write path in this refinement.
+- [Published sales verification](../artifacts/virtual-campus-viewer-revamp/sales-release/final-deployment-receipt.json)
+  confirms revision `thatcampus-sales-demo-viewer-864ed600ba32`, serving all
+  traffic on source `864ed600ba327c850ab75e167e6067f8f3b24e7f`. The candidate
+  passed 32 native HTTP checks and seven public HTTP checks. The hosted
+  browser walkthrough captured 46 screenshots and passed 45 checks across
+  393×852 mobile and 1280×800 desktop, including the school and the original
+  [Aaroh coaching report](../artifacts/virtual-campus-viewer-revamp/sales-release/coaching/receipt.json).
+  The [coaching marker](../artifacts/virtual-campus-viewer-revamp/sales-release/coaching/mobile-marker.png)
+  opens the exact six issues and seven updates, and the two-floor picker,
+  room details and equipment report handoff work. All final browser sessions
+  passed with zero API or page errors, unexpected network origins or business
+  mutations. Existing source permissions and the no-route state were confirmed.
+- [Signed iPhone build 53](../artifacts/virtual-campus-viewer-revamp/iphone-build53/compiled-receipt.json)
+  and [installation proof](../artifacts/virtual-campus-viewer-revamp/iphone-build53/install-receipt.json)
+  confirm `app.thatcampus.mobile` 0.1.0 build 53 on the paired iPhone 15,
+  upgraded from 52 in place without uninstalling or resetting app data. Exact
+  installed-build readback and CoreDevice process launch succeeded. The
+  rendered walkthrough was performed in phone-sized and desktop browsers.
+  Physical-device navigation beyond the observed launch was not exercised.
+- [Customer release verification](../artifacts/virtual-campus-viewer-revamp/customer-release/ci-verification-receipt.json)
+  passed standard workflow 50470839791 from source
+  `d73ff19debf3a6c2cfedc5dc2ca7d96cdcc36e75`: 626 backend tests, 37 additional
+  backend tests, 363 real PostgreSQL tests with none skipped, 2,464 universal
+  application tests on the customer branch and 45 release guards. Strict
+  conformance, type/build checks and web export passed. The [deployment receipt](../artifacts/virtual-campus-viewer-revamp/customer-release/release.json)
+  confirms the immutable candidate promotion and native/web release smoke.
+  The [public readiness receipt](../artifacts/virtual-campus-viewer-revamp/customer-release/public-readiness-receipt.json)
+  independently confirms the same release at app2, healthy database and events,
+  working login and anonymous workspace refusal. No customer business records
+  were changed by these checks.
 
 ## Today live campus and staff leave verification
 
