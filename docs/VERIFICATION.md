@@ -130,6 +130,19 @@ counts, while selected source groups retain the complete record count.
   [Baseline failure reproduced](../artifacts/today-campus-immersive/elective-regression-before.log)
   and [all six corrected isolated tests passed](../artifacts/today-campus-immersive/elective-regression-after.log).
   This is a test-fixture correction; no production business behavior was changed.
+- The final customer release `c6058f6956826c7288a45d7b01d3fdfaf071f049`
+  passed the complete [GitHub verification and deployment](../artifacts/today-campus-live/customer-deployment/ci-verification-receipt.json)
+  in run 50464014652: 626 fast backend tests, 37 additional backend tests,
+  363/363 actual PostgreSQL cases with zero skipped/todo, 2,457 mobile tests on
+  the customer branch, 45 release-guard tests and the web export. The 2,469
+  mobile cases in the separate sales-compatible local source were verified above.
+  The [guarded deployment receipt](../artifacts/today-campus-live/customer-deployment/release.json)
+  records the exact immutable image, migration execution and successful
+  before/after/public candidate smoke checks. [Independent public verification](../artifacts/today-campus-live/customer-deployment/public-readiness-receipt.json)
+  confirms the exact released SHA, database/event readiness, login and anonymous
+  workspace denial on app2. Earlier customer CI runs cancelled before promotion
+  for revised visual directions remain superseded. Physical iPhone installation
+  and device-specific gestures were outside this release run.
 - [Rendered map correction](../artifacts/campus-presentation-fix/published-map-receipt.json)
   verifies distinct classroom names at mobile and desktop fit and preservation of
   the exact step-free room destination while changing floors. The

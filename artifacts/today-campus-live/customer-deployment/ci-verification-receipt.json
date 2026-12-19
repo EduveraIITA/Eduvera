@@ -1,0 +1,25 @@
+{
+  "runId": 50464014652,
+  "runAttempt": 1,
+  "sourceSha": "c6058f6956826c7288a45d7b01d3fdfaf071f049",
+  "status": "passed",
+  "verifyJobId": 155709835033,
+  "deployJobId": 155715707493,
+  "checks": {
+    "sourceConformanceTypesLintBuild": "passed",
+    "backendFast": 626,
+    "backendAdditional": 37,
+    "realPostgreSQL": {
+      "passed": 363,
+      "total": 363,
+      "skipped": 0,
+      "todo": 0
+    },
+    "mobileCustomerBranch": 2457,
+    "releaseGuard": 45,
+    "webExport": "passed"
+  },
+  "priorRun": 50462385717,
+  "priorRunReason": "obsolete implicit register creation fixture expectation corrected and locally verified; no production business change",
+  "sourceBranch": "codex/campus-digital-twin"
+}

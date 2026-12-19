@@ -22,8 +22,8 @@ care recovery and other existing responsibilities using their current domain acc
 Existing owner actions, receipts and source states remain authoritative. The current
 local implementation has authenticated multi-role and isolated domain verification.
 See [Today and Work capability verification](../VERIFICATION.md#today-and-work-capability-verification)
-for scope, complete evidence and remaining release gates. The separate customer and
-sales production releases remain unchanged pending approval to publish this revision.
+for scope, complete evidence and release gates. The customer and dedicated sales production releases are published and verified.
+Physical native-device acceptance remains separate.
 
 Today includes a tucked-away published campus overview for authorized Live accounts.
 The ordinary feed starts with the date and time. Pulling down or using its map
