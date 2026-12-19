@@ -556,33 +556,59 @@ function ellipsePolygon(cx: number, cy: number, rx: number, ry: number, count = 
 
 /** Bounded illustrative context, deliberately without DT identities or hit targets. */
 function drawSurroundings(scene: CampusSceneDocument, options: CompileCampusDrawingOptions, unit: number, sunlight: SceneSunlight): { part: CampusDrawingPart; trees: number } {
-  const d = new Drawing(options.mode, unit, options.lighting, sunlight, options.detail !== 'balanced'), longest = Math.max(scene.bounds.width, scene.bounds.height), pad = longest * .6;
-  const { width, height } = scene.bounds, span = longest * 2.2, seed = Math.round(width * 13 + height * 7), treeUnit = Math.min(longest / 120, Math.max(longest / 360, unit * .85));
-  const riverWidth = Math.max(treeUnit * 12, longest * .045), riverX = -longest * .08;
-  const river = Array.from({ length: 65 }, (_, i) => { const y = -pad + i / 64 * (height + pad * 2); return { x: riverX + Math.sin(y / (longest * .7) + random(seed) * 3) * longest * .01 + Math.sin(y / (longest * .29)) * longest * .005, y }; });
-  for (const [factor, color] of [[1.68, '#8caa77'], [1.28, '#bfbc91'], [1, '#60969b'], [.68, '#7eafb0']] as const) d.planeLine(river, d.lit(color), riverWidth * factor, 0, { decorative: true });
+  // Context uses quieter, smaller tree illustrations than the authored map.
+  // The seed depends on the layout bounds, so lighting, camera and state never
+  // rearrange the surrounding landscape.
+  const d = new Drawing(options.mode, unit, options.lighting, sunlight, false), longest = Math.max(scene.bounds.width, scene.bounds.height), pad = longest * .6;
+  const { width, height } = scene.bounds, seed = Math.round(width * 13 + height * 7);
+  const treeUnit = Math.min(longest / 130, Math.max(unit * .45, Math.min(unit * 1.05, longest / 260)));
+  const sample = (s: number): Point => ({ x: -pad + random(s) * (width + pad * 2), y: -pad + random(s + 47) * (height + pad * 2) });
+  // Irregular woodland groves and quieter clearings make terrain continuous
+  // without introducing a second rectilinear map or an artificial tree grid.
+  const groves = Array.from({ length: 18 }, (_, index) => {
+    const s = seed + index * 279.13, side = index % 4, along = random(s + 31);
+    const offset = pad * (.16 + random(s + 19) * .73), center = side === 0 ? { x: width * along, y: -offset }
+      : side === 1 ? { x: width + offset, y: height * along } : side === 2 ? { x: width * along, y: height + offset } : { x: -offset, y: height * along };
+    return { center, rx: longest * (.08 + random(s + 29) * .17), ry: longest * (.07 + random(s + 43) * .14), seed: s };
+  });
+  for (const grove of groves) {
+    const color = d.lit(['#9db784', '#94af7d', '#a4bc89'][Math.floor(random(grove.seed + 5) * 3)]!);
+    const points = Array.from({ length: 28 }, (_, index) => {
+      const angle = index / 28 * TAU, radius = .88 + Math.sin(angle * 3 + grove.seed) * .09 + Math.sin(angle * 5 + grove.seed * .4) * .06;
+      return { x: grove.center.x + Math.cos(angle) * grove.rx * radius, y: grove.center.y + Math.sin(angle) * grove.ry * radius };
+    });
+    d.plane(points, color, undefined, 0, 0, { opacity: .62, decorative: true, detail: 'woodland-ground' });
+  }
+  const riverWidth = Math.min(unit * 28, Math.max(treeUnit * 5, longest * .025)), riverX = -longest * .15;
+  const riverAt = (y: number) => riverX + Math.sin(y / (longest * .26) + random(seed) * 3) * longest * .026 + Math.sin(y / (longest * .125)) * longest * .008;
+  const river = Array.from({ length: 64 }, (_, i) => { const y = -pad + i / 63 * (height + pad * 2); return { x: riverAt(y), y }; });
+  for (const [factor, color] of [[1.65, '#a4b58a'], [1.22, '#b6b99b'], [1, '#69979d'], [.74, '#7ba4a5']] as const) d.planeLine(river, d.lit(color), riverWidth * factor, 0, { decorative: true });
   const approaches = scene.elements.flatMap(e => e.asset_key === 'gate' ? e.geometry.points.map(p => ({ point: p, width: sceneElementWidth(e, unit), gate: true })) : (e.kind === 'road' || e.kind === 'path') && e.asset_key !== 'boundary_wall' ? [e.geometry.points[0], e.geometry.points.at(-1)].filter((p): p is Point => !!p).map(p => ({ point: p, width: sceneElementWidth(e, unit), gate: false })) : []);
   const exits = approaches.filter(a => Math.min(a.point.x, a.point.y, width - a.point.x, height - a.point.y) <= (a.gate ? Math.max(unit * 8, a.width / 2) : a.width / 2 + unit * .1)).slice(0, 32);
   const clearApproach = (p: Point, radius: number) => exits.some(a => {
     const distances = [a.point.y, width - a.point.x, height - a.point.y, a.point.x], edge = distances.indexOf(Math.min(...distances)), half = Math.max(a.width * .6 + unit * 2, unit * 5) + radius;
     return edge === 0 || edge === 2 ? Math.abs(p.x - a.point.x) < half && (edge === 0 ? p.y < radius : p.y > height - radius) : Math.abs(p.y - a.point.y) < half && (edge === 3 ? p.x < radius : p.x > width - radius);
   });
-  const placements: CampusSceneElement[] = [], columns = 34, rows = Math.max(20, Math.min(40, Math.round((height + pad * 2) / span * columns)));
-  for (let row = 0; row < rows; row++) for (let col = 0; col < columns; col++) {
-    const s = seed + col * 151.7 + row * 319.3;
-    if (random(s) < .35) continue;
-    const p = { x: -pad + (col + random(s + 7)) / columns * (width + pad * 2), y: -pad + (row + random(s + 13)) / rows * (height + pad * 2) };
-    const variant = Math.floor(random(s + 17) * 4), tw = treeUnit * (variant === 2 ? 8 : variant === 3 ? 5 : 12) * (.8 + random(s + 23) * .4), th = treeUnit * (variant === 0 ? 17 : variant === 1 ? 18 : 23);
+  const placements: CampusSceneElement[] = [], target = options.detail === 'balanced' ? 280 : 420;
+  for (let i = 0; i < 2200 && placements.length < target; i++) {
+    const s = seed + i * 197.37, p = sample(s);
+    const forest = Math.max(...groves.map(grove => Math.exp(-(((p.x - grove.center.x) / grove.rx) ** 2 + ((p.y - grove.center.y) / grove.ry) ** 2))));
+    if (random(s + 11) > .12 + forest * .72) continue;
+    const variant = Math.floor(random(s + 17) * 4), scale = .65 + random(s + 23) * .55;
+    const tw = treeUnit * (variant === 2 ? 6.5 : variant === 3 ? 4.5 : 9) * scale;
+    const th = treeUnit * (variant === 0 ? 11 : variant === 1 ? 9 : variant === 2 ? 15 : 13) * scale;
     const r = tw * .75, clearanceY = sceneProjectedHeight(th) / groundY + r;
     if (p.x + r > 0 && p.x - r < width && p.y + r > 0 && p.y - clearanceY < height) continue;
-    if (clearApproach(p, r)) continue;
-    const riverAt = riverX + Math.sin(p.y / (longest * .7) + random(seed) * 3) * longest * .01 + Math.sin(p.y / (longest * .29)) * longest * .005;
-    if (Math.abs(p.x - riverAt) < riverWidth * .9 + r) continue;
-    placements.push({ id: `illustration:${row}:${col}`, kind: 'tree', label: '', asset_key: ['tree_broadleaf', 'tree_broadleaf', 'tree_conifer', 'tree_columnar'][variant] as CampusSceneElement['asset_key'], geometry: { type: 'point', points: [p] }, space_id: null, floor_id: null, review_state: 'reviewed', width: tw, height: th });
+    if (clearApproach(p, r) || Math.abs(p.x - riverAt(p.y)) < riverWidth * .9 + r) continue;
+    // Uneven spacing is natural, but overlapping giant silhouettes are not.
+    if (placements.some(tree => {
+      const q = tree.geometry.points[0]!, spacing = Math.max((tw + tree.width!) * .43, longest / 260);
+      return (p.x - q.x) ** 2 + (p.y - q.y) ** 2 < spacing ** 2;
+    })) continue;
+    placements.push({ id: `illustration:${i}`, kind: 'tree', label: '', asset_key: ['tree_broadleaf', 'tree_broadleaf', 'tree_conifer', 'tree_columnar'][variant] as CampusSceneElement['asset_key'], geometry: { type: 'point', points: [p] }, space_id: null, floor_id: null, review_state: 'reviewed', width: tw, height: th });
   }
-  const limited = placements.sort((a, b) => a.geometry.points[0]!.y - b.geometry.points[0]!.y).slice(0, 600);
-  for (const e of limited) { drawShadow(d, e); drawTree(d, e); }
-  return { part: makePart('illustrative-surroundings', null, 'surroundings', d.commands), trees: limited.length };
+  for (const e of placements.sort((a, b) => a.geometry.points[0]!.y - b.geometry.points[0]!.y)) { drawShadow(d, e); drawTree(d, e); }
+  return { part: makePart('illustrative-surroundings', null, 'surroundings', d.commands.map(command => ({ ...command, decorative: true }))), trees: placements.length };
 }
 
 /** Compile at scene/state/lighting boundaries, never on a camera or animation frame. */

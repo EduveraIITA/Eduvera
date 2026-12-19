@@ -27,8 +27,8 @@ for scope, complete evidence and remaining release gates. The dedicated sales de
 Today includes a tucked-away published campus overview for authorized Live accounts.
 The ordinary feed starts with the date and time. Pulling down or using its map
 icon reveals only the full-bleed published drawing and scoped spatial activity,
-issue and capacity indicators. The compact 210/240-point window fits the campus
-without illustrative exterior trees. Map actions remain inside the drawing.
+issue and capacity indicators. The compact 210/240-point window fits the
+actual campus with immersive surrounding scenery. Map actions remain inside the drawing.
 The full viewer uses the shared live marker layer. See the
 [verification](../VERIFICATION.md#today-live-campus-and-staff-leave-verification).
 
