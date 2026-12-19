@@ -4,8 +4,8 @@ import { CampusFilter } from '../ui/CampusFilter';
 import { workspaceClockLabel, workspaceDateLabel } from '../lib/workspace-labels';
 import { countLabel } from '../lib/workspace-labels';
 import { betaDestinationVisible, betaWorkspace } from '../lib/beta-availability';
-import { createElement, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { createElement, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 import { MotionModal as Modal } from '../ui/Motion';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
@@ -18,7 +18,7 @@ import { useSession } from '../auth/SessionProvider';
 import { campusSelectionHref } from '../auth/auth-entry';
 import { canRetainScopedRead } from '../lib/scoped-read-policy';
 import { useApi } from '../lib/query';
-import { Button, Empty, LinkButton, ListGroup, Loading, Notice, Page, Row, SearchField, usePageScroll } from '../ui/components';
+import { Button, Empty, LinkButton, ListGroup, Loading, Notice, Page, PageTitle, Row, SearchField, usePageScroll } from '../ui/components';
 import { ChoiceMenu, ControlButton, Disclosure } from '../ui/DomainControls';
 import { dailyPriorityWork, workspaceDayAgenda, workCategoryLabel } from '../lib/workspace-day-presentation';
 import { groupStartingAreas } from '../lib/onboarding-policy';
@@ -28,6 +28,10 @@ import { attendanceWorkDestination } from '../lib/attendance-work-destination';
 import { Icon, iconForDestination } from '../ui/Icon';
 import { useTheme } from '../ui/theme';
 import { themeRadii } from '../ui/theme-tokens';
+import type { CampusSceneDirectory, CampusScenePublished } from '../../../packages/contracts/src/campus-scenes/contracts';
+import { nativeCampusPublicationMatches } from '../lib/native-campus';
+import { todayCampusAllowed, todayPublishedCampus } from '../lib/today-campus';
+import { TodayCampusOverview, TodayCampusTrigger } from './campus/TodayCampusOverview';
 
 interface WorkspaceScreenProps {
   view: WorkspaceView;
@@ -83,11 +87,42 @@ export function WorkspaceScreen({ view, onNavigate, selectedWorkId, campusId: re
   if (query.isPending) return page(<Loading />);
   if (!canRetainScopedRead(resolved.manifest, query.error) || resolved.error || !resolved.manifest) return page(<><Empty title="Your workspace could not be opened" message={resolved.error ?? (query.error instanceof Error ? query.error.message : 'Refresh to confirm your current workspace.')} onRetry={refresh} />{allCampuses}</>);
   const manifest = betaWorkspace(resolved.manifest);
-  return <Page title={titles[view]} refreshing={query.isRefetching} onRefresh={refresh}>
+  const content = <>
     {showCampus ? <CampusFilter campuses={manifest.context.campuses} value={campusId ?? ''} onChange={changeCampus} /> : null}
     {campusId ? <Text style={{ color: colors.muted, fontSize: 14 }}>Work without a confirmed campus is also shown.</Text> : null}
     {query.isError ? <Notice tone="warning" message="The latest update could not load. Showing your last confirmed campus view." /> : null}
     <WorkspaceBody followsSharedCampus={campus.followsShared} retained={query.isError} key={`${scopeKey}:${view}`} view={view} manifest={manifest} onNavigate={onNavigate} selectedWorkId={selectedWorkId} />
+  </>;
+  return view === 'today' ? <TodayWorkspacePage key={scopeKey} manifest={manifest} retained={query.isError} refreshing={query.isRefetching} onRefresh={refresh} onNavigate={onNavigate}>{content}</TodayWorkspacePage>
+    : <Page title={titles[view]} refreshing={query.isRefetching} onRefresh={refresh}>{content}</Page>;
+}
+
+/** The real scroll range begins with a tucked-away, published campus. Pulling
+ * the feed toward yourself reveals it naturally, and scrolling back into Today
+ * hides it again. The explicit button provides the same action without gestures. */
+function TodayWorkspacePage({ manifest, retained, refreshing, onRefresh, onNavigate, children }: {
+  manifest: WorkspaceManifest; retained: boolean; refreshing: boolean; onRefresh(): void; onNavigate: Navigate; children: ReactNode;
+}) {
+  const { schoolId, environment } = useSession();
+  const { width } = useWindowDimensions();
+  const scroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const [visibleKey, setVisibleKey] = useState<string | null>(null);
+  const [refreshVersion, setRefreshVersion] = useState(0);
+  const root = schoolId && !retained && todayCampusAllowed(manifest) && environment.mode === 'live' && !environment.unavailable ? `/api/v1/schools/${encodeURIComponent(schoolId)}/campus-scenes` : null;
+  const directory = useApi<CampusSceneDirectory>(root ? `${root}/` : null);
+  const candidate = !directory.isError && root ? todayPublishedCampus(directory.data, manifest.context.campus_id) : undefined;
+  const legacyPublication = useApi<CampusScenePublished>(root && candidate && candidate.has_published_scene === undefined ? `${root}/${encodeURIComponent(candidate.id)}/published/` : null, { refetchInterval: 60_000 });
+  const confirmedLegacy = candidate && !legacyPublication.isError && nativeCampusPublicationMatches(legacyPublication.data, candidate.id) && legacyPublication.data?.scene ? legacyPublication.data : undefined;
+  const campus = candidate && (candidate.has_published_scene === true || confirmedLegacy) ? candidate : undefined;
+  const height = campus ? (width >= 900 ? 475 : 405) : 0;
+  const revealKey = campus?.id ?? '';
+  const visible = !!campus && visibleKey === revealKey;
+  const toggle = (show: boolean) => scroll.current?.scrollTo({ y: show ? 0 : height, animated: true });
+  const refresh = () => { onRefresh(); if (root) void directory.refetch(); if (confirmedLegacy) void legacyPublication.refetch(); if (visible) setRefreshVersion(value => value + 1); };
+  return <Page title="Today" scrollRef={scroll} refreshing={refreshing} onRefresh={refresh}
+    header={<View style={styles.todayHeader}><PageTitle title="Today" />{campus ? <TodayCampusTrigger visible={visible} onPress={() => toggle(!visible)} /> : null}</View>}
+    scrollReveal={{ key: revealKey, height, onVisibilityChange: shown => setVisibleKey(shown ? revealKey : null), content: visible && campus ? <TodayCampusOverview key={campus.id} campus={campus} publication={confirmedLegacy} refreshVersion={refreshVersion} onCollapse={() => toggle(false)} onNavigate={onNavigate} /> : null }}>
+    {children}
   </Page>;
 }
 
@@ -429,6 +464,7 @@ function More({ manifest, onNavigate }: { manifest: WorkspaceManifest; onNavigat
 }
 
 const styles = StyleSheet.create({
+  todayHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
   workspace: { paddingTop: 12, paddingBottom: 24 },
   section: { gap: 12 },
   sectionHeader: { minHeight: 28, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 4 },

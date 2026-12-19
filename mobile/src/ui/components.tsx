@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Keyboard, KeyboardAvoidingView, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, TextInput, type TextInputProps, View } from 'react-native';
 import { SafeAreaView, ScrollViewMarker } from 'react-native-screens/experimental';
 import { HeaderShownContext } from 'expo-router/react-navigation';
@@ -12,6 +12,7 @@ import { themeRadii } from './theme-tokens';
 import { BrandLoadingIcon } from './AssistantMark';
 import { NativeScreenInsetsProvider, useNativeScreenInsets } from './native-screen-insets';
 import { campusKeyboardOverlap } from '../lib/campus-workspace-layout';
+import { adjustedRevealOffset, revealIsVisible } from '../lib/scroll-reveal';
 import { usePageNavigationTitle } from './BackNavigation';
 
 const PageScrollContext = createContext<() => void>(() => {});
@@ -25,7 +26,9 @@ export function PageTitle({ title }: { title: string }) {
   return titleText(title, useTheme().colors.ink);
 }
 
-export function Page({ title, navigationTitle = title, subtitle, header, children, refreshing = false, onRefresh, maxWidth = 920, footer, footerPadding = 20, canvas = false, footerSeparator = true, footerKeyboardBehavior = 'keep', scrollRef, avoidDockOverlap = false }: React.PropsWithChildren<{ scrollRef?: React.RefObject<React.ComponentRef<typeof ScrollView> | null>; avoidDockOverlap?: boolean; title: string; navigationTitle?: string; subtitle?: string; header?: React.ReactNode; refreshing?: boolean; onRefresh?: () => void; maxWidth?: number; footer?: React.ReactNode; footerPadding?: number; canvas?: boolean; footerSeparator?: boolean; footerKeyboardBehavior?: 'keep' | 'hide' }>) {
+type ScrollReveal = { key: string; height: number; content: React.ReactNode; onVisibilityChange(visible: boolean): void };
+
+export function Page({ title, navigationTitle = title, subtitle, header, children, refreshing = false, onRefresh, maxWidth = 920, footer, footerPadding = 20, canvas = false, footerSeparator = true, footerKeyboardBehavior = 'keep', scrollRef, avoidDockOverlap = false, scrollReveal }: React.PropsWithChildren<{ scrollRef?: React.RefObject<React.ComponentRef<typeof ScrollView> | null>; scrollReveal?: ScrollReveal; avoidDockOverlap?: boolean; title: string; navigationTitle?: string; subtitle?: string; header?: React.ReactNode; refreshing?: boolean; onRefresh?: () => void; maxWidth?: number; footer?: React.ReactNode; footerPadding?: number; canvas?: boolean; footerSeparator?: boolean; footerKeyboardBehavior?: 'keep' | 'hide' }>) {
   usePageNavigationTitle(navigationTitle);
   const { colors } = useTheme();
   const headerShown = useContext(HeaderShownContext);
@@ -34,7 +37,42 @@ export function Page({ title, navigationTitle = title, subtitle, header, childre
   const scrollClearance = footer ? 0 : assistant + explicitDock;
   const ownScroll = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const scroll = scrollRef ?? ownScroll;
-  const scrollToTop = useCallback(() => scroll.current?.scrollTo({ y: 0, animated: false }), [scroll]);
+  const revealHeight = scrollReveal?.height ?? 0, revealKey = scrollReveal?.key ?? '';
+  const [viewportHeight, setViewportHeight] = useState(0);
+  const revealState = useRef({ key: '', height: 0, offset: 0, visible: false, pending: null as number | null });
+  const revealCallback = useRef(scrollReveal?.onVisibilityChange);
+  revealCallback.current = scrollReveal?.onVisibilityChange;
+  const initialOffset = useRef({ x: 0, y: revealHeight });
+  const scrollToTop = useCallback(() => scroll.current?.scrollTo({ y: revealHeight, animated: false }), [scroll, revealHeight]);
+  const settleReveal = useCallback(() => {
+    const state = revealState.current;
+    if (state.pending === null || !scroll.current) return;
+    const y = state.pending;
+    state.pending = null;
+    state.offset = y;
+    scroll.current.scrollTo({ y, animated: false });
+  }, [scroll]);
+  useLayoutEffect(() => {
+    const state = revealState.current;
+    if (state.height === revealHeight && state.key === revealKey) return;
+    const next = adjustedRevealOffset(state.offset, state.height, revealHeight, state.key === revealKey);
+    state.key = revealKey;
+    state.height = revealHeight;
+    state.pending = next;
+    const visible = revealIsVisible(next, revealHeight);
+    if (visible !== state.visible) { state.visible = visible; revealCallback.current?.(visible); }
+    // Layout measurement normally settles the offset. The frame fallback also
+    // handles a same-sized replacement and the initial native mount.
+    const frame = requestAnimationFrame(settleReveal);
+    return () => cancelAnimationFrame(frame);
+  }, [revealHeight, revealKey, settleReveal]);
+  const recordRevealOffset = (y: number) => {
+    const state = revealState.current;
+    if (state.pending !== null) return;
+    state.offset = Math.max(0, y);
+    const visible = revealIsVisible(state.offset, state.height);
+    if (visible !== state.visible) { state.visible = visible; revealCallback.current?.(visible); }
+  };
   const [pulled, setPulled] = useState(false), previous = useRef(refreshing);
   useEffect(() => { if (previous.current && !refreshing) setPulled(false); previous.current = refreshing; }, [refreshing]);
   const ScrollContainer = Platform.OS === 'ios' ? ScrollViewMarker : View;
@@ -42,7 +80,14 @@ export function Page({ title, navigationTitle = title, subtitle, header, childre
   // Form pages can reserve the measured floating dock in their scroll content.
   // Use one inset owner. A pinned footer handles its own clearance below.
   return <PageScrollContext.Provider value={scrollToTop}><NativePageSafeArea headerShown={!!headerShown} backgroundColor={colors.canvas}><ExecutionBanner /><NativeScreenInsetsProvider><PageBody footer={footer} footerKeyboardBehavior={footerKeyboardBehavior} footerPadding={footerPadding} footerSeparator={footerSeparator} maxWidth={maxWidth}>
-    {canvas ? <View style={{ flex: 1, minHeight: 0 }}>{children}</View> : <ScrollContainer style={{ flex: 1, minHeight: 0 }}><ScrollView ref={scroll} showsVerticalScrollIndicator={Platform.OS !== 'web'} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'} automaticallyAdjustKeyboardInsets={!footer} automaticallyAdjustContentInsets={false} automaticallyAdjustsScrollIndicatorInsets={!explicitDock} scrollIndicatorInsets={explicitDock ? { bottom: scrollClearance } : undefined} contentInsetAdjustmentBehavior={Platform.OS === 'ios' && !footer && !explicitDock ? 'automatic' : 'never'} refreshControl={onRefresh ? <RefreshControl refreshing={pulled && refreshing} onRefresh={() => { setPulled(true); onRefresh(); }} tintColor={colors.link} /> : undefined} style={{ flex: 1, backgroundColor: colors.canvas }} contentContainerStyle={scrollClearance ? [styles.page, { paddingBottom: styles.page.paddingBottom + scrollClearance }] : styles.page}>
+    {canvas ? <View style={{ flex: 1, minHeight: 0 }}>{children}</View> : <ScrollContainer style={{ flex: 1, minHeight: 0 }}><ScrollView ref={scroll} showsVerticalScrollIndicator={Platform.OS !== 'web'} keyboardShouldPersistTaps="handled" keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'} automaticallyAdjustKeyboardInsets={!footer} automaticallyAdjustContentInsets={false} automaticallyAdjustsScrollIndicatorInsets={!explicitDock} scrollIndicatorInsets={explicitDock ? { bottom: scrollClearance } : undefined} contentInsetAdjustmentBehavior={Platform.OS === 'ios' && !footer && !explicitDock ? 'automatic' : 'never'} refreshControl={onRefresh ? <RefreshControl refreshing={pulled && refreshing} onRefresh={() => { setPulled(true); onRefresh(); }} tintColor={colors.link} /> : undefined} style={{ flex: 1, backgroundColor: colors.canvas }}
+      contentOffset={scrollReveal ? initialOffset.current : undefined}
+      onLayout={scrollReveal ? event => setViewportHeight(event.nativeEvent.layout.height) : undefined}
+      onContentSizeChange={scrollReveal ? settleReveal : undefined}
+      onScroll={scrollReveal ? event => recordRevealOffset(event.nativeEvent.contentOffset.y) : undefined}
+      scrollEventThrottle={scrollReveal ? 16 : undefined}
+      contentContainerStyle={[styles.page, scrollClearance ? { paddingBottom: styles.page.paddingBottom + scrollClearance } : null, revealHeight > 0 && viewportHeight > 0 ? { minHeight: viewportHeight + revealHeight } : null]}>
+      {scrollReveal && revealHeight > 0 ? <View style={{ height: revealHeight, marginHorizontal: -20, overflow: 'hidden' }}>{scrollReveal.content}</View> : null}
       <View style={[styles.content, { maxWidth }]}>{header !== undefined ? header : defaultTitle}{header === undefined && subtitle ? <Text style={[styles.subtitle, { color: colors.muted }]}>{subtitle}</Text> : null}{children}</View>
     </ScrollView></ScrollContainer>}
   </PageBody></NativeScreenInsetsProvider></NativePageSafeArea></PageScrollContext.Provider>;

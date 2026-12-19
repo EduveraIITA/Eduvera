@@ -4,7 +4,7 @@ import type { CampusScenePublished, SceneResourceOptions } from '../../packages/
 import type { CampusSceneDocument, CampusSceneElement } from '../../packages/contracts/src/campus-scenes/types';
 import type { CampusMapActivity, CampusMapAsset, CampusOperationalProjection } from '../../packages/contracts/src/campus-operation';
 import type { RawCampusViewResponse } from '../../packages/contracts/src/campus-view-normalize';
-import { campusAdministratorMarkers, campusMemberMarkers, campusPooledRoomResources, campusRoomResources } from '../src/lib/campus-member-presentation';
+import { campusAdministratorMarkers, campusLiveOverview, campusMemberMarkers, campusPooledRoomResources, campusRoomResources } from '../src/lib/campus-member-presentation';
 import { campusPublishedSnapshot } from '../src/lib/campus-published-operations';
 import { nativeCampusLayersMatch } from '../src/lib/native-campus';
 
@@ -151,6 +151,13 @@ test('the current-source gate excludes other schools, campuses, publications and
   const privateLayer = { ...current, activities: [{ ...activity('private-domain-record', 'room-a'), layer: 'private_cases' }] } as unknown as CampusOperationalProjection;
   assert.deepEqual(render(unknownProtocol), { markers: [], groups: [] });
   assert.deepEqual(render(privateLayer), { markers: [], groups: [] });
+  const malformed = [
+    { ...current, places: [place('room-a', 'floor-a'), place('room-a', 'floor-b')] },
+    { ...current, layer_status: { classes: { state: 'current' }, events: { state: 'invented' } } },
+    { ...current, managed_issues: [{ space_id: 'room-a', holding_id: null, open_reports: 1, urgent_reports: 2, awaiting_verification: 0 }] },
+    { ...current, activities: [{ ...activity('a', 'room-a'), action_required: 'yes' }] },
+  ];
+  for (const source of malformed) assert.deepEqual(render(source as unknown as CampusOperationalProjection), { markers: [], groups: [] });
 });
 
 test('fault markers require an exact reviewed fixture holding and the maintenance layer/current floor', () => {
@@ -164,9 +171,63 @@ test('fault markers require an exact reviewed fixture holding and the maintenanc
   assert.equal(result.markers[0].tone, 'fault');
   assert.match(result.markers[0].summary, /not a physical measurement/);
   for (const layer of ['classes', 'events', 'none'] as const) assert.deepEqual(campusMemberMarkers(scene, places, 'campus', layer, data, 'floor-a').markers, []);
-  for (const floor of ['floor-b', null]) assert.deepEqual(campusMemberMarkers(scene, places, 'campus', 'maintenance', data, floor).markers, []);
+  assert.deepEqual(campusMemberMarkers(scene, places, 'campus', 'maintenance', data, 'floor-b').markers, []);
+  const outdoor = campusMemberMarkers(scene, places, 'campus', 'maintenance', data, null);
+  assert.equal(outdoor.markers[0]?.elementId, building.id);
+  assert.deepEqual(outdoor.groups[0]?.spaceIds, ['room-a']);
+  assert.match(outdoor.groups[0]?.records[0]?.detail ?? '', /room-a/);
   assert.deepEqual(campusMemberMarkers(scene, places, 'campus', 'maintenance', projection({ assets: [{ ...asset, holding_id: 'replacement-holding' }] }), 'floor-a').markers, []);
   assert.deepEqual(campusMemberMarkers({ ...scene, elements: scene.elements.map(element => element.id === fixture.id ? { ...element, review_state: 'needs_review' } : element) }, places, 'campus', 'maintenance', data, 'floor-a').markers, []);
+});
+
+test('live overview groups an exact nested class, event and urgent asset repair without counting the fault twice', () => {
+  const hidden = place('unillustrated-room', 'floor-a');
+  const data = projection({ places: [hidden, place('floor-a', 'building', 'floor'), place('building', null, 'building')], assets: [asset],
+    activities: [activity('lesson', hidden.id), activity('event', 'room-b', { layer: 'events' }),
+      activity('repair', 'room-a', { layer: 'maintenance', dimension: 'accepted', state: 'reported', holding_id: asset.holding_id, urgent: true, action_required: true })] });
+  const result = campusLiveOverview(scene, places, 'campus', data, null);
+  assert.equal(result.markers.length, 1);
+  assert.deepEqual({ element: result.markers[0]?.elementId, count: result.markers[0]?.count, tone: result.markers[0]?.tone }, { element: building.id, count: 3, tone: 'fault' });
+  assert.match(result.markers[0]?.summary ?? '', /1 need you/);
+  assert.equal(result.markers[0]?.issueCount, 1);
+  assert.deepEqual(result.groups[0]?.spaceIds, ['room-a', 'room-b', hidden.id]);
+  assert.match(result.groups[0]?.records[0]?.detail ?? '', /Reported not working.*Room lamp/);
+  assert.equal(result.groups[0]?.records.filter(record => record.id.includes('asset-record')).length, 0);
+  assert.equal(campusLiveOverview(scene, places, 'campus', data, 'floor-b').markers.some(marker => marker.tone === 'fault'), false);
+});
+
+test('live overview only uses separately authorized exact capacity evidence and never invents attendance', () => {
+  const admin = privateSnapshot();
+  admin.spaces.find(space => space.id === 'room-a')!.capacity = 10;
+  const ordinary = campusLiveOverview(scene, places, 'campus', projection({ activities: [activity('a', 'room-a')] }), null);
+  assert.equal(ordinary.markers[0]?.plannedCapacityPressure, undefined);
+  const manager = campusLiveOverview(scene, places, 'campus', projection(), null, admin);
+  assert.deepEqual(manager.markers[0]?.plannedCapacityPressure, { expectedCount: 12, capacity: 10 });
+  assert.equal(manager.markers[0]?.tone, 'attention');
+  assert.equal(manager.markers[0]?.issueCount, undefined);
+  assert.match(manager.groups[0]?.records[0]?.detail ?? '', /Planned load.*12 scheduled.*10/);
+  admin.spaces.find(space => space.id === 'room-a')!.capacity = 20;
+  const normalLoad = campusLiveOverview(scene, places, 'campus', projection(), null, admin);
+  assert.deepEqual(normalLoad.markers[0]?.plannedLoad, { expectedCount: 12, capacity: 20 });
+  assert.equal(normalLoad.markers[0]?.plannedCapacityPressure, undefined);
+  assert.match(normalLoad.markers[0]?.summary ?? '', /12\/20 planned places/);
+});
+
+test('manager-only summary counts distinct anonymous issues without inventing private action links or recounting shared faults', () => {
+  const data = projection({ assets: [asset], managed_issues: [{ space_id: 'room-a', holding_id: asset.holding_id,
+    open_reports: 2, urgent_reports: 1, awaiting_verification: 1 }],
+    activities: [activity('own-repair', 'room-a', { layer: 'maintenance', dimension: 'accepted', state: 'reported', holding_id: asset.holding_id, action_required: true })] });
+  const view = campusLiveOverview(scene, places, 'campus', data, null);
+  assert.equal(view.markers.length, 1);
+  assert.equal(view.markers[0]?.count, 3);
+  assert.equal(view.markers[0]?.issueCount, 3);
+  assert.equal(view.markers[0]?.tone, 'fault');
+  assert.deepEqual(view.groups[0]?.records.map(row => row.id).sort(), ['campus-layer-record:own-repair', `campus-managed-issue:room-a:${asset.holding_id}`]);
+  const summary = view.groups[0]?.records.find(row => row.recordCount === 2);
+  assert.ok(summary);
+  assert.equal(summary.targetPath, undefined);
+  assert.match(summary.detail ?? '', /1 urgent.*1 ready to check/);
+  assert.equal(campusMemberMarkers(scene, places, 'campus', 'maintenance', data, null).markers[0]?.count, 3);
 });
 
 test('degraded service has an attention marker while unknown and resolved signals do not invent faults', () => {

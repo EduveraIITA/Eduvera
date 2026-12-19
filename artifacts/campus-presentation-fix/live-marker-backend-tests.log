@@ -1,0 +1,26 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/campus-operations.integration.test.ts (6 tests) 9762ms
+   ✓ Published campus assets and native repair owner > allows manager-only aggregate repair oversight without exposing private case identity or detail  1097ms
+   ✓ Published campus assets and native repair owner > scopes repair work before the map bound and retains current waiting/in-progress/verification state exactly once  3664ms
+   ✓ Published campus assets and native repair owner > shares only explicit anonymous status, preserves participant privacy and distinct completion/verification, and never releases native availability  3233ms
+   ✓ Published campus assets and native repair owner > keeps private/unmapped reports private and resolves exact prefill beyond option pagination without accepting a wrong campus/place  558ms
+   ✓ Canonical event location ownership > filters each explicit session campus inside the owning event query before its page bound  658ms
+   ✓ Canonical event location ownership > preserves legacy unmapped sessions, explicitly inherits/overrides/clears places, and publishes exact native/Core footprints with immutable source locations  550ms
+[Nest] 73955  - 12/19/2026, 12:31:44 PM    WARN [CampusOperationsService] Object(3) {
+  event: 'campus_operation_layer_unavailable',
+  layer: 'events',
+  error_type: 'Error'
+}
+[Nest] 73955  - 12/19/2026, 12:31:44 PM    WARN [CampusOperationsService] Object(3) {
+  event: 'campus_operation_layer_unavailable',
+  layer: 'assets',
+  error_type: 'Error'
+}
+ ✓ test/campus-operations-projection.test.ts (3 tests) 5ms
+
+ Test Files  2 passed (2)
+      Tests  9 passed (9)
+   Start at  12:31:33
+   Duration  11.44s (transform 716ms, setup 0ms, collect 1.44s, tests 9.77s, environment 0ms, prepare 65ms)

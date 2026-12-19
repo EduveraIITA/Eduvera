@@ -1,0 +1,223 @@
+{
+  "roles": [
+    {
+      "role": "owner",
+      "reads": [
+        {
+          "scope": "campus",
+          "status": 200,
+          "totals": {
+            "open": 0,
+            "awaiting_verification": 0,
+            "closed": 0
+          },
+          "pagination": {
+            "page": 1,
+            "page_size": 10,
+            "total": 0
+          },
+          "repairs": []
+        },
+        {
+          "scope": "school",
+          "status": 200,
+          "totals": {
+            "open": 0,
+            "awaiting_verification": 0,
+            "closed": 0
+          },
+          "pagination": {
+            "page": 1,
+            "page_size": 10,
+            "total": 0
+          },
+          "repairs": []
+        }
+      ],
+      "operations": {
+        "status": 200,
+        "layer_status": {
+          "classes": {
+            "state": "current"
+          },
+          "events": {
+            "state": "current"
+          },
+          "maintenance": {
+            "state": "current"
+          },
+          "assets": {
+            "state": "current"
+          }
+        },
+        "maintenance": [],
+        "assets": 127,
+        "faults": []
+      },
+      "logout": 204
+    },
+    {
+      "role": "ops",
+      "reads": [
+        {
+          "scope": "campus",
+          "status": 200,
+          "totals": {
+            "open": 4,
+            "awaiting_verification": 1,
+            "closed": 1
+          },
+          "pagination": {
+            "page": 1,
+            "page_size": 10,
+            "total": 4
+          },
+          "repairs": [
+            {
+              "id": "74161baa-9763-4dc9-94c3-d503d7715ecb",
+              "state": "awaiting_verification",
+              "recovery_only": false,
+              "external_view": false,
+              "place_id": null,
+              "holding_id": "f95a8178-079d-403b-98d0-deb48c998ac6",
+              "asset_impact": null,
+              "urgent": false
+            },
+            {
+              "id": "c159b3f4-cd10-407f-9435-e20fb7447ba0",
+              "state": "in_progress",
+              "recovery_only": false,
+              "external_view": false,
+              "place_id": "7bb31157-0b52-4625-9121-bdc5e82307d2",
+              "holding_id": null,
+              "asset_impact": null,
+              "urgent": false
+            },
+            {
+              "id": "187f2fc3-d5cc-4bba-aecb-751cdb4d1ba7",
+              "state": "waiting",
+              "recovery_only": false,
+              "external_view": false,
+              "place_id": null,
+              "holding_id": "7a9c2803-7bce-44de-8638-a043510b0e0c",
+              "asset_impact": null,
+              "urgent": false
+            },
+            {
+              "id": "c20a8966-322e-4f7d-8f6b-ebbe45f52e59",
+              "state": "reported",
+              "recovery_only": false,
+              "external_view": false,
+              "place_id": "cb274c61-380e-4b6a-984f-ed74987af5b1",
+              "holding_id": null,
+              "asset_impact": null,
+              "urgent": true
+            }
+          ]
+        },
+        {
+          "scope": "school",
+          "status": 200,
+          "totals": {
+            "open": 4,
+            "awaiting_verification": 1,
+            "closed": 1
+          },
+          "pagination": {
+            "page": 1,
+            "page_size": 10,
+            "total": 4
+          },
+          "repairs": [
+            {
+              "id": "74161baa-9763-4dc9-94c3-d503d7715ecb",
+              "state": "awaiting_verification",
+              "recovery_only": false,
+              "external_view": false,
+              "place_id": null,
+              "holding_id": "f95a8178-079d-403b-98d0-deb48c998ac6",
+              "asset_impact": null,
+              "urgent": false
+            },
+            {
+              "id": "c159b3f4-cd10-407f-9435-e20fb7447ba0",
+              "state": "in_progress",
+              "recovery_only": false,
+              "external_view": false,
+              "place_id": "7bb31157-0b52-4625-9121-bdc5e82307d2",
+              "holding_id": null,
+              "asset_impact": null,
+              "urgent": false
+            },
+            {
+              "id": "187f2fc3-d5cc-4bba-aecb-751cdb4d1ba7",
+              "state": "waiting",
+              "recovery_only": false,
+              "external_view": false,
+              "place_id": null,
+              "holding_id": "7a9c2803-7bce-44de-8638-a043510b0e0c",
+              "asset_impact": null,
+              "urgent": false
+            },
+            {
+              "id": "c20a8966-322e-4f7d-8f6b-ebbe45f52e59",
+              "state": "reported",
+              "recovery_only": false,
+              "external_view": false,
+              "place_id": "cb274c61-380e-4b6a-984f-ed74987af5b1",
+              "holding_id": null,
+              "asset_impact": null,
+              "urgent": true
+            }
+          ]
+        }
+      ],
+      "operations": {
+        "status": 200,
+        "layer_status": {
+          "classes": {
+            "state": "current"
+          },
+          "events": {
+            "state": "current"
+          },
+          "maintenance": {
+            "state": "current"
+          },
+          "assets": {
+            "state": "current"
+          }
+        },
+        "maintenance": [
+          {
+            "id": "repair:c20a8966-322e-4f7d-8f6b-ebbe45f52e59",
+            "space_id": "cb274c61-380e-4b6a-984f-ed74987af5b1",
+            "action_required": true,
+            "urgent": true
+          },
+          {
+            "id": "repair:187f2fc3-d5cc-4bba-aecb-751cdb4d1ba7",
+            "space_id": "14cd4d1f-8d34-4321-b13b-4a1d3280c3a1",
+            "action_required": true,
+            "urgent": false
+          },
+          {
+            "id": "repair:c159b3f4-cd10-407f-9435-e20fb7447ba0",
+            "space_id": "7bb31157-0b52-4625-9121-bdc5e82307d2",
+            "action_required": true,
+            "urgent": false
+          },
+          {
+            "id": "repair:74161baa-9763-4dc9-94c3-d503d7715ecb",
+            "space_id": "5152ed3f-6bf8-4c18-a400-3b2dffc7c830",
+            "action_required": false,
+            "urgent": false
+          }
+        ],
+        "assets": 127,
+        "faults": []
+      },
+      "logout": 204
+    }
+  ]
+}

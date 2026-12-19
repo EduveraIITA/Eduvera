@@ -65,6 +65,7 @@ export class CampusViewRepository {
       .where("user_id", "=", userId)
       .where("role", "=", "admin")
       .where("is_active", "=", true)
+      .where("access_scope", "=", "campus")
       .executeTakeFirst();
     return Boolean(membership);
   }

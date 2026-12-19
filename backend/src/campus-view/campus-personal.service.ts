@@ -35,7 +35,7 @@ export class CampusPersonalService {
     private readonly scenes: CampusScenesService,
   ) {}
 
-  async mine(user: AuthUser, schoolId: string, rawQuery: unknown = {}): Promise<CampusPersonalProjection> {
+  async mine(user: AuthUser, schoolId: string, rawQuery: unknown = {}, includeRepairWork = true): Promise<CampusPersonalProjection> {
     const parsed = querySchema.safeParse(rawQuery);
     if (!z.string().uuid().safeParse(schoolId).success || !parsed.success) {
       throw new BadRequestException("Choose a valid campus. Personal campus context does not accept a person or clock override.");
@@ -54,7 +54,7 @@ export class CampusPersonalService {
     const reading = this.clock.read({ institution_id: schoolId, time_zone: campusTimezone(campus?.timezone, account.timezone) });
     const snapshot = await this.workspace.load({ user_id: user.id, school_id: schoolId,
       at: reading.instant, execution_environment: environment ?? null });
-    if (!snapshot.acting_agent_id || snapshot.acting_agent_id !== account.actor.agent_id) {
+    if (snapshot.access_scope === 'assigned_work' || !snapshot.acting_agent_id || snapshot.acting_agent_id !== account.actor.agent_id) {
       throw new ForbiddenException("Your current campus identity is unavailable.");
     }
     const placeRows = campus ? await this.repository.spaces(schoolId, campus.id) : [];
@@ -159,8 +159,8 @@ export class CampusPersonalService {
         source: { domain: assignment.source_domain, record_id: assignment.source_record_id, revision: assignment.source_revision,
           label: "Effective responsibility" } });
     }
-    const repairWork = await this.facilities.work(user, schoolId, campus ? { campus_id: campus.id } : {});
-    for (const work of repairWork.needs_me.filter(item => item.owner.user_id === user.id).slice(0, 10)) {
+    const repairWork = includeRepairWork ? await this.facilities.work(user, schoolId, campus ? { campus_id: campus.id } : {}) : null;
+    for (const work of (repairWork?.needs_me ?? []).filter(item => item.owner.user_id === user.id).slice(0, 10)) {
       try {
         const repair = await this.facilities.detail(user, schoolId, work.repair_id);
         if (repair.recovery_only || repair.access_transferred || repair.state === "closed") continue;

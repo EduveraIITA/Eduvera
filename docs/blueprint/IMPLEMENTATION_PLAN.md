@@ -25,6 +25,12 @@ See [Today and Work capability verification](../VERIFICATION.md#today-and-work-c
 for scope, complete evidence and remaining release gates. The separate customer and
 sales production releases remain unchanged pending approval to publish this revision.
 
+Today includes a tucked-away published campus overview for authorized Live accounts.
+The ordinary feed stays visible by default. Pulling down or using the Campus map
+control reveals the published renderer with scoped current activity, issue and
+capacity evidence. The full viewer uses the shared live marker layer. See the
+[verification](../VERIFICATION.md#today-live-campus-and-staff-leave-verification).
+
 ## International institution setup
 
 [First setup and research](PROGRESSIVE_CAPABILITY_ONBOARDING.md#61-one-first-setup-for-each-new-workspace),

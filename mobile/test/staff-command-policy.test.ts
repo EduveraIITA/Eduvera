@@ -121,3 +121,23 @@ test('combined activation confirms the exact checklist and first role and replay
   assert.equal(staffReceiptMatches(command, { ...result, profile_revision: 6 }), false);
   assert.equal(staffCommandValid({ ...command, body: { ...command.body, assignment: { ...assignment, expected_role_revision: 0 } } }, base), false);
 });
+
+test('staff leave delegation records and independently reviews the exact revision-bound authority', () => {
+  const document = { issuer: 'Management', title: 'Staff leave delegation', reference: 'Resolution 12', provision: 'Approves staff leave under policy', effective_from: '2026-01-01', effective_until: null };
+  const initial: StaffPendingCommand = { operation: 'authorityDraft', path: `${base}/leave-authority/draft/`, label: 'Staff leave authority', body: { command_id: commandId, expected: null, staff_profile_id: profile, document, confirmed: true } };
+  assert.equal(staffCommandValid(initial, base), true);
+  assert.equal(staffCommandReplayable(initial), true);
+  assert.equal(staffReceiptMatches(initial, { rule_id: policy, revision: 1, state: 'draft', replayed: true }), true);
+  assert.equal(staffReceiptMatches(initial, { rule_id: policy, revision: 2, state: 'draft', replayed: true }), false);
+  assert.equal(staffCommandValid({ ...initial, body: { ...initial.body, document: { ...document, reference: '' } } }, base), false);
+  const reference = { id: policy, revision: 2 };
+  const expected = { rule: reference, source: reference, office: reference, appointment: reference, person: reference, staff_profile: reference };
+  const review: StaffPendingCommand = { operation: 'authorityConfirm', path: `${base}/leave-authority/confirm/`, label: 'Confirm staff leave authority', body: { command_id: commandId, expected, review_note: 'Original document checked', confirmed: true } };
+  assert.equal(staffCommandValid(review, base), true);
+  assert.equal(staffCommandReplayable(review), true);
+  assert.equal(staffReceiptMatches(review, { rule_id: policy, revision: 3, state: 'confirmed', replayed: false }), true);
+  assert.equal(staffReceiptMatches(review, { rule_id: profile, revision: 3, state: 'confirmed', replayed: false }), false);
+  assert.equal(staffReceiptMatches(review, { rule_id: policy, revision: 3, state: 'draft', replayed: false }), false);
+  assert.equal(staffCommandValid({ ...review, body: { ...review.body, expected: { rule: reference } } }, base), false);
+  assert.equal(staffCommandValid({ ...review, body: { ...review.body, confirmed: false } }, base), false);
+});

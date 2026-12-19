@@ -64,7 +64,7 @@ function hitTransform(box: CampusEditBox, viewport: SceneViewport, x: number, y:
 }
 
 export function useCampusSkiaCamera(input: { key: string; size: SceneSize; bounds: SceneBounds; camera: CampusCamera;
-  focus?: SceneBounds | null; overview: boolean; onChange(camera: CampusCamera): void;
+  focus?: SceneBounds | null; overview: boolean; fixedFit?: boolean; onChange(camera: CampusCamera): void;
   direct?: DirectEdit; wheelZoom?: boolean; reveal?: { id: string; anchor: CampusScenePoint; box: SceneBounds };
   onTap(x: number, y: number, viewport: SceneViewport): void }) {
   const surface = useRef<ComponentRef<typeof View>>(null);
@@ -167,6 +167,18 @@ export function useCampusSkiaCamera(input: { key: string; size: SceneSize; bound
     if (sampleEpoch === currentEpoch.current.value && target?.key === key) target.onRotate?.(degrees);
   };
   const gesture = useMemo(() => {
+    const press = Gesture.Tap().maxDistance(6).cancelsTouchesInView(!input.fixedFit)
+      .onBegin(() => { tapEpoch.value = epoch.value; })
+      .onEnd((event, success) => {
+        if (!success || tapEpoch.value !== epoch.value) return;
+        const target = edit.value;
+        const camera = viewport.value;
+        if (target?.rotationPoints && hitRotationGrip(target.box, camera, limits.top, limits.top + limits.availableHeight, event.x, event.y)) return;
+        scheduleOnRN(tap, event.x, event.y, camera, tapEpoch.value);
+      });
+    // A tap recognizer fails on scroll movement; no map pan/pinch recognizer
+    // competes with the containing scroll view in the fixed preview.
+    if (input.fixedFit) return press;
     const pan = Gesture.Pan().minDistance(4).averageTouches(true)
       .onBegin(event => {
         panEpoch.value = epoch.value;
@@ -223,17 +235,8 @@ export function useCampusSkiaCamera(input: { key: string; size: SceneSize; bound
         viewport.value = zoomCampusSkiaViewport(viewport.value, event.focalX, event.focalY, event.scaleChange, limits);
       })
       .onEnd(() => { if (pinchEpoch.value === epoch.value) scheduleOnRN(commit, viewport.value, epoch.value); });
-    const press = Gesture.Tap().maxDistance(6)
-      .onBegin(() => { tapEpoch.value = epoch.value; })
-      .onEnd((event, success) => {
-        if (!success || tapEpoch.value !== epoch.value) return;
-        const target = edit.value;
-        const camera = viewport.value;
-        if (target?.rotationPoints && hitRotationGrip(target.box, camera, limits.top, limits.top + limits.availableHeight, event.x, event.y)) return;
-        scheduleOnRN(tap, event.x, event.y, camera, tapEpoch.value);
-      });
     return Gesture.Race(Gesture.Simultaneous(pan, pinch), press);
-  }, [limits, viewport, epoch, panEpoch, pinchEpoch, tapEpoch, edit, manipulation, editCancelled]);
+  }, [limits, viewport, epoch, panEpoch, pinchEpoch, tapEpoch, edit, manipulation, editCancelled, input.fixedFit]);
   const editPreview = useDerivedValue(() => {
     const target = edit.value;
     if (!target) return null;

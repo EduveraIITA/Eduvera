@@ -15,16 +15,60 @@ function wrap(text: string, length: number): string[] {
   if (line) lines.push(line);
   return lines;
 }
+
+/** Wrap against the same font metrics that will draw the label. A finite line
+ * budget preserves a following room identifier even if its preceding word
+ * needs shortening. */
+export function wrapMeasuredSceneLabel(text: string, width: number, measure: (text: string) => number, lineLimit = Infinity): string[] {
+  if (!Number.isFinite(width) || width <= 0 || lineLimit <= 0) return [];
+  const prefix = (value: string, suffix = "") => {
+    let kept = "";
+    for (const character of value) {
+      if (measure(kept + character + suffix) > width) break;
+      kept += character;
+    }
+    return kept;
+  };
+  const shorten = (value: string) => `${prefix(value, "…").trimEnd()}…`;
+  const lines: string[] = [];
+  let remaining = text.trim().replace(/\s+/gu, " ");
+  while (remaining && lines.length < lineLimit) {
+    if (measure(remaining) <= width) { lines.push(remaining); break; }
+    if (lines.length === lineLimit - 1) {
+      if (measure("…") <= width) lines.push(shorten(remaining));
+      break;
+    }
+    const fitting = prefix(remaining);
+    if (!fitting) break;
+    const wordEnd = remaining[fitting.length] === " " ? fitting.length : fitting.lastIndexOf(" ");
+    if (wordEnd > 0) {
+      lines.push(remaining.slice(0, wordEnd));
+      remaining = remaining.slice(wordEnd).trimStart();
+    } else {
+      const firstSpace = remaining.indexOf(" ");
+      if (Number.isFinite(lineLimit) && firstSpace > 0 && measure("…") <= width) {
+        lines.push(shorten(remaining.slice(0, firstSpace)));
+        remaining = remaining.slice(firstSpace).trimStart();
+      } else {
+        lines.push(fitting);
+        remaining = remaining.slice(fitting.length).trimStart();
+      }
+    }
+  }
+  return lines;
+}
 /** Only the selected entity receives a floating name; all objects retain accessible names. */
-export function layoutSceneLabels(elements: readonly CampusSceneElement[], mode: SceneViewMode, unit: number, viewport: SceneViewport, size: SceneSize, selectedId?: string | null): SceneFloatingLabel[] {
+export function layoutSceneLabels(elements: readonly CampusSceneElement[], mode: SceneViewMode, unit: number, viewport: SceneViewport, size: SceneSize, selectedId?: string | null, measure?: (text: string) => number): SceneFloatingLabel[] {
   const element = elements.find(item => item.id === selectedId && item.label.trim());
   if (!element) return [];
   const narrow = size.width < 600, top = (size.topInset ?? 0) + 8;
   const center = element.geometry.type === "polygon" ? scenePolygonCenter(element.geometry.points) : element.geometry.points[Math.floor(element.geometry.points.length / 2)]!;
   const anchor = projectScenePoint(center, sceneElementHeight(element, unit), mode), anchorX = viewport.x + anchor.x * viewport.scale, anchorY = viewport.y + anchor.y * viewport.scale;
   if (anchorX < -20 || anchorX > size.width + 20 || anchorY < -40 || anchorY > size.height + 20) return [];
-  const lines = wrap(element.label, narrow ? 29 : 40);
-  const width = Math.min(size.width - 24, Math.max(76, Math.max(...lines.map(line => line.length)) * 6.6 + 22)), height = lines.length * 15 + 12;
+  const lines = measure ? wrapMeasuredSceneLabel(element.label, Math.min(size.width - 46, (narrow ? 29 : 40) * 6.6), measure) : wrap(element.label, narrow ? 29 : 40);
+  if (!lines.length) return [];
+  const lineWidth = measure ? Math.ceil(Math.max(...lines.map(measure))) : Math.max(...lines.map(line => line.length)) * 6.6;
+  const width = Math.min(size.width - 24, Math.max(76, lineWidth + 22)), height = lines.length * 15 + 12;
   return [{ id: element.id, name: element.label, selected: true, lines, width, height, anchorX, anchorY,
     x: Math.max(8, Math.min(size.width - width - 8, anchorX - width / 2)),
     y: Math.max(top, Math.min(Math.max(top, size.height - 90 - height), anchorY - height - 14)) }];

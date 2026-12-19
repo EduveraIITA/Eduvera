@@ -6,7 +6,7 @@ import { campusMapPresentationChanges, campusMapSearchPlaces } from '../../../pa
 import { buildingExplorerMatches, sceneBuildingExplorer, type BuildingExplorerModel, type BuildingExplorerNode } from '../../../packages/contracts/src/campus-scenes/sceneBuildingExplorer';
 import type { CampusMapAsset,CampusOperationalProjection } from '../../../packages/contracts/src/campus-operation';
 import type { CampusPersonalResponse } from '../../../packages/contracts/src/campus-personal';
-import { personalJourneyDestinations, personalJourneySignature } from '../../../packages/contracts/src/campus-scenes/personalJourney';
+import { personalJourneyDestinations, personalJourneySignature, personalWalkingDestination } from '../../../packages/contracts/src/campus-scenes/personalJourney';
 import { readCampusMapPresentation, type CampusMapPresentation } from '../../../packages/contracts/src/campus-scenes/sceneMapPresentation';
 import { sceneWalkingPlaceIds } from '../../../packages/contracts/src/campus-scenes/sceneWalking';
 import { boundCampusAssets } from '../../../packages/contracts/src/campus-operation-presentation';
@@ -197,10 +197,25 @@ export function nativeCampusLayersMatch(data:CampusOperationalProjection|undefin
   // A graphic and an individual holding each have exactly one shared condition.
   // An ambiguous response withdraws the whole layer before details or graphics.
   if(new Set(data.assets.map(row=>row.element_id)).size!==data.assets.length||new Set(data.assets.map(row=>row.holding_id)).size!==data.assets.length)return false;
-  return data.limitations.every(row=>typeof row==='string')&&data.activities.every(row=>!!row&&typeof row.id==='string'&&['classes','events','maintenance'].includes(row.layer)&&['expected','accepted'].includes(row.dimension)&&typeof row.target_path==='string');
+  if(data.places!==undefined&&(!Array.isArray(data.places)||!data.places.every(row=>!!row&&id(row.id)
+    &&(row.parent_space_id===null||id(row.parent_space_id))&&typeof row.name==='string'&&typeof row.code==='string'&&typeof row.kind==='string')
+    ||new Set(data.places.map(row=>row.id)).size!==data.places.length))return false;
+  if(data.managed_issues!==undefined&&(!Array.isArray(data.managed_issues)||data.managed_issues.length>50||!data.managed_issues.every(row=>!!row
+    &&(row.space_id===null||id(row.space_id))&&(row.holding_id===null||id(row.holding_id))&&Boolean(row.space_id||row.holding_id)
+    &&Number.isSafeInteger(row.open_reports)&&row.open_reports>0
+    &&Number.isSafeInteger(row.urgent_reports)&&row.urgent_reports>=0&&row.urgent_reports<=row.open_reports
+    &&Number.isSafeInteger(row.awaiting_verification)&&row.awaiting_verification>=0&&row.awaiting_verification<=row.open_reports)
+    ||new Set(data.managed_issues.map(row=>`${row.space_id}:${row.holding_id}`)).size!==data.managed_issues.length))return false;
+  if(data.layer_status!==undefined&&(!data.layer_status||!['classes','events','maintenance','assets'].every(key=>{
+    const layer=data.layer_status?.[key as keyof typeof data.layer_status];
+    return !!layer&&['current','unavailable','restricted'].includes(layer.state)&&(layer.detail===undefined||typeof layer.detail==='string');
+  })))return false;
+  return data.limitations.every(row=>typeof row==='string')&&data.activities.every(row=>!!row&&id(row.id)&&['classes','events','maintenance'].includes(row.layer)
+    &&['expected','accepted'].includes(row.dimension)&&typeof row.target_path==='string'&&(row.space_id===null||id(row.space_id))&&(row.holding_id===null||id(row.holding_id))
+    &&(row.action_required===undefined||typeof row.action_required==='boolean')&&(row.urgent===undefined||typeof row.urgent==='boolean'));
 }
-export const nativeCampusPresentationKeys=['map_context','map_panel','map_full','map_mode','map_place','map_space','map_search','map_page','map_inside','map_view_floor','map_to','map_from','map_step_free','map_floor','campus_space','campus_view','campus_focus','campus_layer','campus_asset','campus_asset_context','journey','directions','walk_from','walk_context','step_free','place_id','place'] as const;
-export interface NativeCampusUrlView {selection:NativeCampusSelection;presentation:CampusMapPresentation;privatePanel:'spaces'|'timetable'|'activity'|'kpis'|null;layer:'none'|'classes'|'events'|'maintenance';assetId:string|null;journey:ReturnType<typeof personalJourneyDestinations>[number]|undefined;journeyStale:boolean;personalDirections:boolean;personalOrigin:string;personalAccessible:boolean;manualDirections:{destination:string;origin:string;accessible:boolean;floorId:string|null}|null;error:string;signature:string}
+export const nativeCampusPresentationKeys=['map_context','map_panel','map_full','map_mode','map_place','map_space','map_search','map_page','map_inside','map_view_floor','map_to','map_requested_to','map_from','map_step_free','map_floor','campus_space','campus_view','campus_focus','campus_layer','campus_asset','campus_asset_context','journey','directions','walk_from','walk_context','step_free','place_id','place'] as const;
+export interface NativeCampusUrlView {selection:NativeCampusSelection;presentation:CampusMapPresentation;privatePanel:'spaces'|'timetable'|'activity'|'kpis'|null;layer:'live'|'none'|'classes'|'events'|'maintenance';assetId:string|null;journey:ReturnType<typeof personalJourneyDestinations>[number]|undefined;journeyStale:boolean;personalDirections:boolean;personalOrigin:string;personalAccessible:boolean;manualDirections:{destination:string;origin:string;accessible:boolean;floorId:string|null;requestedDestination?:string}|null;error:string;signature:string}
 /** Resolve links only against current authorized records. Actor/world/publication
  * qualifiers protect saved presentation, not domain authority. Asset intent is last. */
 export function nativeCampusUrlView(params:URLSearchParams,input:{schoolId:string;actorId:string;environment:Environment;data:CampusScenePublished;personal?:CampusPersonalResponse;operations?:CampusOperationalProjection}):NativeCampusUrlView{
@@ -224,16 +239,20 @@ export function nativeCampusUrlView(params:URLSearchParams,input:{schoolId:strin
   }
   if(!hasPanel&&params.has('journey'))presentation.panel='day';
   const endpointIds=scene?sceneWalkingPlaceIds(scene):[],to=scoped?data.places.find(place=>place.id===params.get('map_to')):undefined,from=scoped&&endpointIds.includes(params.get('map_from')??'')?params.get('map_from')!:'',routeFloor=scoped?data.places.find(place=>place.kind==='floor'&&place.id===params.get('map_floor')):undefined;
+  // The explored floor changes independently of the destination. Retain an
+  // original requested place only if it genuinely falls back to this endpoint.
+  const requestedTo=scoped?params.get('map_requested_to'):null;
+  const requestedDestination=requestedTo&&to&&requestedTo!==to.id&&personalWalkingDestination(scene??null,data.places,requestedTo)?.id===to.id?requestedTo:undefined;
   if(to&&scene&&routeFloor){const owner=sceneFloorBuilding(scene,data.places,routeFloor.id);if(owner)selection={...selection,buildingId:owner.id,floorId:routeFloor.id};}
   const assets=boundCampusAssets(scene??null,nativeCampusLayersMatch(input.operations,input.schoolId,data.campus.id,input.environment,data)?input.operations.assets:[]),assetId=params.get('campus_asset_context')===nativeCampusAssetContext(input.schoolId,input.actorId,data.campus.id,input.environment,data)?assets.find(asset=>asset.element_id===params.get('campus_asset'))?.element_id??null:null;
   if(assetId&&scene){const element=scene.elements.find(row=>row.id===assetId)!,owner=sceneElementBuilding(scene,data.places,element);selection={selectedId:element.id,spaceId:element.space_id??assets.find(row=>row.element_id===element.id)?.space_id??null,buildingId:element.floor_id?owner?.id??null:null,floorId:element.floor_id&&owner?element.floor_id:null};presentation.panel='place';}
   if(duplicate){selection={selectedId:null,spaceId:null,buildingId:null,floorId:null};presentation.panel=null;}
   const personalDirections=!duplicate&&!(scoped&&params.has('map_to'))&&params.get('directions')==='1'&&!!journey,personalOrigin=!journeyStale&&endpointIds.includes(params.get('walk_from')??'')?params.get('walk_from')!:'',layer=params.get('campus_layer');
-  return{selection,presentation,privatePanel,layer:layer==='classes'||layer==='events'||layer==='maintenance'?layer:'none',assetId,journey,journeyStale,personalDirections,personalOrigin,personalAccessible:params.get('step_free')==='1',manualDirections:!duplicate&&to?{destination:to.id,origin:from,accessible:params.get('map_step_free')==='1',floorId:routeFloor?.id??null}:null,error,signature:JSON.stringify([data.scene?.id,data.scene?.version,[...nativeCampusPresentationKeys,'panel'].map(key=>params.getAll(key)),journey?.id,journey&&personalJourneySignature(journey),assetId])};
+  return{selection,presentation,privatePanel,layer:layer==='classes'||layer==='events'||layer==='maintenance'||layer==='none'?layer:'live',assetId,journey,journeyStale,personalDirections,personalOrigin,personalAccessible:params.get('step_free')==='1',manualDirections:!duplicate&&to?{destination:to.id,origin:from,accessible:params.get('map_step_free')==='1',floorId:routeFloor?.id??null,...(requestedDestination?{requestedDestination}:{})}:null,error,signature:JSON.stringify([data.scene?.id,data.scene?.version,[...nativeCampusPresentationKeys,'panel'].map(key=>params.getAll(key)),journey?.id,journey&&personalJourneySignature(journey),assetId])};
 }
 
 /** An explicit personal selection supersedes a previously restored map interior. */
-export function nativeCampusJourneyChanges(item:ReturnType<typeof personalJourneyDestinations>[number],directions=false):Record<string,string|null>{return {map_place:null,map_space:null,map_inside:null,map_view_floor:null,map_to:null,map_from:null,map_floor:null,map_step_free:null,directions:directions?'1':null,walk_from:null,walk_context:personalJourneySignature(item),journey:item.id,campus_space:item.space_id,campus_view:directions?'outside':'place',campus_focus:'journey',campus_asset:null,campus_asset_context:null,map_panel:'day',panel:null};}
+export function nativeCampusJourneyChanges(item:ReturnType<typeof personalJourneyDestinations>[number],directions=false):Record<string,string|null>{return {map_place:null,map_space:null,map_inside:null,map_view_floor:null,map_to:null,map_requested_to:null,map_from:null,map_floor:null,map_step_free:null,directions:directions?'1':null,walk_from:null,walk_context:personalJourneySignature(item),journey:item.id,campus_space:item.space_id,campus_view:directions?'outside':'place',campus_focus:'journey',campus_asset:null,campus_asset_context:null,map_panel:'day',panel:null};}
 /** Presentation only; it cannot choose actor, campus, publication, or world. */
 export function nativeCampusPresentationQuery(params:URLSearchParams):string{const saved=new URLSearchParams();for(const name of [...nativeCampusPresentationKeys,'panel']){const value=params.get(name);if(name!=='map_full'&&value!==null)saved.set(name,value);}return saved.toString();}
 export function nativeCampusFullscreenReturnMatches(record:{sourceKey:string|null;sourceQuery:string},entryKey:string,params:URLSearchParams):boolean{return record.sourceKey===entryKey&&record.sourceQuery===nativeCampusPresentationQuery(params);}

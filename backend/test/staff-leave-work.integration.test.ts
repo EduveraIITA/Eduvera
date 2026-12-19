@@ -16,6 +16,7 @@ import { SimulationSnapshotStore } from "../src/database/simulation-snapshot-sto
 import { createSimulationBranch, SimulationBranchDriver } from "../src/database/simulation-branch.driver.js";
 import { simulationRequestEnvironment } from "../src/database/simulation-world.service.js";
 import { GovernanceService } from "../src/governance/governance.service.js";
+import { StaffLeaveAuthorityService } from "../src/governance/staff-leave-authority.service.js";
 import { ProgressiveWorkspaceProvisioner } from "../src/institution-onboarding/progressive-workspace.provisioner.js";
 import { RequestsService } from "../src/requests/requests.service.js";
 import { SchoolEventService } from "../src/school/school-event.service.js";
@@ -47,7 +48,7 @@ function services(db: DatabaseService) {
   const waiting = new StaffLeaveWorkProjection(db, core, authority);
   const bridge = new StaffLeaveModelBridgeService(authority, core);
   const configuration = new CoordinationConfigurationService(core);
-  return { core, bridge, waiting, projection, workspace: new WorkspaceService(new WorkspaceRepository(db, projection), new ScopedExecutionClock(scope, new SystemWallClock()),
+  return { core, bridge, waiting, projection, authoritySetup: new StaffLeaveAuthorityService(db, authority, core, core, core), workspace: new WorkspaceService(new WorkspaceRepository(db, projection), new ScopedExecutionClock(scope, new SystemWallClock()),
     new RequestsService(db, authority, scope), undefined, undefined, waiting),
     routes: new StaffLeaveReviewRoutingService(db, bridge, core, core, core, configuration, configuration),
   staff: new StaffOperationsService(db, bridge, new StaffCoverageOfferBridgeService(core, core, new ResponsibilityProjectionService(core)),
@@ -119,6 +120,93 @@ async function installSuccessor(db: DatabaseService, f: Pick<Awaited<ReturnType<
 }
 
 describe.skipIf(!enabled)("source-owned leave tracking and complete Work", () => {
+  it("records an internal delegation, requires independent document review, then completes the ordinary leave workflow", async () => {
+    await rollbackAcademicFixture(database, async db => {
+      const f = services(db);
+      const account = async (name: string, role: "admin" | "staff") => {
+        const key = randomUUID();
+        return db.insertInto("users").values({ username: `leave-authority-${key}`, email: `leave-authority-${key}@example.test`,
+          password_hash: "isolated-only", first_name: name, last_name: "Fixture", role })
+          .returning(["id", "username", "email", "first_name", "last_name", "role", "is_active"]).executeTakeFirstOrThrow();
+      };
+      const founder = await account("Director", "admin");
+      const schoolId = await db.transaction().execute(tx => new ProgressiveWorkspaceProvisioner(f.core).createForAccount(tx, founder, "Asia/Kolkata"));
+      const owner = { ...founder, active_school_id: schoolId } as AuthUser;
+      const member = async (name: string, role: "admin" | "staff") => {
+        const record = await account(name, role);
+        await db.insertInto("school_memberships").values({ school_id: schoolId, user_id: record.id, role, is_active: true }).execute();
+        await linkFixtureStaffIdentity(db, { school_id: schoolId, user_id: record.id, owner_user_id: owner.id });
+        return { ...record, active_school_id: schoolId } as AuthUser;
+      };
+      const independent = await member("Review administrator", "admin"), staff = await member("Teacher", "staff");
+      const scopedAdmin = { ...await account("Assigned-work administrator", "admin"), active_school_id: schoolId } as AuthUser;
+      // The installed schema already forbids assigned-work administrator memberships.
+      // Retain that constraint and assert that an account claiming admin without
+      // a campus-wide administrator membership cannot access the new setup.
+      await sql`SAVEPOINT invalid_assigned_admin`.execute(db);
+      await expect(db.insertInto("school_memberships").values({
+        school_id: schoolId, user_id: scopedAdmin.id, role: "admin", access_scope: "assigned_work", is_active: true,
+      }).execute()).rejects.toThrow("school_membership_work_scope");
+      await sql`ROLLBACK TO SAVEPOINT invalid_assigned_admin`.execute(db);
+      await sql`RELEASE SAVEPOINT invalid_assigned_admin`.execute(db);
+      const profile = await db.selectFrom("staff_profiles").select("id").where("school_id", "=", schoolId).where("user_id", "=", owner.id).executeTakeFirstOrThrow();
+      await sql`INSERT INTO academic_terms(school_id,academic_year,name,starts_on,ends_on,is_active) VALUES(${schoolId}::uuid,'2030-31','Term','2030-04-01','2031-03-31',true)`.execute(db);
+      const policy = (await sql<{ id: string }>`INSERT INTO staff_leave_policies(school_id,academic_year,code,name,annual_allowance,updated_by)
+        VALUES(${schoolId}::uuid,'2030-31','PERSONAL','Personal leave',12,${owner.id}::uuid) RETURNING id`.execute(db)).rows[0]!;
+      const environment = createLiveExecutionEnvironment({ institution_id: schoolId, clock: { now: () => new Date(now), nowIso: () => now } });
+      await executionEnvironmentStorage.run(environment, async () => {
+        const document = { issuer: "Fictional governing body", title: "Staff leave delegation", reference: "Fixture resolution 17",
+          provision: "Clause 4: Decide staff leave under the current staff leave policy.", effective_from: "2030-01-01", effective_until: "2030-12-31" };
+        const initial = { command_id: randomUUID(), expected: null, staff_profile_id: profile.id, document, confirmed: true };
+        const submit = () => f.staff.requestLeave(staff, schoolId, { command_id: randomUUID(), policy_id: policy.id,
+          starts_on: "2030-10-07", ends_on: "2030-10-07", portion: "full_day", reason: "Fixture personal leave", handover_note: "Materials are prepared" }) as Promise<{ id: string; revision: number; status: string }>;
+        await expect(f.authoritySetup.workspace(staff, schoolId)).rejects.toThrow("Institution administrator access");
+        await expect(f.authoritySetup.draft(staff, schoolId, initial)).rejects.toThrow("Institution administrator access");
+        await expect(f.authoritySetup.workspace(scopedAdmin, schoolId)).rejects.toThrow("Institution administrator access");
+        await expect(f.authoritySetup.draft(scopedAdmin, schoolId, initial)).rejects.toThrow("Institution administrator access");
+        await expect(f.authoritySetup.workspace({ ...owner, active_school_id: randomUUID() }, schoolId)).rejects.toThrow("currently selected institution");
+        expect(await f.routes.workspace(owner, schoolId)).toMatchObject({ state: "unavailable" });
+        const prepared = await f.authoritySetup.draft(owner, schoolId, initial);
+        expect(prepared).toMatchObject({ state: "draft", revision: 1, replayed: false });
+        expect(await f.authoritySetup.draft(owner, schoolId, initial)).toEqual({ ...prepared, replayed: true });
+        await expect(f.authoritySetup.draft(owner, schoolId, { ...initial, document: { ...document, reference: "Other resolution 18" } })).rejects.toThrow("different leave authority details");
+        const first = await f.authoritySetup.workspace(independent, schoolId);
+        expect(first).toMatchObject({ state: "draft", can_review: true, can_prepare: false, draft: { approver_name: "Director Fixture" } });
+        expect(await f.authoritySetup.workspace(owner, schoolId)).toMatchObject({ state: "draft", can_review: false, can_prepare: true });
+        const revised = await f.authoritySetup.draft(owner, schoolId, { ...initial, command_id: randomUUID(), expected: first.draft!.expected, document: { ...document, reference: "Fixture resolution 18" } });
+        expect(revised).toMatchObject({ rule_id: prepared.rule_id, state: "draft", revision: 2 });
+        const review = await f.authoritySetup.workspace(independent, schoolId);
+        const confirmation = { command_id: randomUUID(), expected: review.draft!.expected, review_note: "Checked the original fixture delegation document.", confirmed: true };
+        await expect(f.authoritySetup.confirm(independent, schoolId, { ...confirmation, expected: first.draft!.expected })).rejects.toThrow("Leave authority changed");
+        await expect(f.authoritySetup.confirm(owner, schoolId, confirmation)).rejects.toThrow("different administrator");
+        await expect(f.authoritySetup.confirm(staff, schoolId, confirmation)).rejects.toThrow("Institution administrator access");
+        await expect(f.authoritySetup.confirm(scopedAdmin, schoolId, confirmation)).rejects.toThrow("Institution administrator access");
+        await expect(submit()).rejects.toThrow("No confirmed decision route");
+        const accepted = await f.authoritySetup.confirm(independent, schoolId, confirmation);
+        expect(accepted).toMatchObject({ rule_id: prepared.rule_id, revision: 3, state: "confirmed", replayed: false });
+        expect(await f.authoritySetup.confirm(independent, schoolId, confirmation)).toEqual({ ...accepted, replayed: true });
+        expect(await f.authoritySetup.workspace(owner, schoolId)).toMatchObject({ state: "confirmed", reviewer: { user_id: owner.id } });
+        await expect(f.authoritySetup.draft(owner, schoolId, { ...initial, command_id: randomUUID() })).rejects.toThrow("Leave authority changed");
+        const route = await f.routes.workspace(owner, schoolId);
+        expect(route).toMatchObject({ state: "needs_configuration", can_configure: true, reviewer: { user_id: owner.id } });
+        expect(await f.routes.workspace(independent, schoolId)).toMatchObject({ can_configure: false });
+        await f.routes.confirm(owner, schoolId, { command_id: randomUUID(), confirmed: true, expected: route.expected });
+        expect(await f.routes.workspace(staff, schoolId)).toMatchObject({ state: "ready", can_configure: false });
+        const request = await submit();
+        expect(request.status).toBe("submitted");
+        await expect(f.staff.decideLeave(independent, schoolId, request.id, { command_id: randomUUID(), expected_revision: request.revision,
+          decision: "approved", note: "Not the reviewer" })).rejects.toThrow();
+        const decision = await f.staff.decideLeave(owner, schoolId, request.id, { command_id: randomUUID(), expected_revision: request.revision,
+          decision: "approved", note: "Reviewed and cover arrangements checked." });
+        expect(decision).toMatchObject({ status: "approved" });
+        expect(await f.waiting.workspaceSchedule(staff, schoolId, "2030-10-01", "2030-10-08", new Date(now))).toMatchObject([{ id: request.id }]);
+        const source = await db.selectFrom("institution_authority_sources").select(["verification_state", "verified_by", "reference"]).where("school_id", "=", schoolId)
+          .where("code", "=", "staff_leave_delegation").executeTakeFirstOrThrow();
+        expect(source).toEqual({ verification_state: "verified", verified_by: independent.id, reference: "Fixture resolution 18" });
+      });
+    });
+  }, 60_000);
+
   it("projects scoped persisted staff work without reconciling cover or probing delivery", async () => {
     await rollbackAcademicFixture(database, async db => {
       const f = await fixture(db);

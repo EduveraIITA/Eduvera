@@ -42,6 +42,28 @@ export interface ReviewRouteBasis {
 
 export interface LeaveReviewRouting extends LeaveReviewReadiness { expected: ReviewRouteBasis | null }
 
+export interface StaffLeaveAuthorityBasis {
+  rule: { id: string; revision: number };
+  source: { id: string; revision: number };
+  office: { id: string; revision: number };
+  appointment: { id: string; revision: number };
+  person: { id: string; revision: number };
+  staff_profile: { id: string; revision: number };
+}
+
+export interface StaffLeaveAuthorityDocument {
+  issuer: string; title: string; reference: string; provision: string;
+  effective_from: string; effective_until: string | null;
+}
+
+export interface StaffLeaveAuthorityWorkspace {
+  state: "not_configured" | "draft" | "confirmed" | "unavailable";
+  today: string;
+  candidates: Array<{ staff_profile_id: string; person_id: string; user_id: string; name: string; designation: string }>;
+  draft: { expected: StaffLeaveAuthorityBasis; proposer_name: string; approver_name: string; staff_profile_id: string; document: StaffLeaveAuthorityDocument } | null;
+  can_prepare: boolean; can_review: boolean; reason: string | null; reviewer: LeaveReviewer | null;
+}
+
 export interface StaffLeaveImpactInput {
   policy_id: string;
   starts_on: string;

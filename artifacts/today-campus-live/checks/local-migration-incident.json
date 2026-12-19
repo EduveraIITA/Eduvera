@@ -1,0 +1,16 @@
+{
+  "observedAt": "2026-12-19T07:06:02.791911+00:00",
+  "databaseHost": "localhost",
+  "databaseName": "thatcampus_live",
+  "intendedTestName": "thatcampus_campus_live_test_1797663818",
+  "cause": "Only DATABASE_URL was overridden; db:migrate obtained MIGRATION_DATABASE_URL from local backend .env while TEST_DATABASE_ISOLATED was absent.",
+  "appliedExistingMigrations": 92,
+  "firstMigration": "290_agent_model_output_limits.sql",
+  "lastMigration": "381_learner_notice_audiences.sql",
+  "actualRecentMigrationRecords": 92,
+  "firstAppliedAt": "2026-12-19 12:33:39.472445+05:30",
+  "lastAppliedAt": "2026-12-19 12:33:40.313313+05:30",
+  "hostedTargetInvolved": false,
+  "businessRecordsUnchangedVerified": false,
+  "correctiveAction": "Explicitly set both URLs and TEST_DATABASE_ISOLATED=true; refused name containing live, created correctly named disposable map test database. No rollback of local Live migrations attempted."
+}

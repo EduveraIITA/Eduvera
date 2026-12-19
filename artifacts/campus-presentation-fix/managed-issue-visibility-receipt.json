@@ -1,0 +1,70 @@
+{
+  "roles": [
+    {
+      "role": "owner",
+      "exactActor": true,
+      "maintenance": 0,
+      "managedPresent": true,
+      "managedReports": 4,
+      "managedUrgent": 1,
+      "managedAwaiting": 1,
+      "managedKeys": [
+        "awaiting_verification",
+        "holding_id",
+        "open_reports",
+        "space_id",
+        "urgent_reports"
+      ],
+      "mapVersion": 5,
+      "linkedAssets": 127,
+      "maintenanceState": "current",
+      "logout": 204
+    },
+    {
+      "role": "ops",
+      "exactActor": true,
+      "maintenance": 4,
+      "managedPresent": true,
+      "managedReports": 0,
+      "managedUrgent": 0,
+      "managedAwaiting": 0,
+      "managedKeys": [],
+      "mapVersion": 5,
+      "linkedAssets": 127,
+      "maintenanceState": "current",
+      "logout": 204
+    },
+    {
+      "role": "student",
+      "exactActor": true,
+      "maintenance": 1,
+      "managedPresent": false,
+      "managedReports": 0,
+      "managedUrgent": 0,
+      "managedAwaiting": 0,
+      "managedKeys": [],
+      "mapVersion": 5,
+      "linkedAssets": 127,
+      "maintenanceState": "current",
+      "authorizedMaintenance": 1,
+      "logout": 204
+    },
+    {
+      "role": "parent",
+      "exactActor": true,
+      "maintenance": 0,
+      "managedPresent": false,
+      "managedReports": 0,
+      "managedUrgent": 0,
+      "managedAwaiting": 0,
+      "managedKeys": [],
+      "mapVersion": 5,
+      "linkedAssets": 127,
+      "maintenanceState": "current",
+      "authorizedMaintenance": 0,
+      "logout": 204
+    }
+  ],
+  "businessMutations": 0,
+  "status": "passed"
+}

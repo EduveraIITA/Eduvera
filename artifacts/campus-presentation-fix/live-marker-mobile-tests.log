@@ -1,0 +1,28 @@
+✔ pooled room quantities retain verified units and do not become individual fixture counts (0.778583ms)
+✔ full room inventory accepts a tagged individual alongside shared stock (0.084ms)
+✔ pooled catalogue refuses wrong room, request page, tracking mode and duplicate canonical IDs (0.09025ms)
+✔ pooled quantities require positive safe integer units and readable unit labels (0.080375ms)
+✔ pooled catalogue rejects malformed rows and pagination metadata without coercion (0.078792ms)
+✔ member records aggregate only through actual canonical building ancestry outside (1.144167ms)
+✔ floor markers require both reviewed floor geometry and matching canonical floor ancestry (0.256791ms)
+✔ unmapped, missing and cyclic canonical places do not invent room geometry or proximity links (0.177834ms)
+✔ draft geometry stays private while a known unmapped child may aggregate to its reviewed building (0.119917ms)
+✔ counts use distinct source records and keep expected plans separate from accepted work (0.153041ms)
+✔ the current-source gate excludes other schools, campuses, publications and worlds before markers (0.348417ms)
+✔ fault markers require an exact reviewed fixture holding and the maintenance layer/current floor (0.304083ms)
+✔ live overview groups an exact nested class, event and urgent asset repair without counting the fault twice (0.543834ms)
+✔ live overview only uses separately authorized exact capacity evidence and never invents attendance (0.928708ms)
+✔ manager-only summary counts distinct anonymous issues without inventing private action links or recounting shared faults (0.272417ms)
+✔ degraded service has an attention marker while unknown and resolved signals do not invent faults (0.127833ms)
+✔ private unknown state stays an explicit unknown record instead of an empty or accepted room (0.436958ms)
+✔ private expected assignments are current only within their source window; point observations stay historical (0.222625ms)
+✔ private evidence uses reviewed canonical geometry and excludes foreign-campus records (0.137541ms)
+✔ unlocated private signals and pending protocol records remain inspectable without invented markers (0.122666ms)
+ℹ tests 20
+ℹ suites 0
+ℹ pass 20
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 257.998791

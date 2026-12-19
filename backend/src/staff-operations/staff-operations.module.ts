@@ -12,11 +12,12 @@ import { AccessRolesService } from "../roles/access-roles.service.js";
 import { StaffCoverageReconciliationModule } from "./staff-coverage-reconciliation.module.js";
 import { StaffLeaveWorkProjection } from "./staff-leave-work.projection.js";
 import { StaffLeaveReviewRoutingService } from "./staff-leave-review-routing.service.js";
+import { StaffLeaveAuthorityController } from "./staff-leave-authority.controller.js";
 import { StaffLeaveReviewRoutingController } from "./staff-leave-review-routing.controller.js";
 
 @Module({
   imports: [CampusModelCoreModule, GovernanceModule, StaffCoverageReconciliationModule, InstitutionSetupModule],
-  controllers: [StaffOperationsController, StaffLeaveReviewRoutingController, StaffCoverOfferPolicyController],
+  controllers: [StaffOperationsController, StaffLeaveAuthorityController, StaffLeaveReviewRoutingController, StaffCoverOfferPolicyController],
   providers: [StaffActivationService, StaffOperationsService, StaffLeaveModelBridgeService, StaffLeaveWorkProjection, StaffLeaveReviewRoutingService, AccessRolesService, StaffCoverOfferPolicyService],
   exports: [StaffOperationsService, StaffLeaveWorkProjection],
 })

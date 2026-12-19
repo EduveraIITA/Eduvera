@@ -102,13 +102,21 @@ export class PrincipalInsightsService {
           FROM generate_series(${baselineStart}::date,${end}::date,'1 day') d
           CROSS JOIN LATERAL effective_school_schedule(${schoolId}::uuid,d::date) sch
           WHERE sch.slot_type IN ('class','activity') AND NOT sch.cancelled AND ${classScope('sch.class_section_id')}
+        ), attendance_window AS MATERIALIZED (
+          -- The compatibility view combines retained and current participation.
+          -- Resolve only the scoped classes and date window once, so the
+          -- student-by-day join cannot repeatedly expand that view.
+          SELECT ar.student_id,ar.class_section_id,ar.date,ar.id,ar.status
+          FROM attendance_records ar
+          WHERE ar.date BETWEEN ${baselineStart}::date AND ${end}::date
+            AND ar.class_section_id IN (SELECT class_id FROM cohort)
         ), observations AS MATERIALIZED (
           SELECT c.id,c.name,c.class_id,c.class_name,d.date,ar.id AS record_id,ar.status,
             CASE WHEN ar.status IN ('present','late') THEN 1.0 WHEN ar.status='half_day' THEN 0.5 ELSE 0 END AS points
           FROM cohort c JOIN days d ON d.class_section_id=c.class_id AND d.term_id=c.term_id
             AND d.date BETWEEN GREATEST(c.enrolled_on,c.starts_on) AND c.ends_on
             AND (c.inactive_from IS NULL OR d.date<c.inactive_from)
-          LEFT JOIN attendance_records ar ON ar.student_id=c.id AND ar.class_section_id=c.class_id AND ar.date=d.date
+          LEFT JOIN attendance_window ar ON ar.student_id=c.id AND ar.class_section_id=c.class_id AND ar.date=d.date
         ), homework AS (
           SELECT c.id,c.class_id,count(*) FILTER(WHERE completion.item_id IS NULL)::int AS missing
           FROM cohort c JOIN diary_items item ON item.school_id=${schoolId}::uuid AND item.class_section_id=c.class_id

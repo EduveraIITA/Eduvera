@@ -36,23 +36,36 @@ export function sceneEvidenceAnchor(element:CampusSceneElement):CampusScenePoint
   return result;
 }
 
+/** Use the same text and screen-space geometry for display, collision and hit testing. */
+export function sceneEvidenceBadge(marker:SceneEvidenceMarker,measure:(text:string)=>number=text=>text.length*8) {
+  const load=marker.plannedLoad;
+  const ratio=!marker.tone&&!marker.plannedCapacityPressure&&load
+    &&Number.isSafeInteger(load.expectedCount)&&load.expectedCount>=0&&Number.isSafeInteger(load.capacity)&&load.capacity>0;
+  const count=marker.tone&&marker.issueCount!==undefined?marker.issueCount:marker.count;
+  const text=ratio?`${load.expectedCount}/${load.capacity}`:count>99?"99+":String(count);
+  const width=ratio?Math.max(54,Math.ceil(measure(text))+36):marker.plannedCapacityPressure?70:54;
+  return {text,width,textCenterX:ratio?10:marker.plannedCapacityPressure?-5:7,ratio:!!ratio};
+}
+
 export interface SceneMarkerPlacement {marker:SceneEvidenceMarker;anchor:CampusScenePoint;x:number;y:number;width:number}
-export function placeSceneMarkers(markers:readonly SceneEvidenceMarker[],elements:readonly CampusSceneElement[],mode:SceneViewMode,unit:number,viewport:SceneViewport,size:SceneSize,selectedMarkerId?:string|null):SceneMarkerPlacement[] {
+export function placeSceneMarkers(markers:readonly SceneEvidenceMarker[],elements:readonly CampusSceneElement[],mode:SceneViewMode,unit:number,viewport:SceneViewport,size:SceneSize,selectedMarkerId?:string|null,measure?: (text:string)=>number):SceneMarkerPlacement[] {
   const byId=new Map(elements.map(element=>[element.id,element])),placed:SceneMarkerPlacement[]=[];
-  const order=[...markers].sort((a,b)=>Number(b.id===selectedMarkerId)-Number(a.id===selectedMarkerId)||a.id.localeCompare(b.id));
+  const priority=(marker:SceneEvidenceMarker)=>marker.tone==="fault"?3:marker.tone==="attention"||marker.plannedCapacityPressure?2:marker.plannedLoad?0:1;
+  const order=[...markers].sort((a,b)=>Number(b.id===selectedMarkerId)-Number(a.id===selectedMarkerId)||priority(b)-priority(a)||a.id.localeCompare(b.id));
   for(const marker of order) {
     const element=byId.get(marker.elementId);if(!element)continue;
     const point=sceneEvidenceAnchor(element);if(!point)continue;
     const projected=projectScenePoint(point,element.kind==="building" ? sceneElementHeight(element,unit) : 0,mode);
     const anchor={x:projected.x*viewport.scale+viewport.x,y:projected.y*viewport.scale+viewport.y};
     if(anchor.x<0||anchor.x>size.width||anchor.y<0||anchor.y>size.height)continue;
-    const width=marker.plannedCapacityPressure ? 70 : 54;
+    const {width,ratio}=sceneEvidenceBadge(marker,measure);
     let x=Math.max(width/2+4,Math.min(size.width-width/2-4,anchor.x)),y=Math.max((size.topInset??0)+24,Math.min(size.height-100,anchor.y-24));
+    let hasClearPlacement=false;
     for(const shift of [0,-44,44,-88,88]) {
       const candidate=Math.max((size.topInset??0)+24,Math.min(size.height-100,y+shift));
-      if(!placed.some(item=>Math.abs(item.x-x)<(item.width+width)/2+4 && Math.abs(item.y-candidate)<44)){y=candidate;break;}
+      if(!placed.some(item=>Math.abs(item.x-x)<(item.width+width)/2+4 && Math.abs(item.y-candidate)<44)){y=candidate;hasClearPlacement=true;break;}
     }
-    if(!Number.isFinite(x)||!Number.isFinite(y))continue;
+    if((ratio&&!hasClearPlacement&&marker.id!==selectedMarkerId)||!Number.isFinite(x)||!Number.isFinite(y))continue;
     x=Math.round(x*10)/10;y=Math.round(y*10)/10;
     placed.push({marker,anchor,x,y,width});
   }

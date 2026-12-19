@@ -72,6 +72,16 @@ suite("principal insights scoped database aggregation",()=>{
     expect(data.engagement.students[0]).toMatchObject({id:students[0],current:50,previous:100,missing_homework:2});
     expect(data.schedule.reduce((n,d)=>n+d.planned,0)).toBe(7);expect(data.fees.reduce((n,f)=>n+f.balance_paise,0)).toBe(6000);
   });
+  it("uses the scoped attendance dates for both historical and extended review windows",async()=>{
+    const historical=await service.overview(admin,school,{date:shiftDate(start,-1),days:14,class_section_id:classId});
+    expect(historical.attendance).toMatchObject({expected:42,recorded:42,scored:42,points:35,percentage:83.3,completeness:100});
+    expect(historical.attendance.daily).toHaveLength(14);
+    expect(historical.attendance.daily.at(-1)?.date).toBe(shiftDate(start,-1));
+    const extended=await service.overview(admin,school,{date:end,days:28,class_section_id:classId});
+    expect(extended.attendance).toMatchObject({expected:84,recorded:70,scored:63,points:45.5,percentage:72.2,completeness:83.3});
+    expect(extended.attendance.daily).toHaveLength(28);
+    expect(extended.attendance.classes).toEqual([expect.objectContaining({id:classId,expected:84,recorded:70})]);
+  });
   it("uses the latest published snapshot rather than draft marks or duplicate publications",async()=>{
     const data=await service.overview(admin,school,{date:end,days:14,threshold:50});expect(data.learning).toHaveLength(1);expect(data.learning[0]).toMatchObject({assessed:1,below:0,roster:1});
     expect((await service.overview(admin,school,{date:end,days:14,threshold:70})).learning[0]?.below).toBe(1);

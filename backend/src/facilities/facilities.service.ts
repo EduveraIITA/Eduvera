@@ -401,6 +401,34 @@ export class FacilitiesService {
    if(!place)throw new NotFoundException('Choose a current campus in this institution.');
    return readFacilitiesMapSignals(tx,school,campus,input.ids,actor.person_id);});
  }
+ /** Campus management oversight is a bounded, anonymous count by exact active
+  * place or published asset. It never grants access to a private repair record
+  * or reveals its complaint, people, photos, identifier, or action link. */
+ async mapIssueSummaries(user:AuthUser,school:string,campus:string,representedRepairIds:string[]){
+  const input=z.object({campus:z.uuid(),represented:z.array(z.uuid()).max(20)}).parse({campus,represented:representedRepairIds});
+  return this.db.transaction().execute(async tx=>{
+   await this.access.manager(tx,user,school);await this.ordinary(tx,user,school);
+   const site=await tx.selectFrom('institution_campuses').select('id').where('school_id','=',school).where('id','=',input.campus).where('status','=','active').executeTakeFirst();
+   if(!site)throw new NotFoundException('Choose a current campus in this institution.');
+   const rows=(await sql<{space_id:string|null;holding_id:string|null;open_reports:number;urgent_reports:number;awaiting_verification:number}>`
+    WITH located AS MATERIALIZED (
+      SELECT CASE WHEN repair.space_id IS NOT NULL THEN reported.id ELSE item_place.id END AS space_id,
+        CASE WHEN holding.campus_id=${campus}::uuid AND campus_asset_is_published(${school}::uuid,${campus}::uuid,holding.id) THEN holding.id ELSE NULL END AS holding_id,
+        repair.urgent,repair.state
+      FROM facilities_repairs repair
+      LEFT JOIN campus_spaces reported ON reported.school_id=repair.school_id AND reported.id=repair.space_id AND reported.status='active'
+      LEFT JOIN campus_resource_holdings holding ON holding.school_id=repair.school_id AND holding.id=repair.holding_id AND holding.state<>'retired'
+      LEFT JOIN campus_spaces item_place ON item_place.school_id=holding.school_id AND item_place.id=holding.space_id AND item_place.campus_id=holding.campus_id AND item_place.status='active'
+      WHERE repair.school_id=${school}::uuid AND repair.state<>'closed'
+        AND NOT (repair.id=ANY(${input.represented}::uuid[]))
+        AND CASE WHEN repair.space_id IS NOT NULL THEN reported.campus_id ELSE holding.campus_id END=${campus}::uuid
+    ) SELECT space_id,holding_id,count(*)::int AS open_reports,count(*) FILTER(WHERE urgent)::int AS urgent_reports,
+      count(*) FILTER(WHERE state='awaiting_verification')::int AS awaiting_verification
+      FROM located WHERE space_id IS NOT NULL OR holding_id IS NOT NULL
+      GROUP BY space_id,holding_id ORDER BY urgent_reports DESC,open_reports DESC,space_id,holding_id LIMIT 51`.execute(tx)).rows;
+   return {items:rows.slice(0,50),has_more:rows.length>50};
+  });
+ }
  async discovery(user:AuthUser,school:string){try{return await this.db.transaction().execute(async tx=>{const actor=await this.access.campus(tx,user,school),manager=await this.access.manages(tx,user,school);const own=await tx.selectFrom('facilities_repairs').select('id').where('school_id','=',school).where(sql<boolean>`facilities_person_can_read(${school}::uuid,id,${actor.person_id}::uuid,${executionNow()}::timestamptz)`).executeTakeFirst();return {can_manage:manager,can_report:!await facilitiesWorkOnly(tx,school,user.id),has_repairs:Boolean(own)};});}catch(error){if(error instanceof ForbiddenException)return {can_manage:false,can_report:false,has_repairs:false};throw error;}}
  async work(user:AuthUser,school:string,scope:{campus_id?:string}={}):Promise<{needs_me:FacilitiesWorkRecord[];waiting:FacilitiesWorkRecord[]}>{try{return await this.db.transaction().execute(async tx=>{
   const actor=await this.access.campus(tx,user,school),manager=await this.access.manages(tx,user,school),campusId=scope.campus_id?z.uuid().parse(scope.campus_id):null;

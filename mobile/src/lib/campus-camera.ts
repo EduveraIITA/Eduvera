@@ -48,7 +48,7 @@ export function nativeCampusCameraViewport(camera: CampusCamera, size: SceneSize
 export function nativeCampusConstrainCamera(camera:CampusCamera,size:SceneSize,bounds:SceneBounds):CampusCamera{return nativeCampusCameraFromViewport(nativeCampusCameraViewport(camera,size,bounds),size,bounds);}
 type Intent='focus'|'fit'|'overview'|'manual';
 export interface NativeCampusCameraFrame {key:string;size:SceneSize;bounds:SceneBounds;intent:Intent;viewport:SceneViewport;emitted:CampusCamera}
-export interface NativeCampusCameraInput {key:string;size:SceneSize;bounds:SceneBounds;camera:CampusCamera;focus?:SceneBounds|null;overview:boolean}
+export interface NativeCampusCameraInput {key:string;size:SceneSize;bounds:SceneBounds;camera:CampusCamera;focus?:SceneBounds|null;overview:boolean;fixedFit?:boolean}
 const sameFrame = (a: SceneSize, b: SceneSize) => a.width === b.width && a.height === b.height;
 const sameSize = (a: SceneSize, b: SceneSize) => sameFrame(a, b)
   && a.topInset === b.topInset && a.bottomInset === b.bottomInset
@@ -59,6 +59,10 @@ const automatic=(intent:Intent,input:NativeCampusCameraInput)=>{const fit=fitSce
  * new selection in the same React effect batch. No scene object identity or
  * second navigation/camera history is retained. */
 export function resolveNativeCampusCamera(previous:NativeCampusCameraFrame|null,input:NativeCampusCameraInput):{frame:NativeCampusCameraFrame;camera:CampusCamera;changed:boolean}{
+  if(input.fixedFit){
+    const viewport=fitSceneViewport(input.size,input.bounds),camera=nativeCampusCameraFromViewport(viewport,input.size,input.bounds);
+    return {frame:{key:input.key,size:{...input.size},bounds:{...input.bounds},intent:'fit',viewport,emitted:camera},camera,changed:false};
+  }
   const editor = !!input.size.allowFitPan;
   const defaultIntent: Intent = validCampusCameraBounds(input.focus) ? 'focus' : input.overview && !editor ? 'overview' : 'fit';
   const targetChanged = !!previous && previous.key !== input.key, reset = !input.camera.initialized;

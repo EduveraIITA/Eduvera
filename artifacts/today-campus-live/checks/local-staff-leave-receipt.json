@@ -1,0 +1,433 @@
+{
+  "origin": "http://127.0.0.1:53363",
+  "expectedRelease": "development",
+  "schoolId": "833b2ac4-befe-458c-96ab-9001469981d1",
+  "startedAt": "2026-12-19T07:06:53.032Z",
+  "checks": [
+    {
+      "role": "public",
+      "path": "/releasez",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "role": "public",
+      "path": "/releasez",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "role": "public",
+      "path": "/api/v1/auth/native/login/",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "role": "owner",
+      "path": "/api/v1/workspace",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "role": "public",
+      "path": "/api/v1/auth/native/login/",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "role": "admin",
+      "path": "/api/v1/workspace",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "role": "public",
+      "path": "/api/v1/auth/native/login/",
+      "method": "POST",
+      "status": 200
+    },
+    {
+      "role": "teacher",
+      "path": "/api/v1/workspace",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "role": "owner",
+      "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/staff/leave-authority/",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "role": "teacher",
+      "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/staff/leave-authority/",
+      "method": "GET",
+      "status": 403
+    },
+    {
+      "role": "owner",
+      "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/staff/leave-review-routing/",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "role": "owner",
+      "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/staff/leave-authority/draft/",
+      "method": "POST",
+      "status": 201
+    },
+    {
+      "role": "owner",
+      "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/staff/leave-authority/draft/",
+      "method": "POST",
+      "status": 201
+    },
+    {
+      "role": "owner",
+      "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/staff/leave-authority/",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "role": "admin",
+      "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/staff/leave-authority/",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "role": "owner",
+      "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/staff/leave-review-routing/",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "role": "owner",
+      "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/staff/leave-authority/confirm/",
+      "method": "POST",
+      "status": 403
+    },
+    {
+      "role": "teacher",
+      "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/staff/leave-authority/confirm/",
+      "method": "POST",
+      "status": 403
+    },
+    {
+      "role": "admin",
+      "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/staff/leave-authority/confirm/",
+      "method": "POST",
+      "status": 201
+    },
+    {
+      "role": "admin",
+      "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/staff/leave-authority/confirm/",
+      "method": "POST",
+      "status": 201
+    },
+    {
+      "role": "owner",
+      "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/staff/leave-authority/",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "role": "owner",
+      "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/staff/leave-review-routing/",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "role": "admin",
+      "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/staff/leave-review-routing/",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "role": "owner",
+      "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/staff/leave-review-routing/",
+      "method": "POST",
+      "status": 201
+    },
+    {
+      "role": "owner",
+      "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/staff/leave-review-routing/",
+      "method": "POST",
+      "status": 201
+    },
+    {
+      "role": "teacher",
+      "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/staff/leave-review-routing/",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "role": "teacher",
+      "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/staff/leave-requests/",
+      "method": "POST",
+      "status": 201
+    },
+    {
+      "role": "teacher",
+      "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/staff/leave-requests/",
+      "method": "POST",
+      "status": 201
+    },
+    {
+      "role": "owner",
+      "path": "/api/v1/workspace",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "role": "admin",
+      "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/staff/leave-requests/4c6d3aeb-7a2f-484d-9f43-c981e6c669fe/decision/",
+      "method": "POST",
+      "status": 403
+    },
+    {
+      "role": "owner",
+      "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/staff/leave-requests/4c6d3aeb-7a2f-484d-9f43-c981e6c669fe/decision/",
+      "method": "POST",
+      "status": 201
+    },
+    {
+      "role": "owner",
+      "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/staff/leave-requests/4c6d3aeb-7a2f-484d-9f43-c981e6c669fe/decision/",
+      "method": "POST",
+      "status": 201
+    },
+    {
+      "role": "teacher",
+      "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/staff/workspace/?request_id=4c6d3aeb-7a2f-484d-9f43-c981e6c669fe",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "role": "teacher",
+      "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/staff/leave-requests/",
+      "method": "POST",
+      "status": 201
+    },
+    {
+      "role": "teacher",
+      "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/staff/leave-requests/",
+      "method": "POST",
+      "status": 201
+    },
+    {
+      "role": "owner",
+      "path": "/api/v1/workspace",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "role": "owner",
+      "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/staff/workspace/?request_id=d5878f03-4892-4928-97d3-cd0b1db4d282",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "role": "owner",
+      "path": "/api/v1/auth/native/logout/",
+      "method": "POST",
+      "status": 204
+    },
+    {
+      "role": "admin",
+      "path": "/api/v1/auth/native/logout/",
+      "method": "POST",
+      "status": 204
+    },
+    {
+      "role": "teacher",
+      "path": "/api/v1/auth/native/logout/",
+      "method": "POST",
+      "status": 204
+    }
+  ],
+  "commands": [
+    {
+      "operation": "record fictional internal document",
+      "actor": "owner",
+      "body": {
+        "expected": null,
+        "staff_profile_id": "e6a103db-8747-4f46-9a90-b289973f2ca7",
+        "confirmed": true,
+        "document": {
+          "issuer": "Nirvaan Grove School fictional management",
+          "title": "Fictional staff leave delegation",
+          "reference": "NGS-DEMO-HR-2026-01",
+          "provision": "Authorises the principal to decide staff leave under the fictional institution staff leave policy.",
+          "effective_from": "2026-12-19",
+          "effective_until": "2027-03-31"
+        },
+        "command_id": "2173c86f-6762-45e2-8251-a42ca3210bc8"
+      },
+      "accepted": true,
+      "result": {
+        "id": "a79a7ab4-396f-43c7-b3b9-f106b7b97889",
+        "revision": 1,
+        "state": "draft",
+        "confirmed": null
+      },
+      "replayed": true
+    },
+    {
+      "operation": "independent fictional document review",
+      "actor": "admin",
+      "body": {
+        "expected": {
+          "rule": {
+            "id": "a79a7ab4-396f-43c7-b3b9-f106b7b97889",
+            "revision": 1
+          },
+          "source": {
+            "id": "6ba528e0-764c-4b31-8df9-4f9ec3387367",
+            "revision": 1
+          },
+          "office": {
+            "id": "aa4b3e25-252a-46d0-a868-84acdd03ee48",
+            "revision": 1
+          },
+          "appointment": {
+            "id": "d5406c53-bc30-4ce6-8979-982db72f9bc9",
+            "revision": 1
+          },
+          "person": {
+            "id": "0d4ddd00-c643-4151-8ff6-3b4bd13750d6",
+            "revision": 2
+          },
+          "staff_profile": {
+            "id": "e6a103db-8747-4f46-9a90-b289973f2ca7",
+            "revision": 1
+          }
+        },
+        "confirmed": true,
+        "review_note": "Demo only: independent vice principal reviewed fictional management delegation NGS-DEMO-HR-2026-01, named principal, scope and dates.",
+        "command_id": "8f8291ae-a1f6-49cd-b410-8391c2238851"
+      },
+      "accepted": true,
+      "result": {
+        "id": "a79a7ab4-396f-43c7-b3b9-f106b7b97889",
+        "revision": 2,
+        "state": "confirmed",
+        "confirmed": null
+      },
+      "replayed": true
+    },
+    {
+      "operation": "enable exact approver review delivery",
+      "actor": "owner",
+      "body": {
+        "expected": {
+          "rule": {
+            "id": "a79a7ab4-396f-43c7-b3b9-f106b7b97889",
+            "revision": 2
+          },
+          "office": {
+            "id": "aa4b3e25-252a-46d0-a868-84acdd03ee48",
+            "revision": 2
+          },
+          "appointment": {
+            "id": "d5406c53-bc30-4ce6-8979-982db72f9bc9",
+            "revision": 2
+          },
+          "person": {
+            "id": "0d4ddd00-c643-4151-8ff6-3b4bd13750d6",
+            "revision": 2
+          },
+          "sources": [
+            {
+              "id": "6ba528e0-764c-4b31-8df9-4f9ec3387367",
+              "revision": 2
+            }
+          ]
+        },
+        "confirmed": true,
+        "command_id": "9d7808c4-6cd0-40d1-a761-23e5c186eb8d"
+      },
+      "accepted": true,
+      "result": {
+        "id": null,
+        "revision": null,
+        "state": null,
+        "confirmed": true
+      },
+      "replayed": true
+    },
+    {
+      "operation": "apply for leave",
+      "actor": "teacher",
+      "body": {
+        "policy_id": "0fce1b00-8bc1-49d3-8562-0c334d8e5040",
+        "starts_on": "2026-12-22",
+        "ends_on": "2026-12-22",
+        "portion": "full_day",
+        "reason": "Planned personal appointment.",
+        "handover_note": "English reading activity and lesson notes are ready for the assigned cover teacher.",
+        "command_id": "020a1eff-a46d-487d-a956-a09242f9d917"
+      },
+      "accepted": true,
+      "result": {
+        "id": "4c6d3aeb-7a2f-484d-9f43-c981e6c669fe",
+        "revision": 1,
+        "state": "submitted",
+        "confirmed": null
+      },
+      "replayed": true
+    },
+    {
+      "operation": "approve staff leave",
+      "actor": "owner",
+      "body": {
+        "expected_revision": 1,
+        "decision": "approved",
+        "note": "Approved under the school casual leave policy; English lesson cover requires assignment.",
+        "command_id": "37cb0352-23c6-4729-a4c1-149024361001"
+      },
+      "accepted": true,
+      "result": {
+        "id": "4c6d3aeb-7a2f-484d-9f43-c981e6c669fe",
+        "revision": 2,
+        "state": "approved",
+        "confirmed": null
+      },
+      "replayed": true
+    },
+    {
+      "operation": "apply for leave",
+      "actor": "teacher",
+      "body": {
+        "policy_id": "0fce1b00-8bc1-49d3-8562-0c334d8e5040",
+        "starts_on": "2026-12-24",
+        "ends_on": "2026-12-24",
+        "portion": "full_day",
+        "reason": "Family appointment.",
+        "handover_note": "Reading and vocabulary worksheets are prepared.",
+        "command_id": "2a301593-b263-4ff7-8f91-42f439e5d30a"
+      },
+      "accepted": true,
+      "result": {
+        "id": "d5878f03-4892-4928-97d3-cd0b1db4d282",
+        "revision": 1,
+        "state": "submitted",
+        "confirmed": null
+      },
+      "replayed": true
+    }
+  ],
+  "requests": [
+    {
+      "id": "4c6d3aeb-7a2f-484d-9f43-c981e6c669fe",
+      "day": "2026-12-22",
+      "status": "approved"
+    },
+    {
+      "id": "d5878f03-4892-4928-97d3-cd0b1db4d282",
+      "day": "2026-12-24",
+      "status": "submitted"
+    }
+  ],
+  "status": "passed",
+  "finishedAt": "2026-12-19T07:06:55.752Z"
+}

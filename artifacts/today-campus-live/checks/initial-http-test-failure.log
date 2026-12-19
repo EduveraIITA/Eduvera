@@ -1,0 +1,56 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ❯ test/campus-scenes-http.integration.test.ts (3 tests | 3 failed) 754ms
+   × Campus scenes through the ordinary authenticated app > keeps sources and drafts private while publishing a reviewed layout linked to the same canonical place 11ms
+     → relation "users" does not exist
+   × Campus scenes through the ordinary authenticated app > admits a bounded local map proposal without bypassing review or source permissions 1ms
+     → relation "users" does not exist
+   × Campus scenes through the ordinary authenticated app > keeps inventory search administrative while exposing only published individual asset state to current members 1ms
+     → relation "users" does not exist
+ ❯ test/campus-view-activities.integration.test.ts (2 tests | 2 failed) 14ms
+   × Virtual campus activity projection through owning services > projects a published canonical-place activity without an academic class and removes its current expectation after cancellation 12ms
+     → relation "users" does not exist
+   × Virtual campus activity projection through owning services > includes the after-midnight portion of an overnight reservation without inventing participants or showing it on another campus 1ms
+     → relation "users" does not exist
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 5 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/campus-scenes-http.integration.test.ts > Campus scenes through the ordinary authenticated app > keeps sources and drafts private while publishing a reviewed layout linked to the same canonical place
+ FAIL  test/campus-scenes-http.integration.test.ts > Campus scenes through the ordinary authenticated app > admits a bounded local map proposal without bypassing review or source permissions
+ FAIL  test/campus-scenes-http.integration.test.ts > Campus scenes through the ordinary authenticated app > keeps inventory search administrative while exposing only published individual asset state to current members
+ FAIL  test/campus-view-activities.integration.test.ts > Virtual campus activity projection through owning services > projects a published canonical-place activity without an academic class and removes its current expectation after cancellation
+ FAIL  test/campus-view-activities.integration.test.ts > Virtual campus activity projection through owning services > includes the after-midnight portion of an overnight reservation without inventing participants or showing it on another campus
+error: relation "users" does not exist
+ ❯ node_modules/pg/lib/client.js:694:17
+ ❯ PostgresConnection.executeQuery node_modules/kysely/dist/esm/dialect/postgres/postgres-driver.js:90:49
+ ❯ node_modules/kysely/dist/esm/query-executor/query-executor-base.js:35:28
+ ❯ DefaultConnectionProvider.provideConnection node_modules/kysely/dist/esm/driver/default-connection-provider.js:10:20
+ ❯ DefaultQueryExecutor.executeQuery node_modules/kysely/dist/esm/query-executor/query-executor-base.js:34:16
+ ❯ InsertQueryBuilder.execute node_modules/kysely/dist/esm/query-builder/insert-query-builder.js:1106:24
+ ❯ InsertQueryBuilder.executeTakeFirst node_modules/kysely/dist/esm/query-builder/insert-query-builder.js:1122:26
+ ❯ InsertQueryBuilder.executeTakeFirstOrThrow node_modules/kysely/dist/esm/query-builder/insert-query-builder.js:1134:24
+ ❯ createResourceLoanFixture test/resource-loans.test-support.ts:48:19
+     46| export async function createResourceLoanFixture(db: DatabaseService, o…
+     47|   const services = resourceLoanServices(db), suffix = randomUUID();
+     48|   const account = await db.insertInto("users").values({
+       |                   ^
+     49|     username: `resource-owner-${suffix}`, email: `resource-owner-${suf…
+     50|     password_hash: options.passwordHash ?? "isolated-fixture-founder-o…
+ ❯ PostgresConnection.executeQuery node_modules/kysely/dist/esm/dialect/postgres/postgres-driver.js:102:41
+ ❯ node_modules/kysely/dist/esm/query-executor/query-executor-base.js:35:28
+ ❯ DefaultConnectionProvider.provideConnection node_modules/kysely/dist/esm/driver/default-connection-provider.js:10:20
+ ❯ DefaultQueryExecutor.executeQuery node_modules/kysely/dist/esm/query-executor/query-executor-base.js:34:16
+ ❯ InsertQueryBuilder.execute node_modules/kysely/dist/esm/query-builder/insert-query-builder.js:1106:24
+ ❯ InsertQueryBuilder.executeTakeFirst node_modules/kysely/dist/esm/query-builder/insert-query-builder.js:1122:26
+ ❯ InsertQueryBuilder.executeTakeFirstOrThrow node_modules/kysely/dist/esm/query-builder/insert-query-builder.js:1134:24
+ ❯ createResourceLoanFixture test/resource-loans.test-support.ts:48:19
+ ❯ createCampusSceneFixture test/campus-scenes.test-support.ts:79:9
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/5]⎯
+
+
+ Test Files  2 failed (2)
+      Tests  5 failed (5)
+   Start at  12:33:40
+   Duration  2.00s (transform 500ms, setup 0ms, collect 1.00s, tests 767ms, environment 0ms, prepare 65ms)

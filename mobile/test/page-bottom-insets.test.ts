@@ -5,6 +5,7 @@ import { runInNewContext } from 'node:vm';
 import test from 'node:test';
 import React from 'react';
 import ts from 'typescript';
+import * as scrollReveal from '../src/lib/scroll-reveal';
 const require = createRequire(import.meta.url), header = React.createContext(true);
 const flatten = (value: any): any => Array.isArray(value) ? Object.assign({},...value.map(flatten)) : value ?? {};
 function load(file: string, dependencies: Record<string,unknown>) {
@@ -17,7 +18,7 @@ function primitives(assistant: number, measurements: unknown[] = [], reports?: n
   const metrics = React.createContext((value: number) => reports?.push(value));
   const dock = React.createContext({ bar: 90, assistant });
   return {
-    react:{...React,useContext:(context:unknown)=>context===header?true:context===dock?{bar:90,assistant}:context===metrics?(value:number)=>reports?.push(value):false,useRef:(value:unknown)=>({current:value}),useCallback:(fn:unknown)=>fn,useMemo:(fn:()=>unknown)=>fn(),useState:(initial:unknown)=>[measurements[state++]??initial,()=>{}],useEffect:(effect:()=>void)=>{if(reports)effect();}},
+    react:{...React,useContext:(context:unknown)=>context===header?true:context===dock?{bar:90,assistant}:context===metrics?(value:number)=>reports?.push(value):false,useRef:(value:unknown)=>({current:value}),useCallback:(fn:unknown)=>fn,useMemo:(fn:()=>unknown)=>fn(),useState:(initial:unknown)=>[measurements[state++]??initial,()=>{}],useEffect:(effect:()=>void)=>{if(reports)effect();},useLayoutEffect:()=>{}},
     'react/jsx-runtime':require('react/jsx-runtime'),
     'react-native':{Platform:{OS:'ios'},View:'view',ScrollView:'scroll',KeyboardAvoidingView:'avoid',StyleSheet:{create:(value:unknown)=>value},Text:'text'},
     'react-native-screens/experimental':{SafeAreaView:'safe',ScrollViewMarker:'marker'},'expo-router':{useIsFocused:()=>true},'./campus-tabs-options':{NativeDockMetricsContext:metrics,NativeDockInsetsContext:dock},
@@ -28,7 +29,7 @@ function components(overlap: number, measurements: unknown[] = [], navigationTit
   return load('../src/ui/components.tsx',{
     ...primitives(overlap,measurements),'expo-router/react-navigation':{HeaderShownContext:header},'react-native-safe-area-context':{},
     './theme':{useTheme:()=>({colors:{canvas:'#fff',row:'#eee',border:'#bbb'}})},'./Icon':{},'./ExecutionBanner':{ExecutionBanner:'banner'},'./theme-tokens':{themeRadii:{}},'./AssistantMark':{},
-    './native-screen-insets':{NativeScreenInsetsProvider:'insets',useNativeScreenInsets:()=>({bottom:0})},'../lib/campus-workspace-layout':{},'./BackNavigation':{usePageNavigationTitle(title: string){navigationTitles.push(title);}},
+    './native-screen-insets':{NativeScreenInsetsProvider:'insets',useNativeScreenInsets:()=>({bottom:0})},'../lib/campus-workspace-layout':{},'../lib/scroll-reveal':scrollReveal,'./BackNavigation':{usePageNavigationTitle(title: string){navigationTitles.push(title);}},
 
   });
 }

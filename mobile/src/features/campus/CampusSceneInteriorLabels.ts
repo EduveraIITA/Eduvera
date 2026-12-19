@@ -1,5 +1,6 @@
 // Settled screen-space label layout shared by reviewed rooms and the draft plan.
 import { scenePointBounds, scenePolygonCenter, type SceneBounds, type SceneSize, type SceneViewport } from "../../../../packages/contracts/src/campus-scenes/sceneGeometry";
+import { wrapMeasuredSceneLabel } from "../../../../packages/contracts/src/campus-scenes/sceneLabels";
 import type { CampusSceneElement, CampusScenePoint } from "../../../../packages/contracts/src/campus-scenes/types";
 
 interface FootprintLabel {
@@ -17,8 +18,9 @@ interface InteriorLabelsProps {
   size: SceneSize;
   unit: number;
   selectedId?: string | null;
+  measure?: (text: string) => number;
 }
-const FONT_SIZE = 11, LINE_HEIGHT = 13, GLYPH_WIDTH = 5.8;
+const LINE_HEIGHT = 13, GLYPH_WIDTH = 5.8;
 
 function inside(point: CampusScenePoint, polygon: readonly CampusScenePoint[]) {
   let result = false;
@@ -28,18 +30,6 @@ function inside(point: CampusScenePoint, polygon: readonly CampusScenePoint[]) {
       && point.x < (second.x - first.x) * (point.y - first.y) / (second.y - first.y) + first.x) result = !result;
   }
   return result;
-}
-function wrapName(name: string, length: number, lineLimit: number) {
-  const words = name.trim().split(/\s+/u), lines: string[] = [];
-  let remaining = words.join(" ");
-  while (remaining && lines.length < lineLimit) {
-    if (remaining.length <= length) { lines.push(remaining); remaining = ""; break; }
-    const split = remaining.lastIndexOf(" ", length);
-    const end = split > Math.floor(length / 2) ? split : length;
-    lines.push(remaining.slice(0, end)); remaining = remaining.slice(end).trim();
-  }
-  if (remaining && lines.length) lines[lines.length - 1] = `${lines[lines.length - 1]!.slice(0, Math.max(1, length - 1)).trimEnd()}…`;
-  return lines;
 }
 function collides(left: FootprintLabel, right: FootprintLabel) {
   return Math.abs(left.x - right.x) < (left.width + right.width) / 2 + 6
@@ -56,12 +46,12 @@ export function layoutSceneInteriorLabels(props: InteriorLabelsProps): Footprint
 }
 
 /** Draft only. Name buildings and grounds at the scale their mapped shapes can support. */
-export function layoutSceneDraftPlanLabels(props: InteriorLabelsProps & { selectionBox?: SceneBounds; measure?: (text: string) => number }): FootprintLabel[] {
-  return layoutFootprintLabels(props, true, props.selectionBox, props.measure);
+export function layoutSceneDraftPlanLabels(props: InteriorLabelsProps & { selectionBox?: SceneBounds }): FootprintLabel[] {
+  return layoutFootprintLabels(props, true, props.selectionBox);
 }
 
-function layoutFootprintLabels({ elements, viewport, size, unit, selectedId }: InteriorLabelsProps,
-  draftPlan: boolean, selectionBox?: SceneBounds, measure = (text: string) => text.length * GLYPH_WIDTH): FootprintLabel[] {
+function layoutFootprintLabels({ elements, viewport, size, unit, selectedId, measure = (text: string) => text.length * GLYPH_WIDTH }: InteriorLabelsProps,
+  draftPlan: boolean, selectionBox?: SceneBounds): FootprintLabel[] {
   if (!Number.isFinite(viewport.scale) || viewport.scale <= 0 || !Number.isFinite(viewport.x) || !Number.isFinite(viewport.y)
     || !Number.isFinite(size.width) || !Number.isFinite(size.height) || size.width <= 0 || size.height <= 0) return [];
   const top = (size.topInset ?? 0) + 4, bottom = size.height - (size.bottomInset ?? 0) - 4;
@@ -92,8 +82,9 @@ function layoutFootprintLabels({ elements, viewport, size, unit, selectedId }: I
     if (identities.has(identity)) continue;
     const lineLimit = bounds.height - padding * 2 >= LINE_HEIGHT * 2 ? 2 : 1;
     const availableWidth = Math.min(150, bounds.width - padding * 2);
-    const lines = wrapName(element.label, Math.max(6, Math.floor(availableWidth / GLYPH_WIDTH)), lineLimit);
-    const width = Math.min(availableWidth, Math.max(...lines.map(measure))), height = lines.length * LINE_HEIGHT;
+    const lines = wrapMeasuredSceneLabel(element.label, availableWidth, measure, lineLimit);
+    if (!lines.length) continue;
+    const width = Math.min(availableWidth, Math.ceil(Math.max(...lines.map(measure)))), height = lines.length * LINE_HEIGHT;
     const center = scenePolygonCenter(polygon);
     const positions = [center, ...[.5, .3, .7].flatMap(vertical => [.5, .3, .7].map(horizontal => ({ x: bounds.x + bounds.width * horizontal, y: bounds.y + bounds.height * vertical })))];
     for (const position of positions) {

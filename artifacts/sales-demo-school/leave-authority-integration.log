@@ -1,0 +1,15 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/staff-leave-work.integration.test.ts (10 tests | 1 skipped) 4900ms
+   ✓ source-owned leave tracking and complete Work > records an internal delegation, requires independent document review, then completes the ordinary leave workflow  414ms
+   ✓ source-owned leave tracking and complete Work > discovers personal staff work without teaching duties and only the exact existing reviewer before delivery setup  345ms
+   ✓ source-owned leave tracking and complete Work > discovers Coverage only from already-readable native records, retains history and removes revoked access  615ms
+   ✓ source-owned leave tracking and complete Work > keeps requester waiting separate from exact reviewer attention, and closes both on a real decision or withdrawal  626ms
+   ✓ source-owned leave tracking and complete Work > explicitly transfers pending review without changing its submission, and supports requester withdrawal after reviewer takeover  748ms
+   ✓ source-owned leave tracking and complete Work > keeps all 101 exact obligations discoverable without Core/native duplicate counting  1466ms
+
+ Test Files  1 passed (1)
+      Tests  9 passed | 1 skipped (10)
+   Start at  12:28:44
+   Duration  6.76s (transform 794ms, setup 0ms, collect 1.72s, tests 4.90s, environment 0ms, prepare 41ms)
