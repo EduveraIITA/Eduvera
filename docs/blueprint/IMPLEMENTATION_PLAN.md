@@ -42,8 +42,9 @@ Nirvaan Grove School contains 240 learners, 240 linked guardians, 24 active staf
 ten classes, published timetables, attendance, assessments and reports, connected
 operations, fictional fees, and a published navigable campus with 36 mapped places.
 See the [school fixture and live checks](../VERIFICATION.md#sales-demonstration-fixture-nirvaan-grove-school).
-The transfer preserved the existing coaching business records. Staff leave approval
-remains a known capability gap in the school fixture.
+The transfer preserved the existing coaching business records. The school now
+has an independently reviewed staff leave delegation, one approved future leave
+and one pending request, verified through the ordinary hosted endpoints.
 
 Three consecutive incorrect PIN attempts per validated ingress client trigger a
 15-minute lockout, shared across web and native. The signed selection grant

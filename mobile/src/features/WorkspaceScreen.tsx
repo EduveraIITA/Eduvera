@@ -18,7 +18,7 @@ import { useSession } from '../auth/SessionProvider';
 import { campusSelectionHref } from '../auth/auth-entry';
 import { canRetainScopedRead } from '../lib/scoped-read-policy';
 import { useApi } from '../lib/query';
-import { Button, Empty, LinkButton, ListGroup, Loading, Notice, Page, PageTitle, Row, SearchField, usePageScroll } from '../ui/components';
+import { Button, Empty, LinkButton, ListGroup, Loading, Notice, Page, Row, SearchField, usePageScroll } from '../ui/components';
 import { ChoiceMenu, ControlButton, Disclosure } from '../ui/DomainControls';
 import { dailyPriorityWork, workspaceDayAgenda, workCategoryLabel } from '../lib/workspace-day-presentation';
 import { groupStartingAreas } from '../lib/onboarding-policy';
@@ -77,7 +77,7 @@ export function WorkspaceScreen({ view, onNavigate, selectedWorkId, campusId: re
     }
   }, [environment, query.data, schoolId, user?.id, campusId]);
   const refresh = () => { void query.refetch(); };
-  const page = (children: ReactNode) => <Page title={titles[view]} refreshing={query.isRefetching} onRefresh={refresh}>{children}</Page>;
+  const page = (children: ReactNode) => <Page title={titles[view]} header={view==='today'?null:undefined} refreshing={query.isRefetching} onRefresh={refresh}>{children}</Page>;
 
   if (!user || !schoolId) return page(<><Empty title="Choose a campus" message="Your workspace opens after you select a campus." />
     {user ? <Button title="Choose a campus" onPress={() => onNavigate(campusSelectionHref(`/${view}`))} /> : null}</>);
@@ -87,21 +87,24 @@ export function WorkspaceScreen({ view, onNavigate, selectedWorkId, campusId: re
   if (query.isPending) return page(<Loading />);
   if (!canRetainScopedRead(resolved.manifest, query.error) || resolved.error || !resolved.manifest) return page(<><Empty title="Your workspace could not be opened" message={resolved.error ?? (query.error instanceof Error ? query.error.message : 'Refresh to confirm your current workspace.')} onRetry={refresh} />{allCampuses}</>);
   const manifest = betaWorkspace(resolved.manifest);
-  const content = <>
+  const scopeControls = <>
     {showCampus ? <CampusFilter campuses={manifest.context.campuses} value={campusId ?? ''} onChange={changeCampus} /> : null}
-    {campusId ? <Text style={{ color: colors.muted, fontSize: 14 }}>Work without a confirmed campus is also shown.</Text> : null}
+    {view==='work'&&campusId ? <Text style={{ color: colors.muted, fontSize: 14 }}>Work without a confirmed campus is also shown.</Text> : null}
     {query.isError ? <Notice tone="warning" message="The latest update could not load. Showing your last confirmed campus view." /> : null}
-    <WorkspaceBody followsSharedCampus={campus.followsShared} retained={query.isError} key={`${scopeKey}:${view}`} view={view} manifest={manifest} onNavigate={onNavigate} selectedWorkId={selectedWorkId} />
+  </>;
+  const content = (todayMapControl?: ReactNode) => <>
+    {view==='today'?null:scopeControls}
+    <WorkspaceBody followsSharedCampus={campus.followsShared} retained={query.isError} key={`${scopeKey}:${view}`} view={view} manifest={manifest} onNavigate={onNavigate} selectedWorkId={selectedWorkId} todayMapControl={todayMapControl} todayScopeControls={view==='today'?scopeControls:null} />
   </>;
   return view === 'today' ? <TodayWorkspacePage key={scopeKey} manifest={manifest} retained={query.isError} refreshing={query.isRefetching} onRefresh={refresh} onNavigate={onNavigate}>{content}</TodayWorkspacePage>
-    : <Page title={titles[view]} refreshing={query.isRefetching} onRefresh={refresh}>{content}</Page>;
+    : <Page title={titles[view]} refreshing={query.isRefetching} onRefresh={refresh}>{content()}</Page>;
 }
 
 /** The real scroll range begins with a tucked-away, published campus. Pulling
  * the feed toward yourself reveals it naturally, and scrolling back into Today
  * hides it again. The explicit button provides the same action without gestures. */
 function TodayWorkspacePage({ manifest, retained, refreshing, onRefresh, onNavigate, children }: {
-  manifest: WorkspaceManifest; retained: boolean; refreshing: boolean; onRefresh(): void; onNavigate: Navigate; children: ReactNode;
+  manifest: WorkspaceManifest; retained: boolean; refreshing: boolean; onRefresh(): void; onNavigate: Navigate; children(mapControl?: ReactNode): ReactNode;
 }) {
   const { schoolId, environment } = useSession();
   const { width } = useWindowDimensions();
@@ -114,19 +117,19 @@ function TodayWorkspacePage({ manifest, retained, refreshing, onRefresh, onNavig
   const legacyPublication = useApi<CampusScenePublished>(root && candidate && candidate.has_published_scene === undefined ? `${root}/${encodeURIComponent(candidate.id)}/published/` : null, { refetchInterval: 60_000 });
   const confirmedLegacy = candidate && !legacyPublication.isError && nativeCampusPublicationMatches(legacyPublication.data, candidate.id) && legacyPublication.data?.scene ? legacyPublication.data : undefined;
   const campus = candidate && (candidate.has_published_scene === true || confirmedLegacy) ? candidate : undefined;
-  const height = campus ? (width >= 900 ? 475 : 405) : 0;
+  const height = campus ? (width >= 900 ? 370 : 300) : 0;
   const revealKey = campus?.id ?? '';
   const visible = !!campus && visibleKey === revealKey;
   const toggle = (show: boolean) => scroll.current?.scrollTo({ y: show ? 0 : height, animated: true });
   const refresh = () => { onRefresh(); if (root) void directory.refetch(); if (confirmedLegacy) void legacyPublication.refetch(); if (visible) setRefreshVersion(value => value + 1); };
   return <Page title="Today" scrollRef={scroll} refreshing={refreshing} onRefresh={refresh}
-    header={<View style={styles.todayHeader}><PageTitle title="Today" />{campus ? <TodayCampusTrigger visible={visible} onPress={() => toggle(!visible)} /> : null}</View>}
+    header={null}
     scrollReveal={{ key: revealKey, height, onVisibilityChange: shown => setVisibleKey(shown ? revealKey : null), content: visible && campus ? <TodayCampusOverview key={campus.id} campus={campus} publication={confirmedLegacy} refreshVersion={refreshVersion} onCollapse={() => toggle(false)} onNavigate={onNavigate} /> : null }}>
-    {children}
+    {children(campus&&!visible ? <TodayCampusTrigger visible={false} onPress={() => toggle(true)} /> : null)}
   </Page>;
 }
 
-function WorkspaceBody({ view, manifest, onNavigate: navigate, selectedWorkId, retained, followsSharedCampus }: WorkspaceScreenProps & { manifest: WorkspaceManifest; retained: boolean; followsSharedCampus: boolean }) {
+function WorkspaceBody({ view, manifest, onNavigate: navigate, selectedWorkId, retained, followsSharedCampus, todayMapControl, todayScopeControls }: WorkspaceScreenProps & { manifest: WorkspaceManifest; retained: boolean; followsSharedCampus: boolean; todayMapControl?: ReactNode; todayScopeControls?: ReactNode }) {
   const { colors } = useTheme();
   const onNavigate = (href: string) => navigate(attendanceWorkDestination(manifest, href));
   const [wideContext, setWideContext] = useState(false);
@@ -139,10 +142,12 @@ function WorkspaceBody({ view, manifest, onNavigate: navigate, selectedWorkId, r
   const freshness = manifest.freshness.state === 'unknown' ? 'Freshness is not available'
     : `${manifest.freshness.state === 'current' && !retained ? 'Current as of' : manifest.freshness.state === 'refreshing' ? 'Updating from' : 'Last confirmed'} ${asOf}`;
   return <View onLayout={event => setWideContext(event.nativeEvent.layout.width >= 768)} style={[styles.workspace, { gap: view === 'today' ? wideContext ? 32 : 28 : view === 'work' ? 24 : 32 }]}>
-    {view === 'today' ? <View style={[styles.contextBar, { flexDirection: 'row', alignItems: 'baseline' }]}>
+    {view === 'today' ? <View style={styles.contextBar}>
       <Text style={[styles.dateLabel, styles.contextScope, { color: colors.ink }]}>{todayLabel}</Text>
-      <View style={styles.freshnessRow}><ClockIcon size={13} color={colors.muted} /><Text style={[styles.freshness, { color: colors.muted }]}>{freshness}</Text></View>
+      <View style={styles.freshnessRow} accessibilityLabel={freshness}><ClockIcon size={13} color={colors.muted} /><Text style={[styles.freshness, { color: colors.muted }]}>{manifest.freshness.state==='current'&&!retained?asOf:freshness}</Text></View>
+      {todayMapControl}
     </View> : null}
+    {view==='today'?todayScopeControls:null}
     {manifest.context.scope_label ? <Text style={[styles.context, { color: colors.muted }]}>{manifest.context.scope_label}</Text> : null}
     {view === 'today' ? <Today locale={locale} manifest={manifest} onNavigate={onNavigate} followsSharedCampus={followsSharedCampus} /> : null}
     {view === 'work' ? <Work manifest={manifest} onNavigate={onNavigate} selectedWorkId={selectedWorkId} /> : null}
@@ -464,7 +469,6 @@ function More({ manifest, onNavigate }: { manifest: WorkspaceManifest; onNavigat
 }
 
 const styles = StyleSheet.create({
-  todayHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
   workspace: { paddingTop: 12, paddingBottom: 24 },
   section: { gap: 12 },
   sectionHeader: { minHeight: 28, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 12, rowGap: 4 },
@@ -472,7 +476,7 @@ const styles = StyleSheet.create({
   sectionTitle: { flexGrow: 1, flexShrink: 1, fontSize: 20, lineHeight: 26, fontWeight: '700', letterSpacing: -.5 },
   sectionCount: { fontSize: 12, lineHeight: 18 },
   directoryTotal: { fontSize: 11, fontWeight: '600' },
-  contextBar: { minHeight: 44, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 16, rowGap: 4 },
+  contextBar: { minHeight: 44, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: 9, rowGap: 4 },
   contextScope: { flexGrow: 1, flexShrink: 1 },
   context: { fontSize: 14, lineHeight: 20 },
   dateLabel: { fontSize: 16, lineHeight: 24, fontWeight: '600' },
