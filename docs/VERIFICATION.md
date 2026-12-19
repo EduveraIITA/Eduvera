@@ -430,7 +430,12 @@ sales database required no schema migration.
   [Android export](../artifacts/sales-pin-login/secure-android-export.log) passed.
   The [8082 preview health receipt](../artifacts/sales-pin-login/secure-preview-health.json)
   confirms the isolated local customer preview was restored with sales PIN disabled.
-  Native bundles were exported; physical device installation was outside this release.
+  Native bundles were exported. The subsequent [iPhone build 51 receipt](../artifacts/sales-pin-login/iphone51-install-receipt.json)
+  confirms an in-place signed Release installation on the paired iPhone 15, replacing
+  build 50. The compiled binary contains both trusted origins, the native PIN routes,
+  the two selection screens and lockout handling. CoreDevice confirmed build 51 is
+  installed; the locked phone denied its launch and the mirroring window was unavailable.
+  Physical PIN sign-in remains unverified.
 
 ## Sales demo web sign-in, 19 December 2026
 
