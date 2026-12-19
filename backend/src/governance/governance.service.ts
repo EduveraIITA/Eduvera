@@ -474,7 +474,7 @@ export class GovernanceService implements GovernanceDecisionAuthorityPort {
       const school = await trx.selectFrom("schools").select(["onboarding_model", "verification_status"])
         .where("id", "=", schoolId).executeTakeFirstOrThrow();
       const existing = await trx.selectFrom("institution_authority_sources").select("id")
-        .where("school_id", "=", schoolId).executeTakeFirst();
+        .where("school_id", "=", schoolId).where("code", "!=", "staff_leave_delegation").executeTakeFirst();
       if (existing) throw new ConflictException("Authority setup already exists. Review the current records instead of preparing a second foundation.");
 
       const actorIdentity = input.lead_is_current_user

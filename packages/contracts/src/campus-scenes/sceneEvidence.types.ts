@@ -15,6 +15,8 @@ export interface SceneEvidenceRecord {
   temporal: "current" | "upcoming" | "historical" | "unknown";
   /** Only a current, time-bounded expected assignment may supply this count. */
   expectedCount?: number;
+  /** Exact disjoint accepted source records represented by a permitted summary. */
+  recordCount?: number;
 }
 
 export interface SceneEvidenceMarker {
@@ -23,11 +25,15 @@ export interface SceneEvidenceMarker {
   dimension: CampusTruthDimension;
   /** Number of distinct source records, never a presence or people count. */
   count: number;
+  /** Accepted operational issues in mixed live groups; the total remains in count. */
+  issueCount?: number;
   label: string;
   summary: string;
   /** A single current assignment's planned count; multiple assignments are not summed. */
   expectedCount?: number;
   plannedCapacityPressure?: {expectedCount:number;capacity:number};
+  /** Single exact reviewed current assignment; never physical occupancy. */
+  plannedLoad?: {expectedCount:number;capacity:number};
   tone?: "fault" | "attention";
 }
 

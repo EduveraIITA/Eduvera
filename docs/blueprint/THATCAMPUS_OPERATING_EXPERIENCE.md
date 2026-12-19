@@ -348,6 +348,30 @@ Meaningful recent outcomes may be disclosed where the owner returns actual evide
 Sections with no content remain absent or use one concise empty state. Do not show
 large zero cards.
 
+### Campus overview reveal
+
+The published Virtual campus can be opened directly at the leading edge of Today
+in Live. The ordinary briefing starts with the map tucked above the visible feed.
+Pulling the feed downward reveals it using the same scroll range, and scrolling
+back into Today hides it. A compact accessible Campus map control opens or hides
+the overview without a gesture. Loading the drawing and ongoing operational reads
+is deferred until the overview enters view. No draft or unavailable campus
+appears as a published map. Multi-campus Today uses one named authorized published
+campus, preferring the primary; an exact campus choice never substitutes another.
+
+The shared campus operations layer groups source-backed activities, equipment and
+repair issues, and known planned capacity at verified map locations or their
+reviewed canonical ancestors. A manager with existing Facilities oversight may
+see anonymous location-level counts of open and urgent issues. Private reports,
+identities, actions and source links remain restricted to exact participants.
+Capacity ratios describe current planned load within the recorded room capacity.
+The authorized campus aggregate KPI can be opened from the overview when available.
+Unmapped records, missing evidence, unavailable layers and age of the current
+snapshot remain explicit. Selecting a marker opens its authorized source or map
+record group. The full published viewer defaults to the same live activity layer,
+with layout-only and source-specific layers still available. The overview does not
+create independent campus records or infer physical occupancy.
+
 ### 5.1 Now
 
 Now is driven by effective schedule, assignments and accepted state. It may show:

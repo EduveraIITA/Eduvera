@@ -1,0 +1,14 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/campus-scenes-http.integration.test.ts (3 tests) 3022ms
+   ✓ Campus scenes through the ordinary authenticated app > keeps sources and drafts private while publishing a reviewed layout linked to the same canonical place  1004ms
+   ✓ Campus scenes through the ordinary authenticated app > admits a bounded local map proposal without bypassing review or source permissions  460ms
+   ✓ Campus scenes through the ordinary authenticated app > keeps inventory search administrative while exposing only published individual asset state to current members  657ms
+ ✓ test/campus-view-activities.integration.test.ts (2 tests) 743ms
+   ✓ Virtual campus activity projection through owning services > projects a published canonical-place activity without an academic class and removes its current expectation after cancellation  453ms
+
+ Test Files  2 passed (2)
+      Tests  5 passed (5)
+   Start at  12:35:52
+   Duration  4.99s (transform 486ms, setup 0ms, collect 995ms, tests 3.76s, environment 0ms, prepare 64ms)

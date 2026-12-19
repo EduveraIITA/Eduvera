@@ -6,7 +6,7 @@ import { assertIsolatedMigrationBinding,assertSupportedPostgreSqlVersion,postgre
 
 const connectionString = process.env.MIGRATION_DATABASE_URL;
 if (!connectionString) throw new Error("MIGRATION_DATABASE_URL is required");
-if (process.env.TEST_DATABASE_ISOLATED === "true") {
+if (process.env.TEST_DATABASE_ISOLATED === "true" || process.env.NODE_ENV === "test" || process.env.DEPLOYMENT_ENVIRONMENT === "test") {
   assertIsolatedMigrationBinding(connectionString, process.env.DATABASE_URL);
 }
 const deploymentEnvironment = process.env.DEPLOYMENT_ENVIRONMENT ?? process.env.NODE_ENV ?? "development";

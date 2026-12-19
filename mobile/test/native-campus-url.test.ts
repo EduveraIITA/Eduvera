@@ -53,7 +53,7 @@ test('current member journeys resolve exact reviewed IDs despite duplicate activ
   assert.deepEqual(view.selection, { selectedId: roomB.id, spaceId: 'room-b', buildingId: building.id, floorId: 'floor-b' });
   assert.equal(view.presentation.panel, 'day');
   assert.equal(view.error, '');
-  assert.equal(view.layer, 'none');
+  assert.equal(view.layer, 'live');
 });
 
 test('initial scoped interior restore survives a personal intent without rewriting the saved map', () => {
@@ -68,7 +68,7 @@ test('initial scoped interior restore survives a personal intent without rewriti
 });
 
 test('explicit personal selection clears stale interior, manual directions and asset intent', () => {
-  const previous = scoped({ map_place: roomA.id, map_space: 'room-a', map_inside: building.id, map_view_floor: 'floor-a', map_floor: 'floor-a', map_to: 'room-a', map_from: 'gate', map_step_free: '1', campus_asset: fixture.id, campus_asset_context: nativeCampusAssetContext('school', 'actor', 'campus', environment, publication), panel: 'spaces', directions: '1', walk_from: 'gate', journey: activityA.id, walk_context: personalJourneySignature(activityA) });
+  const previous = scoped({ map_place: roomA.id, map_space: 'room-a', map_inside: building.id, map_view_floor: 'floor-a', map_floor: 'floor-a', map_to: 'building-place', map_requested_to: 'unmapped', map_from: 'gate', map_step_free: '1', campus_asset: fixture.id, campus_asset_context: nativeCampusAssetContext('school', 'actor', 'campus', environment, publication), panel: 'spaces', directions: '1', walk_from: 'gate', journey: activityA.id, walk_context: personalJourneySignature(activityA) });
   const next = apply(previous, nativeCampusJourneyChanges(activityB, false)), view = nativeCampusUrlView(next, input());
   assert.deepEqual(view.selection, { selectedId: roomB.id, spaceId: 'room-b', buildingId: building.id, floorId: 'floor-b' });
   assert.equal(view.presentation.panel, 'day');
@@ -76,7 +76,7 @@ test('explicit personal selection clears stale interior, manual directions and a
   assert.equal(view.personalDirections, false);
   assert.equal(view.manualDirections, null);
   assert.equal(view.assetId, null);
-  for (const key of ['map_place', 'map_space', 'map_inside', 'map_view_floor', 'map_floor', 'map_to', 'map_from', 'map_step_free', 'campus_asset', 'campus_asset_context', 'panel', 'walk_from']) assert.equal(next.has(key), false, key);
+  for (const key of ['map_place', 'map_space', 'map_inside', 'map_view_floor', 'map_floor', 'map_to', 'map_requested_to', 'map_from', 'map_step_free', 'campus_asset', 'campus_asset_context', 'panel', 'walk_from']) assert.equal(next.has(key), false, key);
   assert.equal(previous.get('map_view_floor'), 'floor-a');
 });
 
@@ -301,6 +301,46 @@ test('generic directions take precedence over retained personal directions and v
   assert.equal(unavailable.manualDirections, null);
   assert.equal(unavailable.personalDirections, false);
   assert.equal(nativeCampusUrlView(apply(params, { map_context: 'other-campus:live:global' }), input()).manualDirections, null);
+});
+
+test('a displayed floor does not imply a fallback when walking directions target an exact mapped room', () => {
+  const original = scoped({ map_panel: 'directions', map_to: 'room-b', map_from: 'gate', map_space: 'room-b', map_place: roomB.id, map_inside: building.id, map_view_floor: 'floor-b' });
+  const before = nativeCampusUrlView(original, input());
+  assert.equal(before.manualDirections?.requestedDestination, undefined);
+  for (const floor of [null, 'floor-a', 'floor-b']) {
+    const navigation = nativeCampusFloorNavigation(scene, places, before.selection, floor, { panel: 'directions', manualDirections: true });
+    assert.ok(navigation);
+    const after = nativeCampusUrlView(apply(original, navigation.changes), input());
+    assert.equal(after.manualDirections?.destination, 'room-b');
+    assert.equal(after.manualDirections?.requestedDestination, undefined);
+  }
+});
+
+test('genuine ancestor fallback persists across floor navigation and cannot describe an unrelated mapped room', () => {
+  const original = scoped({ map_panel: 'directions', map_to: 'building-place', map_requested_to: 'unmapped', map_from: 'gate', map_space: 'unmapped' });
+  const before = nativeCampusUrlView(original, input());
+  assert.equal(before.manualDirections?.requestedDestination, 'unmapped');
+  const navigation = nativeCampusFloorNavigation(scene, places, before.selection, 'floor-b', { panel: 'directions', manualDirections: true });
+  assert.ok(navigation);
+  const after = nativeCampusUrlView(apply(original, navigation.changes), input());
+  assert.equal(after.manualDirections?.requestedDestination, 'unmapped');
+  assert.equal(after.manualDirections?.destination, 'building-place');
+  assert.equal(after.selection.spaceId, 'floor-b');
+  for (const invalid of ['room-a', 'gate', 'building-place', 'unknown']) {
+    const view = nativeCampusUrlView(apply(original, { map_requested_to: invalid }), input());
+    assert.equal(view.manualDirections?.requestedDestination, undefined);
+  }
+  const changed = nativeCampusUrlView(apply(original, { map_to: 'room-b', map_requested_to: null }), input());
+  assert.equal(changed.manualDirections?.requestedDestination, undefined);
+  assert.equal(changed.manualDirections?.destination, 'room-b');
+  const duplicate = new URLSearchParams(original); duplicate.append('map_requested_to', 'room-a');
+  assert.equal(nativeCampusUrlView(duplicate, input()).manualDirections, null);
+});
+
+test('the campus activity layer defaults to live while an explicit layout-only selection survives', () => {
+  assert.equal(nativeCampusUrlView(scoped({}), input()).layer, 'live');
+  assert.equal(nativeCampusUrlView(scoped({ campus_layer: 'none' }), input()).layer, 'none');
+  assert.equal(nativeCampusUrlView(scoped({ campus_layer: 'classes' }), input()).layer, 'classes');
 });
 
 test('duplicate selectors fail without arming a personal or manual route', () => {

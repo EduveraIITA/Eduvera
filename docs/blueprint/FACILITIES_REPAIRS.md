@@ -251,6 +251,17 @@ Revocation/expiry removes this source's future access without erasing identity,
 other jobs or repair history. A safe own-command receipt can confirm acceptance
 without reopening newly protected details.
 
+### Campus map oversight counts
+
+A current campus Facilities manager may read bounded anonymous totals of open,
+urgent and awaiting-verification repairs at their exact authorized campus place or
+already published, linked holding. This operational summary is composed by
+Facilities, omits private report identifiers, complaint text, people, photos and
+private action links, and excludes each exact participant repair already returned
+in the same map projection. Ordinary members retain their own readable repairs and
+existing explicitly shared asset signals. The map count is informational and does
+not change repair list, detail, recovery or command authority.
+
 ### Invitation, handoff and uncertain-result recovery
 
 The source continuation is server-owned and resolves only after authentication,

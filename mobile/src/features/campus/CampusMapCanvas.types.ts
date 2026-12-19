@@ -28,6 +28,8 @@ export interface CampusMapCanvasProps {
   assetStates?: readonly NativeCampusAssetRenderState[];
   people?: { compiled: ScenePeopleCompiled | null; clock: ScenePeopleClock; visibility: CampusPeopleVisibility };
   draftPreview?: boolean;
+  /** A fitted, tappable overview inside a vertically scrolling page. */
+  scrollPreview?: boolean;
   /** Keep the selected anchor in view when the editor opens its properties. */
   revealSelection?: boolean;
   includeSurroundings?: boolean;

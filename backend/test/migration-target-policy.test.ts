@@ -29,4 +29,15 @@ describe("disposable migration target binding", () => {
     expect(child.stderr).toContain("Isolated migrations refuse");
     expect(child.stdout).not.toContain("Applied");
   });
+
+  it.each(["NODE_ENV", "DEPLOYMENT_ENVIRONMENT"] as const)("guards test-mode migration binding even without the explicit isolated flag (%s)", key => {
+    const child = spawnSync(process.execPath, ["--import", "tsx", "src/database/migrate.ts"], {
+      encoding: "utf8", timeout: 10_000,
+      env: { ...process.env, NODE_ENV: "development", DEPLOYMENT_ENVIRONMENT: "development", [key]: "test",
+        TEST_DATABASE_ISOLATED: "false", DATABASE_URL: source, MIGRATION_DATABASE_URL: source.replace("accommodation_test", "live") },
+    });
+    expect(child.status).not.toBe(0);
+    expect(child.stderr).toContain("Isolated migrations refuse");
+    expect(child.stdout).not.toContain("Applied");
+  });
 });

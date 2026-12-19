@@ -17,6 +17,37 @@ afterAll(() => db.destroy());
 const command = (revision: number) => ({ command_id: randomUUID(), expected_revision: revision });
 
 describe.skipIf(!enabled)('Published campus assets and native repair owner', () => {
+  it('allows manager-only aggregate repair oversight without exposing private case identity or detail',async()=>{
+    const f=await createCampusOperationsFixture(db);
+    await f.run(async()=>{
+      const otherCampus=await f.topology.createCampus(f.user,f.schoolId,{name:'Other campus',code:'OTHER',campus_type:'branch'},resourceLoanRequest(f.user));
+      const otherPlace=await f.topology.createSpace(f.user,f.schoolId,{campus_id:otherCampus.id,name:'Other room',code:'OTHER-R',kind:'classroom'},resourceLoanRequest(f.user));
+      const first=await f.facilities.report(f.user,f.schoolId,{...command(0),problem:'Private local complaint one',space_id:f.placeId,urgent:true});
+      const second=await f.facilities.report(f.user,f.schoolId,{...command(0),problem:'Private local complaint two',space_id:f.placeId});
+      const remote=await f.facilities.report(f.user,f.schoolId,{...command(0),problem:'Private remote complaint',space_id:otherPlace.id});
+      const read=()=>f.facilities.mapIssueSummaries(f.borrower,f.schoolId,f.campusId,[]);
+      await expect(read()).rejects.toThrow(/permission/);
+      for(const role of ['student','guardian'] as const){
+        await db.updateTable('school_memberships').set({role}).where('school_id','=',f.schoolId).where('user_id','=',f.borrower.id).execute();
+        await expect(read()).rejects.toThrow(/permission|canonical campus app access/);
+      }
+      await db.updateTable('school_memberships').set({role:'admin'}).where('school_id','=',f.schoolId).where('user_id','=',f.borrower.id).execute();
+      expect(await read()).toEqual({items:[{space_id:f.placeId,holding_id:null,open_reports:2,urgent_reports:1,awaiting_verification:0}],has_more:false});
+      await expect(f.facilities.detail(f.borrower,f.schoolId,first.id)).rejects.toThrow(/private/);
+      const oversight=await f.operations.view({...f.borrower,role:'admin'},f.schoolId,{campus_id:f.campusId});
+      expect(oversight.managed_issues).toEqual([{space_id:f.placeId,holding_id:null,open_reports:2,urgent_reports:1,awaiting_verification:0}]);
+      expect(JSON.stringify(oversight)).not.toMatch(/Private local complaint|Private remote complaint/);
+      for(const id of [first.id,second.id,remote.id])expect(JSON.stringify(oversight)).not.toContain(id);
+      expect((await f.facilities.mapIssueSummaries(f.borrower,f.schoolId,String(otherCampus.id),[])).items).toEqual([{space_id:otherPlace.id,holding_id:null,open_reports:1,urgent_reports:0,awaiting_verification:0}]);
+      await expect(f.facilities.mapIssueSummaries(f.borrower,f.schoolId,randomUUID(),[])).rejects.toThrow(/current campus/);
+      // Participant actions already projected for the map are excluded from the summary.
+      const participant=await f.operations.view(f.user,f.schoolId,{campus_id:f.campusId});
+      expect(participant.activities.filter(item=>item.layer==='maintenance').map(item=>item.source.record_id).sort()).toEqual([first.id,second.id].sort());
+      expect(participant.managed_issues).toEqual([]);
+      await db.updateTable('school_memberships').set({role:'member'}).where('school_id','=',f.schoolId).where('user_id','=',f.borrower.id).execute();
+      expect((await f.operations.view(f.borrower,f.schoolId,{campus_id:f.campusId})).managed_issues).toBeUndefined();
+    });
+  },90_000);
   it('scopes repair work before the map bound and retains current waiting/in-progress/verification state exactly once',async()=>{
     const f=await createCampusOperationsFixture(db);
     const foreign=await createCampusOperationsFixture(db);
@@ -24,9 +55,12 @@ describe.skipIf(!enabled)('Published campus assets and native repair owner', () 
     await f.run(async()=>{
       const otherCampus=await f.topology.createCampus(f.user,f.schoolId,{name:'Remote research campus',code:'REMOTE',campus_type:'branch'},resourceLoanRequest(f.user));
       const otherPlace=await f.topology.createSpace(f.user,f.schoolId,{campus_id:otherCampus.id,name:'Remote workshop',code:'REMOTE-W',kind:'workshop'},resourceLoanRequest(f.user));
+      const floor=await f.topology.createSpace(f.user,f.schoolId,{campus_id:f.campusId,parent_space_id:f.placeId,name:'Upper floor',code:'WEST-F1',kind:'floor'},resourceLoanRequest(f.user));
+      const room=await f.topology.createSpace(f.user,f.schoolId,{campus_id:f.campusId,parent_space_id:floor.id,name:'Research room',code:'WEST-R1',kind:'classroom'},resourceLoanRequest(f.user));
+      const sibling=await f.topology.createSpace(f.user,f.schoolId,{campus_id:f.campusId,parent_space_id:floor.id,name:'Unrelated room',code:'WEST-R2',kind:'classroom'},resourceLoanRequest(f.user));
       const otherIds:string[]=[];
       for(let index=0;index<21;index++)otherIds.push((await f.facilities.report(f.user,f.schoolId,{...command(0),problem:`Remote workshop issue ${index+1}`,space_id:otherPlace.id})).id);
-      let local=await f.facilities.report(f.user,f.schoolId,{...command(0),problem:'Local library power outlet',space_id:f.placeId});
+      let local=await f.facilities.report(f.user,f.schoolId,{...command(0),problem:'Local library power outlet',space_id:room.id});
       const holdingOnly=await f.facilities.report(f.user,f.schoolId,{...command(0),problem:'Exact current item needs inspection',holding_id:f.holdingId});
       const unlocated=await f.facilities.report(f.user,f.schoolId,{...command(0),problem:'Location needs clarification',location_note:'Caller has not confirmed a canonical place'});
       const unscoped=await f.facilities.work(f.user,f.schoolId);expect(unscoped.needs_me).toHaveLength(24);
@@ -38,7 +72,9 @@ describe.skipIf(!enabled)('Published campus assets and native repair owner', () 
       local=await f.facilities.act(f.user,f.schoolId,local.id,{...command(local.revision),action:'update',status:'waiting',wait_reason:'parts',note:'Waiting for the replacement outlet.'});
       let map=await read(),rows=map.activities.filter(item=>item.layer==='maintenance');
       expect(rows).toHaveLength(3);expect(rows.some(item=>otherIds.includes(item.source.record_id))).toBe(false);
-      expect(rows.filter(item=>item.source.record_id===local.id)).toEqual([expect.objectContaining({state:'waiting',space_id:f.placeId,dimension:'accepted'})]);
+      expect(rows.filter(item=>item.source.record_id===local.id)).toEqual([expect.objectContaining({state:'waiting',space_id:room.id,dimension:'accepted'})]);
+      expect(map.places).toEqual(expect.arrayContaining([expect.objectContaining({id:room.id,parent_space_id:floor.id}),expect.objectContaining({id:floor.id,parent_space_id:f.placeId})]));
+      expect(map.places.some(place=>place.id===sibling.id)).toBe(false);
       expect(rows.find(item=>item.source.record_id===unlocated.id)).toMatchObject({space_id:null,holding_id:null,state:'reported'});
       local=await f.facilities.act(f.user,f.schoolId,local.id,{...command(local.revision),action:'update',status:'in_progress',note:'Replacement is being installed.'});
       map=await read();expect(map.activities.find(item=>item.source.record_id===local.id)?.state).toBe('in_progress');

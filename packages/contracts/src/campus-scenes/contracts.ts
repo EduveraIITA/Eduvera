@@ -1,6 +1,6 @@
 import type { CampusSpace } from "../institution";
 import type { CampusSceneDocument, CampusSceneSpace } from "./types";
-export interface SceneCampus { id: string; name: string; code: string; is_primary?: boolean; timezone?: string }
+export interface SceneCampus { id: string; name: string; code: string; is_primary?: boolean; timezone?: string; has_published_scene?: boolean }
 
 export interface CampusSceneDirectory { campuses: SceneCampus[]; can_edit: boolean }
 

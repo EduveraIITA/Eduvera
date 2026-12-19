@@ -24,6 +24,12 @@ local implementation has authenticated multi-role and isolated domain verificati
 See [Today and Work capability verification](../VERIFICATION.md#today-and-work-capability-verification)
 for scope, complete evidence and remaining release gates. The dedicated sales demo was published and verified on eight coaching accounts. Customer deployment and native-device acceptance are separate release gates.
 
+Today includes a tucked-away published campus overview for authorized Live accounts.
+The ordinary feed stays visible by default. Pulling down or using the Campus map
+control reveals the published renderer with scoped current activity, issue and
+capacity evidence. The full viewer uses the shared live marker layer. See the
+[verification](../VERIFICATION.md#today-live-campus-and-staff-leave-verification).
+
 ## Sales demo entry
 
 The [sales entry contract](PROGRESSIVE_CAPABILITY_ONBOARDING.md#sales-demonstration-entry)

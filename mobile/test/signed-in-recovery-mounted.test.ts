@@ -15,6 +15,8 @@ import * as authEntry from '../src/auth/auth-entry';
 import * as recovery from '../src/lib/workspace-work-recovery';
 import * as attendance from '../src/lib/attendance-work-destination';
 import * as onboardingPolicy from '../src/lib/onboarding-policy';
+import * as nativeCampus from '../src/lib/native-campus';
+import * as todayCampus from '../src/lib/today-campus';
 
 const require = createRequire(import.meta.url);
 const { JSDOM } = require('jsdom'), { createRoot } = require('react-dom/client');
@@ -24,7 +26,8 @@ const Text = ({ children }: Props) => React.createElement('span', null, children
 const Action = ({ children, title, accessibilityLabel, onPress, disabled }: Props) =>
   React.createElement('button', { 'aria-label': accessibilityLabel, onClick: onPress, disabled }, title, children);
 const components = {
-  Page: ({ children, title }: Props) => React.createElement('main', null, React.createElement('h1', null, title), children),
+  Page: ({ children, title, header }: Props) => React.createElement('main', null, header ?? React.createElement('h1', null, title), children),
+  PageTitle: ({ title }: Props) => React.createElement('h1', null, title),
   Section: Box, ListGroup: Box, Row: Action, Button: Action, LinkButton: Action, Loading: () => 'Loading',
   Empty: ({ title, message }: Props) => React.createElement('p', null, title, ' ', message),
   Notice: ({ message }: Props) => React.createElement('p', null, message),
@@ -38,7 +41,7 @@ function load(name: string, dependencies: Props) {
   runInNewContext(source, { exports, URL, URLSearchParams, require(id: string) {
     if (id.startsWith('phosphor-react-native/')) return { [id.split('/').at(-1)! + 'Icon']: () => null };
     const libs: Props = { react: React, 'react/jsx-runtime': require('react/jsx-runtime'),
-      'react-native': { View: Box, Text, Pressable: Action, ScrollView: Box, Platform: { OS: 'web' }, StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 } },
+      'react-native': { View: Box, Text, Pressable: Action, ScrollView: Box, useWindowDimensions: () => ({ width: 393, height: 852 }), Platform: { OS: 'web' }, StyleSheet: { create: (styles: unknown) => styles, hairlineWidth: 1 } },
       '../ui/components': components, '../ui/theme': { useTheme: () => ({ colors: {} }) },
       '../lib/scoped-read-policy': scopePolicy, ...dependencies };
     assert.ok(id in libs, id);
@@ -149,6 +152,7 @@ test('Work retains matching cached content after a transport error, announces ea
     '../lib/query': { useApi: () => ({ data: manifest, error, isError: Boolean(error), isPending: false, refetch() {} }) },
     '../auth/auth-entry': authEntry, '../lib/workspace-work-recovery': recovery, '../lib/attendance-work-destination': attendance,
     '../lib/onboarding-policy': onboardingPolicy, '../lib/workspace-day-presentation': workspaceDayPresentation,
+    '../lib/native-campus': nativeCampus, '../lib/today-campus': todayCampus, './campus/TodayCampusOverview': { TodayCampusOverview: Box, TodayCampusTrigger: Action },
     '../../../packages/contracts/src/workspace-normalizer': workspaceContract,
     '../ui/Motion': { MotionModal: Box }, '@react-native-community/datetimepicker': () => null,
     'react-native-safe-area-context': { SafeAreaProvider: Box, SafeAreaView: Box }, '../ui/DomainControls': { ControlButton: Action, ChoiceMenu: Action, Disclosure: Box },

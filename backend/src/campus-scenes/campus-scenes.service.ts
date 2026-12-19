@@ -83,6 +83,7 @@ export class CampusScenesService {
       .where("school_id", "=", school)
       .where("user_id", "=", user.id)
       .where("is_active", "=", true)
+      .where("access_scope", "=", "campus")
       .executeTakeFirst();
     if (!member || (admin && member.role !== "admin"))
       throw new ForbiddenException(
@@ -134,6 +135,9 @@ export class CampusScenesService {
         .selectFrom("institution_campuses as campus")
         .innerJoin("schools as school", "school.id", "campus.school_id")
         .select(["campus.id", "campus.name", "campus.code", "campus.is_primary", "campus.timezone", "school.timezone as school_timezone"])
+        .select(sql<boolean>`EXISTS(SELECT 1 FROM campus_visual_scenes scene
+          WHERE scene.school_id=campus.school_id AND scene.campus_id=campus.id
+            AND scene.published_revision IS NOT NULL)`.as('has_published_scene'))
         .where("campus.school_id", "=", school)
         .where("campus.status", "=", "active")
         .orderBy("campus.is_primary", "desc")

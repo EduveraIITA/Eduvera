@@ -1,0 +1,31 @@
+✔ pooled room quantities retain verified units and do not become individual fixture counts (0.828875ms)
+✔ full room inventory accepts a tagged individual alongside shared stock (0.08375ms)
+✔ pooled catalogue refuses wrong room, request page, tracking mode and duplicate canonical IDs (0.094667ms)
+✔ pooled quantities require positive safe integer units and readable unit labels (0.114ms)
+✔ pooled catalogue rejects malformed rows and pagination metadata without coercion (0.079459ms)
+✔ member records aggregate only through actual canonical building ancestry outside (1.049ms)
+✔ floor markers require both reviewed floor geometry and matching canonical floor ancestry (0.245541ms)
+✔ unmapped, missing and cyclic canonical places do not invent room geometry or proximity links (0.181291ms)
+✔ draft geometry stays private while a known unmapped child may aggregate to its reviewed building (0.128167ms)
+✔ counts use distinct source records and keep expected plans separate from accepted work (0.1615ms)
+✔ the current-source gate excludes other schools, campuses, publications and worlds before markers (0.3755ms)
+✔ fault markers require an exact reviewed fixture holding and the maintenance layer/current floor (0.323875ms)
+✔ live overview groups an exact nested class, event and urgent asset repair without counting the fault twice (0.577959ms)
+✔ live overview only uses separately authorized exact capacity evidence and never invents attendance (0.966166ms)
+✔ manager-only summary counts distinct anonymous issues without inventing private action links or recounting shared faults (0.312334ms)
+✔ degraded service has an attention marker while unknown and resolved signals do not invent faults (0.133666ms)
+✔ private unknown state stays an explicit unknown record instead of an empty or accepted room (0.230167ms)
+✔ private expected assignments are current only within their source window; point observations stay historical (0.248917ms)
+✔ private evidence uses reviewed canonical geometry and excludes foreign-campus records (0.151333ms)
+✔ unlocated private signals and pending protocol records remain inspectable without invented markers (0.141292ms)
+✔ planned capacity shows the exact measured ratio with room for the symbol and tap geometry (0.609125ms)
+✔ mixed issues and capacity pressure preserve established issue counts and warning geometry (0.471708ms)
+✔ colliding planned load badges reserve their larger geometry and yield to issues when space is exhausted (0.236708ms)
+ℹ tests 23
+ℹ suites 0
+ℹ pass 23
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 218.616334

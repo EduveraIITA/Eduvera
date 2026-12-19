@@ -1,7 +1,7 @@
 import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
-import { Canvas, Circle, Fill, Group, Image, Path, Picture, Rect, Skia, useImage } from 'react-native-skia';
+import { Canvas, Circle, Fill, Group, Image, Path, Picture, Rect, Skia, useFont, useImage } from 'react-native-skia';
 import { useDerivedValue, type SharedValue } from 'react-native-reanimated';
 import type { CampusMapCanvasProps } from '../CampusMapCanvas.types';
 import type { CampusSceneElement, CampusScenePoint } from '../../../../../packages/contracts/src/campus-scenes/types';
@@ -29,7 +29,9 @@ export default function CampusSkiaMap(props: CampusMapCanvasProps) {
   const { scene, contextKey = '', draftPreview = false, floor, mode, selected, camera, onCameraChange,
     onSelect, onPoint, route, people, sourceImageUrl, sourceImageBounds, drawingPoints,
     bottomOverlap = 0, markers = [], selectedMarkerId, onSelectMarker, assetStates = [] } = props;
+  const scrollPreview = !draftPreview && props.scrollPreview === true;
   const { colors, dark } = useTheme();
+  const countFont = useFont(require('../../../../assets/fonts/DejaVuSans.ttf'), 12);
   const editorInterior = draftPreview ? props.editorInterior : undefined;
   const interior = !!floor || !!editorInterior;
   const surfaceKey = useCampusSkiaSurfaceKey(JSON.stringify([contextKey, floor, mode, editorInterior?.buildingElementId, editorInterior?.floorId]));
@@ -53,9 +55,9 @@ export default function CampusSkiaMap(props: CampusMapCanvasProps) {
     [scene, elements, mode, draftPreview, floor, activeOutline, activeBounds?.x, activeBounds?.y, activeBounds?.width, activeBounds?.height]);
   const insets = props.viewportInsets;
   const viewportSize = useMemo(() => ({ width: Math.max(1, size.width), height: Math.max(1, size.height),
-    topInset: insets?.top ?? (interior ? 120 : 72), bottomInset: (insets?.bottom ?? 76) + bottomOverlap,
+    topInset: insets?.top ?? (scrollPreview ? 8 : interior ? 120 : 72), bottomInset: (insets?.bottom ?? (scrollPreview ? 8 : 76)) + bottomOverlap,
     leftInset: insets?.left, rightInset: insets?.right, allowFitPan: draftPreview && insets?.allowFitPan }),
-  [size.width, size.height, interior, bottomOverlap, draftPreview, insets?.top, insets?.bottom, insets?.left, insets?.right, insets?.allowFitPan]);
+  [size.width, size.height, interior, bottomOverlap, draftPreview, scrollPreview, insets?.top, insets?.bottom, insets?.left, insets?.right, insets?.allowFitPan]);
   const unavailableKey = JSON.stringify([...new Set([...props.unavailable, ...assetStates.filter(state => state.suppressNightGlow).map(state => state.elementId)])].sort());
   const unavailable = useMemo(() => new Set<string>(JSON.parse(unavailableKey)), [unavailableKey]);
   const drawing = useMemo(() => compileCampusSceneDrawing(scene, { elements, floorId: floor, mode, lighting, sunlight: effectiveSunlight,
@@ -70,7 +72,7 @@ export default function CampusSkiaMap(props: CampusMapCanvasProps) {
   })), [retained, unavailable, scene, mutableElements, floor, mode, lighting, effectiveSunlight, draftPlan]);
   const focusBounds = props.focus && 'bounds' in props.focus ? props.focus.bounds : props.focus;
   const focusKey = props.focus && 'key' in props.focus ? props.focus.key : null;
-  const frameKey = JSON.stringify([contextKey, floor, mode, editorInterior?.buildingElementId, editorInterior?.floorId, focusKey, bounds, focusBounds]);
+  const frameKey = JSON.stringify([contextKey, floor, mode, editorInterior?.buildingElementId, editorInterior?.floorId, focusKey, bounds, focusBounds, scrollPreview]);
   const selectedElement = useMemo(() => elements.find(element => element.id === selected), [elements, selected]);
   const reveal = useMemo(() => {
     if (!draftPreview || !props.revealSelection || !selectedElement) return undefined;
@@ -92,15 +94,15 @@ export default function CampusSkiaMap(props: CampusMapCanvasProps) {
     limits: campusEditLimits(directTarget, scene),
     rotationPoints: rotationAllowed ? campusRotationPoints(directTarget, scene) ?? undefined : undefined,
   } : undefined, [directTarget, contextKey, floor, scene.bounds, size.width, size.height, rotationAllowed]);
-  const controller = useCampusSkiaCamera({ key: frameKey, size: viewportSize, bounds, camera, focus: focusBounds, overview: !interior, wheelZoom: draftPreview, reveal,
+  const controller = useCampusSkiaCamera({ key: frameKey, size: viewportSize, bounds, camera, focus: focusBounds, overview: !interior, fixedFit: scrollPreview, wheelZoom: draftPreview, reveal,
     direct: direct && directTarget && props.onTransform ? {
       ...direct, onCommit: (handle, delta) => props.onTransform?.(directTarget, handle, delta),
       onRotate: direct.rotationPoints ? degrees => props.onRotate?.(directTarget, degrees) : undefined,
     } : undefined,
     onChange: onCameraChange, onTap: (x, y, viewport) => {
       if (onPoint) { onPoint(unprojectScenePoint({ x: (x - viewport.x) / viewport.scale, y: (y - viewport.y) / viewport.scale }, mode)); return; }
-      if (!draftPreview && onSelectMarker) {
-        const hit = placeSceneMarkers(markers.slice(0, 64), elements, mode, unit, viewport, viewportSize, selectedMarkerId)
+      if (!draftPreview && onSelectMarker && countFont) {
+        const hit = placeSceneMarkers(markers.slice(0, 64), elements, mode, unit, viewport, viewportSize, selectedMarkerId, text => countFont.measureText(text).width)
           .reverse().find(item => Math.abs(x - item.x) <= item.width / 2 && Math.abs(y - item.y) <= 22);
         if (hit) { onSelectMarker(hit.marker.id); return; }
       }
@@ -144,11 +146,11 @@ export default function CampusSkiaMap(props: CampusMapCanvasProps) {
     [direct, controller.settledViewport.scale]);
   const groundColor = draftPlan ? (dark ? colors.canvas : colors.row) : drawing.groundColor;
   return <GestureHandlerRootView style={{ flex: 1, minWidth: 0, minHeight: 0, alignSelf: 'stretch' }}>
-    <GestureDetector gesture={controller.gesture} touchAction="none" userSelect="none">
+    <GestureDetector gesture={controller.gesture} touchAction={scrollPreview ? 'pan-y' : 'none'} userSelect="none">
       <View ref={controller.surface} collapsable={false} onLayout={event => { const { width, height } = event.nativeEvent.layout; setSize(previous => previous.width === width && previous.height === height ? previous : { width, height }); }}
         style={{ flex: 1, overflow: 'hidden', backgroundColor: groundColor }} accessible={false}>
-        {size.width > 0 && size.height > 0 ? <Canvas key={surfaceKey} style={{ flex: 1 }} opaque colorSpace="srgb" android={{ surfaceType: draftPreview ? 'TextureView' : 'SurfaceView' }} accessible accessibilityRole="image"
-          accessibilityLabel={draftPlan ? 'Editable campus plan. Use Map items to select a feature.' : `${draftPreview ? 'Editable' : 'Published'} campus ${interior ? 'floor plan' : 'map'}. Use Find a place or the building details to explore places and resources.`}>
+        {size.width > 0 && size.height > 0 ? <Canvas key={surfaceKey} style={{ flex: 1 }} opaque colorSpace="srgb" android={{ surfaceType: draftPreview || scrollPreview ? 'TextureView' : 'SurfaceView' }} accessible accessibilityRole="image"
+          accessibilityLabel={scrollPreview ? 'Campus map preview. Use the activity and place list to explore.' : draftPlan ? 'Editable campus plan. Use Map items to select a feature.' : `${draftPreview ? 'Editable' : 'Published'} campus ${interior ? 'floor plan' : 'map'}. Use Find a place or the building details to explore places and resources.`}>
           <Fill color={groundColor} />
           <Group transform={controller.transform}>
             {draftPlan ? <PlanSurface width={scene.bounds.width} height={scene.bounds.height} camera={controller.viewport}
@@ -179,7 +181,7 @@ export default function CampusSkiaMap(props: CampusMapCanvasProps) {
             </Group>)}
           </Group>
           {!draftPreview && people ? <CampusSkiaPeople {...people} {...{ scene, mode, unit, night }} camera={controller.viewport} viewport={size} /> : null}
-          <CampusSkiaLabels {...{ elements, mode, unit, selected, markers, selectedMarkerId, interior, assetStates, night, draftPlan, editSelectionBox }} draftColors={draftPlan ? colors : undefined} draftMarkerHitTest={draftMarkerHitTest} editInProgress={draftPlan ? controller.isTransforming : undefined} selectionColor={selectionColor} selectionTextColor={selectionTone ? colors.canvas : colors.onAction} size={viewportSize} viewport={controller.settledViewport} camera={controller.viewport} />
+          <CampusSkiaLabels {...{ elements, mode, unit, selected, markers, selectedMarkerId, countFont, interior, assetStates, night, draftPlan, editSelectionBox }} draftColors={draftPlan ? colors : undefined} draftMarkerHitTest={draftMarkerHitTest} editInProgress={draftPlan ? controller.isTransforming : undefined} selectionColor={selectionColor} selectionTextColor={selectionTone ? colors.canvas : colors.onAction} size={viewportSize} viewport={controller.settledViewport} camera={controller.viewport} />
         </Canvas> : null}
       </View>
     </GestureDetector>

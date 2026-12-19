@@ -1,0 +1,413 @@
+{
+  "origin": "http://localhost:8086",
+  "startedAt": "2026-12-19T07:04:23.147Z",
+  "screens": [
+    {
+      "name": "owner-today-hidden-mobile",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "overflow": 0,
+      "canvases": []
+    },
+    {
+      "name": "owner-revealed-by-swipe-mobile",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "overflow": 0,
+      "canvases": [
+        {
+          "width": 393,
+          "height": 214
+        }
+      ]
+    },
+    {
+      "name": "owner-hidden-by-swipe-mobile",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "overflow": 0,
+      "canvases": []
+    },
+    {
+      "name": "owner-today-live-mobile",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "overflow": 0,
+      "canvases": [
+        {
+          "width": 393,
+          "height": 214
+        }
+      ]
+    },
+    {
+      "name": "owner-marker-detail-mobile",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "overflow": 0,
+      "canvases": [
+        {
+          "width": 393,
+          "height": 206
+        }
+      ]
+    },
+    {
+      "name": "owner-today-live-desktop",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "overflow": 0,
+      "canvases": [
+        {
+          "width": 1036,
+          "height": 276
+        }
+      ]
+    },
+    {
+      "name": "owner-today-hidden-desktop",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "overflow": 0,
+      "canvases": []
+    },
+    {
+      "name": "owner-revealed-by-wheel-desktop",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "overflow": 0,
+      "canvases": [
+        {
+          "width": 1036,
+          "height": 284
+        }
+      ]
+    },
+    {
+      "name": "owner-full-live-map-desktop",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "overflow": 0,
+      "canvases": [
+        {
+          "width": 1036,
+          "height": 652
+        }
+      ]
+    },
+    {
+      "name": "owner-full-live-layer-desktop",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "overflow": 0,
+      "canvases": [
+        {
+          "width": 696,
+          "height": 652
+        }
+      ]
+    },
+    {
+      "name": "teacher-today-hidden-mobile",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "overflow": 0,
+      "canvases": []
+    },
+    {
+      "name": "teacher-today-live-mobile",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "overflow": 0,
+      "canvases": [
+        {
+          "width": 393,
+          "height": 214
+        }
+      ]
+    },
+    {
+      "name": "teacher-marker-detail-mobile",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "overflow": 0,
+      "canvases": [
+        {
+          "width": 393,
+          "height": 194
+        }
+      ]
+    },
+    {
+      "name": "ops-today-hidden-mobile",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "overflow": 0,
+      "canvases": []
+    },
+    {
+      "name": "ops-today-live-mobile",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "overflow": 0,
+      "canvases": [
+        {
+          "width": 393,
+          "height": 214
+        }
+      ]
+    },
+    {
+      "name": "ops-marker-detail-mobile",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "overflow": 0,
+      "canvases": [
+        {
+          "width": 393,
+          "height": 194
+        }
+      ]
+    },
+    {
+      "name": "parent-today-hidden-mobile",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "overflow": 0,
+      "canvases": []
+    },
+    {
+      "name": "parent-today-live-mobile",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "overflow": 0,
+      "canvases": [
+        {
+          "width": 393,
+          "height": 214
+        }
+      ]
+    },
+    {
+      "name": "student-today-hidden-mobile",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "overflow": 0,
+      "canvases": []
+    },
+    {
+      "name": "student-today-live-mobile",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "overflow": 0,
+      "canvases": [
+        {
+          "width": 393,
+          "height": 214
+        }
+      ]
+    },
+    {
+      "name": "student-marker-detail-mobile",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "overflow": 0,
+      "canvases": [
+        {
+          "width": 393,
+          "height": 194
+        }
+      ]
+    }
+  ],
+  "roles": [
+    {
+      "role": "owner",
+      "identity": true,
+      "before": {
+        "publicationReads": 0,
+        "operationReads": 0
+      },
+      "publicationReads": 2,
+      "operationReads": 3,
+      "accessibleMarkerChoices": 2,
+      "layerStatus": {
+        "classes": {
+          "state": "current"
+        },
+        "events": {
+          "state": "current"
+        },
+        "maintenance": {
+          "state": "current"
+        },
+        "assets": {
+          "state": "current"
+        }
+      },
+      "activityCount": 10,
+      "managerIssueCount": 4,
+      "maintenanceCount": 0
+    },
+    {
+      "role": "teacher",
+      "identity": true,
+      "before": {
+        "publicationReads": 0,
+        "operationReads": 0
+      },
+      "publicationReads": 1,
+      "operationReads": 1,
+      "accessibleMarkerChoices": 2,
+      "layerStatus": {
+        "classes": {
+          "state": "current"
+        },
+        "events": {
+          "state": "current"
+        },
+        "maintenance": {
+          "state": "current"
+        },
+        "assets": {
+          "state": "current"
+        }
+      },
+      "activityCount": 12,
+      "managerIssueCount": 0,
+      "maintenanceCount": 2
+    },
+    {
+      "role": "ops",
+      "identity": true,
+      "before": {
+        "publicationReads": 0,
+        "operationReads": 0
+      },
+      "publicationReads": 1,
+      "operationReads": 1,
+      "accessibleMarkerChoices": 2,
+      "layerStatus": {
+        "classes": {
+          "state": "current"
+        },
+        "events": {
+          "state": "current"
+        },
+        "maintenance": {
+          "state": "current"
+        },
+        "assets": {
+          "state": "current"
+        }
+      },
+      "activityCount": 10,
+      "managerIssueCount": 0,
+      "maintenanceCount": 4
+    },
+    {
+      "role": "parent",
+      "identity": true,
+      "before": {
+        "publicationReads": 0,
+        "operationReads": 0
+      },
+      "publicationReads": 1,
+      "operationReads": 1,
+      "accessibleMarkerChoices": 0,
+      "layerStatus": {
+        "classes": {
+          "state": "current"
+        },
+        "events": {
+          "state": "current"
+        },
+        "maintenance": {
+          "state": "current"
+        },
+        "assets": {
+          "state": "current"
+        }
+      },
+      "activityCount": 2,
+      "managerIssueCount": 0,
+      "maintenanceCount": 0
+    },
+    {
+      "role": "student",
+      "identity": true,
+      "before": {
+        "publicationReads": 0,
+        "operationReads": 0
+      },
+      "publicationReads": 1,
+      "operationReads": 1,
+      "accessibleMarkerChoices": 1,
+      "layerStatus": {
+        "classes": {
+          "state": "current"
+        },
+        "events": {
+          "state": "current"
+        },
+        "maintenance": {
+          "state": "current"
+        },
+        "assets": {
+          "state": "current"
+        }
+      },
+      "activityCount": 9,
+      "managerIssueCount": 0,
+      "maintenanceCount": 1
+    }
+  ],
+  "errors": [],
+  "apiErrors": [],
+  "unexpectedRequests": [],
+  "unexpectedMutations": [],
+  "passed": true,
+  "finishedAt": "2026-12-19T07:05:30.513Z"
+}

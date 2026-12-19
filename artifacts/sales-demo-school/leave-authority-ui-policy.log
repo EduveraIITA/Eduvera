@@ -1,0 +1,19 @@
+✔ staff policy edits bind exact campus, policy, revision, allowances and statutory flags (1.799917ms)
+✔ cover offers prove exact task, selected colleague and advanced revision; reads cannot prove an offer (0.342416ms)
+✔ balance adjustment direct receipt binds staff, policy, signed days and reason (0.286834ms)
+✔ employment setup check requires PATCH and exact staff profile revision (0.299833ms)
+✔ new role assignments bind the actual current role, class, subject and dates (0.212792ms)
+✔ only owner-keyed staff actions can replay an unknown outcome (0.255875ms)
+✔ leave review delivery confirmation retains exact authority revisions and server command (0.209333ms)
+✔ building and campus appointment receipts require the same kind and target (0.176458ms)
+✔ a stale reviewed role refusal binds the exact revision and never authorizes replay (0.148709ms)
+✔ combined activation confirms the exact checklist and first role and replays only its own command (0.233958ms)
+✔ staff leave delegation records and independently reviews the exact revision-bound authority (0.169209ms)
+ℹ tests 11
+ℹ suites 0
+ℹ pass 11
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 193.317916

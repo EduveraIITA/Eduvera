@@ -1,0 +1,9 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/migration-target-policy.test.ts (5 tests) 262ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  12:37:32
+   Duration  389ms (transform 19ms, setup 0ms, collect 16ms, tests 262ms, environment 0ms, prepare 37ms)

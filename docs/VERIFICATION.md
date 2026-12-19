@@ -123,6 +123,90 @@ both typechecks, [backend build](../artifacts/today-work-coverage/sales-build.lo
 Native hardware installation and device testing remain separate acceptance checks.
 
 
+## Today live campus and staff leave verification
+
+The owner requested a scroll-revealed live campus on Today and correction of the
+school fixture's remaining leave/visual findings. [Before screenshots](../artifacts/today-campus-live/audit/)
+were captured in the published school account on 19 December. The bare published
+map had separate activity controls and an admin evidence view with 20 unlocated
+records. The facility role audit found four open school repairs, but the principal
+was unable to read the private participant cases. These are different source scopes.
+
+The Today header now starts above a normal scroll range with only a compact Campus
+map control visible. Pulling down reveals the published campus; scrolling back
+into the briefing hides it. The map/operations/KPI fetches and renderer are deferred
+until reveal. The same accessible explicit control is available, preview gestures
+allow parent scrolling, and exact publication/campus/world access is confirmed.
+The full viewer's default combined live activity uses reviewed place ancestry,
+exact source links, authorized anonymous manager issue totals, and known current
+planned load against room capacity. Private repair case details remain restricted.
+When a source cannot load its status is explicit; no planned activity is presented
+as physical presence or an unknown metric as zero. Campus KPIs retain their actual
+scope, availability and source. The current school has four manager-visible open
+issues, one urgent and one awaiting verification, with two upcoming leadership
+activities in the same map view. Red and amber marker counts show actual issue
+counts, while selected source groups retain the complete record count.
+
+- [Isolated browser receipt](../artifacts/today-campus-live/local/receipt.json)
+  verifies owner, teacher, operations, guardian and student in a restored fictional
+  school with 21 captured rendered views. The owner never loaded the published
+  drawing or operations while hidden. The test uses actual touch swipes and desktop
+  mouse wheel, then the accessible button and full viewer. No unexpected destination,
+  business mutation, API/JS error or horizontal overflow was observed.
+  [Mobile overview](../artifacts/today-campus-live/local/owner-today-live-mobile.png),
+  [dark student map](../artifacts/today-campus-live/local/student-today-live-mobile.png)
+  and [desktop overview](../artifacts/today-campus-live/local/owner-today-live-desktop.png)
+  document the initial combined live marker presentation. The final count refinement
+  also distinguishes an issue count from planned records in a mixed group.
+- [Rendered map correction](../artifacts/campus-presentation-fix/published-map-receipt.json)
+  verifies distinct classroom names at mobile and desktop fit and preservation of
+  the exact step-free room destination while changing floors. The
+  [reviewed first-floor screenshot](../artifacts/campus-presentation-fix/campus-desktop-step-free-first-floor.png)
+  shows the highlighted route without the erroneous generic ancestor warning.
+- [Scoped managed issue receipt](../artifacts/campus-presentation-fix/managed-issue-visibility-receipt.json)
+  verifies the principal's four anonymous open reports, four exact operations
+  participant reports with no duplicates, one student-authorized own report and
+  no guardian manager summary. [Backend projection and PostgreSQL tests](../artifacts/campus-presentation-fix/live-marker-backend-tests.log)
+  passed 9 cases, including mandatory base authorization, independent partial
+  layers, site scope, privacy and exact location. The
+  [published map HTTP and activity integration suite](../artifacts/today-campus-live/checks/campus-http-and-view-tests.log)
+  passed all five cases after binding both application and migration URLs to a
+  correctly named isolated database.
+- A new bounded Governance-owned internal staff leave delegation is proposed by
+  a campus-wide administrator, reviewed by an independent administrator against
+  exact source/office/staff revisions, and only then activates the named authority.
+  The exact approver enables the existing Request delivery route. Existing leave
+  policy, decision, cover, source authorization and idempotency remain authoritative.
+  [Leave integration](../artifacts/sales-demo-school/leave-authority-integration.log)
+  passed nine cases with one pre-existing simulation-target-dependent skip.
+  [Local school rehearsal](../artifacts/today-campus-live/checks/local-staff-leave-receipt.json)
+  used the actual school owner, deputy and teacher and ordinary endpoints, 40
+  checks, exact replay, one approved future leave and one submitted pending leave.
+  [Setup screen](../artifacts/campus-presentation-fix/staff-leave-approval-setup.png)
+  and [document form](../artifacts/campus-presentation-fix/staff-leave-approval-draft.png)
+  were rendered at 393×852.
+- [Full mobile regression](../artifacts/campus-presentation-fix/full-mobile-regression-final.log)
+  passed 2,468 tests; [mobile typecheck](../artifacts/campus-presentation-fix/full-mobile-typecheck-final.log),
+  [backend build](../artifacts/today-campus-live/checks/backend-build.log),
+  and [conformance lock](../artifacts/today-campus-live/checks/conformance.log)
+  passed. [8082 refresh](../artifacts/campus-presentation-fix/feedback-preview-refresh-receipt.json)
+  preserves the existing isolated feedback test database, with page/config 200,
+  sales PIN disabled and unauthenticated workspace 401. The school-only acceptance
+  preview is separately isolated.
+
+During the first local HTTP test setup, the ordinary migrator inherited the local
+`.env` migration URL while only the application URL was overridden. It applied
+92 existing migrations (290–381) to local `thatcampus_live`. The
+[incident receipt](../artifacts/today-campus-live/checks/local-migration-incident.json)
+records the exact target, timestamps and unchanged hosted target boundary. Business
+record equivalence of that local database is unverified; no rollback was attempted.
+The local 8001 and public customer readiness reads returned 200. The migration
+entry now enforces matching disposable URLs whenever either environment denotes
+`test`, even without the explicit isolated flag. All
+[five migration policy tests](../artifacts/today-campus-live/checks/migration-guard-tests.log)
+passed. The first failed test run is retained as historical evidence; the correctly
+bound fresh test run passed. No additional Simulation expansion is claimed.
+
 ## Sales demonstration fixture: Nirvaan Grove School
 
 The 19 December 2026 fictional school is a Pune day school with ten sections in

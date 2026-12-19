@@ -187,8 +187,10 @@ describe.skipIf(!enabled)("Campus scenes through the ordinary authenticated app"
       expect((await admin.request(`${base}/draft`, "PUT", { ...command(0), document: invalid })).status).toBe(400);
     }
     expect(await admin.json(`${base}/draft`, "PUT", { ...command(0), document })).toMatchObject({ revision: 1 });
+    expect(await member.json(`${directory}/`)).toMatchObject({ campuses: expect.arrayContaining([expect.objectContaining({ id: f.campusId, has_published_scene: false })]) });
     expect(await admin.json(`${base}/resource-states`)).toMatchObject({ items: [] });
     expect(await admin.json(`${base}/publish`, "POST", command(1))).toMatchObject({ version: 2 });
+    expect(await member.json(`${directory}/`)).toMatchObject({ campuses: expect.arrayContaining([expect.objectContaining({ id: f.campusId, has_published_scene: true })]) });
     expect(await admin.json(`${base}/resource-states`)).toMatchObject({ items: [{ element_id: "garden-lamp", holding_id: f.holdingId, state: "available" }] });
     const operations=`/api/v1/schools/${f.schoolId}/campus-view/operations?campus_id=${f.campusId}`;
     expect((await anonymous.request(operations)).status).toBe(401);

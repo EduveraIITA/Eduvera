@@ -1,0 +1,97 @@
+{
+  "errors": [],
+  "apiErrors": [],
+  "unexpectedRequests": [],
+  "unexpectedMutations": [],
+  "screens": [
+    "staff-leave-approval-setup.png",
+    "staff-leave-approval-draft.png"
+  ],
+  "directory": {
+    "schoolCampus": {
+      "id": "12b13108-d506-4646-9ec7-1a469cc518f2",
+      "name": "Nirvaan Grove School · Pune",
+      "code": "NIRVAAN-PUN",
+      "is_primary": true,
+      "timezone": "Asia/Kolkata",
+      "has_published_scene": true
+    }
+  },
+  "operations": {
+    "publication": {
+      "id": "12b13108-d506-4646-9ec7-1a469cc518f2",
+      "version": 5
+    },
+    "places": 36,
+    "assets": 127,
+    "layer_status": {
+      "classes": {
+        "state": "current"
+      },
+      "events": {
+        "state": "current"
+      },
+      "maintenance": {
+        "state": "current"
+      },
+      "assets": {
+        "state": "current"
+      }
+    },
+    "activities": [
+      {
+        "layer": "events",
+        "place_id": "79e0fef1-8d20-4a33-84c6-472fcac84a08",
+        "title": "Leadership academic and attendance review"
+      },
+      {
+        "layer": "events",
+        "place_id": "79e0fef1-8d20-4a33-84c6-472fcac84a08",
+        "title": "Campus readiness and safety check-in"
+      },
+      {
+        "layer": "events",
+        "place_id": "79e0fef1-8d20-4a33-84c6-472fcac84a08",
+        "title": "School leadership morning check-in"
+      },
+      {
+        "layer": "events",
+        "place_id": "793a6cbe-aee2-4004-a97a-6072678ee9d9",
+        "title": "Family learning progress meeting"
+      },
+      {
+        "layer": "events",
+        "place_id": "79e0fef1-8d20-4a33-84c6-472fcac84a08",
+        "title": "School leadership morning check-in"
+      },
+      {
+        "layer": "events",
+        "place_id": "087c6789-1761-41c9-9b8d-8edad8c9e3f8",
+        "title": "Library reading and storytelling workshop"
+      },
+      {
+        "layer": "events",
+        "place_id": "79e0fef1-8d20-4a33-84c6-472fcac84a08",
+        "title": "School leadership morning check-in"
+      },
+      {
+        "layer": "events",
+        "place_id": "e5d5cbe0-3881-4cb8-a18a-d517a7211ba5",
+        "title": "Science and art project showcase"
+      },
+      {
+        "layer": "events",
+        "place_id": "79e0fef1-8d20-4a33-84c6-472fcac84a08",
+        "title": "School leadership morning check-in"
+      },
+      {
+        "layer": "events",
+        "place_id": "79e0fef1-8d20-4a33-84c6-472fcac84a08",
+        "title": "School leadership morning check-in"
+      }
+    ],
+    "assetFaults": []
+  },
+  "status": "passed",
+  "logout": 204
+}

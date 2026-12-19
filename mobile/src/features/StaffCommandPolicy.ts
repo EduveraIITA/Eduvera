@@ -1,16 +1,26 @@
-export type StaffOperation = 'submit' | 'withdraw' | 'cover' | 'assignment' | 'decision' | 'reroute' | 'policy' | 'balance' | 'onboarding' | 'coverageOffer' | 'coveragePolicy' | 'role' | 'assignRole' | 'activateRole' | 'changeRole' | 'endClass' | 'revokeAssignment' | 'routing';
+export type StaffOperation = 'submit' | 'withdraw' | 'cover' | 'assignment' | 'decision' | 'reroute' | 'policy' | 'balance' | 'onboarding' | 'coverageOffer' | 'coveragePolicy' | 'role' | 'assignRole' | 'activateRole' | 'changeRole' | 'endClass' | 'revokeAssignment' | 'routing' | 'authorityDraft' | 'authorityConfirm';
 export interface StaffPendingCommand { path: string; method?: 'POST' | 'PATCH'; body: Record<string, unknown>; label: string; operation: StaffOperation; accepted?: Record<string, unknown> }
 const uuid = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
 const revision = (value: unknown, min = 1): value is number => Number.isSafeInteger(value) && Number(value) >= min;
-export function staffCommandReplayable(command: Pick<StaffPendingCommand, 'operation'>) { return ['submit', 'withdraw', 'cover', 'decision', 'reroute', 'routing', 'activateRole'].includes(command.operation); }
+export function staffCommandReplayable(command: Pick<StaffPendingCommand, 'operation'>) { return ['submit', 'withdraw', 'cover', 'decision', 'reroute', 'routing', 'activateRole', 'authorityDraft', 'authorityConfirm'].includes(command.operation); }
 export function staffCommandValid(command: StaffPendingCommand, base: string): boolean {
   if (!command || !command.path?.startsWith(`${base}/`) || !command.body || !command.label || !['POST', 'PATCH'].includes(command.method ?? 'POST')) return false;
   const relative = command.path.slice(base.length), body = command.body;
-  const patterns: Record<StaffOperation, RegExp> = { routing: /^\/leave-review-routing\/$/, submit: /^\/leave-requests\/$/, withdraw: /^\/leave-requests\/[0-9a-f-]{36}\/withdraw\/$/i, cover: /^\/coverage-tasks\/[0-9a-f-]{36}\/response\/$/i, assignment: /^\/responsibilities\/[0-9a-f-]{36}\/response\/$/i, decision: /^\/leave-requests\/[0-9a-f-]{36}\/decision\/$/i, reroute: /^\/leave-requests\/[0-9a-f-]{36}\/reroute\/$/i, policy: /^\/leave-policies\/(?:[0-9a-f-]{36}\/)?$/i, balance: /^\/balance-adjustments\/$/, onboarding: /^\/profiles\/[0-9a-f-]{36}\/onboarding\/$/i, coverageOffer: /^\/coverage-tasks\/[0-9a-f-]{36}\/assign\/$/i, coveragePolicy: /^\/coverage-policy\/$/, role: /^\/access-roles\/(?:[0-9a-f-]{36}\/)?$/i, assignRole: /^\/role-assignments\/$/, activateRole: /^\/profiles\/[0-9a-f-]{36}\/activation-role\/$/i, changeRole: /^\/role-assignments\/change-role\/$/, endClass: /^\/role-assignments\/end-class\/$/, revokeAssignment: /^\/responsibilities\/[0-9a-f-]{36}\/revoke\/$/i };
+  const patterns: Record<StaffOperation, RegExp> = { routing: /^\/leave-review-routing\/$/, authorityDraft: /^\/leave-authority\/draft\/$/, authorityConfirm: /^\/leave-authority\/confirm\/$/, submit: /^\/leave-requests\/$/, withdraw: /^\/leave-requests\/[0-9a-f-]{36}\/withdraw\/$/i, cover: /^\/coverage-tasks\/[0-9a-f-]{36}\/response\/$/i, assignment: /^\/responsibilities\/[0-9a-f-]{36}\/response\/$/i, decision: /^\/leave-requests\/[0-9a-f-]{36}\/decision\/$/i, reroute: /^\/leave-requests\/[0-9a-f-]{36}\/reroute\/$/i, policy: /^\/leave-policies\/(?:[0-9a-f-]{36}\/)?$/i, balance: /^\/balance-adjustments\/$/, onboarding: /^\/profiles\/[0-9a-f-]{36}\/onboarding\/$/i, coverageOffer: /^\/coverage-tasks\/[0-9a-f-]{36}\/assign\/$/i, coveragePolicy: /^\/coverage-policy\/$/, role: /^\/access-roles\/(?:[0-9a-f-]{36}\/)?$/i, assignRole: /^\/role-assignments\/$/, activateRole: /^\/profiles\/[0-9a-f-]{36}\/activation-role\/$/i, changeRole: /^\/role-assignments\/change-role\/$/, endClass: /^\/role-assignments\/end-class\/$/, revokeAssignment: /^\/responsibilities\/[0-9a-f-]{36}\/revoke\/$/i };
   if (!patterns[command.operation]?.test(relative)) return false;
   const patch = ['onboarding', 'coveragePolicy'].includes(command.operation) || ['policy', 'role'].includes(command.operation) && relative.split('/').filter(Boolean).length === 2;
   if ((command.method ?? 'POST') !== (patch ? 'PATCH' : 'POST')) return false;
   if (command.operation === 'routing') { const expected = body.expected as { rule?: { id: string; revision: number }; office?: { id: string; revision: number }; appointment?: { id: string; revision: number }; person?: { id: string; revision: number }; sources?: Array<{ id: string; revision: number }> }; return uuid(body.command_id) && body.confirmed === true && !!expected && [expected.rule, expected.office, expected.appointment, expected.person].every(item => item && uuid(item.id) && revision(item.revision)) && Array.isArray(expected.sources) && expected.sources.every(item => uuid(item.id) && revision(item.revision)); }
+  if (command.operation === 'authorityDraft' || command.operation === 'authorityConfirm') {
+    const expected = body.expected as Record<string, { id: string; revision: number }> | null;
+    const validBasis = !!expected && ['rule', 'source', 'office', 'appointment', 'person', 'staff_profile'].every(key => expected[key] && uuid(expected[key].id) && revision(expected[key].revision));
+    if (!uuid(body.command_id) || body.confirmed !== true) return false;
+    if (command.operation === 'authorityConfirm') return validBasis && typeof body.review_note === 'string' && body.review_note.trim().length >= 8;
+    const document = body.document as Record<string, unknown> | undefined;
+    return (expected === null || validBasis) && uuid(body.staff_profile_id) && !!document &&
+      ['issuer', 'title', 'reference', 'provision'].every(key => typeof document[key] === 'string' && String(document[key]).trim().length >= (key === 'provision' ? 8 : 3)) &&
+      typeof document.effective_from === 'string' && (document.effective_until === null || typeof document.effective_until === 'string');
+  }
   if (command.operation === 'activateRole') {
     const profileId = relative.split('/')[2];
     const ids = body.completed_check_ids;
@@ -42,6 +52,12 @@ export function staffReceiptMatches(command: StaffPendingCommand, value: unknown
   if (!value || typeof value !== 'object') return false;
   const result = value as Record<string, unknown>, body = command.body, parts = command.path.split('/').filter(Boolean), kind = command.operation, target = parts.at(-2);
   if (kind === 'routing') return result.confirmed === true && typeof result.replayed === 'boolean';
+  if (kind === 'authorityDraft' || kind === 'authorityConfirm') {
+    const expected = body.expected as { rule: { id: string; revision: number } } | null;
+    return uuid(result.rule_id) && (!expected || result.rule_id === expected.rule.id) &&
+      result.revision === (expected?.rule.revision ?? 0) + 1 &&
+      result.state === (kind === 'authorityDraft' ? 'draft' : 'confirmed') && typeof result.replayed === 'boolean';
+  }
   if (kind === 'changeRole') return result.updated === true;
   if (kind === 'endClass') return result.ended === true;
   if (kind === 'balance') return uuid(result.id) && result.staff_profile_id === body.staff_profile_id && result.policy_id === body.policy_id && Number(result.days) === body.days && result.reason === body.reason;

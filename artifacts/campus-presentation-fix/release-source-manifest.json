@@ -1,0 +1,539 @@
+{
+  "safe_checkout": "/Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/campus-catalogue-release.TjrERu",
+  "safe_commit": "7f5b9e8a4754673747c291b02ce1519e042a7330",
+  "working_root": "/Volumes/MacSSD/Projects/ThatCampus/digital-twin",
+  "changes": [
+    {
+      "path": "backend/scripts/sales-demo-school/verify-hosted-staff-leave.mjs",
+      "status": "new",
+      "working_sha256": "3d46b7ae6695ee084a0804e31410f40c067f862a43b592d20d443eeaf11f7d9f",
+      "safe_head_sha256": null,
+      "safe_worktree_matches": true,
+      "working_modified": "2026-12-19T12:24:49.272724",
+      "since_midday": true
+    },
+    {
+      "path": "backend/src/campus-scenes/campus-scenes.service.ts",
+      "status": "modified",
+      "working_sha256": "694001f4e968fcbb15c45bc6ca217008fa2afafe857820f6a7ee82509f4c95b9",
+      "safe_head_sha256": "853f478785ab5f100d5f06b7f291ad87d28019432285f82707c5163acc49286e",
+      "safe_worktree_matches": true,
+      "working_modified": "2026-12-19T12:21:19.075913",
+      "since_midday": true
+    },
+    {
+      "path": "backend/src/campus-view/campus-operations.contracts.ts",
+      "status": "modified",
+      "working_sha256": "f8f793d241c0642b877c33620e674af8c5409219dab0c19755c68859bef7e338",
+      "safe_head_sha256": "f1930ebfd8d546e6c89349d44220296c0a69672ed9eacf138ee0890532161f24",
+      "safe_worktree_matches": true,
+      "working_modified": "2026-12-19T12:27:03.264876",
+      "since_midday": true
+    },
+    {
+      "path": "backend/src/campus-view/campus-operations.service.ts",
+      "status": "modified",
+      "working_sha256": "ad757a45796ed3203903878516118cf8acbcb555e62ce27bc2d4f53d62c08359",
+      "safe_head_sha256": "a1e0187901d6938887dbf32f8365d374ce014b5af3c4cde14506ab8808c56304",
+      "safe_worktree_matches": true,
+      "working_modified": "2026-12-19T12:27:42.371166",
+      "since_midday": true
+    },
+    {
+      "path": "backend/src/campus-view/campus-personal.service.ts",
+      "status": "modified",
+      "working_sha256": "f33ed2d77920821149d9632eeba482721941cbc87e50a82f43d939bce99a2b47",
+      "safe_head_sha256": "439a50648fa231cd972212a1c9411e3e07e0b4e261d24f9f3a7ba733a5faa5b4",
+      "safe_worktree_matches": true,
+      "working_modified": "2026-12-19T12:21:19.079066",
+      "since_midday": true
+    },
+    {
+      "path": "backend/src/campus-view/campus-view.repository.ts",
+      "status": "modified",
+      "working_sha256": "64479430053dcaecf40a100fd09d2c0de2e4e7770ec76ca030ac1309e7a7bf89",
+      "safe_head_sha256": "0e067c4e2dad7f26a353a76d1524e9550801c2c2d5f8e4e4745b96d103888753",
+      "safe_worktree_matches": true,
+      "working_modified": "2026-12-19T12:21:19.078787",
+      "since_midday": true
+    },
+    {
+      "path": "backend/src/facilities/facilities.service.ts",
+      "status": "modified",
+      "working_sha256": "dc290f7b9d31daba1ee4a40f46785af7b84e5b1b5b396cf6540d0a7a2de885b2",
+      "safe_head_sha256": "21edde5bd6735765715f014c13cc40d9680b124d0f1a8e2c6a108f8d28fab7a2",
+      "safe_worktree_matches": true,
+      "working_modified": "2026-12-19T12:27:25.982707",
+      "since_midday": true
+    },
+    {
+      "path": "backend/src/governance/governance.module.ts",
+      "status": "modified",
+      "working_sha256": "137f9518b6174d5ed11126977b604d650a3dec7432d8e1b359f554af91f343fc",
+      "safe_head_sha256": "ffbbf3f4e535a6e9b56cd6328be5d1ec9a753cf7a10fe5ed08f1307000441f5e",
+      "safe_worktree_matches": true,
+      "working_modified": "2026-12-19T12:19:13.224695",
+      "since_midday": true
+    },
+    {
+      "path": "backend/src/governance/governance.service.ts",
+      "status": "modified",
+      "working_sha256": "9ca6e2f2fe2042dc0366f5989dbc432b770192c7de835bbbc0dc11e6b9fe20ad",
+      "safe_head_sha256": "13448efb0f9a6810ffa7e9771b960e4413d0af109d88cf8a63f02724b59b6809",
+      "safe_worktree_matches": true,
+      "working_modified": "2026-12-19T12:20:59.482161",
+      "since_midday": true
+    },
+    {
+      "path": "backend/src/governance/staff-leave-authority.service.ts",
+      "status": "new",
+      "working_sha256": "00db70b0334c72f28b9212066abd9b241f1e2954ef001a5c7d4344fd4c1eab98",
+      "safe_head_sha256": null,
+      "safe_worktree_matches": true,
+      "working_modified": "2026-12-19T12:27:55.752631",
+      "since_midday": true
+    },
+    {
+      "path": "backend/src/simulation-conformance/simulation-conformance.generated.ts",
+      "status": "modified",
+      "working_sha256": "58e899ffa37ab37be9d066e3d15093f862825b2194d45db2ae60bfb32819cf1c",
+      "safe_head_sha256": "8fb3796c69c2c30a87353438623aca74480179e41207607062ef526d463248ca",
+      "safe_worktree_matches": false,
+      "working_modified": "2026-12-19T12:37:56.826225",
+      "since_midday": true
+    },
+    {
+      "path": "backend/src/simulation-conformance/simulation-conformance.registry.ts",
+      "status": "modified",
+      "working_sha256": "bccd9a9ced48b25a8de11f0d81091a9ce5525177413ea7f2e5932d4302db08b6",
+      "safe_head_sha256": "06f98ede2f592e7486542ad1cfa930c643d5ba41577f7e07e1c9ae1360a804c6",
+      "safe_worktree_matches": false,
+      "working_modified": "2026-12-19T12:37:49.433383",
+      "since_midday": true
+    },
+    {
+      "path": "backend/src/staff-operations/staff-leave-authority.controller.ts",
+      "status": "new",
+      "working_sha256": "8ab978c873a0b98a556849bfca1b068a24ea4ee88300080d9e55f310a499bf1d",
+      "safe_head_sha256": null,
+      "safe_worktree_matches": true,
+      "working_modified": "2026-12-19T12:19:13.182091",
+      "since_midday": true
+    },
+    {
+      "path": "backend/src/staff-operations/staff-operations.module.ts",
+      "status": "modified",
+      "working_sha256": "8cba30a91cce255fe5fecc84332dabc6b54dd3eb10fd8caaf194367cb6282ac4",
+      "safe_head_sha256": "ce73fa900b1d8896a359645f9eca9015a99782ca204eb445ad8a9da1c958cdf0",
+      "safe_worktree_matches": true,
+      "working_modified": "2026-12-19T12:19:13.227474",
+      "since_midday": true
+    },
+    {
+      "path": "backend/test/campus-operations-projection.test.ts",
+      "status": "new",
+      "working_sha256": "bc497a25325ec2cd5299ad9b823c4c48cc802734974c1a7ae323ccd3c7b308d3",
+      "safe_head_sha256": null,
+      "safe_worktree_matches": true,
+      "working_modified": "2026-12-19T12:27:42.371427",
+      "since_midday": true
+    },
+    {
+      "path": "backend/test/campus-operations.integration.test.ts",
+      "status": "modified",
+      "working_sha256": "08d624e66e827da79c0764f20ffe3e9db654b17e10911ff1ea14fd69de51a424",
+      "safe_head_sha256": "0ec5eff38d3e73cba5b690bef51cb462ad474625cca1c7a633bfe43f7ad9dd06",
+      "safe_worktree_matches": true,
+      "working_modified": "2026-12-19T12:30:19.122900",
+      "since_midday": true
+    },
+    {
+      "path": "backend/test/campus-scenes-http.integration.test.ts",
+      "status": "modified",
+      "working_sha256": "36e9add53a10086b29e185eb929336d67e50473982805252696f2bf2ab0e49d3",
+      "safe_head_sha256": "d2d2afa1fb1457dda8d959bdd3a19601a557d7b0240f5a18ade4d88a98e4403a",
+      "safe_worktree_matches": true,
+      "working_modified": "2026-12-19T12:24:20.536712",
+      "since_midday": true
+    },
+    {
+      "path": "backend/test/staff-leave-work.integration.test.ts",
+      "status": "modified",
+      "working_sha256": "2a8311ca8ad054746f9a39b6ab8e2eda15240de20eca680eba3fbb0202cb1f02",
+      "safe_head_sha256": "254997e9cda2e8349aabfc110674dae5a19fe5d38c9ee3f0d54b6261669d80b1",
+      "safe_worktree_matches": true,
+      "working_modified": "2026-12-19T12:28:43.707954",
+      "since_midday": true
+    },
+    {
+      "path": "backend/tsconfig.json",
+      "status": "modified",
+      "working_sha256": "510ebe444e92a32ca18a3afa0648d697a1ea8e36e49b452b40c88be40af13335",
+      "safe_head_sha256": "f6de74df00a1262b8bff4464ec95965a64edb3e26e91b956afe356b703f9fd8d",
+      "safe_worktree_matches": false,
+      "working_modified": "2026-10-25T00:28:36.456479",
+      "since_midday": false
+    },
+    {
+      "path": "docs/VERIFICATION.md",
+      "status": "modified",
+      "working_sha256": "f690a0baf9039045a01957851246acc56070f4106bc179f25c840abb5e40351d",
+      "safe_head_sha256": "60c5edead9e60820fa2933c81b24f4937ff8242f6a0a658c30438c2b5d6f0ccf",
+      "safe_worktree_matches": false,
+      "working_modified": "2026-12-19T12:00:44.379273",
+      "since_midday": true
+    },
+    {
+      "path": "docs/blueprint/IMPLEMENTATION_PLAN.md",
+      "status": "modified",
+      "working_sha256": "014eef61fe8b9934cec528697885ba57f34e880268f347eab5dc9e4d96bad55b",
+      "safe_head_sha256": "8d02c6eb3a2cf4bcbdc120686ce356ea8051979ba9dd30fa71d454b9c4a0b989",
+      "safe_worktree_matches": false,
+      "working_modified": "2026-12-19T12:31:36.575516",
+      "since_midday": true
+    },
+    {
+      "path": "docs/blueprint/THATCAMPUS_OPERATING_EXPERIENCE.md",
+      "status": "modified",
+      "working_sha256": "0547e860ff9cee11201c80e0daa91272eddfea7725c4463a77188770c84fb969",
+      "safe_head_sha256": "aeae0347d4862c3f76844334fc601db2be4ea11a955ccf0cc3050089774eb8e0",
+      "safe_worktree_matches": false,
+      "working_modified": "2026-12-19T12:31:36.573232",
+      "since_midday": true
+    },
+    {
+      "path": "mobile/src/features/CampusScreen.tsx",
+      "status": "modified",
+      "working_sha256": "6c645884030133d7d3a4fc3615e57bd539a756e591b84af0b5c6c1f86f493cce",
+      "safe_head_sha256": "50ee12096bb10ac4eaa8a24102f609a16f2d969247a644efc603d61918d61fd5",
+      "safe_worktree_matches": true,
+      "working_modified": "2026-12-19T12:32:08.289840",
+      "since_midday": true
+    },
+    {
+      "path": "mobile/src/features/GovernanceScreen.tsx",
+      "status": "modified",
+      "working_sha256": "7a3a47da41494d6ff4859933f92a37c3309e48dc49c2b1cbb24433d1ac762541",
+      "safe_head_sha256": "15c89c9d38f582369451a53ac63f91632c47b077ca41dce5b63046475d75ef54",
+      "safe_worktree_matches": true,
+      "working_modified": "2026-12-19T12:20:59.500322",
+      "since_midday": true
+    },
+    {
+      "path": "mobile/src/features/StaffCommandPolicy.ts",
+      "status": "modified",
+      "working_sha256": "8df8db7f1973274abcf9001b65505e5ac286b45fcf9428d533b5c4bcc3b393b5",
+      "safe_head_sha256": "40a6e6e0be2b5a22fc46791158e1fef5a5de0d9bd53c92369afa6def35526c48",
+      "safe_worktree_matches": true,
+      "working_modified": "2026-12-19T12:20:59.505733",
+      "since_midday": true
+    },
+    {
+      "path": "mobile/src/features/StaffLeaveAuthoritySetup.tsx",
+      "status": "new",
+      "working_sha256": "abed8e402da71292eb2f4d6204898782d8b509bd7812b745515d9fa931ac80f7",
+      "safe_head_sha256": null,
+      "safe_worktree_matches": true,
+      "working_modified": "2026-12-19T12:26:00.815729",
+      "since_midday": true
+    },
+    {
+      "path": "mobile/src/features/StaffManagement.tsx",
+      "status": "modified",
+      "working_sha256": "468c6f81a46e4f9494e8c423bfbe997c78f4506131709706d13d1e1151da2fb3",
+      "safe_head_sha256": "d1f88f0b4dcbd996784072d5c172b1ee5cf6a4aa61d750b2294ee6930fac121e",
+      "safe_worktree_matches": true,
+      "working_modified": "2026-12-19T12:21:11.300333",
+      "since_midday": true
+    },
+    {
+      "path": "mobile/src/features/WorkspaceScreen.tsx",
+      "status": "modified",
+      "working_sha256": "77e3978ef625c09eee0913696a6e040d743587dc384403341af2abdaf016fdf4",
+      "safe_head_sha256": "ff3bb9d8fdefb6fe56e69738d4e7079e8f557affb8e2f3fa45e9fb3aab39e42a",
+      "safe_worktree_matches": true,
+      "working_modified": "2026-12-19T12:30:22.237963",
+      "since_midday": true
+    },
+    {
+      "path": "mobile/src/features/campus/CampusMapCanvas.types.ts",
+      "status": "modified",
+      "working_sha256": "d3f64356c5211b3db9a9df5802934490ed770ea2135bc028b053b752e444d686",
+      "safe_head_sha256": "3c95131792d9cc63862f333b9a541c81779d951e5312c0cf3ae56fc004f2cad8",
+      "safe_worktree_matches": true,
+      "working_modified": "2026-12-19T12:17:43.546688",
+      "since_midday": true
+    },
+    {
+      "path": "mobile/src/features/campus/CampusPublishedDetails.tsx",
+      "status": "modified",
+      "working_sha256": "50bf9bdf2a1a2fa70f9c5c5b5aade0c9a9b742907c3bd16fd3ae7ab4526c6617",
+      "safe_head_sha256": "bc0f350b6d404d27b35a705588a2414c62e79a100c1073e03e7b0883082fdb76",
+      "safe_worktree_matches": true,
+      "working_modified": "2026-12-19T12:32:08.289595",
+      "since_midday": true
+    },
+    {
+      "path": "mobile/src/features/campus/CampusSceneInteriorLabels.ts",
+      "status": "modified",
+      "working_sha256": "0fbd866f6b66e2a879cc62e13dbb18f95efa036e34d8a71cd19e4f7b2a7a88fa",
+      "safe_head_sha256": "0345910de00a409d416650f9d0d27cc1794400b62bbb72dd32463d6bdb224323",
+      "safe_worktree_matches": true,
+      "working_modified": "2026-12-19T12:15:37.802743",
+      "since_midday": true
+    },
+    {
+      "path": "mobile/src/features/campus/TodayCampusOverview.tsx",
+      "status": "new",
+      "working_sha256": "d926ba6eb870dd50660f0c19ec93a4f9f62ee5e966c51ecc5f6fc67be188e3de",
+      "safe_head_sha256": null,
+      "safe_worktree_matches": true,
+      "working_modified": "2026-12-19T12:31:34.770781",
+      "since_midday": true
+    },
+    {
+      "path": "mobile/src/features/campus/skia/CampusSkiaLabels.tsx",
+      "status": "modified",
+      "working_sha256": "62b5da758eaf74cac1c12b7cc6cfba46fc8ea71281c2a6ac4fffadca32fc57d0",
+      "safe_head_sha256": "498d7701ef1404ab5fff9ad972c1b09278f70b9c6b1442181ee7d937ceb6b96f",
+      "safe_worktree_matches": true,
+      "working_modified": "2026-12-19T12:30:46.305809",
+      "since_midday": true
+    },
+    {
+      "path": "mobile/src/features/campus/skia/CampusSkiaMap.tsx",
+      "status": "modified",
+      "working_sha256": "f520334d326004d0d04cb0d64066a997649ad8330a877e1b0780f0ec9e54efa4",
+      "safe_head_sha256": "8d92131a59340298f8fa87f8cbaffab41a6da1b0b03b2ff48a67e634cb7adb21",
+      "safe_worktree_matches": true,
+      "working_modified": "2026-12-19T12:30:46.307984",
+      "since_midday": true
+    },
+    {
+      "path": "mobile/src/features/campus/skia/useCampusSkiaCamera.ts",
+      "status": "modified",
+      "working_sha256": "7dae19796941d0a9f43da317d7f725d8162d2eac6c83b1333847def8e5f9ff58",
+      "safe_head_sha256": "6c61ec70d5f75c843821a966a4c0c9947577eb551ee57e6189357f739754279b",
+      "safe_worktree_matches": true,
+      "working_modified": "2026-12-19T12:17:43.575200",
+      "since_midday": true
+    },
+    {
+      "path": "mobile/src/lib/campus-camera.ts",
+      "status": "modified",
+      "working_sha256": "b68336f1ca1067c60cacfa93ee6714ef0354ef0fdeadaf71a423c43c5caa69c7",
+      "safe_head_sha256": "3fb405b46bc05abcd927d84808b82374d579b08da3b72c2aac8af377f6bb07df",
+      "safe_worktree_matches": true,
+      "working_modified": "2026-12-19T12:17:43.570526",
+      "since_midday": true
+    },
+    {
+      "path": "mobile/src/lib/campus-member-presentation.ts",
+      "status": "modified",
+      "working_sha256": "23a20140b509860b301b8f066b7258b68184c4f7caabd66bc427976d57ff3211",
+      "safe_head_sha256": "16ab0830c490dce1239c18306b060eb64a0b9dacd9b08da55f1cce9ec51b9b26",
+      "safe_worktree_matches": false,
+      "working_modified": "2026-12-19T12:37:19.765743",
+      "since_midday": true
+    },
+    {
+      "path": "mobile/src/lib/native-campus.ts",
+      "status": "modified",
+      "working_sha256": "550c3e46576c2299b9c4e6456a16a366f032463db0c5569bd9b9adde80d2b0c9",
+      "safe_head_sha256": "fdf50cb58e7a6afc7ff5e18d9b1d469a47d5ef406df82ec3faa873d9e9abe069",
+      "safe_worktree_matches": true,
+      "working_modified": "2026-12-19T12:28:45.522854",
+      "since_midday": true
+    },
+    {
+      "path": "mobile/src/lib/scroll-reveal.ts",
+      "status": "new",
+      "working_sha256": "830d9fb43567937c39ca400b857b7be1fd1e24301a0e66bb05d169ad01c9c9fd",
+      "safe_head_sha256": null,
+      "safe_worktree_matches": true,
+      "working_modified": "2026-12-19T12:17:40.116308",
+      "since_midday": true
+    },
+    {
+      "path": "mobile/src/lib/today-campus.ts",
+      "status": "new",
+      "working_sha256": "f6ed5167d4059107eaca997701e6478a51e3ea879cc6e9a2136203bd27d8c9f9",
+      "safe_head_sha256": null,
+      "safe_worktree_matches": true,
+      "working_modified": "2026-12-19T12:33:05.652279",
+      "since_midday": true
+    },
+    {
+      "path": "mobile/src/ui/components.tsx",
+      "status": "modified",
+      "working_sha256": "4b6fcaaf0ca59cd2a109df4b70367faded59fdc429a8bf94bdf02625c9b85209",
+      "safe_head_sha256": "a86ad8e9c160866e0874ec267502395267e4b80d182523215474f538e400cc5a",
+      "safe_worktree_matches": true,
+      "working_modified": "2026-12-19T12:20:13.801577",
+      "since_midday": true
+    },
+    {
+      "path": "mobile/test/campus-camera.test.ts",
+      "status": "modified",
+      "working_sha256": "b9a906a03c4d3961bf11abf25acd209fba65a43787c8dcd29f72bbb11f4b608e",
+      "safe_head_sha256": "d8f97a63026f6f2aa99f541360bcac006df3d99fa80ed7685c578173b526ce19",
+      "safe_worktree_matches": true,
+      "working_modified": "2026-12-19T12:18:58.793324",
+      "since_midday": true
+    },
+    {
+      "path": "mobile/test/campus-member-presentation.test.ts",
+      "status": "modified",
+      "working_sha256": "45c9c0eeb971c7d1478a5dc854222b967cb20c1cad33972f83e2aee3542ba085",
+      "safe_head_sha256": "42afdb726784e0089187cdc1f3e63e8afc6eaf51d2c9d236eb875dc69f7cac09",
+      "safe_worktree_matches": false,
+      "working_modified": "2026-12-19T12:37:19.769770",
+      "since_midday": true
+    },
+    {
+      "path": "mobile/test/campus-scene-evidence-markers.test.ts",
+      "status": "new",
+      "working_sha256": "080ed07c86a7a7432e34ccda1ee6af83361ee7fd8f96a021fe3abfdbf6cb3f33",
+      "safe_head_sha256": null,
+      "safe_worktree_matches": false,
+      "working_modified": "2026-12-19T12:37:19.774240",
+      "since_midday": true
+    },
+    {
+      "path": "mobile/test/campus-scene-rendered-labels.test.ts",
+      "status": "new",
+      "working_sha256": "2ccd8d9cbfa15ff18b9865ca6ca32514ee2acbb7bee1d08ffac14cdcfbc7601d",
+      "safe_head_sha256": null,
+      "safe_worktree_matches": true,
+      "working_modified": "2026-12-19T12:18:58.786221",
+      "since_midday": true
+    },
+    {
+      "path": "mobile/test/native-campus-url.test.ts",
+      "status": "modified",
+      "working_sha256": "b3807b9a2d29b6b2da053bf104db5a484ee1dc9deba07338b0584fcdc34524b0",
+      "safe_head_sha256": "ecb586397740f8704c2f0b272e948c080a141b4637e1e8540be3c506765d7f78",
+      "safe_worktree_matches": true,
+      "working_modified": "2026-12-19T12:19:26.730950",
+      "since_midday": true
+    },
+    {
+      "path": "mobile/test/page-bottom-insets.test.ts",
+      "status": "modified",
+      "working_sha256": "bde8b79e2c2a28c3588a800afa2a6de6f5ee32c75ada2d47862cd38dd2ce73e8",
+      "safe_head_sha256": "221a48f7db6ec8eeed4405b60b6fbfeb8d0904b44ccbad800a413e911bbd8e73",
+      "safe_worktree_matches": true,
+      "working_modified": "2026-12-19T12:30:15.984326",
+      "since_midday": true
+    },
+    {
+      "path": "mobile/test/scroll-reveal.test.ts",
+      "status": "new",
+      "working_sha256": "55b17e76a2c92ab10e555476ddadf735ff25f7d852ed07e7f01d60f45d8c5da2",
+      "safe_head_sha256": null,
+      "safe_worktree_matches": true,
+      "working_modified": "2026-12-19T12:22:04.948919",
+      "since_midday": true
+    },
+    {
+      "path": "mobile/test/search-field-actions.test.ts",
+      "status": "modified",
+      "working_sha256": "ad00bcfacc290b5cfa5ab715c0e9d80bd6abc6bff6eedd75f3014cdf271d9e11",
+      "safe_head_sha256": "ca0e74f99e70dda5b072b336eeeae8d8822c0a6f7afe2749e696ecb9dd6ffc99",
+      "safe_worktree_matches": true,
+      "working_modified": "2026-12-19T12:30:15.986986",
+      "since_midday": true
+    },
+    {
+      "path": "mobile/test/signed-in-recovery-mounted.test.ts",
+      "status": "modified",
+      "working_sha256": "5086fe080b4eac8fae78d2219ea18456dba91e0a24ef122905ee0e15e263140e",
+      "safe_head_sha256": "5286407678a7a7489d3e87610216a919e716a630eb8ab1ec3b26ea9248df1a3f",
+      "safe_worktree_matches": true,
+      "working_modified": "2026-12-19T12:30:15.989530",
+      "since_midday": true
+    },
+    {
+      "path": "mobile/test/staff-command-policy.test.ts",
+      "status": "modified",
+      "working_sha256": "37f15c417ac00f88c603103e28b461219ad4c5972e0aa5064cc00b64772806b7",
+      "safe_head_sha256": "5ecd971cfb9b8befd7587c969578426b5d1ce4e3095985f836c936a64c0b5c7e",
+      "safe_worktree_matches": true,
+      "working_modified": "2026-12-19T12:24:49.313892",
+      "since_midday": true
+    },
+    {
+      "path": "mobile/test/today-campus.test.ts",
+      "status": "new",
+      "working_sha256": "635ac6f4b3925602c51e21750ed2452f5394177e45e63ac220845a46e739a9c3",
+      "safe_head_sha256": null,
+      "safe_worktree_matches": true,
+      "working_modified": "2026-12-19T12:22:04.977044",
+      "since_midday": true
+    },
+    {
+      "path": "package-lock.json",
+      "status": "new",
+      "working_sha256": "a5d37e6c6a3d3100106f6b21472803d3cb03db95fbc176dfb98b921cf706d12a",
+      "safe_head_sha256": null,
+      "safe_worktree_matches": false,
+      "working_modified": "2026-10-27T01:22:35.797060",
+      "since_midday": false
+    },
+    {
+      "path": "packages/contracts/src/campus-operation.ts",
+      "status": "modified",
+      "working_sha256": "263153e2045646db08466a69452fa0ebd8565b8d4dc6501c0ca68b1677622376",
+      "safe_head_sha256": "a3c53bd98a8e49e212ad89595a06a230fff204201a440b26c1604ce689de02ec",
+      "safe_worktree_matches": true,
+      "working_modified": "2026-12-19T12:27:03.311204",
+      "since_midday": true
+    },
+    {
+      "path": "packages/contracts/src/campus-scenes/contracts.ts",
+      "status": "modified",
+      "working_sha256": "5c7ce4c10012cc9c1ee17d7ef15f9f8e13f3342fb54c9696168338c2f441cb3d",
+      "safe_head_sha256": "7ffd31f0c249ebbbc8bb33c77c86201f7d125153b572caf7af7a52930c20dd91",
+      "safe_worktree_matches": true,
+      "working_modified": "2026-12-19T12:21:19.079257",
+      "since_midday": true
+    },
+    {
+      "path": "packages/contracts/src/campus-scenes/sceneEvidence.types.ts",
+      "status": "modified",
+      "working_sha256": "d762c65077f9843f23bc7fa2f13da3da1a46b226556815111e8bf40c94aec8aa",
+      "safe_head_sha256": "1b9ab77c6d544129356c5b648016ce5c78312329371dd9b5c74d561e300008fc",
+      "safe_worktree_matches": false,
+      "working_modified": "2026-12-19T12:37:19.763909",
+      "since_midday": true
+    },
+    {
+      "path": "packages/contracts/src/campus-scenes/sceneEvidencePlacement.ts",
+      "status": "modified",
+      "working_sha256": "a3038a838afef68ef35d503fee1683806aeee1ecc573db9c7e61879aefbfa5e7",
+      "safe_head_sha256": "be22ba56fe7c9e0301296fdbea31ebd36b337efc20048757d6a790eb4ea0a27e",
+      "safe_worktree_matches": false,
+      "working_modified": "2026-12-19T12:37:19.767549",
+      "since_midday": true
+    },
+    {
+      "path": "packages/contracts/src/campus-scenes/sceneLabels.ts",
+      "status": "modified",
+      "working_sha256": "7237914211f6aa48fe7219e9ef72305ac9a934c90009c1e97396be0fe42be156",
+      "safe_head_sha256": "e36eed7b62186dbc10041ef7a01625f5f12e978312d6dab708a621731648a7d0",
+      "safe_worktree_matches": true,
+      "working_modified": "2026-12-19T12:15:14.416599",
+      "since_midday": true
+    },
+    {
+      "path": "packages/contracts/src/wire/features/staff-operations/api.ts",
+      "status": "modified",
+      "working_sha256": "b241855446a421fce7e9df06b5297f84e76b34d6e0931d0faeec8fd04ffe0529",
+      "safe_head_sha256": "68842e271b15077916037331023be0abe3136c86098347095dfc177dd651853f",
+      "safe_worktree_matches": true,
+      "working_modified": "2026-12-19T12:20:59.503490",
+      "since_midday": true
+    }
+  ],
+  "snapshot_at": "2026-12-19T12:38:18.956620+05:30"
+}

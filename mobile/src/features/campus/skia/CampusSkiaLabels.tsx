@@ -3,7 +3,7 @@ import { Circle, Group, Line, Path, RoundedRect, Text, useFont, type SkFont } fr
 import { useDerivedValue, type SharedValue } from 'react-native-reanimated';
 import type { CampusSceneElement } from '../../../../../packages/contracts/src/campus-scenes/types';
 import type { SceneEvidenceMarker } from '../../../../../packages/contracts/src/campus-scenes/sceneEvidence.types';
-import { placeSceneMarkers, sceneEvidenceAnchor } from '../../../../../packages/contracts/src/campus-scenes/sceneEvidencePlacement';
+import { placeSceneMarkers, sceneEvidenceAnchor, sceneEvidenceBadge } from '../../../../../packages/contracts/src/campus-scenes/sceneEvidencePlacement';
 import { projectScenePoint, sceneElementHeight, type SceneBounds, type SceneSize, type SceneViewport, type SceneViewMode } from '../../../../../packages/contracts/src/campus-scenes/sceneGeometry';
 import { layoutSceneLabels, type SceneFloatingLabel } from '../../../../../packages/contracts/src/campus-scenes/sceneLabels';
 import { layoutSceneDraftPlanLabels, layoutSceneInteriorLabels } from '../CampusSceneInteriorLabels';
@@ -17,7 +17,7 @@ export interface CampusSkiaLabelsProps {
   elements: readonly CampusSceneElement[]; mode: SceneViewMode; unit: number; size: SceneSize;
   /** Collision/room-name layout updates at gesture settlement, never on every frame. */
   viewport: SceneViewport; camera: SharedValue<SceneViewport>; selected?: string | null;
-  markers?: readonly SceneEvidenceMarker[]; selectedMarkerId?: string | null;
+  markers?: readonly SceneEvidenceMarker[]; selectedMarkerId?: string | null; countFont: SkFont | null;
   selectionColor?: string; selectionTextColor?: string;
   interior?: boolean; night?: boolean; assetStates?: readonly NativeCampusAssetRenderState[];
   draftPlan?: boolean; editSelectionBox?: SceneBounds; editInProgress?: SharedValue<boolean>;
@@ -44,15 +44,16 @@ function fitText(font: SkFont, text: string, width: number) {
 /** Screen-space UI with exact source anchors: text stays readable during GPU camera
  * gestures while settled collision layout remains the same as the owning map helpers. */
 export const CampusSkiaLabels = memo(function CampusSkiaLabels({ elements, mode, unit, size, viewport, camera, selected,
-  markers = [], selectedMarkerId, selectionColor, selectionTextColor, interior = false, night, assetStates = [], draftPlan, editSelectionBox, editInProgress, draftColors, draftMarkerHitTest }: CampusSkiaLabelsProps) {
+  markers = [], selectedMarkerId, selectionColor, selectionTextColor, interior = false, night, assetStates = [], draftPlan, editSelectionBox, editInProgress, draftColors, draftMarkerHitTest, countFont }: CampusSkiaLabelsProps) {
   const { colors, dark } = useTheme(), isNight = night ?? dark;
   const planColors = draftColors ?? colors;
-  const smallFont = useFont(fontSource, 11), labelFont = useFont(fontSource, 11.5), countFont = useFont(fontSource, 12);
-  const selectedLabels = useMemo(() => editSelectionBox ? [] : layoutSceneLabels(elements, mode, unit, viewport, size, selected),
-    [editSelectionBox, elements, mode, unit, viewport, size, selected]);
+  const smallFont = useFont(fontSource, 11), labelFont = useFont(fontSource, 11.5);
+  const selectedLabels = useMemo(() => editSelectionBox || !labelFont ? [] : layoutSceneLabels(elements, mode, unit, viewport, size, selected, text => labelFont.measureText(text).width),
+    [editSelectionBox, elements, mode, unit, viewport, size, selected, labelFont]);
   const footprintLabels = useMemo(() => {
-    const layout = { elements, viewport, size, unit, selectedId: selected };
-    if (draftPlan) return layoutSceneDraftPlanLabels({ ...layout, selectionBox: editSelectionBox, measure: smallFont ? text => smallFont.measureText(text).width : undefined });
+    if (!smallFont) return [];
+    const layout = { elements, viewport, size, unit, selectedId: selected, measure: (text: string) => smallFont.measureText(text).width };
+    if (draftPlan) return layoutSceneDraftPlanLabels({ ...layout, selectionBox: editSelectionBox });
     return interior && mode === '2d' ? layoutSceneInteriorLabels(layout) : [];
   }, [draftPlan, editSelectionBox, interior, mode, elements, viewport, size, unit, selected, smallFont]);
   const draftMarkers = useMemo(() => draftPlan && smallFont ? layoutDraftAssetMarkers({ elements, viewport, size,
@@ -65,8 +66,8 @@ export const CampusSkiaLabels = memo(function CampusSkiaLabels({ elements, mode,
     draftMarkerHitTest.current = hit;
     return () => { if (draftMarkerHitTest.current === hit) draftMarkerHitTest.current = null; };
   }, [draftPlan, draftMarkerHitTest, labelsReady, draftMarkers, editInProgress, size, viewport.scale]);
-  const placements = useMemo(() => placeSceneMarkers(markers.slice(0, 64), elements, mode, unit, viewport, size, selectedMarkerId),
-    [markers, elements, mode, unit, viewport, size, selectedMarkerId]);
+  const placements = useMemo(() => countFont ? placeSceneMarkers(markers.slice(0, 64), elements, mode, unit, viewport, size, selectedMarkerId, text => countFont.measureText(text).width) : [],
+    [markers, elements, mode, unit, viewport, size, selectedMarkerId, countFont]);
   const assetDots = useMemo(() => {
     const byId = new Map(elements.map(element => [element.id, element]));
     return assetStates.filter(state => ['reported_fault', 'awaiting_verification'].includes(state.reportState) || ['unavailable', 'retired'].includes(state.availability)).slice(0, 64).flatMap(state => {
@@ -170,7 +171,7 @@ function EvidenceMarker({ placement, camera, viewport, size, font, color, surfac
   const from = useDerivedValue(() => ({ x: anchor.x * camera.value.scale + camera.value.x, y: anchor.y * camera.value.scale + camera.value.y }));
   const to = useDerivedValue(() => ({ x: position.value.x, y: position.value.y + 12 }));
   const opacity = useDerivedValue(() => from.value.x >= 0 && from.value.x <= size.width && from.value.y >= 0 && from.value.y <= size.height ? 1 : 0);
-  const count = marker.count > 99 ? '99+' : String(marker.count), countX = marker.plannedCapacityPressure ? -5 : 7;
+  const { text: count, textCenterX: countX } = sceneEvidenceBadge(marker, text => font.measureText(text).width);
   return <Group opacity={opacity}><Line p1={from} p2={to} color={color} strokeWidth={1.2} opacity={.65} /><Group transform={transform}>
     <RoundedRect x={-width / 2} y={-15} width={width} height={30} r={15} color={surface} />
     <RoundedRect x={-width / 2} y={-15} width={width} height={30} r={15} color={color} style="stroke" strokeWidth={selected ? 2.5 : 1.5} />

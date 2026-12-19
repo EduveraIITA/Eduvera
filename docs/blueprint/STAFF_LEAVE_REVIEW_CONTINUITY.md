@@ -27,6 +27,21 @@ introduce an independent employment calendar or change entitlement, working-day,
 authority, approval, or receipt rules. Class assignment references preserve
 classes from each calendar and disambiguate duplicate names.
 
+## Establish an institution's leave delegation
+
+When no effective leave-decision authority exists, Leave settings can record the
+institution's actual internal delegation document, issuer, reference, provision,
+effective dates and named active campus staff approver. One active campus-wide
+administrator prepares the record. A different active campus-wide administrator
+whose canonical person is independent of both the proposer and named approver
+reviews and confirms the exact document, rule, office, staff link and appointment
+revisions. Drafts confer no decision or delivery power. Confirmation records the
+narrow `staff_leave_decision` delegation in Governance. Existing effective or
+incompatible authority is preserved for its owning review path. The named current
+approver must still activate the separately bound review delivery below. Requests,
+cover, approval and decisions remain in Staff Operations with their existing
+source checks and command receipts.
+
 ## Minimum delivery confirmation
 
 Only the exact current Governance leave-decision holder may explicitly confirm
