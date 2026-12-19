@@ -6,7 +6,7 @@ import type { CampusMapAsset, CampusOperationalProjection } from '../../packages
 import type { CampusPersonalDestination, CampusPersonalResponse } from '../../packages/contracts/src/campus-personal';
 import { initialCampusMapPresentation } from '../../packages/contracts/src/campus-scenes/sceneMapPresentation';
 import { personalJourneySignature } from '../../packages/contracts/src/campus-scenes/personalJourney';
-import { nativeCampusAssetContext, nativeCampusDisplay, nativeCampusFloorNavigation, nativeCampusFullscreenReturnMatches, nativeCampusJourneyChanges, nativeCampusJourneyMatches, nativeCampusLayersMatch, nativeCampusMapContext, nativeCampusPresentationQuery, nativeCampusUrlView, nativeCampusWorldIdentity } from '../src/lib/native-campus';
+import { nativeCampusAssetContext, nativeCampusDisplay, nativeCampusFloorNavigation, nativeCampusFullscreenReturnMatches, nativeCampusJourneyChanges, nativeCampusJourneyMatches, nativeCampusLayersMatch, nativeCampusMapContext, nativeCampusPresentationQuery, nativeCampusRequestedLiveMarker, nativeCampusUrlView, nativeCampusWorldIdentity } from '../src/lib/native-campus';
 import { campusTransitionKind, focusedCampusRoute, projectCampusOriginReturn, type CampusNavigationState } from '../src/lib/back-policy';
 
 const at = '2026-10-29T09:00:00Z';
@@ -414,4 +414,18 @@ test('expansion alone does not change collapsed presentation and unrelated calle
   for (const [key, value] of saved) incoming.set(key, value);
   assert.equal(incoming.get('campus_id'), 'current-campus');
   assert.equal(incoming.get('owner_context'), 'retained-by-caller');
+});
+
+
+test('Today marker links select only the exact current scoped live group and reject stale or conflicting ids', () => {
+  const marker = { id: `campus-live:${building.id}`, elementId: building.id, dimension: 'accepted' as const, count: 3, issueCount: 1, label: 'Needs attention', summary: 'One issue and two plans' };
+  const params = scoped({ map_place: building.id, map_space: 'building-place', map_panel: 'layers', campus_layer: 'live', map_marker: marker.id });
+  assert.equal(nativeCampusRequestedLiveMarker(params, nativeCampusUrlView(params, input()), [marker]), marker.id);
+  assert.equal(nativeCampusRequestedLiveMarker(params, nativeCampusUrlView(params, input()), []), null);
+  for (const changes of [{ map_context: 'other-campus' }, { map_place: roomA.id }, { map_marker: 'campus-live:other' }, { campus_layer: 'none' }, { map_panel: 'place' }]) {
+    const invalid = apply(params, changes);
+    assert.equal(nativeCampusRequestedLiveMarker(invalid, nativeCampusUrlView(invalid, input()), [marker]), null);
+  }
+  const duplicate = new URLSearchParams(params); duplicate.append('map_marker', marker.id);
+  assert.equal(nativeCampusRequestedLiveMarker(duplicate, nativeCampusUrlView(duplicate, input()), [marker]), null);
 });

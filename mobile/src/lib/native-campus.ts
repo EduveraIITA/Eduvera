@@ -1,6 +1,7 @@
 import { campusPlaceLabel } from './campus-place-label';
 import type { CampusSceneDirectory, CampusScenePublished, SceneCampus } from '../../../packages/contracts/src/campus-scenes/contracts';
 import type { CampusSceneDocument, CampusSceneElement } from '../../../packages/contracts/src/campus-scenes/types';
+import type { SceneEvidenceMarker } from '../../../packages/contracts/src/campus-scenes/sceneEvidence.types';
 import { sceneBuildingFloorIds, sceneElementBuilding, sceneFloorBuilding, sceneInteriorView } from '../../../packages/contracts/src/campus-scenes/sceneInterior';
 import { campusMapPresentationChanges, campusMapSearchPlaces } from '../../../packages/contracts/src/campus-scenes/sceneMapPresentation';
 import { buildingExplorerMatches, sceneBuildingExplorer, type BuildingExplorerModel, type BuildingExplorerNode } from '../../../packages/contracts/src/campus-scenes/sceneBuildingExplorer';
@@ -214,7 +215,7 @@ export function nativeCampusLayersMatch(data:CampusOperationalProjection|undefin
     &&['expected','accepted'].includes(row.dimension)&&typeof row.target_path==='string'&&(row.space_id===null||id(row.space_id))&&(row.holding_id===null||id(row.holding_id))
     &&(row.action_required===undefined||typeof row.action_required==='boolean')&&(row.urgent===undefined||typeof row.urgent==='boolean'));
 }
-export const nativeCampusPresentationKeys=['map_context','map_panel','map_full','map_mode','map_place','map_space','map_search','map_page','map_inside','map_view_floor','map_to','map_requested_to','map_from','map_step_free','map_floor','campus_space','campus_view','campus_focus','campus_layer','campus_asset','campus_asset_context','journey','directions','walk_from','walk_context','step_free','place_id','place'] as const;
+export const nativeCampusPresentationKeys=['map_context','map_panel','map_full','map_mode','map_place','map_marker','map_space','map_search','map_page','map_inside','map_view_floor','map_to','map_requested_to','map_from','map_step_free','map_floor','campus_space','campus_view','campus_focus','campus_layer','campus_asset','campus_asset_context','journey','directions','walk_from','walk_context','step_free','place_id','place'] as const;
 export interface NativeCampusUrlView {selection:NativeCampusSelection;presentation:CampusMapPresentation;privatePanel:'spaces'|'timetable'|'activity'|'kpis'|null;layer:'live'|'none'|'classes'|'events'|'maintenance';assetId:string|null;journey:ReturnType<typeof personalJourneyDestinations>[number]|undefined;journeyStale:boolean;personalDirections:boolean;personalOrigin:string;personalAccessible:boolean;manualDirections:{destination:string;origin:string;accessible:boolean;floorId:string|null;requestedDestination?:string}|null;error:string;signature:string}
 /** Resolve links only against current authorized records. Actor/world/publication
  * qualifiers protect saved presentation, not domain authority. Asset intent is last. */
@@ -249,6 +250,14 @@ export function nativeCampusUrlView(params:URLSearchParams,input:{schoolId:strin
   if(duplicate){selection={selectedId:null,spaceId:null,buildingId:null,floorId:null};presentation.panel=null;}
   const personalDirections=!duplicate&&!(scoped&&params.has('map_to'))&&params.get('directions')==='1'&&!!journey,personalOrigin=!journeyStale&&endpointIds.includes(params.get('walk_from')??'')?params.get('walk_from')!:'',layer=params.get('campus_layer');
   return{selection,presentation,privatePanel,layer:layer==='classes'||layer==='events'||layer==='maintenance'||layer==='none'?layer:'live',assetId,journey,journeyStale,personalDirections,personalOrigin,personalAccessible:params.get('step_free')==='1',manualDirections:!duplicate&&to?{destination:to.id,origin:from,accessible:params.get('map_step_free')==='1',floorId:routeFloor?.id??null,...(requestedDestination?{requestedDestination}:{})}:null,error,signature:JSON.stringify([data.scene?.id,data.scene?.version,[...nativeCampusPresentationKeys,'panel'].map(key=>params.getAll(key)),journey?.id,journey&&personalJourneySignature(journey),assetId])};
+}
+
+/** A Today marker opens only a matching group from the current scoped live read. */
+export function nativeCampusRequestedLiveMarker(params: URLSearchParams, view: NativeCampusUrlView | null, markers: readonly SceneEvidenceMarker[]): string | null {
+  if (!view || view.error || view.layer !== 'live' || view.presentation.panel !== 'layers' || params.getAll('map_marker').length !== 1) return null;
+  const elementId = view.selection.selectedId, markerId = params.get('map_marker');
+  if (!elementId || view.presentation.selectedId !== elementId || markerId !== `campus-live:${elementId}`) return null;
+  return markers.some(marker => marker.id === markerId && marker.elementId === elementId) ? markerId : null;
 }
 
 /** An explicit personal selection supersedes a previously restored map interior. */

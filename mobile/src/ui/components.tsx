@@ -87,7 +87,7 @@ export function Page({ title, navigationTitle = title, subtitle, header, childre
       onScroll={scrollReveal ? event => recordRevealOffset(event.nativeEvent.contentOffset.y) : undefined}
       scrollEventThrottle={scrollReveal ? 16 : undefined}
       contentContainerStyle={[styles.page, scrollClearance ? { paddingBottom: styles.page.paddingBottom + scrollClearance } : null, revealHeight > 0 && viewportHeight > 0 ? { minHeight: viewportHeight + revealHeight } : null]}>
-      {scrollReveal && revealHeight > 0 ? <View style={{ height: revealHeight, marginHorizontal: -20, overflow: 'hidden' }}>{scrollReveal.content}</View> : null}
+      {scrollReveal && revealHeight > 0 ? <View style={{ height: revealHeight, marginHorizontal: -20, marginTop: -20, marginBottom: 20, overflow: 'hidden' }}>{scrollReveal.content}</View> : null}
       <View style={[styles.content, { maxWidth }]}>{header !== undefined ? header : defaultTitle}{header === undefined && subtitle ? <Text style={[styles.subtitle, { color: colors.muted }]}>{subtitle}</Text> : null}{children}</View>
     </ScrollView></ScrollContainer>}
   </PageBody></NativeScreenInsetsProvider></NativePageSafeArea></PageScrollContext.Provider>;

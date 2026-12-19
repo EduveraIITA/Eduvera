@@ -353,8 +353,11 @@ large zero cards.
 The published Virtual campus can be opened directly at the leading edge of Today
 in Live. The ordinary briefing starts with the map tucked above the visible feed.
 Pulling the feed downward reveals it using the same scroll range, and scrolling
-back into Today hides it. A compact accessible Campus map control opens or hides
-the overview without a gesture. Loading the drawing and ongoing operational reads
+back into Today hides it. An accessible icon beside the date opens the map without
+a gesture; the map contains its own hide and open controls. The reveal is a
+full-bleed drawing with its spatial markers, followed directly by the local date,
+time and ordinary campus briefing. No Today heading or separate map header,
+legend or detail panel occupies the briefing. Loading the drawing and ongoing operational reads
 is deferred until the overview enters view. No draft or unavailable campus
 appears as a published map. Multi-campus Today uses one named authorized published
 campus, preferring the primary; an exact campus choice never substitutes another.
@@ -365,9 +368,9 @@ reviewed canonical ancestors. A manager with existing Facilities oversight may
 see anonymous location-level counts of open and urgent issues. Private reports,
 identities, actions and source links remain restricted to exact participants.
 Capacity ratios describe current planned load within the recorded room capacity.
-The authorized campus aggregate KPI can be opened from the overview when available.
-Unmapped records, missing evidence, unavailable layers and age of the current
-snapshot remain explicit. Selecting a marker opens its authorized source or map
+The full viewer retains its authorized aggregate KPI and
+detailed layer status. The compact overview exposes available status and retry
+through its map controls and accessible description. Selecting a marker opens its authorized source or map
 record group. The full published viewer defaults to the same live activity layer,
 with layout-only and source-specific layers still available. The overview does not
 create independent campus records or infer physical occupancy.

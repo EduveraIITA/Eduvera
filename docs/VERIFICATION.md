@@ -16,10 +16,11 @@ map had separate activity controls and an admin evidence view with 20 unlocated
 records. The facility role audit found four open school repairs, but the principal
 was unable to read the private participant cases. These are different source scopes.
 
-The Today header now starts above a normal scroll range with only a compact Campus
-map control visible. Pulling down reveals the published campus; scrolling back
-into the briefing hides it. The map/operations/KPI fetches and renderer are deferred
-until reveal. The same accessible explicit control is available, preview gestures
+Today starts with the date and time, with the campus tucked above the normal
+scroll range. Pulling down or selecting the map icon reveals a full-bleed campus
+window containing its markers and icon controls. Scrolling back into the briefing
+hides it. There is no separate Today heading or map header, legend or detail panel.
+The drawing and operations fetches and renderer are deferred until reveal. The same accessible explicit control is available, preview gestures
 allow parent scrolling, and exact publication/campus/world access is confirmed.
 The full viewer's default combined live activity uses reviewed place ancestry,
 exact source links, authorized anonymous manager issue totals, and known current
