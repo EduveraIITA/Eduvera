@@ -1,0 +1,288 @@
+{
+  "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "release": "864ed600ba327c850ab75e167e6067f8f3b24e7f",
+  "startedAt": "2026-12-19T09:40:43.967Z",
+  "screens": [
+    {
+      "name": "mobile-overview",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "route": "/more/virtual-campus?campus_id=70785aab-53b4-4f57-b2c0-2c6271dd13bd",
+      "canvas": [
+        {
+          "x": 0,
+          "y": 116,
+          "width": 393,
+          "height": 736
+        }
+      ],
+      "text": "More\n11\nAaroh Learning Centre · Nagpur\nVirtual campus\nFind a place",
+      "overflow": 0
+    },
+    {
+      "name": "mobile-marker",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "route": "/more/virtual-campus?campus_id=70785aab-53b4-4f57-b2c0-2c6271dd13bd&map_context=70785aab-53b4-4f57-b2c0-2c6271dd13bd%3Alive%3Alive%3A8f52dca3-0779-403b-aa98-ddd7fac2d47b&map_marker=campus-live%3Aaaroh-centre&map_panel=layers&map_place=aaroh-centre&map_space=24591c60-24c6-40ce-974b-afc11447b8ea&campus_focus=explore",
+      "canvas": [
+        {
+          "x": 0,
+          "y": 116,
+          "width": 393,
+          "height": 368
+        }
+      ],
+      "text": "More\n11\nAaroh Learning Centre · Nagpur\nVirtual campus\nFind a place\nAaroh Centre\n6 issues · 7 updates · Needs attention\nView place\nComputer testing room network socket intermittently disconnects\nRepair in progress · Computer testing room network socket intermittently disconnects\nAccepted record\nAdministration office printer intermittently jams on the second sheet during admissions printing.\nReported · Administration office printer intermittently jams on the second sheet during admissions printing. · Reported reduced service · Printer 001\nAccepted record\n1 open repair\nClassroom 102 · Maintenance oversight summary\nAccepted record\n1 open repair\nClassroom 201 · 1 ready to check · Maintenance oversight summary\nAccepted record\n1 open repair\nReception and entrance · Maintenance oversight summary\nAccepted record\n1 open repair\nClassroom 101 · Maintenance oversight summary\nAccepted record\nJEE problem solving clinic\nUpcoming · JEE problem solving clinic · Scheduled place; not physical presence.\nExpected plan\nAll updates",
+      "overflow": 0
+    },
+    {
+      "name": "mobile-building",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "route": "/more/virtual-campus?campus_id=70785aab-53b4-4f57-b2c0-2c6271dd13bd&map_context=70785aab-53b4-4f57-b2c0-2c6271dd13bd%3Alive%3Alive%3A8f52dca3-0779-403b-aa98-ddd7fac2d47b&map_panel=place&map_place=aaroh-centre&map_space=24591c60-24c6-40ce-974b-afc11447b8ea&campus_focus=explore&campus_view=place",
+      "canvas": [
+        {
+          "x": 0,
+          "y": 116,
+          "width": 393,
+          "height": 368
+        }
+      ],
+      "text": "More\n11\nAaroh Learning Centre · Nagpur\nVirtual campus\nFind a place\nAaroh Centre\nBuilding\nExplore floors\nPlace records\nNo reviewed walking route is mapped to this place. Link its entrance in the campus editor.\n2 floors · 73 mapped resources\nPlaces & equipment\nFirst floor\nFloor plan\nGround floor\nFloor plan\nYour activity here\nMorning centre and faculty check-in\nMon, 21 Dec · 9:00 am–9:15 am · Administration office\nExpected plan\nMorning centre and faculty check-in\nTue, 22 Dec · 9:00 am–9:15 am · Administration office\nExpected plan\nMore activities · 4\nMorning centre and faculty check-in\nWed, 23 Dec · 9:00 am–9:15 am · Administration office\nExpected plan\nMorning centre and faculty check-in\nThu, 24 Dec · 9:00 am–9:15 am · Administration office\nExpected plan\nMorning centre and faculty check-in\nFri, 25 Dec · 9:00 am–9:15 am · Administration office\nExpected plan\nMorning centre and faculty check-in\nSat, 26 Dec · 9:00 am–9:15 am · Administration office\nExpected plan",
+      "overflow": 0
+    },
+    {
+      "name": "mobile-floor-picker",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "route": "/more/virtual-campus?campus_id=70785aab-53b4-4f57-b2c0-2c6271dd13bd&map_context=70785aab-53b4-4f57-b2c0-2c6271dd13bd%3Alive%3Alive%3A8f52dca3-0779-403b-aa98-ddd7fac2d47b&map_panel=place&map_place=aaroh-centre&map_space=24591c60-24c6-40ce-974b-afc11447b8ea&campus_focus=explore&campus_view=place",
+      "canvas": [
+        {
+          "x": 0,
+          "y": 116,
+          "width": 393,
+          "height": 368
+        }
+      ],
+      "text": "More\n11\nAaroh Learning Centre · Nagpur\nVirtual campus\nFind a place\nAaroh Centre\nBuilding\nExplore floors\nPlace records\nNo reviewed walking route is mapped to this place. Link its entrance in the campus editor.\n2 floors · 73 mapped resources\nPlaces & equipment\nFirst floor\nFloor plan\nGround floor\nFloor plan\nYour activity here\nMorning centre and faculty check-in\nMon, 21 Dec · 9:00 am–9:15 am · Administration office\nExpected plan\nMorning centre and faculty check-in\nTue, 22 Dec · 9:00 am–9:15 am · Administration office\nExpected plan\nMore activities · 4\nMorning centre and faculty check-in\nWed, 23 Dec · 9:00 am–9:15 am · Administration office\nExpected plan\nMorning centre and faculty check-in\nThu, 24 Dec · 9:00 am–9:15 am · Administration office\nExpected plan\nMorning centre and faculty check-in\nFri, 25 Dec · 9:00 am–9:15 am · Administration office\nExpected plan\nMorning centre and faculty check-in\nSat, 26 Dec · 9:00 am–9:15 am · Administration office\nExpected plan\nAaroh Centre\nGround floor\nFirst floor",
+      "overflow": 0
+    },
+    {
+      "name": "mobile-first-floor",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "route": "/more/virtual-campus?campus_id=70785aab-53b4-4f57-b2c0-2c6271dd13bd&map_context=70785aab-53b4-4f57-b2c0-2c6271dd13bd%3Alive%3Alive%3A8f52dca3-0779-403b-aa98-ddd7fac2d47b&map_panel=place&map_place=aaroh-centre&map_space=dae2acac-6c22-49f7-8ef1-b4ac3335c887&campus_focus=explore&campus_view=place&map_inside=aaroh-centre&map_view_floor=dae2acac-6c22-49f7-8ef1-b4ac3335c887",
+      "canvas": [
+        {
+          "x": 0,
+          "y": 116,
+          "width": 393,
+          "height": 478
+        }
+      ],
+      "text": "More\n11\nAaroh Learning Centre · Nagpur\nVirtual campus\nFind a place\nCampus\nFirst floor\nFirst floor\nFloor · Aaroh Centre\nPlace records\nAaroh Centre\nRooms & equipment\nClassroom 201\nclassroom\nComputer-based test room\nlaboratory\nEquipment storage\nother\nFirst-floor washrooms\nother\nLibrary and self-study room\nlibrary\nStaff pantry\nother\nStaff room\nstaff room\nFire extinguisher 003\nAAR-EXT-003 · Available\nPrevious\n1 of 2\nNext",
+      "overflow": 0
+    },
+    {
+      "name": "mobile-room",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "route": "/more/virtual-campus?campus_id=70785aab-53b4-4f57-b2c0-2c6271dd13bd&map_context=70785aab-53b4-4f57-b2c0-2c6271dd13bd%3Alive%3Alive%3A8f52dca3-0779-403b-aa98-ddd7fac2d47b&map_panel=place&map_place=room-computer-test&map_space=bcf2fa2e-1939-4696-a59a-ba83c0bf1bbb&campus_focus=explore&campus_view=place&map_inside=aaroh-centre&map_view_floor=dae2acac-6c22-49f7-8ef1-b4ac3335c887",
+      "canvas": [
+        {
+          "x": 0,
+          "y": 116,
+          "width": 393,
+          "height": 478
+        }
+      ],
+      "text": "More\n11\nAaroh Learning Centre · Nagpur\nVirtual campus\nFind a place\nCampus\nFirst floor\nComputer-based test room\nLaboratory · Aaroh Centre\nPlace records\nNo reviewed walking route is mapped to this place. Link its entrance in the campus editor.\nFirst floor\nInside Computer-based test room\nAir conditioner 007\nAAR-AC-007 · Available\nAir conditioner 008\nAAR-AC-008 · Available\nCCTV camera 007\nAAR-CCTV-007 · Available\nFire extinguisher 005\nAAR-EXT-005 · Available\nWhiteboard 004\nAAR-BOARD-004 · Available\nDesktop computer 001\nAAR-PC-001 · Available\nDesktop computer 002\nAAR-PC-002 · Available\nDesktop computer 003\nAAR-PC-003 · Available\nPrevious\n1 of 4\nNext\nRoom inventory\nAir conditioner 007\nAAR-AC-007\nAir conditioner 008\nAAR-AC-008\nCCTV camera 007\nAAR-CCTV-007\nDesktop computer 001\nAAR-PC-001\nDesktop computer 002\nAAR-PC-002\nDesktop computer 003\nAAR-PC-003\nDesktop computer 004\nAAR-PC-004\nDesktop computer 005\nAAR-PC-005\nDesktop computer 006\nAAR-PC-006\nDesktop computer 007\nAAR-PC-007\nDesktop computer 008\nAAR-PC-008\nDesktop computer 009\nAAR-PC-009\nDesktop computer 010\nAAR-PC-010\nDesktop computer 011\nAAR-PC-011\nDesktop computer 012\nAAR-PC-012\nDesktop computer 013\nAAR-PC-013\nDesktop computer 014\nAAR-PC-014\nDesktop computer 015\nAAR-PC-015\nDesktop computer 016\nAAR-PC-016\nDesktop computer 017\nAAR-PC-017\nRecorded equipment and quantities. Map positions appear only for linked items.\nPrevious\nPage 1\nNext",
+      "overflow": 0
+    },
+    {
+      "name": "mobile-resource",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "route": "/more/virtual-campus?campus_id=70785aab-53b4-4f57-b2c0-2c6271dd13bd&map_context=70785aab-53b4-4f57-b2c0-2c6271dd13bd%3Alive%3Alive%3A8f52dca3-0779-403b-aa98-ddd7fac2d47b&map_panel=place&map_place=resource-3999d026-02f6-4f54-bf08-6346d2ed578d&map_space=bcf2fa2e-1939-4696-a59a-ba83c0bf1bbb&campus_focus=explore&campus_view=place&map_inside=aaroh-centre&map_view_floor=dae2acac-6c22-49f7-8ef1-b4ac3335c887&campus_asset=resource-3999d026-02f6-4f54-bf08-6346d2ed578d&campus_asset_context=8f52dca3-0779-403b-aa98-ddd7fac2d47b%3A5103f8f0-c621-4764-87cd-1c11d742f9a7%3A70785aab-53b4-4f57-b2c0-2c6271dd13bd%3Alive%3Alive%3A8f52dca3-0779-403b-aa98-ddd7fac2d47b%3A70785aab-53b4-4f57-b2c0-2c6271dd13bd%3A2",
+      "canvas": [
+        {
+          "x": 0,
+          "y": 116,
+          "width": 393,
+          "height": 478
+        }
+      ],
+      "text": "More\n11\nAaroh Learning Centre · Nagpur\nVirtual campus\nFind a place\nCampus\nFirst floor\nAir conditioner 007\nNo current shared asset status · Computer-based test room\nReport problem\nPlace records\nNo reviewed walking route is mapped to this place. Link its entrance in the campus editor.\nEquipment status\nAvailability\nAvailable\nReported status\nNo current shared asset status\nAbout this status\nResource availability and reported problems are separate records. Reports are not verified physical measurements. Descriptions, photos and people remain private.\nComputer-based test room\nInside Computer-based test room\nAir conditioner 007\nAAR-AC-007 · Available\nAir conditioner 008\nAAR-AC-008 · Available\nCCTV camera 007\nAAR-CCTV-007 · Available\nFire extinguisher 005\nAAR-EXT-005 · Available\nWhiteboard 004\nAAR-BOARD-004 · Available\nDesktop computer 001\nAAR-PC-001 · Available\nDesktop computer 002\nAAR-PC-002 · Available\nDesktop computer 003\nAAR-PC-003 · Available\nPrevious\n1 of 4\nNext\nRoom inventory\nAir conditioner 007\nAAR-AC-007\nAir conditioner 008\nAAR-AC-008\nCCTV camera 007\nAAR-CCTV-007\nDesktop computer 001\nAAR-PC-001\nDesktop computer 002\nAAR-PC-002\nDesktop computer 003\nAAR-PC-003\nDesktop computer 004\nAAR-PC-004\nDesktop computer 005\nAAR-PC-005\nDesktop computer 006\nAAR-PC-006\nDesktop computer 007\nAAR-PC-007\nDesktop computer 008\nAAR-PC-008\nDesktop computer 009\nAAR-PC-009\nDesktop computer 010\nAAR-PC-010\nDesktop computer 011\nAAR-PC-011\nDesktop computer 012\nAAR-PC-012\nDesktop computer 013\nAAR-PC-013\nDesktop computer 014\nAAR-PC-014\nDesktop computer 015\nAAR-PC-015\nDesktop computer 016\nAAR-PC-016\nDesktop computer 017\nAAR-PC-017\nRecorded equipment and quantities. Map positions appear only for linked items.\nPrevious\nPage 1\nNext",
+      "overflow": 0
+    },
+    {
+      "name": "mobile-exact-report-link",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "route": "/areas/facilities?action=report&holding_id=3999d026-02f6-4f54-bf08-6346d2ed578d&space_id=bcf2fa2e-1939-4696-a59a-ba83c0bf1bbb",
+      "canvas": [
+        {
+          "x": 0,
+          "y": 116,
+          "width": 393,
+          "height": 433
+        }
+      ],
+      "text": "Virtual campus\n11\nReport a problem\nReports go to Rohan Mehta.\nWhere?\nAir conditioner 007 · AAR-AC-007 · Aaroh Learning Centre · Nagpur › Aaroh Centre › First floor › Computer-based test room\nAaroh Learning Centre · Nagpur › Aaroh Centre › First floor › Computer-based test room\nLinked to this report\nChoose a place\nLink an item\nClear selection\nShared asset status\nOnly this status is shared on the campus map; your description stays private.\nNo shared status\nNot working\nReduced service\nWhat’s wrong?\nPhoto · optional\nPrivate JPEG or PNG · up to 5 MiB. Check that the photo contains only what this repair needs.\nChoose photo from Files\nTake a photo\nThe report is saved first. Your selected photo is then uploaded privately; its result appears separately.\nUrgent safety concern\nRecording for someone else\nChoose the person reporting\nThe affected reporter stays separate from your authenticated recorder identity.\nSubmitting a report does not grant permission to enter a room. Arrange access with the handler.\nSend report\nAaroh Learning Centre · Nagpur\nVirtual campus\nFind a place\nCampus\nFirst floor\nAir conditioner 007\nNo current shared asset status · Computer-based test room\nReport problem\nPlace records\nNo reviewed walking route is mapped to this place. Link its entrance in the campus editor.\nEquipment status\nAvailability\nAvailable\nReported status\nNo current shared asset status\nAbout this status\nResource availability and reported problems are separate records. Reports are not verified physical measurements. Descriptions, photos and people remain private.\nComputer-based test room\nInside Computer-based test room\nAir conditioner 007\nAAR-AC-007 · Available\nAir conditioner 008\nAAR-AC-008 · Available\nCCTV camera 007\nAAR-CCTV-007 · Available\nFire extinguisher 005\nAAR-EXT-005 · Available\nWhiteboard 004\nAAR-BOARD-004 · Available\nDesktop computer 001\nAAR-PC-001 · Available\nDesktop computer 002\nAAR-PC-002 · Available\nDesktop computer 003\nAAR-PC-003 · Available\nPrevious\n1 of 4\nNext\nRoom inventory\nAir conditioner 007\nAAR-AC-007\nAir conditioner 008\nAAR-AC-008\nCCTV camera 007\nAAR-CCTV-007\nDesktop computer 001\nAAR-PC-001\nDesktop computer 002\nAAR-PC-002\nDesktop computer 003\nAAR-PC-003\nDesktop computer 004\nAAR-PC-004\nDesktop computer 005\nAAR-PC-005\nDesktop computer 006\nAAR-PC-006\nDesktop computer 007\nAAR-PC-007\nDesktop computer 008\nAAR-PC-008\nDesktop computer 009\nAAR-PC-009\nDesktop computer 010\nAAR-PC-010\nDesktop computer 011\nAAR-PC-011\nDesktop computer 012\nAAR-PC-012\nDesktop computer 013\nAAR-PC-013\nDesktop computer 014\nAAR-PC-014\nDesktop computer 015\nAAR-PC-015\nDesktop computer 016\nAAR-PC-016\nDesktop computer 017\nAAR-PC-017\nRecorded equipment and quantities. Map positions appear only for linked items.\nPrevious\nPage 1\nNext\nToday\n4\nWork\nAreas\nMore",
+      "overflow": 0
+    },
+    {
+      "name": "desktop-overview",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "route": "/more/virtual-campus?campus_id=70785aab-53b4-4f57-b2c0-2c6271dd13bd",
+      "canvas": [
+        {
+          "x": 0,
+          "y": 116,
+          "width": 1280,
+          "height": 684
+        }
+      ],
+      "text": "More\n11\nAaroh Learning Centre · Nagpur\nVirtual campus\nFind a place",
+      "overflow": 0
+    },
+    {
+      "name": "desktop-building",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "route": "/more/virtual-campus?campus_id=70785aab-53b4-4f57-b2c0-2c6271dd13bd&map_context=70785aab-53b4-4f57-b2c0-2c6271dd13bd%3Alive%3Alive%3A8f52dca3-0779-403b-aa98-ddd7fac2d47b&map_panel=place&map_search=Aaroh+Centre&map_place=aaroh-centre&map_space=24591c60-24c6-40ce-974b-afc11447b8ea&campus_view=place&campus_focus=explore",
+      "canvas": [
+        {
+          "x": 0,
+          "y": 116,
+          "width": 860,
+          "height": 684
+        }
+      ],
+      "text": "More\n11\nAaroh Learning Centre · Nagpur\nVirtual campus\nFind a place\nAaroh Centre\nBuilding\nExplore floors\nPlace records\nNo reviewed walking route is mapped to this place. Link its entrance in the campus editor.\n2 floors · 73 mapped resources\nPlaces & equipment\nFirst floor\nFloor plan\nGround floor\nFloor plan\nYour activity here\nMorning centre and faculty check-in\nMon, 21 Dec · 9:00 am–9:15 am · Administration office\nExpected plan\nMorning centre and faculty check-in\nTue, 22 Dec · 9:00 am–9:15 am · Administration office\nExpected plan\nMore activities · 4\nMorning centre and faculty check-in\nWed, 23 Dec · 9:00 am–9:15 am · Administration office\nExpected plan\nMorning centre and faculty check-in\nThu, 24 Dec · 9:00 am–9:15 am · Administration office\nExpected plan\nMorning centre and faculty check-in\nFri, 25 Dec · 9:00 am–9:15 am · Administration office\nExpected plan\nMorning centre and faculty check-in\nSat, 26 Dec · 9:00 am–9:15 am · Administration office\nExpected plan",
+      "overflow": 0
+    }
+  ],
+  "checks": [
+    {
+      "name": "actual browser operation source confirmed",
+      "http": 200,
+      "elapsedMs": 4711,
+      "publication": {
+        "id": "70785aab-53b4-4f57-b2c0-2c6271dd13bd",
+        "version": 2
+      },
+      "assets": 73,
+      "managed": 4
+    },
+    {
+      "name": "mobile direct marker View place",
+      "inFirstView": true,
+      "x": 16,
+      "y": 570,
+      "width": 361,
+      "height": 48,
+      "visibleHeight": 48,
+      "visibleWidth": 361,
+      "hit": true
+    },
+    {
+      "name": "mobile building primary action",
+      "inFirstView": true,
+      "x": 16,
+      "y": 570,
+      "width": 177,
+      "height": 48,
+      "visibleHeight": 48,
+      "visibleWidth": 177,
+      "hit": true
+    },
+    {
+      "name": "missing reviewed route clearly disclosed",
+      "passed": true
+    },
+    {
+      "name": "mobile room place records",
+      "inFirstView": true,
+      "x": 16,
+      "y": 680,
+      "width": 361,
+      "height": 48,
+      "visibleHeight": 48,
+      "visibleWidth": 361,
+      "hit": true
+    },
+    {
+      "name": "mobile equipment report problem",
+      "inFirstView": true,
+      "x": 16,
+      "y": 680,
+      "width": 177,
+      "height": 48,
+      "visibleHeight": 48,
+      "visibleWidth": 177,
+      "hit": true
+    },
+    {
+      "name": "exact mapped resource report form prefilled",
+      "passed": true
+    },
+    {
+      "name": "actual browser operation source confirmed",
+      "http": 200,
+      "elapsedMs": 4339,
+      "publication": {
+        "id": "70785aab-53b4-4f57-b2c0-2c6271dd13bd",
+        "version": 2
+      },
+      "assets": 73,
+      "managed": 4
+    },
+    {
+      "name": "desktop building primary",
+      "inFirstView": true,
+      "x": 877,
+      "y": 183,
+      "width": 190,
+      "height": 48,
+      "visibleHeight": 48,
+      "visibleWidth": 190,
+      "hit": true
+    }
+  ],
+  "errors": [],
+  "apiErrors": [],
+  "unexpectedMutations": [],
+  "unexpectedOrigins": [],
+  "status": "passed",
+  "targets": {
+    "building": "Aaroh Centre",
+    "floor": "First floor",
+    "room": "Computer-based test room",
+    "asset": "Air conditioner 007",
+    "tag": "AAR-AC-007"
+  },
+  "logout": 204,
+  "finishedAt": "2026-12-19T09:41:13.392Z"
+}

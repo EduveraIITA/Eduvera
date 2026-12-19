@@ -41,8 +41,10 @@ inspector. Building, floor, room, equipment and live-marker selections name the
 exact entity and expose the current authorized action first. Search, map layers
 and settings remain separate. The [verified local walkthrough](../VERIFICATION.md#published-virtual-campus-viewer-experience)
 records the owner and guardian flows, exact resource report handoff, navigation
-and camera interactions, and the refreshed 8082 preview. Published release and
-physical-device acceptance are tracked with exact receipts.
+and camera interactions, and the refreshed 8082 preview. Hosted school and
+coaching browser checks passed on the dedicated sales release. Build 53 was
+installed and launched on the owner's iPhone 15. Customer CI,
+immutable release promotion and public health checks passed.
 
 ## International institution setup
 

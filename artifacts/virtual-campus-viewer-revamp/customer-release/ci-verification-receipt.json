@@ -1,0 +1,23 @@
+{
+  "runId": 50470839791,
+  "runAttempt": 1,
+  "sourceSha": "d73ff19debf3a6c2cfedc5dc2ca7d96cdcc36e75",
+  "status": "passed",
+  "verifyJobId": 155731368365,
+  "deployJobId": 155734840003,
+  "checks": {
+    "sourceConformanceTypesLintBuild": "passed",
+    "backendFast": 626,
+    "backendAdditional": 37,
+    "realPostgreSQL": {
+      "passed": 363,
+      "total": 363,
+      "skipped": 0,
+      "todo": 0
+    },
+    "mobileCustomerBranch": 2464,
+    "releaseGuard": 45,
+    "webExport": "passed"
+  },
+  "sourceBranch": "codex/campus-digital-twin"
+}

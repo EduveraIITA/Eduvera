@@ -1,0 +1,147 @@
+{
+  "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "release": "864ed600ba327c850ab75e167e6067f8f3b24e7f",
+  "startedAt": "2026-12-19T09:39:54.742Z",
+  "screens": [
+    {
+      "name": "mobile-overview",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "route": "/more/virtual-campus?campus_id=70785aab-53b4-4f57-b2c0-2c6271dd13bd",
+      "canvas": [
+        {
+          "x": 0,
+          "y": 116,
+          "width": 393,
+          "height": 736
+        }
+      ],
+      "text": "More\n11\nAaroh Learning Centre · Nagpur\nVirtual campus\nFind a place",
+      "overflow": 0
+    },
+    {
+      "name": "mobile-marker",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "route": "/more/virtual-campus?campus_id=70785aab-53b4-4f57-b2c0-2c6271dd13bd&map_context=70785aab-53b4-4f57-b2c0-2c6271dd13bd%3Alive%3Alive%3A8f52dca3-0779-403b-aa98-ddd7fac2d47b&map_marker=campus-live%3Aaaroh-centre&map_panel=layers&map_place=aaroh-centre&map_space=24591c60-24c6-40ce-974b-afc11447b8ea&campus_focus=explore",
+      "canvas": [
+        {
+          "x": 0,
+          "y": 116,
+          "width": 393,
+          "height": 368
+        }
+      ],
+      "text": "More\n11\nAaroh Learning Centre · Nagpur\nVirtual campus\nFind a place\nAaroh Centre\n6 issues · 7 updates · Needs attention\nView place\nComputer testing room network socket intermittently disconnects\nRepair in progress · Computer testing room network socket intermittently disconnects\nAccepted record\nAdministration office printer intermittently jams on the second sheet during admissions printing.\nReported · Administration office printer intermittently jams on the second sheet during admissions printing. · Reported reduced service · Printer 001\nAccepted record\n1 open repair\nClassroom 102 · Maintenance oversight summary\nAccepted record\n1 open repair\nClassroom 201 · 1 ready to check · Maintenance oversight summary\nAccepted record\n1 open repair\nReception and entrance · Maintenance oversight summary\nAccepted record\n1 open repair\nClassroom 101 · Maintenance oversight summary\nAccepted record\nJEE problem solving clinic\nUpcoming · JEE problem solving clinic · Scheduled place; not physical presence.\nExpected plan\nAll updates",
+      "overflow": 0
+    },
+    {
+      "name": "mobile-building",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "route": "/more/virtual-campus?campus_id=70785aab-53b4-4f57-b2c0-2c6271dd13bd&map_context=70785aab-53b4-4f57-b2c0-2c6271dd13bd%3Alive%3Alive%3A8f52dca3-0779-403b-aa98-ddd7fac2d47b&map_panel=place&map_place=aaroh-centre&map_space=24591c60-24c6-40ce-974b-afc11447b8ea&campus_focus=explore&campus_view=place",
+      "canvas": [
+        {
+          "x": 0,
+          "y": 116,
+          "width": 393,
+          "height": 368
+        }
+      ],
+      "text": "More\n11\nAaroh Learning Centre · Nagpur\nVirtual campus\nFind a place\nAaroh Centre\nBuilding\nExplore floors\nPlace records\nNo reviewed walking route is mapped to this place. Link its entrance in the campus editor.\n2 floors · 73 mapped resources\nPlaces & equipment\nFirst floor\nFloor plan\nGround floor\nFloor plan\nYour activity here\nMorning centre and faculty check-in\nMon, 21 Dec · 9:00 am–9:15 am · Administration office\nExpected plan\nMorning centre and faculty check-in\nTue, 22 Dec · 9:00 am–9:15 am · Administration office\nExpected plan\nMore activities · 4\nMorning centre and faculty check-in\nWed, 23 Dec · 9:00 am–9:15 am · Administration office\nExpected plan\nMorning centre and faculty check-in\nThu, 24 Dec · 9:00 am–9:15 am · Administration office\nExpected plan\nMorning centre and faculty check-in\nFri, 25 Dec · 9:00 am–9:15 am · Administration office\nExpected plan\nMorning centre and faculty check-in\nSat, 26 Dec · 9:00 am–9:15 am · Administration office\nExpected plan",
+      "overflow": 0
+    },
+    {
+      "name": "mobile-floor-picker",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "route": "/more/virtual-campus?campus_id=70785aab-53b4-4f57-b2c0-2c6271dd13bd&map_context=70785aab-53b4-4f57-b2c0-2c6271dd13bd%3Alive%3Alive%3A8f52dca3-0779-403b-aa98-ddd7fac2d47b&map_panel=place&map_place=aaroh-centre&map_space=24591c60-24c6-40ce-974b-afc11447b8ea&campus_focus=explore&campus_view=place",
+      "canvas": [
+        {
+          "x": 0,
+          "y": 116,
+          "width": 393,
+          "height": 368
+        }
+      ],
+      "text": "More\n11\nAaroh Learning Centre · Nagpur\nVirtual campus\nFind a place\nAaroh Centre\nBuilding\nExplore floors\nPlace records\nNo reviewed walking route is mapped to this place. Link its entrance in the campus editor.\n2 floors · 73 mapped resources\nPlaces & equipment\nFirst floor\nFloor plan\nGround floor\nFloor plan\nYour activity here\nMorning centre and faculty check-in\nMon, 21 Dec · 9:00 am–9:15 am · Administration office\nExpected plan\nMorning centre and faculty check-in\nTue, 22 Dec · 9:00 am–9:15 am · Administration office\nExpected plan\nMore activities · 4\nMorning centre and faculty check-in\nWed, 23 Dec · 9:00 am–9:15 am · Administration office\nExpected plan\nMorning centre and faculty check-in\nThu, 24 Dec · 9:00 am–9:15 am · Administration office\nExpected plan\nMorning centre and faculty check-in\nFri, 25 Dec · 9:00 am–9:15 am · Administration office\nExpected plan\nMorning centre and faculty check-in\nSat, 26 Dec · 9:00 am–9:15 am · Administration office\nExpected plan\nAaroh Centre\nGround floor\nFirst floor",
+      "overflow": 0
+    },
+    {
+      "name": "mobile-first-floor",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "route": "/more/virtual-campus?campus_id=70785aab-53b4-4f57-b2c0-2c6271dd13bd&map_context=70785aab-53b4-4f57-b2c0-2c6271dd13bd%3Alive%3Alive%3A8f52dca3-0779-403b-aa98-ddd7fac2d47b&map_panel=place&map_place=aaroh-centre&map_space=dae2acac-6c22-49f7-8ef1-b4ac3335c887&campus_focus=explore&campus_view=place&map_inside=aaroh-centre&map_view_floor=dae2acac-6c22-49f7-8ef1-b4ac3335c887",
+      "canvas": [
+        {
+          "x": 0,
+          "y": 116,
+          "width": 393,
+          "height": 478
+        }
+      ],
+      "text": "More\n11\nAaroh Learning Centre · Nagpur\nVirtual campus\nFind a place\nCampus\nFirst floor\nFirst floor\nFloor · Aaroh Centre\nPlace records\nAaroh Centre\nRooms & equipment\nClassroom 201\nclassroom\nComputer-based test room\nlaboratory\nEquipment storage\nother\nFirst-floor washrooms\nother\nLibrary and self-study room\nlibrary\nStaff pantry\nother\nStaff room\nstaff room\nFire extinguisher 003\nAAR-EXT-003 · Available\nPrevious\n1 of 2\nNext",
+      "overflow": 0
+    }
+  ],
+  "checks": [
+    {
+      "name": "actual browser operation source confirmed",
+      "http": 200,
+      "elapsedMs": 5056,
+      "publication": {
+        "id": "70785aab-53b4-4f57-b2c0-2c6271dd13bd",
+        "version": 2
+      },
+      "assets": 73,
+      "managed": 4
+    },
+    {
+      "name": "mobile direct marker View place",
+      "inFirstView": true,
+      "x": 16,
+      "y": 570,
+      "width": 361,
+      "height": 48,
+      "visibleHeight": 48,
+      "visibleWidth": 361,
+      "hit": true
+    },
+    {
+      "name": "mobile building primary action",
+      "inFirstView": true,
+      "x": 16,
+      "y": 570,
+      "width": 177,
+      "height": 48,
+      "visibleHeight": 48,
+      "visibleWidth": 177,
+      "hit": true
+    }
+  ],
+  "errors": [],
+  "apiErrors": [],
+  "unexpectedMutations": [],
+  "unexpectedOrigins": [],
+  "status": "failed",
+  "targets": {
+    "building": "Aaroh Centre",
+    "floor": "First floor",
+    "room": "Computer-based test room",
+    "asset": "Air conditioner 007",
+    "tag": "AAR-AC-007"
+  },
+  "failure": "locator.waitFor: Timeout 60000ms exceeded.",
+  "logout": 204,
+  "finishedAt": "2026-12-19T09:41:21.150Z"
+}

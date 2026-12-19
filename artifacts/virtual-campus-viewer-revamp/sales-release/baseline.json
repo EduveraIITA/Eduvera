@@ -1,0 +1,19 @@
+{
+  "status": "passed",
+  "service": "thatcampus-sales-demo",
+  "revision": "thatcampus-sales-demo-immersive-2ab27646b201",
+  "release": "2ab27646b2011acdfafab9f4eff95429d57581db",
+  "trafficPercent": 100,
+  "candidateTagAbsent": true,
+  "catalogue": [
+    {
+      "slot": "coaching",
+      "accounts": 8
+    },
+    {
+      "slot": "school",
+      "accounts": 8
+    }
+  ],
+  "verifiedAt": "2026-12-19T09:27:43.764660+00:00"
+}
