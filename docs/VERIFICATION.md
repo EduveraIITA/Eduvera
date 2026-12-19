@@ -257,8 +257,10 @@ counts, while selected source groups retain the complete record count.
   before/after/public candidate smoke checks. [Independent public verification](../artifacts/today-campus-live/customer-deployment/public-readiness-receipt.json)
   confirms the exact released SHA, database/event readiness, login and anonymous
   workspace denial on app2. Earlier customer CI runs cancelled before promotion
-  for revised visual directions remain superseded. Physical iPhone installation
-  and device-specific gestures were outside this release run.
+  for revised visual directions remain superseded. The subsequent [iPhone build 52 receipt](../artifacts/today-campus-live/checks/iphone52-install-receipt.json)
+  confirms the signed Release build, in-place upgrade from 51, exact installed
+  build readback and successful launch on the physical iPhone 15. The device
+  was not used for further workflow or gesture acceptance in this install.
 - [Rendered map correction](../artifacts/campus-presentation-fix/published-map-receipt.json)
   verifies distinct classroom names at mobile and desktop fit and preservation of
   the exact step-free room destination while changing floors. The

@@ -1,0 +1,31 @@
+{
+  "checkedAt": "2026-12-19T08:57:49.961152+00:00",
+  "deviceModel": "iPhone 15",
+  "bundleIdentifier": "app.thatcampus.mobile",
+  "appVersion": "0.1.0",
+  "previousInstalledBuild": "51",
+  "installedBuild": "52",
+  "sourceSalesRelease": "2ab27646b2011acdfafab9f4eff95429d57581db",
+  "customerBackendRelease": "c6058f6956826c7288a45d7b01d3fdfaf071f049",
+  "mobileAndContractSourceFilesMatched": 1177,
+  "nonRuntimeSourceDifferences": [
+    "mobile/.env.example",
+    "mobile/README.md"
+  ],
+  "bundleSha256": "107b5a718374bafc362551353b9248dde097f29af92d2fce7fb16028e24163ae",
+  "compiledChecks": {
+    "https://app2.thatcampus.com": true,
+    "https://thatcampus-sales-demo-367469594690.asia-south1.run.app": true,
+    "woodland-ground": true,
+    "Reveal campus map": true,
+    "Open full campus map": true,
+    "Hide campus map": true
+  },
+  "releaseBuildSucceeded": true,
+  "codeSignatureVerified": true,
+  "installationSucceeded": true,
+  "deviceReadbackVerified": true,
+  "launchSucceeded": true,
+  "installationMethod": "CoreDevice in-place upgrade, no uninstall or data reset",
+  "physicalWorkflowTestPerformed": false
+}
