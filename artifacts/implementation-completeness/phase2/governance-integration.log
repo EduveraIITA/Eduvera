@@ -1,0 +1,26 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/governance.integration.test.ts (10 tests) 2023ms
+ ✓ test/staff-operations.integration.test.ts (20 tests) 18687ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > onboards an existing account only after exact-person invitation acceptance without creating another account  827ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > submits, exposes timetable impact, approves and updates the balance  445ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > offers scoped responsibilities and closes the leave coverage loop  637ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > withdraws offers when a linked profile leaves active service and preserves an exact revocation outcome  606ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > creates a genuine custom role, grants scoped access and updates/revokes it  338ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > checks replacement conflicts on both sides of campus midnight when offering and accepting cover  3259ms
+   ✓ staff onboarding and leave against disposable PostgreSQL > delivers a configured cover offer to the available staff account and records its exact response  9909ms
+ ✓ test/fee-authority.integration.test.ts (7 tests | 1 skipped) 1441ms
+   ✓ existing Finance authority adoption through real selected-world Core > confirms only pre-existing power, retains immutable evidence and replays one accepted action  342ms
+ ✓ test/participation-people.integration.test.ts (9 tests) 929ms
+ ✓ test/progressive-fees-readiness.integration.test.ts (3 tests | 1 skipped) 1296ms
+   ✓ Fees first operation is source and actor qualified > records the first charge without academic scaffolding and retains exact issuer continuation, not payment  770ms
+   ✓ Fees first operation is source and actor qualified > does not replace another selected primary outcome or mark a generic page as operating  526ms
+ ✓ test/governance-decision-authority.integration.test.ts (5 tests) 365ms
+ ✓ test/organization.integration.test.ts (5 tests) 201ms
+
+ Test Files  7 passed (7)
+      Tests  57 passed | 2 skipped (59)
+   Start at  03:01:04
+   Duration  37.08s (transform 5.31s, setup 0ms, collect 10.36s, tests 24.94s, environment 0ms, prepare 622ms)
+

@@ -1,0 +1,13 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/participation-people.integration.test.ts (9 tests) 1543ms
+   ✓ canonical participation people with real PostgreSQL and DT lineage > filters by canonical affiliations before pagination and preserves exact totals  370ms
+   ✓ canonical participation people with real PostgreSQL and DT lineage > archives only unused identities, retains history, and refuses an assigned group member  336ms
+   ✓ canonical participation people with real PostgreSQL and DT lineage > corrects one campus person's name with reviewed lineage, not accounts or captured activity facts  376ms
+
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+   Start at  02:58:45
+   Duration  3.04s (transform 602ms, setup 0ms, collect 1.25s, tests 1.54s, environment 0ms, prepare 112ms)
+
