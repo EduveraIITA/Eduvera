@@ -111,8 +111,9 @@ export class AnalyticsService {
       WHERE term.school_id=${schoolId}::uuid AND term.period_kind='teaching'
         AND term.is_active AND term.starts_on<=${today}::date
         ${selectedId ? sql`AND term.id=${selectedId}::uuid` : sql``}
-        AND EXISTS (SELECT 1 FROM class_sections section WHERE ${sameTeachingCalendar("section", "term")}
-          AND ${reportClassScope(sql.ref("section.id"), campusClasses)})
+        ${campusClasses === null ? sql`` : sql`AND EXISTS (
+          SELECT 1 FROM class_sections section WHERE ${sameTeachingCalendar("section", "term")}
+            AND ${reportClassScope(sql.ref("section.id"), campusClasses)})`}
       ORDER BY (term.calendar_id IS NULL) DESC,term.starts_on DESC,term.name,term.id`.execute(db)).rows;
   }
 

@@ -397,6 +397,17 @@ suite("permission-scoped analytics against PostgreSQL", () => {
       status:'choose_class',matches:expect.arrayContaining([expect.objectContaining({id:section.id,name:'Class 7 A · Faculty calendar'})]),
     });
   }));
+  it("offers an institution teaching period even before legacy class sections are configured", async () => isolated(async (f, tx) => {
+    const calendar = await tx.insertInto('academic_calendars').values({school_id:f.school,name:'Programme calendar'}).returning('id').executeTakeFirstOrThrow();
+    const base = await tx.selectFrom('academic_terms').select(['academic_year','starts_on','ends_on','attendance_threshold'])
+      .where('id','=',f.term).executeTakeFirstOrThrow();
+    const period = await tx.insertInto('academic_terms').values({...base,name:'Programme semester',school_id:f.school,calendar_id:calendar.id,is_active:true})
+      .returning('id').executeTakeFirstOrThrow();
+    const choices = await f.service.teachingPeriods(f.admin,f.school,'principal',{});
+    expect(choices.teaching_periods).toContainEqual(expect.objectContaining({id:period.id,calendar_name:'Programme calendar'}));
+    const overview = await f.service.overview(f.admin,f.school,'principal',{teaching_period_id:period.id});
+    expect(overview).toMatchObject({term:{id:period.id},classes:[],institution:{students:0,classes:[]}});
+  }));
   it("uses dated placements and expected register days for an explicitly selected past period", async () => withoutRecordedFacts(async (f,tx) => {
     const from = new Date(Date.parse(f.today) - 12 * 86_400_000).toISOString().slice(0, 10);
     const to = new Date(Date.parse(f.today) - 8 * 86_400_000).toISOString().slice(0, 10);
