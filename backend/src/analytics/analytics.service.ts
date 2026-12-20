@@ -246,7 +246,7 @@ export class AnalyticsService {
     const classId=matchedClasses[0]?.id;
     let selected:{id:string;name:string;class_id:string;class_name:string;admission_number:string}|undefined;
     if(input.student) {
-      const matches=(await sql<NonNullable<typeof selected>>`SELECT DISTINCT s.id,p.first_name||' '||p.last_name AS name,s.admission_number,c.id AS class_id,'Class '||c.grade||c.section AS class_name
+      const matches=(await sql<NonNullable<typeof selected>>`SELECT DISTINCT s.id,p.first_name||' '||p.last_name AS name,s.admission_number,c.id AS class_id,academic_class_label(c.cohort_kind,c.grade,c.section) AS class_name
         FROM students s JOIN school_people p ON p.id=s.person_id AND p.school_id=s.school_id
         JOIN enrollments e ON e.student_id=s.id AND e.is_active
         JOIN class_sections c ON c.id=e.class_section_id AND c.school_id=s.school_id
@@ -274,7 +274,7 @@ export class AnalyticsService {
   private async attendance(db: Kysely<Database>, scope: Scope, monthly: boolean, classes: Array<{ id: string; name: string }>) {
     const { school, from, to, today, student, admin, family, classId } = scope;
     const result = await sql<DailyRow>`WITH scoped AS MATERIALIZED (
-      SELECT ar.date,ar.class_section_id,ar.status,'Class '||c.grade||c.section AS class_name
+      SELECT ar.date,ar.class_section_id,ar.status,academic_class_label(c.cohort_kind,c.grade,c.section) AS class_name
       FROM attendance_records ar JOIN students s ON s.id=ar.student_id AND s.school_id=${school}::uuid
       JOIN class_sections c ON c.id=ar.class_section_id AND c.school_id=s.school_id
       JOIN academic_terms period ON period.id=${scope.term}::uuid AND ${sameTeachingCalendar("c","period")}
@@ -371,7 +371,7 @@ export class AnalyticsService {
         ORDER BY p.assessment_id,p.sequence DESC
       ) SELECT CASE WHEN GROUPING(s.id)=0 THEN 'subject' WHEN GROUPING(c.id)=0 THEN 'class' ELSE 'overall' END AS kind,
         CASE WHEN GROUPING(s.id)=0 THEN s.id ELSE c.id END AS id,
-        CASE WHEN GROUPING(s.id)=0 THEN s.name WHEN GROUPING(c.id)=0 THEN 'Class '||c.grade||c.section ELSE NULL END AS name,
+        CASE WHEN GROUPING(s.id)=0 THEN s.name WHEN GROUPING(c.id)=0 THEN academic_class_label(c.cohort_kind,c.grade,c.section) ELSE NULL END AS name,
         count(*) FILTER(WHERE r.outcome='scored')::int AS scored,
         count(*) FILTER(WHERE r.outcome<>'scored')::int AS other,
         avg(r.marks*100.0/a.maximum_marks) FILTER(WHERE r.outcome='scored') AS average,
@@ -388,7 +388,7 @@ export class AnalyticsService {
       JOIN class_sections c ON c.id=a.class_section_id AND c.school_id=a.school_id
       JOIN assessment_publication_results r ON r.publication_id=p.id AND r.school_id=a.school_id AND r.assessment_id=a.id
       WHERE (${student}::uuid IS NULL OR r.student_id=${student}::uuid)
-      GROUP BY GROUPING SETS ((s.id,s.name),(c.id,c.grade,c.section),()) ORDER BY name NULLS LAST`.execute(db);
+      GROUP BY GROUPING SETS ((s.id,s.name),(c.id,c.cohort_kind,c.grade,c.section),()) ORDER BY name NULLS LAST`.execute(db);
     const pipeline = family||student ? [] : (await sql<{ status: string; count: number }>`SELECT a.status,count(*)::int AS count
       FROM assessments a JOIN assessment_cycles cycle ON cycle.id=a.cycle_id AND cycle.school_id=a.school_id
       WHERE a.school_id=${school}::uuid AND cycle.term_id=${term}::uuid
