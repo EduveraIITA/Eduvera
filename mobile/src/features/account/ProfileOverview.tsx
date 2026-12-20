@@ -40,7 +40,7 @@ export function ProfileOverview({ href, onNavigate }: Props) {
     <Section title="Preferences"><ListGroup inset>
       <Row variant="plain" title="Appearance" detail={preference === 'system' ? 'Follow device settings' : preference === 'dark' ? 'Dark' : 'Light'} icon="settings" onPress={() => go('appearance')} />
     </ListGroup></Section>
-    <Section title="Workspaces"><ListGroup inset><Row variant="plain" title={current?.school_name ?? (workspaces ? 'Your workspaces' : 'No workspace selected')} detail={workspaces > 1 ? `${workspaces} workspaces · Switch workspace` : current ? 'Current workspace' : 'View available memberships'} icon="building" onPress={() => go('campuses')} /></ListGroup></Section>
+    <Section title="Workspaces"><ListGroup inset><Row variant="plain" title={current?.school_name ?? (workspaces ? 'Your workspaces' : 'No workspace selected')} detail={workspaces > 1 ? `${workspaces} workspaces · Switch workspace` : current ? 'Current workspace' : 'View available memberships'} icon="building" onPress={() => go('campuses')} />{current ? <Row variant="plain" separator title="Available areas" detail="Your current responsibilities and relationships" icon="areas" onPress={() => onNavigate('/areas')} /> : null}</ListGroup></Section>
     <DemoProfileSwitcher />
   </>;
 }
