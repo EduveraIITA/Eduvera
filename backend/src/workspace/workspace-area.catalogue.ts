@@ -18,7 +18,7 @@ const catalogue: readonly (WorkspaceAreaDefinition & { readonly prefixes: readon
   { key: "in-out", label: "In & Out", description: "Authorized entry, exit and visitor operations", href: "/areas/in-out", icon: "gate", prefixes: ["gate"] },
   { key: "assessments", label: "Assessments", description: "Examination and assessment work", href: "/areas/assessments", icon: "work", prefixes: ["assessments", "assessment_invigilation"] },
   { key: "events", label: "Events", description: "Campus events and assigned activities", href: "/areas/events", icon: "calendar", prefixes: ["events"] },
-  { key: "messages", label: "Messages", description: "Conversations connected to your campus work", href: "/areas/messages", icon: "messages", prefixes: ["messages", "groups", "chat"] },
+  { key: "messages", label: "Messages", description: "Conversations, announcements and learning updates", href: "/areas/messages", icon: "messages", prefixes: ["messages", "groups", "chat"] },
   { key: "departure", label: "Departure", description: "Handover, journey and collection work", href: "/areas/departure", icon: "gate", prefixes: ["departure", "transport"] },
   { key: "reports", label: "Reports", description: "Learning reports and authorized remarks", href: "/areas/reports", icon: "insights", prefixes: ["reports", "grading"] },
   { key: "insights", label: "Insights", description: "Authorized trends, review and operational evidence", href: "/areas/insights", icon: "insights", prefixes: ["insights"] },

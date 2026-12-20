@@ -1,3 +1,4 @@
+import { recordOperationalNotification } from "../school/operational-notification.js";
 import { executionNow } from "../campus-model-core/execution-time.runtime.js";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
 import { sql, type Transaction } from 'kysely';
@@ -94,12 +95,19 @@ export class TeacherFeedbackService {
           WHERE response.campaign_id=campaign.id AND response.respondent_user_id=parent.user_id)
     ) candidate`.execute(db)).rows.map(row=>row.user_id);
   }
-  private async emit(db:Db,school:string,id:string,changeKind:'campaign_created'|'campaign_closed'|'response_submitted',audience:string[],key:string) {
+  private async emit(db:Transaction<Database>,school:string,id:string,changeKind:'campaign_created'|'campaign_closed'|'response_submitted',audience:string[],key:string) {
     await this.events.enqueueUserEvent(db, {
       schoolId:school,eventType:'teacher_feedback.updated',aggregateType:'teacher_feedback_campaign',aggregateId:id,
       audienceUserIds:audience,idempotencyKey:key,payload:{campaign_id:id,change_kind:changeKind,
         refresh:['attention','requests','teacher-feedback','parent.home','student.home','principal.home']},
     });
+    if (changeKind==='campaign_closed') {
+      const event=await db.selectFrom('event_outbox').select('id').where('idempotency_key','=',key).executeTakeFirstOrThrow();
+      await recordOperationalNotification(db,event.id,await this.administratorIds(db,school),{
+        title:'Feedback campaign closed',body:'Review the aggregate results when the privacy threshold is met.',
+        link:`/more/feedback?campaign=${id}`,routineCategory:'feedback_activity',
+      });
+    }
   }
   async workspace(user:AuthUser,school:string) {
     await this.member(this.db,user,school,true);

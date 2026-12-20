@@ -9163,3 +9163,24 @@ archive, PDF generation and visual inspection. During browser review, fixed role
 selection for the session reader, the assessment landing query, and mobile
 weekly layout. Evidence is in `artifacts/implementation-completeness/phase3`.
 The final cross-role and release gates remain pending.
+
+Phase 4 restored authorized first-use discovery for the existing Conversations
+and Announcements owners. A real admin and recipient browser exchange verified
+direct messages, group creation and messages, notice publish, Work discovery
+and acknowledgement. The notice receipt remains the owner of completion.
+Dates use current institution geography. Seven optional routine categories are
+independently selectable; required work and safety remain visible. The existing
+bounded delivery worker handles opt-in verified-email prompts and configured
+standard Web Push subscriptions, with generic content and current-source checks.
+The native client exposes its actual capability, and the installed web app
+supports push when its browser and configured VAPID provider support it.
+Push endpoint secrets are excluded from Simulation captures. Credentials
+are never stored in version control. Live deployment must configure and
+verify separate version-pinned VAPID keys for each service.
+Evidence includes 74 passing isolated integration cases (six conditional
+skips), an additional passing push-dispatch test with a mocked provider,
+2,491 passing mobile tests, actual authenticated browser captures for both
+message roles, announcement acknowledgement, and configured local channel
+availability. External email and push delivery were exercised through controlled
+provider integration tests; no customer or test-recipient message was sent
+externally. Final service verification remains part of Phase 8.

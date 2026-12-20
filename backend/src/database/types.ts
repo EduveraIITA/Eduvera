@@ -138,13 +138,21 @@ export interface DiaryAcknowledgementTable { id: Generated<string>; item_id: str
 export interface HomeworkCompletionTable { item_id: string; student_id: string; completed_by: string; completed_at: Timestamp }
 export interface DiaryNoteTable { id: Generated<string>; item_id: string; student_id: string; author_id: string; body: string; created_at: Timestamp }
 export interface NotificationPreferencesTable {
-  user_id: string; revision: number; muted_categories: RoutineNotificationCategory[]; updated_at: Timestamp;
+  user_id: string; revision: number; muted_categories: RoutineNotificationCategory[]; email_enabled_at: Generated<Date | null>; updated_at: Timestamp;
+}
+export interface NotificationPushSubscriptionTable {
+  id: Generated<string>; user_id:string; endpoint:string; p256dh:string; auth_secret:string;
+  enabled_at:Timestamp; revoked_at:Generated<Date|null>;
+}
+export interface NotificationPushDeliveryTable {
+  subscription_id:string; notification_id:string; state:"sending"|"accepted"|"unknown"|"cancelled"; updated_at:Generated<Date>;
 }
 export interface NotificationTable {
   id: Generated<string>; recipient_id: string; kind: "attendance" | "leave" | "diary" | "general";
   title: string; body: string; link: Generated<string>; metadata: Json;
   dedupe_key: Generated<string | null>; read_at: NullableTimestamp; created_at: Timestamp;
   routine_category: Generated<RoutineNotificationCategory | null>;
+  email_delivery_state: Generated<string | null>; email_delivery_at: Generated<Date | null>;
   attention_eligible: Generated<boolean>; attention_school_id: Generated<string | null>;
   attention_student_id: Generated<string | null>; attention_class_section_id: Generated<string | null>;
   attention_portal: Generated<"parent" | "teacher" | "principal" | null>;
@@ -1189,6 +1197,8 @@ export interface Database extends LearningAssignmentTables, TeachingSessionTable
   diary_notes: DiaryNoteTable;
   notifications: NotificationTable;
   notification_preferences: NotificationPreferencesTable;
+  notification_push_subscriptions: NotificationPushSubscriptionTable;
+  notification_push_deliveries: NotificationPushDeliveryTable;
   school_contacts: SchoolContactTable;
   institution_campuses: InstitutionCampusTable;
   campus_spaces: CampusSpaceTable;

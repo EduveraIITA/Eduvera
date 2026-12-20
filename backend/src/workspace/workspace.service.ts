@@ -777,8 +777,8 @@ function areas(snapshot: WorkspaceRepositorySnapshot, workItems: readonly Worksp
       href: "/areas/assistant/conversation",
     }];
     if (key === "messages") return [
-      { key: "conversations", label: "Conversations", description: "Secure conversations within your current responsibility", href: "/areas/messages/conversations" },
-      { key: "updates", label: "Updates", description: "Publish notices, review delivery and collect authorized responses", href: "/areas/messages/updates" },
+      { key: "conversations", label: "Inbox", description: "Direct and group conversations within your current responsibility", href: "/areas/messages/conversations" },
+      { key: "updates", label: "Announcements", description: "Publish notices, review delivery and collect authorized responses", href: "/areas/messages/updates" },
     ];
     if (key === "assessments") {
       const manages = capability.includes("moderate") || capability.includes("manage");
@@ -863,6 +863,14 @@ function areas(snapshot: WorkspaceRepositorySnapshot, workItems: readonly Worksp
     if (assignment.action_key === "attendance.view" || assignment.action_key.startsWith("assessments.")) {
       add("insights", assignment.action_key, [assignment.scope]);
     }
+  }
+  // Administrators have the owning role's institution communication permission
+  // even when no communication responsibility has been assigned separately yet.
+  // The individual chat and notice endpoints still enforce their current policy.
+  if (snapshot.access_scope !== "assigned_work" && snapshot.acting_agent_id && snapshot.membership_roles.includes("admin")) {
+    const scope: WorkspaceScope[] = [{ kind: "institution", id: snapshot.institution.id, label: snapshot.institution.name }];
+    add("messages", "messages.view", scope);
+    add("messages", "messages.send", scope);
   }
   for (const relationship of snapshot.relationships) {
     for (const key of relationshipAreaKeys[relationship.relationship]) {

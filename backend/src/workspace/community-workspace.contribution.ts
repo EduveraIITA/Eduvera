@@ -131,7 +131,7 @@ export class CommunityWorkspaceContribution {
       try { return await operation(); }
       catch { limitations.push(`${label} could not be refreshed.`); return unavailable; }
     };
-    const includeManagement = snapshot.assignments.some(assignment => assignment.scope.kind === "institution"
+    const includeManagement = !!snapshot.acting_agent_id && snapshot.membership_roles.includes("admin") || snapshot.assignments.some(assignment => assignment.scope.kind === "institution"
       && assignment.scope.id === schoolId && assignment.action_key === "messages.send");
     const noticeSources = await read("Announcements",
       () => this.notices.workspaceSources(user,schoolId,localDate,timeZone,includeManagement), { items: [], direct_updates: false });

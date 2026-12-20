@@ -142,6 +142,11 @@ function AreaDestination({ href, onNavigate }: { href: string; onNavigate: (href
   const surface = destination.state === 'selected' ? destination.surface : undefined;
   const more = resolved.more.groups?.flatMap(group => group.items).find(item => item.href.split('?')[0] === path);
   const surfaces = destination.state === 'landing' ? destination.surfaces : [];
+  if (path === '/areas/messages' && destination.state === 'landing') {
+    const inbox = surfaces.find(item => item.key === 'conversations');
+    if (inbox) return <MessagesScreen href={inbox.href} onNavigate={onNavigate}
+      hubLinks={surfaces.filter(item => item.key !== inbox.key)} />;
+  }
   if (path.startsWith('/areas/') && destination.state === 'unavailable') return <Page title="Campus workspace"><Empty title="This workspace is unavailable" message="The selected destination is not part of your current workspace." /></Page>;
   return <Page title={surface?.label ?? area?.label ?? more?.label ?? 'Campus workspace'} subtitle={surface?.description ?? area?.description ?? more?.description ?? undefined}>
     {path === '/areas/messages' && surfaces.length > 0 && !surfaces.some(item => item.href.startsWith('/areas/messages/conversations')) ? <>

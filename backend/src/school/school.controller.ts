@@ -155,6 +155,35 @@ export class SchoolController {
     return this.school.notifications(request.authUser, { limit, cursor });
   }
 
+  @Post("notifications/channels/push/status/")
+  @HttpCode(200)
+  async notificationPushStatus(@Req() request:AuthenticatedRequest) {
+    return this.school.notificationPushStatus(request.authUser,request.body);
+  }
+  @Post("notifications/channels/push/")
+  @HttpCode(200)
+  async registerNotificationPush(@Req() request:AuthenticatedRequest) {
+    this.practiceWritable(request);
+    return this.school.registerNotificationPush(request.authUser,request.body);
+  }
+
+  @Delete("notifications/channels/push/")
+  async revokeNotificationPush(@Req() request:AuthenticatedRequest) {
+    this.practiceWritable(request);
+    return this.school.revokeNotificationPush(request.authUser,request.body);
+  }
+
+  @Get("notifications/channels/")
+  async notificationChannels(@Req() request: AuthenticatedRequest) {
+    return this.school.notificationChannels(request.authUser);
+  }
+
+  @Patch("notifications/channels/email/")
+  async changeNotificationEmail(@Req() request: AuthenticatedRequest) {
+    this.practiceWritable(request);
+    return this.school.changeNotificationEmail(request.authUser,request.body);
+  }
+
   @Get("notifications/preferences/")
   async notificationPreferences(@Req() request: AuthenticatedRequest) {
     const preferences = await this.school.notificationPreferences(request.authUser);

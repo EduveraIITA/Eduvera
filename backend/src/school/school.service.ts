@@ -1,3 +1,5 @@
+import { registerNotificationPush, revokeNotificationPush, notificationPushStatus } from "./notification-push.js";
+import { notificationChannelStatus, changeNotificationEmail } from "./notification-email.js";
 import { subjectAttendanceAttended } from "../attendance/subject-attendance-decision.js";
 import { classCampuses, primaryClassCampus } from "../common/class-campus-view.js";
 import { sameTeachingCalendar } from "../common/academic-teaching-periods.js";
@@ -1888,6 +1890,18 @@ export class SchoolService {
       idempotencyKey: `diary-note:${note.id}`,
     });
     return note;
+  }
+
+  notificationPushStatus(user:AuthUser,input:unknown) { return notificationPushStatus(this.db,user.id,input); }
+  registerNotificationPush(user:AuthUser,input:unknown) { return registerNotificationPush(this.db,user.id,input); }
+  revokeNotificationPush(user:AuthUser,input:unknown) { return revokeNotificationPush(this.db,user.id,input); }
+
+  notificationChannels(user: AuthUser) {
+    return notificationChannelStatus(this.db,user.id);
+  }
+
+  changeNotificationEmail(user: AuthUser,input:unknown) {
+    return changeNotificationEmail(this.db,user.id,input);
   }
 
   notificationPreferences(user: AuthUser) {

@@ -4,6 +4,11 @@ export type { RoutineNotificationCategory } from './wire/features/notificationPr
 const categoryKeys: Record<RoutineNotificationCategory, true> = {
   equipment_activity: true,
   accommodation_activity: true,
+  fee_activity: true,
+  dining_activity: true,
+  repair_activity: true,
+  feedback_activity: true,
+  announcement_activity: true,
 };
 export const routineNotificationCategories = Object.keys(categoryKeys) as readonly RoutineNotificationCategory[];
 

@@ -43,7 +43,11 @@ describe.skipIf(!isolated)("Community Workspace owner reads",()=>{
 
     // OtherTeacher has no class communication assignment. The direct receipt
     // remains accessible with their staff membership alone.
+    expect((await notices.workspaceSources(f.owner,schoolId,today,zone,true)).direct_updates).toBe(true);
     const staffNotice = await publish("acknowledgement","school_staff");
+    const bell = await db.selectFrom("notifications").select("routine_category").where("recipient_id","=",f.otherTeacher.id)
+      .where("dedupe_key","like",`notice:${staffNotice.id}:recipient:%`).executeTakeFirstOrThrow();
+    expect(bell.routine_category).toBeNull();
     const staff = f.otherTeacher;
     const own = (await read(staff)).items.find(item=>item.notice_id===staffNotice.id);
     expect(own).toMatchObject({kind:"response",recipient_role:"staff"});
@@ -57,6 +61,8 @@ describe.skipIf(!isolated)("Community Workspace owner reads",()=>{
     expect(await read(staff)).toMatchObject({direct_updates:true,items:[expect.objectContaining({recipient_id:own!.recipient_id,kind:"completed"})]});
 
     const info = await publish("information","school_staff");
+    expect(await db.selectFrom("notifications").select("routine_category").where("recipient_id","=",f.otherTeacher.id)
+      .where("dedupe_key","like",`notice:${info.id}:recipient:%`).executeTakeFirstOrThrow()).toMatchObject({routine_category:"announcement_activity"});
     expect((await read(staff)).items).toContainEqual(expect.objectContaining({notice_id:info.id,kind:"information"}));
     await notices.open(request(staff),info.id,{});
     expect((await read(staff)).items).not.toContainEqual(expect.objectContaining({notice_id:info.id}));

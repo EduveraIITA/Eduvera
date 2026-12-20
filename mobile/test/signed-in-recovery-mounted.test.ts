@@ -67,6 +67,7 @@ test('a notification source opens despite a failed acknowledgement and retained 
   const visited: string[] = [], requested: string[] = [];
   const Screen = load('NotificationsScreen', {
     '../auth/SessionProvider': { useSession: () => ({ scopeKey: 'actor-a:campus-a', status: 'authenticated', environment: { mode: 'live' } }) },
+    '../lib/web-push-notifications': {supportsWebPush:()=>false,webPushEnabled:async()=>false},
     '../lib/api-policy': { isInternalHref: (href: string) => href.startsWith('/') },
     '../lib/query': { useApi: () => ({}) },
     '../ui/DomainControls': { Disclosure: Box },
@@ -105,6 +106,7 @@ test('notification switches use confirmed revisions and reconcile a lost respons
       React.createElement('button', { role: 'switch', 'aria-label': accessibilityLabel, 'aria-checked': value,
         disabled, onClick: () => onValueChange(!value) }) },
     '../auth/SessionProvider': { useSession: () => ({ scopeKey: 'actor-a:campus-a', status: 'authenticated', environment: { mode: 'simulation' } }) },
+    '../lib/web-push-notifications': {supportsWebPush:()=>false,webPushEnabled:async()=>false},
     '../lib/api-policy': { isInternalHref: () => true },
     '../lib/query': { useApi: () => ({ data: preferences, refetch: async () => { reconciliations++; } }) },
     '../ui/DomainControls': { Disclosure: ({ children, title, expanded, onExpandedChange }: Props) =>

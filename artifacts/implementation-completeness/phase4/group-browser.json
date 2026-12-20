@@ -1,0 +1,21 @@
+{
+  "checks": [
+    {
+      "name": "group-composer",
+      "route": "/areas/messages/conversations",
+      "visible": "Messages\n2\nCreate group\nWho you can contact\nGroup name\nChoose members · 1 selected\nAsha Practice Fixture\nStudent\nMeera Practice Fixture\nTeacher or staff\nSelected\nOtherTeacher Practice Fixture\nTeacher or staff\nSana Practice Fixture\nStudent\nCreate group\nToday\n2\nWork\nAreas\nMore"
+    },
+    {
+      "name": "group-thread",
+      "route": "/areas/messages/conversations",
+      "visible": "Messages\n2\nSynthetic laboratory team 1797805883290\n2 members\nMessage options\nMessages\nYou\nGroup created. Please keep communication respectful and school-related.\n21/12/2026, 4:01:23 AM\nYou\nGroup handoff 1797805884111\n21/12/2026, 4:01:24 AM\nEdit message\nToday\n2\nWork\nAreas\nMore"
+    },
+    {
+      "name": "group-recipient",
+      "route": "/areas/messages/conversations",
+      "visible": "Messages\n4\nMessages\nNew message\nConversations\nSynthetic laboratory team 1797805883290\nGroup handoff 1797805884111\n1 unread\nOwner Practice Fixture\nSynthetic timetable handoff 1797805800913\n2 unread\nGrade 7 · A\nAttachment\nToday\n1\nWork\nAreas\nMore"
+    }
+  ],
+  "errors": [],
+  "status": "passed"
+}

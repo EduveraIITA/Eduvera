@@ -274,38 +274,73 @@
     {
       "phase": 4,
       "title": "Communication and notifications",
-      "status": "in_progress",
+      "status": "verified",
       "findings": [
         {
           "id": "4.1",
           "finding": "Messages inbox, direct/group conversations and announcements",
-          "status": "pending",
-          "evidence": []
+          "status": "verified",
+          "evidence": [
+            "phase4/inbox.png",
+            "phase4/message-thread.png",
+            "phase4/recipient-inbox.png",
+            "phase4/group-composer.png",
+            "phase4/group-thread.png",
+            "phase4/group-recipient.png",
+            "phase4/group-browser.json",
+            "phase4/browser.json",
+            "phase4/final-integration.log"
+          ],
+          "resolution": "Existing Chat and Notices owners are now discoverable for active institution administrators before first-use, with inbox on the Messages landing, official announcements, direct and group conversation flows. Family direct composition derives existing membership and recipient policy; no new chat writer."
         },
         {
           "id": "4.2",
           "finding": "Acknowledgements and approvals in Work",
-          "status": "pending",
-          "evidence": []
+          "status": "verified",
+          "evidence": [
+            "phase4/work-acknowledgement.png",
+            "phase4/announcement-response.png",
+            "phase4/announcement-confirmed.png",
+            "phase4/browser.json",
+            "phase4/final-integration.log"
+          ],
+          "resolution": "Verified exact announcement acknowledgement from Work in a separate recipient browser session. Work retains required responses until accepted; manager follow-up uses current notice authority, and updated status remains source-owned."
         },
         {
           "id": "4.3",
           "finding": "Notification preferences and channels",
-          "status": "pending",
-          "evidence": []
+          "status": "verified",
+          "evidence": [
+            "phase4/notification-preferences.png",
+            "phase4/delivery-channels.png",
+            "phase4/delivery-channels-desktop.png",
+            "phase4/channels-browser.json",
+            "phase4/first-integration.log",
+            "phase4/final-integration.log",
+            "phase4/push-test.log",
+            "phase4/push-test-migration.log",
+            "phase4/phase4-mobile-final.log"
+          ],
+          "resolution": "Seven optional routine categories, source-owned fee, dining, repair, feedback and informational notice notifications, in-app read/count parity. Opt-in generic verified email and per-device standards-based Web Push via existing delivery worker; VAPID support configured and verified locally, mock provider integration confirms real dispatch contract and no duplicate, no external send during validation. Deployment requires separately secured Live VAPID configuration and supported device. Native builds without browser push capability clearly expose the limitation."
         },
         {
           "id": "4.4",
           "finding": "Today and Work contextual coverage",
-          "status": "pending",
-          "evidence": []
+          "status": "verified",
+          "evidence": [
+            "phase4/work-acknowledgement.png",
+            "phase4/announcement-confirmed.png",
+            "phase4/final-integration.log",
+            "phase4/browser.json"
+          ],
+          "resolution": "Community source manager discovery and active recipient work fixed; Today remains schedule and campus context, Work retains canonical exact actions. Work/announcement due and response timestamps now use the institution time zone."
         }
       ]
     },
     {
       "phase": 5,
       "title": "Fees and Receipts",
-      "status": "pending",
+      "status": "in_progress",
       "findings": [
         {
           "id": "5.1",
@@ -466,6 +501,9 @@
           "status": "pending",
           "evidence": []
         }
+      ],
+      "deployment_requirements": [
+        "Provision or reuse version-pinned Web Push VAPID private key, public key and subject for customer and sales services; verify channel configuration and service worker asset on the deployed origins. Provider integration tests use a mocked dispatch and no external send. Native-only push capability depends on a future platform notification provider."
       ]
     }
   ]

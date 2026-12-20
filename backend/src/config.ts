@@ -64,6 +64,9 @@ const schema = z.object({
   SPA_DIST_DIR: z.string().default("../frontend/dist"),
   PUBLIC_URL: z.string().optional(),
   INVITATION_EMAIL_ENABLED: booleanString("false"),
+  WEB_PUSH_PUBLIC_KEY: z.string().regex(/^[A-Za-z0-9_-]{87}$/).optional(),
+  WEB_PUSH_PRIVATE_KEY: z.string().regex(/^[A-Za-z0-9_-]{43}$/).optional(),
+  WEB_PUSH_SUBJECT: z.string().regex(/^(https:\/\/|mailto:)/).optional(),
   INVITATION_EMAIL_PROVIDER: z.enum(["smtp", "resend"]).default("smtp"),
   RESEND_API_KEY: z.string().min(1).optional(),
   INVITATION_EMAIL_FROM: z.email().optional(),
@@ -109,6 +112,10 @@ export function loadConfig() {
   const value = schema.parse(process.env);
   if (value.RAZORPAY_ENABLED && ((value.DEPLOYMENT_ENVIRONMENT ?? value.NODE_ENV) === "production" || !value.RAZORPAY_KEY_ID.startsWith("rzp_test_") || !value.RAZORPAY_KEY_SECRET)) {
     throw new Error("Razorpay sandbox requires a non-production environment, a test key ID and a server-side key secret.");
+  }
+  if ([value.WEB_PUSH_PUBLIC_KEY,value.WEB_PUSH_PRIVATE_KEY,value.WEB_PUSH_SUBJECT].some(Boolean)
+      && ![value.WEB_PUSH_PUBLIC_KEY,value.WEB_PUSH_PRIVATE_KEY,value.WEB_PUSH_SUBJECT].every(Boolean)) {
+    throw new Error("Web Push requires all three VAPID configuration values.");
   }
   if (value.INVITATION_EMAIL_ENABLED) {
     if (!value.PUBLIC_URL) throw new Error("PUBLIC_URL is required for invitation email");
