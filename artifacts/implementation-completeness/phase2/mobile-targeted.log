@@ -1,0 +1,114 @@
+✔ beta preserves authorized operational fees and review Work while keeping parked tools hidden (1.13675ms)
+✖ register distinguishes unsupported templates and keeps retained policy records reachable (10.084ms)
+✖ an in-review policy outside its profile can return to draft and cannot publish (0.497292ms)
+✖ governance labels selectors and offers examples without populating or dirtying drafts (0.407416ms)
+✔ invitation fragments require the bounded original code and recipient (1.06ms)
+✔ shared recipient entry keeps credentials out of the link (0.194708ms)
+✔ proof and accepted results require exact campus and stable account identity (0.190542ms)
+✔ a continuation cannot substitute another invitation, source, campus or URL (0.106292ms)
+✔ opened invitation clears the address and Expo params before requesting separate mailbox proof (2058.38675ms)
+✔ a new invitation replaces the earlier prefill and a cold /join keeps manual entry (30.314417ms)
+✔ ambiguous invitation fragments are scrubbed without prefill or a proof request (20.471916ms)
+✔ an inactive invitation route cannot scrub a different screen or replay its stale params (20.439542ms)
+✔ commands bind exact actor/world/campus and owning endpoint, never arbitrary URL (1.776167ms)
+✔ unkeyed governance and rule saves cannot replay an unknown outcome (0.211208ms)
+✔ policy draft receipt proves family, version, revision and exact content (1.824834ms)
+✔ review direct result binds exact version, decision and recorded note (0.098459ms)
+✔ authority draft verifies named officeholder and explicitly linked current user (0.404291ms)
+✔ organization keyed replay tolerates JSONB object order but rejects changed tree or revision (9.035292ms)
+✔ invigilation recovery binds campus, reason, exact recipients and revision (0.205125ms)
+✔ cover offer rule recovery proves the reviewed recipients, timing, approval and exact outstanding work (0.509083ms)
+✔ attendance save validates reminder order and preserves unrelated workflow values (0.222208ms)
+✔ category changes bind both independent policy revisions and original windows (0.214042ms)
+✔ promotion sends reviewed mapping and accepts only an explicit confirmed count (0.084833ms)
+✔ first regulatory profile accepts only the core pack derived from the reviewed institution type and country (0.205792ms)
+✔ campus event attendance requests and receipts bind both revisions, values and the campus (0.099708ms)
+✔ campus daily register receipts retain both reviewed time zones and the exact clock value (0.085458ms)
+✔ observation policy commands use their own campus endpoint and exact replay receipt (0.070958ms)
+✔ promotion receipts preserve legacy recovery while binding the modern reviewed roster (0.06725ms)
+✔ programme regional format is validated and bound to the exact reviewed save (0.343541ms)
+ℹ tests 29
+ℹ suites 0
+ℹ pass 26
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 2947.134417
+
+✖ failing tests:
+
+test at test/governance-register-render.test.ts:72:1
+✖ register distinguishes unsupported templates and keeps retained policy records reachable (10.084ms)
+  node:internal/assert/utils:77
+      throw err;
+      ^
+  
+  AssertionError [ERR_ASSERTION]: expo-crypto
+      at require (/Volumes/MacSSD/Projects/ThatCampus/digital-twin/mobile/test/governance-register-render.test.ts:67:84)
+      at /Volumes/MacSSD/Projects/ThatCampus/digital-twin/mobile/src/features/GovernanceScreen.tsx:42:29
+      at Script.runInContext (node:vm:149:12)
+      at Script.runInNewContext (node:vm:154:17)
+      at runInNewContext (node:vm:310:38)
+      at render (/Volumes/MacSSD/Projects/ThatCampus/digital-twin/mobile/test/governance-register-render.test.ts:67:3)
+      at TestContext.<anonymous> (/Volumes/MacSSD/Projects/ThatCampus/digital-twin/mobile/test/governance-register-render.test.ts:73:22)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.start (node:internal/test_runner/test:1262:17) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/governance-register-render.test.ts:94:1
+✖ an in-review policy outside its profile can return to draft and cannot publish (0.497292ms)
+  node:internal/assert/utils:77
+      throw err;
+      ^
+  
+  AssertionError [ERR_ASSERTION]: expo-crypto
+      at require (/Volumes/MacSSD/Projects/ThatCampus/digital-twin/mobile/test/governance-register-render.test.ts:67:84)
+      at /Volumes/MacSSD/Projects/ThatCampus/digital-twin/mobile/src/features/GovernanceScreen.tsx:42:29
+      at Script.runInContext (node:vm:149:12)
+      at Script.runInNewContext (node:vm:154:17)
+      at runInNewContext (node:vm:310:38)
+      at render (/Volumes/MacSSD/Projects/ThatCampus/digital-twin/mobile/test/governance-register-render.test.ts:67:3)
+      at TestContext.<anonymous> (/Volumes/MacSSD/Projects/ThatCampus/digital-twin/mobile/test/governance-register-render.test.ts:95:16)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at test/governance-register-render.test.ts:104:1
+✖ governance labels selectors and offers examples without populating or dirtying drafts (0.407416ms)
+  node:internal/assert/utils:77
+      throw err;
+      ^
+  
+  AssertionError [ERR_ASSERTION]: expo-crypto
+      at require (/Volumes/MacSSD/Projects/ThatCampus/digital-twin/mobile/test/governance-register-render.test.ts:67:84)
+      at /Volumes/MacSSD/Projects/ThatCampus/digital-twin/mobile/src/features/GovernanceScreen.tsx:42:29
+      at Script.runInContext (node:vm:149:12)
+      at Script.runInNewContext (node:vm:154:17)
+      at runInNewContext (node:vm:310:38)
+      at render (/Volumes/MacSSD/Projects/ThatCampus/digital-twin/mobile/test/governance-register-render.test.ts:67:3)
+      at TestContext.<anonymous> (/Volumes/MacSSD/Projects/ThatCampus/digital-twin/mobile/test/governance-register-render.test.ts:105:21)
+      at Test.runInAsyncScope (node:async_hooks:227:14)
+      at Test.run (node:internal/test_runner/test:1402:25)
+      at Test.processPendingSubtests (node:internal/test_runner/test:974:18) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: false,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }

@@ -1,0 +1,10 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/governance.integration.test.ts (10 tests | 9 skipped) 4458ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 9 skipped (10)
+   Start at  02:58:54
+   Duration  4.91s (transform 154ms, setup 0ms, collect 328ms, tests 4.46s, environment 0ms, prepare 28ms)
+

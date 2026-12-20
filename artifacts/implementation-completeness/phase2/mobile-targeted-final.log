@@ -1,0 +1,46 @@
+✔ beta preserves authorized operational fees and review Work while keeping parked tools hidden (1.365416ms)
+✔ register distinguishes unsupported templates and keeps retained policy records reachable (20.176833ms)
+✔ an in-review policy outside its profile can return to draft and cannot publish (1.898416ms)
+✔ governance labels selectors and offers examples without populating or dirtying drafts (7.43825ms)
+✔ invitation fragments require the bounded original code and recipient (1.090875ms)
+✔ shared recipient entry keeps credentials out of the link (0.215583ms)
+✔ proof and accepted results require exact campus and stable account identity (0.206125ms)
+✔ a continuation cannot substitute another invitation, source, campus or URL (0.111708ms)
+✔ opened invitation clears the address and Expo params before requesting separate mailbox proof (786.251333ms)
+✔ a new invitation replaces the earlier prefill and a cold /join keeps manual entry (30.106375ms)
+✔ ambiguous invitation fragments are scrubbed without prefill or a proof request (24.385208ms)
+✔ an inactive invitation route cannot scrub a different screen or replay its stale params (30.0205ms)
+✔ starting goals accept only current catalogue goals and keep one explicit first choice (1.200125ms)
+✔ setup never substitutes another active campus or an external destination (0.371208ms)
+✔ gate setup requires a current choice and explicit operator responsibility (0.136792ms)
+✔ current source-owned setup continues to its owner rather than another setup editor (0.120708ms)
+✔ starting-point requests match the owning provision/update schemas, including existing purpose-required workspaces (244.7785ms)
+✔ a starter uses its authorized setup operation without redirecting an unavailable operation (0.670208ms)
+✔ starting points group existing Areas without hiding work, prerequisites or essential destinations (0.51ms)
+✔ the starter handoff accepts a ready receipt only for the reviewed campus and primary activity (0.155625ms)
+✔ organization node form identifies each selector without changing the underlying choices or writing (99.698625ms)
+✔ commands bind exact actor/world/campus and owning endpoint, never arbitrary URL (0.795083ms)
+✔ unkeyed governance and rule saves cannot replay an unknown outcome (0.0845ms)
+✔ policy draft receipt proves family, version, revision and exact content (7.430625ms)
+✔ review direct result binds exact version, decision and recorded note (0.098375ms)
+✔ authority draft verifies named officeholder and explicitly linked current user (0.163417ms)
+✔ organization keyed replay tolerates JSONB object order but rejects changed tree or revision (14.2975ms)
+✔ invigilation recovery binds campus, reason, exact recipients and revision (0.325541ms)
+✔ cover offer rule recovery proves the reviewed recipients, timing, approval and exact outstanding work (0.668709ms)
+✔ attendance save validates reminder order and preserves unrelated workflow values (0.727291ms)
+✔ category changes bind both independent policy revisions and original windows (0.246833ms)
+✔ promotion sends reviewed mapping and accepts only an explicit confirmed count (0.094542ms)
+✔ first regulatory profile accepts only the core pack derived from the reviewed institution type and country (0.210709ms)
+✔ campus event attendance requests and receipts bind both revisions, values and the campus (0.101208ms)
+✔ campus daily register receipts retain both reviewed time zones and the exact clock value (0.310167ms)
+✔ observation policy commands use their own campus endpoint and exact replay receipt (0.387833ms)
+✔ promotion receipts preserve legacy recovery while binding the modern reviewed roster (0.101292ms)
+✔ programme regional format is validated and bound to the exact reviewed save (0.750625ms)
+ℹ tests 38
+ℹ suites 0
+ℹ pass 38
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1410.51175
