@@ -29,7 +29,9 @@ function runtime(job = false) {
   return { metadata: { name: job ? TARGET.job : TARGET.service, ...(job ? {} : { annotations: { 'run.googleapis.com/minScale': '1', 'run.googleapis.com/maxScale': '1' } }) }, spec: { template: job ? { metadata: { annotations: sqlAnnotations }, spec: { template, taskCount: 1, parallelism: 1 } } : template } };
 }
 const built = () => ({ status: 'SUCCESS', results: { images: [{ name: `${TARGET.image}:${sha}`, digest }] } });
-function candidate() { return { ...runtime(), status: { latestCreatedRevisionName: binding.revision, traffic: [{ revisionName: 'thatcampus-dt-previous', percent: 100 }, { revisionName: binding.revision, tag: TARGET.candidateTag, url: candidateUrl }] } }; }
+function candidate() { const value=runtime();value.spec.template.spec.containers[0].env.push(
+  secret('WEB_PUSH_PUBLIC_KEY','thatcampus-dt-web-push-public-key'),secret('WEB_PUSH_PRIVATE_KEY','thatcampus-dt-web-push-private-key'),secret('WEB_PUSH_SUBJECT','thatcampus-dt-web-push-subject'));
+  return { ...value, status: { latestCreatedRevisionName: binding.revision, traffic: [{ revisionName: 'thatcampus-dt-previous', percent: 100 }, { revisionName: binding.revision, tag: TARGET.candidateTag, url: candidateUrl }] } }; }
 const execution = () => ({ metadata: { name: `${TARGET.job}-abcde` }, status: { conditions: [{ type: 'Completed', status: 'True' }], succeededCount: 1, failedCount: 0 } });
 function publicFetch(override = () => undefined) {
   const calls = [];
@@ -39,6 +41,7 @@ function publicFetch(override = () => undefined) {
     if (path === '/releasez') return Response.json({ release_sha: sha, environment: 'production' });
     if (path === '/readyz') return Response.json({ status: 'ready' });
     if (path === '/' || path === '/more/virtual-campus') return new Response('<!doctype html><div id="root"></div><script defer src="/_expo/static/js/web/entry.abcdef123.js"></script>', { headers: { 'Content-Type': 'text/html', 'Content-Security-Policy': "script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; img-src 'self' data: blob: https://tile.openstreetmap.org" } });
+    if(path==='/notification-worker.js')return new Response("self.addEventListener('push',()=>{});self.addEventListener('notificationclick',()=>{});",{headers:{'Content-Type':'text/javascript'}});
     if (path.endsWith('.js')) return new Response('globalThis.ThatCampusApp=true;'.repeat(20), { headers: { 'Content-Type': 'text/javascript' } });
     if (path === wasm.path) return new Response(wasmBytes, { headers: { 'Content-Type': 'application/wasm' } });
     if (path === '/api/v1/workspace') return Response.json({ message: 'Sign in required' }, { status: 401 });
@@ -194,7 +197,7 @@ test('successful release orders zero-traffic candidate checks, exactly one migra
   const receipt = await release(env, { ...gcloud, fetcher: smoke.fetcher, buildFile: '/reviewed/config.json', wasm, onPhase: value => phases.push(value) });
   assert.equal(receipt.status, 'passed'); assert.equal(receipt.image, `${TARGET.image}@${digest}`);
   assert.deepEqual(phases, ['preflight', 'build', 'candidate', 'candidate-smoke', 'migration', 'post-migration-smoke', 'promote', 'public-smoke', 'complete']);
-  const deploy = has(gcloud.calls, ['run', 'deploy'])[0]; assert.ok(deploy.includes('--no-traffic')); assert.ok(deploy.includes('--no-cpu-throttling')); assert.ok(deploy.includes('--min=1')); assert.ok(deploy.includes('--max=1'));
+  const deploy = has(gcloud.calls, ['run', 'deploy'])[0]; assert.ok(deploy.includes('--update-secrets'));assert.match(deploy[deploy.indexOf('--update-secrets')+1],/WEB_PUSH_PRIVATE_KEY=thatcampus-dt-web-push-private-key:1/); assert.ok(deploy.includes('--no-traffic')); assert.ok(deploy.includes('--no-cpu-throttling')); assert.ok(deploy.includes('--min=1')); assert.ok(deploy.includes('--max=1'));
   const build = has(gcloud.calls, ['builds', 'submit'])[0]; assert.ok(build.includes('--ignore-file')); assert.ok(build.includes('/reviewed/source.ignore'));
   assert.equal(build[build.indexOf('--gcs-source-staging-dir') + 1], 'gs://eduera-511111-thatcampus-dt-build/sources', 'source upload uses only the new private DT build bucket');
   const update = has(gcloud.calls, ['run', 'jobs', 'update'])[0];

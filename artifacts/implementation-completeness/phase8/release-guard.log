@@ -1,0 +1,25 @@
+✔ release guard rejects another repository, fork, branch, event, identity, image or local invocation before cloud operations (0.69375ms)
+✔ preflight requires the independent service identities, versioned DT secrets, exact origin, cookie, bucket and bounded pool (0.666709ms)
+✔ only the exact newly built immutable image can become the candidate or migration image (0.366542ms)
+✔ optional transactional mail requires the approved isolated versioned sender and is never enabled by release defaults (0.254792ms)
+✔ job Cloud SQL is required on the V1 ExecutionTemplate and cannot be replaced by a TaskTemplate annotation (0.124625ms)
+✔ unsafe existing scaling, CPU or file mount fails closed before build/deploy (0.481458ms)
+✔ unsafe returned candidate scaling, CPU or mount cannot dispatch a migration or promotion (0.783167ms)
+✔ source upload excludes OIDC credentials and private/local state independently of Docker COPY (4.442584ms)
+✔ candidate checks validate release, readiness, actual JS/WASM bytes, anonymous refusal and cookie-free native validation (8.128791ms)
+✔ stale release, missing assets, HTML fallbacks, untrusted scripts, bad WASM and native cookies prevent migration/promotion (2.312917ms)
+✔ successful release orders zero-traffic candidate checks, exactly one migration, repeated checks and exact revision promotion (1.134334ms)
+✔ failed or uncertain migration executes once and never promotes or attempts a database rollback (0.6285ms)
+✔ a post-migration candidate failure leaves current traffic intact and never reruns the migration (0.2905ms)
+✔ CanvasKit manifest is derived from the locked installed payload and rejects stale or tampered bytes (3.42875ms)
+✔ one maintained workflow verifies only active applications, uses pinned OIDC actions and never cancels a running migration (17.3895ms)
+✔ the owned PostgreSQL gate requires all 66 files, explicit temporary HTTP build and bounded existing database targets (2.564ms)
+✔ the actual workflow summary gate rejects missing, skipped, todo, failed or fewer than225 PostgreSQL cases (2.755125ms)
+ℹ tests 17
+ℹ suites 0
+ℹ pass 17
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 83.565875
