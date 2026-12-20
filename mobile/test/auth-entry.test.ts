@@ -8,6 +8,7 @@ test('entry uses actual company and onboarding authority, never a role label',()
  assert.equal(nativeAuthDestination(session),'/today');
  assert.equal(nativeAuthDestination({...session,companyOperator:true}),'/company');
  assert.equal(nativeAuthDestination({...session,onboarding:{status:'purpose_required'}}),'/onboarding/start');
+ assert.equal(nativeAuthDestination({...session,onboarding:{status:'purpose_required'}},'/areas/timetable'),'/onboarding/start');
  assert.equal(nativeAuthDestination({...session,user:{...session.user!,email_verified:false}},'/areas/attendance'),'/areas/attendance');
  assert.equal(nativeAuthDestination({...session,memberships:[]}),'/onboarding/start');
 });

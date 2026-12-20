@@ -9,6 +9,9 @@ import React from 'react';
 import ts from 'typescript';
 import { campusTabs } from '../src/lib/campus-tabs';
 import { nativeAuthDestination } from '../src/auth/auth-entry';
+import { safeAccountReturnTarget } from '../src/auth/account-return';
+import { CAMPUS_WEB_ORIGIN, SALES_DEMO_ORIGIN } from '../src/auth/sales-demo-origin';
+import { EXPLICIT_WEB_LOGOUT_KEY } from '../src/auth/web-session-policy';
 import { canRetainScopedRead } from '../src/lib/scoped-read-policy';
 import { assistantLayout,assistantVisibleHeight } from '../src/lib/assistant-layout';
 import { iosDockGeometry } from '../src/lib/dock-geometry';
@@ -36,7 +39,8 @@ function shell(width: number,height: number,expanded = false,isPad = width > 700
     '../lib/assistant-access': { assistantPerspective: () => 'principal',assistantEntryAvailable: () => options.assistantEligible ?? true },
      '../../../packages/contracts/src/workspace-normalizer': {},
     './assistant-presentation-context': { useAssistantPresentationState: () => ({ expanded,mode: assistantLayout({ width,height,expanded,isPad }).mode }) },
-    '../lib/assistant-presentation-policy': { assistantPresentationPermitted },'../lib/api': { ApiError },
+    '../auth/account-return': { safeAccountReturnTarget }, '../auth/sales-demo-origin': { SALES_DEMO_ORIGIN }, '../auth/web-session-policy': { EXPLICIT_WEB_LOGOUT_KEY },
+    '../lib/assistant-presentation-policy': { assistantPresentationPermitted },'../lib/api': { ApiError, getApiOrigin: () => CAMPUS_WEB_ORIGIN },
     './theme': { useTheme: () => ({ colors: {},dark: false }) },'react-native-safe-area-context': { SafeAreaView: View,useSafeAreaInsets: () => ({ top: 59,bottom: 34,left: 0,right: 0 }) },
     './Glass': { Glass: View },'./WorkspaceCampusContext': { WorkspaceCampusProvider: View },'./CampusTabs': { CampusTabs: Tabs },'./campus-tabs-options': { NativeDockMetricsContext: { Provider: Symbol('DockMetricsProvider') }, NativeDockInsetsContext: { Provider: NativeDockInsets } },  './AssistantOverlayHost': { AssistantOverlayHost: Overlay },
     './AssistantPresentation': { useAssistantPresentation: () => ({ active,open() { actions.open++; },close() { actions.close++; } }) },

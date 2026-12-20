@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState, Platform } from 'react-native';
+import { AppState, Platform, Pressable, Text } from 'react-native';
+import { Icon } from '../ui/Icon';
 import { Stack, useIsFocused, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
 import { useSession } from './SessionProvider';
 import { apiFetch, captureApiContext } from '../lib/api';
@@ -54,7 +55,7 @@ export function JoinScreen() {
     // Expo also retains the original URL in its route snapshot.
     navigation.replaceParams(clean);
   }, [browser, campus, fragment, invalid, invitation, navigation]);
-  return <><Stack.Screen options={{ headerShown: true, title: 'Campus invitation', headerTintColor: colors.link, headerShadowVisible: false, contentStyle: { backgroundColor: colors.canvas } }} />{session.environment.mode !== 'live' ? <Page title="Joining is managed in Live"><Notice message="Return to Live before changing app access or requesting an email verification code." /><ControlButton title="Simulation controls" onPress={() => router.replace('/more/simulation' as never)} /></Page> : invalid ? <Page title="Check your invitation"><Empty title="This invitation link is incomplete" message="Open the original invitation or ask your campus contact to check it." /><ControlButton title="Sign in" onPress={() => router.replace('/login')} /></Page> : campus ? <CampusContinuation campus={campus} invitation={invitation} /> : <InvitationForm key={`${session.scopeKey}:${entry.serial}`} fragment={entry.fragment} />}</>;
+  return <><Stack.Screen options={{ headerShown: true, title: '', headerBackVisible: false, headerLeft: () => <Pressable accessibilityRole="button" accessibilityLabel="Back to sign in" onPress={() => router.canGoBack() ? router.back() : router.replace('/login')} style={{ paddingHorizontal: 12, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 6 }}><Icon name="back" size={22} /><Text style={{ color: colors.link, fontSize: 16 }}>Back</Text></Pressable>, headerTintColor: colors.link, headerShadowVisible: false, contentStyle: { backgroundColor: colors.canvas } }} />{session.environment.mode !== 'live' ? <Page title="Joining is managed in Live"><Notice message="Return to Live before changing app access or requesting an email verification code." /><ControlButton title="Simulation controls" onPress={() => router.replace('/more/simulation' as never)} /></Page> : invalid ? <Page title="Check your invitation"><Empty title="This invitation link is incomplete" message="Open the original invitation or ask your campus contact to check it." /><ControlButton title="Sign in" onPress={() => router.replace('/login')} /></Page> : campus ? <CampusContinuation campus={campus} invitation={invitation} /> : <InvitationForm key={`${session.scopeKey}:${entry.serial}`} fragment={entry.fragment} />}</>;
 }
 
 function InvitationForm({ fragment }: { fragment: string }) {

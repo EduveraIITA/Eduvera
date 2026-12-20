@@ -42,7 +42,10 @@ export function nativeAuthDestination(session: SessionState, next?: string): str
   if (destination === '/today' && session.environment.mode === 'live' && !session.environment.institution_id
     && !session.user?.active_school_id && session.memberships.length > 0) return campusSelectionHref(next);
   const accountReturn = safeAccountReturnTarget(next);
-  if (accountReturn && !accountReturn.includes('#')) return accountReturn;
+  if (accountReturn && !accountReturn.includes('#')) {
+    if (destination.startsWith('/onboarding') && !/^\/more\/account(?:[/?]|$)/.test(accountReturn)) return destination;
+    return accountReturn;
+  }
   if (!next || !isInternalHref(next) || !/^\/(?:join|onboarding)(?:\/|\?|$)/.test(next) || next.includes('#')) return destination;
   return canonicalNativeHref(next);
 }

@@ -89,6 +89,7 @@ async function mounted(path: string, work: (view: Mounted) => Promise<void>, sta
     return React.createElement('input', { 'aria-label': value.label, value: value.value, readOnly: true });
   };
   const dependencies: Record<string, unknown> = {
+    '../ui/Icon': { Icon: () => null },
     react: React, 'react/jsx-runtime': require('react/jsx-runtime'),
     'react-native': { AppState: { currentState: 'active', addEventListener: () => ({ remove() {} }) }, Platform: { OS: 'web' } },
     'expo-router': { Stack: { Screen: () => null }, useIsFocused: () => true, useLocalSearchParams: () => route,
