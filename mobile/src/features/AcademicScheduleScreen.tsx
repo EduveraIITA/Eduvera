@@ -76,7 +76,7 @@ function AcademicTeacherDay({href,schoolId,timeZone,date,today,onNavigate,choice
     <ScheduleChoices href={href} onNavigate={navigate} options={choices} selected={activeSchedule} disabled={write.busy}/>
     <CampusFilter campuses={view === 'day' ? day?.campuses : summaryData?.campuses} value={campusId} onChange={changeCampus} disabled={write.locked} />
     <ScheduleDateNavigation date={date} today={today} disabled={write.busy} onChange={value=>selectDate(value)}/>
-    <SegmentedControl label="Teaching schedule view" value={view} options={['day','month','year'].map(value=>({value,label:value[0]!.toUpperCase()+value.slice(1)}))} disabled={write.busy} onChange={value=>selectDate(date,value)}/>
+    <SegmentedControl label="Teaching schedule view" value={view} options={['day','week','month','year'].map(value=>({value,label:value[0]!.toUpperCase()+value.slice(1)}))} disabled={write.busy} onChange={value=>value==='week'?navigate(changed(dateDestination(date,'week'),{source:''})):selectDate(date,value)}/>
     {view !== 'day' && summary.isPending ? <Loading /> : view !== 'day' && !summaryData
       ? <Empty title="Teaching overview could not load" message={summary.error?.message} onRetry={() => void summary.refetch()} />
       : view === 'year' ? <Section title="Teaching year">{yearRows.length ? yearRows.map(month =>

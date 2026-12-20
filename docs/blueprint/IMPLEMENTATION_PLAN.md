@@ -30,8 +30,8 @@ Today includes a tucked-away published campus overview for authorized Live accou
 The ordinary feed starts with the date and time. Pulling down or using its map
 icon reveals only the full-bleed published drawing and scoped spatial activity,
 issue and capacity indicators. The compact 210/240-point window fits the
-actual campus with immersive surrounding scenery. Map actions remain inside the drawing.
-The full viewer uses the shared live marker layer. See the
+actual campus with immersive surrounding scenery. Map actions remain inside the drawing. The full campus viewer uses the shared live marker layer and
+maintains its explicit layout-only and detailed source filters. See the
 [verification](../VERIFICATION.md#today-live-campus-and-staff-leave-verification).
 
 ## Published virtual campus viewer
@@ -71,8 +71,10 @@ B.Tech programmes, 36 intake groups, 180 course offerings, 648 weekly sessions,
 campuses. See [engineering fixture and live checks](../VERIFICATION.md#sales-demonstration-fixture-meridian-institute-of-engineering--technology)
 for initial verified workflow coverage. The [college workflow follow-up](../VERIFICATION.md#college-role-workflow-completion)
 adds adult Finance, course announcements, confidential learner wellbeing and college
-governance policy publication and acknowledgement. The dedicated sales release includes
-bounded roster retrieval and exact session resolution under concurrent map reads.
+governance policy publication and acknowledgement. Authorized operational fee routes
+are available. Both the dedicated sales and customer releases passed deployment and
+public smoke checks. The dedicated sales release also includes bounded roster
+retrieval and exact session resolution under concurrent map reads.
 
 Three consecutive incorrect PIN attempts per validated ingress client trigger a
 15-minute lockout, shared across web and native. The signed selection grant
@@ -1071,7 +1073,8 @@ findings and evidence in [the acceptance ledger](../../artifacts/implementation-
 Phase 1 has verified critical recovery and navigation, event eligibility,
 Insights period discovery, resources, transport prerequisites and explicit term
 activation. Phase 2 verified People, governance, organization, invitations and fee
-onboarding improvements. Phase 3 is underway. Release acceptance remains
+onboarding improvements. Phase 3 verified academic timetable, Calendar, attendance,
+assessment and report workflows. Phase 4 is underway. Release acceptance remains
 pending all eight phases. Maintain owning domain/DT Core paths and existing authority boundaries;
 new Assistant and Simulation product development are outside this scope.
 

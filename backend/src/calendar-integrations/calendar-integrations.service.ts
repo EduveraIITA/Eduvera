@@ -1,4 +1,4 @@
-import {BadRequestException,ForbiddenException,Injectable,NotFoundException} from '@nestjs/common';
+import {BadRequestException,ForbiddenException,Inject,Injectable,NotFoundException,Optional} from '@nestjs/common';
 import {createHash,randomBytes} from 'node:crypto';
 import {sql,type Kysely,type Transaction} from 'kysely';
 import {z} from 'zod';
@@ -9,6 +9,9 @@ import type {Database} from '../database/types.js';
 import {AssessmentsService} from '../assessments/assessments.service.js';
 import {CampusDatesService} from '../campus-dates/campus-dates.service.js';
 import {CampusEventsService} from '../campus-events/campus-events.service.js';
+import {ActivityPlanningService} from '../schedule-planning/activity-planning.service.js';
+import {HUMAN_AGENT_IDENTITY_PORT,type HumanAgentIdentityPort} from '../campus-model-core/human-agent-identity.port.js';
+import {executionNow} from '../campus-model-core/execution-time.runtime.js';
 import {SchoolService} from '../school/school.service.js';
 import {effectiveTeacherSchedule} from '../day-plans/schedule.js';
 import {serializeCalendar,type ICalendarEvent} from './ical.js';
@@ -35,7 +38,9 @@ function durationDays(from:string,to:string){return Math.round((Date.parse(`${to
 @Injectable()
 export class CalendarIntegrationsService {
   constructor(private readonly db:DatabaseService,private readonly school:SchoolService,
-    private readonly assessments:AssessmentsService,private readonly campusEvents:CampusEventsService,private readonly campusDates:CampusDatesService){}
+    private readonly assessments:AssessmentsService,private readonly campusEvents:CampusEventsService,private readonly campusDates:CampusDatesService,
+    @Optional() private readonly activities?: ActivityPlanningService,
+    @Optional() @Inject(HUMAN_AGENT_IDENTITY_PORT) private readonly identities?: HumanAgentIdentityPort){}
 
   private async scope(user:AuthUser,input:{portal:Portal;student_id?:string|undefined}):Promise<Scope>{
     const expected={principal:'admin',teacher:'staff',parent:'guardian',student:'student'}[input.portal] as 'admin'|'staff'|'guardian'|'student';
@@ -112,6 +117,18 @@ export class CalendarIntegrationsService {
     return {id:row.id,active:false};
   }
 
+  async sessions(request: AuthenticatedRequest, query: Record<string,string|undefined>) {
+    const input = rangeInput.parse(query);
+    if (input.from > input.to || durationDays(input.from,input.to) > 35) throw new BadRequestException("Choose up to 35 days of scheduled sessions.");
+    const scope = await this.scope(request.authUser,input);
+    const sessions = (await Promise.all([this.timetable(scope,input.from,input.to,true), this.activitySessions(scope,input.from,input.to,true)])).flat();
+    return { school_id: scope.schoolId, portal: scope.portal, student_id: scope.studentId, timezone: scope.timezone,
+      from: input.from, to: input.to, sessions: sessions.map(item => ({
+        id: item.uid, title: item.title, starts_at: new Date(item.start).toISOString(), ends_at: new Date(item.end).toISOString(),
+        location: item.location ?? "", revision: item.sequence ?? 0,
+      })) };
+  }
+
   async export(request:AuthenticatedRequest,query:Record<string,string|undefined>){
     const input=rangeInput.parse(query);if(input.from>input.to||durationDays(input.from,input.to)>370)throw new BadRequestException('Choose a calendar range of up to 370 days.');
     const scope=await this.scope(request.authUser,input);const body=await this.calendar(scope,request.authUser,input.from,input.to,{ includeInstitutionTimetable: true });
@@ -142,9 +159,10 @@ export class CalendarIntegrationsService {
   }
 
   private async calendar(scope:Scope,user:AuthUser,from:string,to:string,options: { generatedAt?: Date; includeInstitutionTimetable?: boolean } = {}){
-    const [dates,holidays,timetable,events,assessments]=await Promise.all([
+    const [dates,holidays,timetable,activities,events,assessments]=await Promise.all([
       this.campusDates.exportDates({ ...user, active_school_id: scope.schoolId }, scope.schoolId, from, to),
       this.holidays(scope,from,to), this.timetable(scope,from,to,options.includeInstitutionTimetable === true),
+      this.activitySessions(scope,from,to,options.includeInstitutionTimetable === true),
       this.events(scope,user,from,to), this.assessmentEvents(scope,user,from,to),
     ]);
     const published = dates.map<ICalendarEvent>(date => ({
@@ -153,7 +171,7 @@ export class CalendarIntegrationsService {
     }));
     const simulated=Boolean(selectedSimulationResources());
     return serializeCalendar({name:simulated?`Simulation · ${scope.calendarName}`:scope.calendarName,timezone:scope.timezone,
-      events:[...published,...holidays,...timetable,...events,...assessments].map(event=>simulated?{...event,title:`Simulation · ${event.title}`,
+      events:[...published,...holidays,...timetable,...activities,...events,...assessments].map(event=>simulated?{...event,title:`Simulation · ${event.title}`,
         description:`SIMULATION ONLY — not the Live campus calendar. ${event.description??''}`}:event),
       ...(options.generatedAt ? { generatedAt: options.generatedAt } : {}),
     });
@@ -186,6 +204,37 @@ export class CalendarIntegrationsService {
       ORDER BY day,schedule.effective_starts_at,schedule.period_number`.execute(this.db)).rows;
     return rows.map(row=>({uid:`period-${row.id}-${row.date}@edura`,title:scope.portal==='teacher'||scope.portal==='principal'?`${row.title} · ${row.class_name}`:row.title,
       description:`Period ${row.period_number}. Open ThatCampus for current school details.`,location:row.room,start:row.starts_at,end:row.ends_at,sequence:row.plan_version??0}));
+  }
+
+  private async activitySessions(scope: Scope, from: string, to: string, includeInstitutionTimetable: boolean): Promise<ICalendarEvent[]> {
+    if (!this.activities || scope.portal === "principal" && !includeInstitutionTimetable) return [];
+    let personId: string | null = null;
+    if (scope.studentId) {
+      const student = await this.db.selectFrom("students").select("person_id").where("school_id","=",scope.schoolId)
+        .where("id","=",scope.studentId).executeTakeFirst();
+      if (!student) throw new ForbiddenException("The selected learner schedule is unavailable.");
+      personId = student.person_id;
+    } else if (scope.portal === "teacher") {
+      const identities = this.identities;
+      if (!identities) return [];
+      const identity = await this.db.transaction().execute(tx => identities.resolveAccountEndpoint(tx, {
+        school_id: scope.schoolId, user_id: scope.ownerId, at: executionNow().toISOString(),
+      }));
+      if (!identity.acting) return [];
+      personId = identity.person_id;
+    }
+    const events: ICalendarEvent[] = [];
+    for (let day = from; day <= to; day = plusDays(day, 35)) {
+      const last = plusDays(day, 34);
+      const projected = await this.activities.projectOccurrences(scope.schoolId, day, last < to ? last : to, { source: "activity" });
+      for (const item of projected) {
+        if (item.state !== "expected" || personId && item.recorder_person_id !== personId && item.reviewer_person_id !== personId
+          && !item.participants.some(participant => participant.person_id === personId)) continue;
+        events.push({ uid: `activity-${item.id}@thatcampus`, title: item.title, start: item.starts_at, end: item.ends_at,
+          location: item.space_label ?? item.location_label ?? undefined, sequence: item.source_revision });
+      }
+    }
+    return events;
   }
 
   private async events(scope:Scope,user:AuthUser,from:string,to:string):Promise<ICalendarEvent[]>{

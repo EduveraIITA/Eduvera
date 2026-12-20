@@ -1,7 +1,7 @@
 import { boundedInteger, clockTime, categoryRuleBodyValid, workflowRulesValid, workflowNumbers } from './InstitutionRulesPolicy';
 import { validTerminologyOverrides } from '../lib/institution-first-setup';
 import { sameCalendarDefaultChange, validCalendarDefaultChange } from '../lib/academic-calendar-default';
-export type SetupOperation = 'authorityDraft' | 'regulatoryProfile' | 'customPolicy' | 'policyDraft' | 'policySubmit' | 'policyReview' | 'promotion' | 'workflow' | 'category' | 'examPolicy' | 'invigilationPolicy' | 'coverOfferPolicy' | 'organization' | 'campusQrRule' | 'campusEventWindow' | 'campusObservationWindow' | 'campusDailyDeadline' | 'campusTermWindow' | 'academicProgramme';
+export type SetupOperation = 'assessmentDraftDetails' | 'assessmentCycle' | 'authorityDraft' | 'regulatoryProfile' | 'customPolicy' | 'policyDraft' | 'policySubmit' | 'policyReview' | 'promotion' | 'workflow' | 'category' | 'examPolicy' | 'invigilationPolicy' | 'coverOfferPolicy' | 'organization' | 'campusQrRule' | 'campusEventWindow' | 'campusObservationWindow' | 'campusDailyDeadline' | 'campusTermWindow' | 'academicProgramme';
 export interface SetupIntent { version: 1; scope: string; schoolId: string; operation: SetupOperation; resource: string; method: 'POST' | 'PATCH' | 'PUT'; body: Record<string, unknown>; proof?: Record<string, unknown>; accepted?: unknown }
 export const setupUuid = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
 export const setupRevision = (value: unknown, min = 0): value is number => Number.isSafeInteger(value) && Number(value) >= min;
@@ -13,8 +13,10 @@ const same = (left: unknown, right: unknown) => JSON.stringify(canonical(left)) 
 const arraySame = (left: unknown, right: unknown) => Array.isArray(left) && Array.isArray(right) && left.length === right.length && [...left].sort().join('\0') === [...right].sort().join('\0');
 function regulatoryBodyValid(body: Record<string, unknown>) { const text = (key: string, max: number) => typeof body[key] === 'string' && String(body[key]).length <= max; return ['school', 'college', 'coaching', 'hybrid'].includes(String(body.institution_kind)) && /^[A-Z]{2}$/.test(String(body.country_code)) && ['government', 'government_aided', 'private_unaided', 'trust_society', 'corporate', 'other'].includes(String(body.management_kind)) && ['in_person', 'online', 'hybrid'].includes(String(body.delivery_mode)) && ['0_9', '10_49', '50_99', '100_249', '250_plus'].includes(String(body.staff_count_band)) && text('state_code', 12) && text('district', 120) && text('recognition_reference', 180) && text('affiliation_reference', 180) && text('review_note', 1000) && ['residential', 'transport_provided', 'minors_enrolled'].every(key => typeof body[key] === 'boolean') && (body.reviewed_on === null || setupDay(body.reviewed_on)) && Array.isArray(body.education_levels) && body.education_levels.length > 0 && body.education_levels.length <= 12 && body.education_levels.every(value => typeof value === 'string' && /^[a-z][a-z0-9_]{1,39}$/.test(value)) && Array.isArray(body.regulator_codes) && body.regulator_codes.length <= 12 && body.regulator_codes.every(value => typeof value === 'string' && value.length > 0 && value.length <= 48) && Array.isArray(body.capability_packs) && body.capability_packs.length <= 12 && body.capability_packs.every(value => typeof value === 'string' && /^[a-z][a-z0-9_]{2,63}$/.test(value)); }
 function organizationGraphValid(nodes: unknown[]) { const rows = nodes as Array<{ id: string; parent_id: string | null }>, byId = new Map(rows.map(row => [row.id, row])); if (byId.size !== rows.length) return false; for (const row of rows) { const visited = new Set([row.id]); let parent = row.parent_id; while (parent) { if (visited.has(parent)) return false; const ancestor = byId.get(parent); if (!ancestor) return false; visited.add(parent); if (visited.size > 12) return false; parent = ancestor.parent_id; } } return true; }
-export function setupReplayable(intent: Pick<SetupIntent, 'operation'>) { return ['customPolicy', 'organization', 'invigilationPolicy', 'coverOfferPolicy', 'campusQrRule', 'campusEventWindow', 'campusObservationWindow', 'campusDailyDeadline', 'campusTermWindow', 'academicProgramme'].includes(intent.operation); }
+export function setupReplayable(intent: Pick<SetupIntent, 'operation'>) { return ['assessmentDraftDetails', 'assessmentCycle', 'customPolicy', 'organization', 'invigilationPolicy', 'coverOfferPolicy', 'campusQrRule', 'campusEventWindow', 'campusObservationWindow', 'campusDailyDeadline', 'campusTermWindow', 'academicProgramme'].includes(intent.operation); }
 export function setupCommandPath(intent: Pick<SetupIntent, 'schoolId' | 'operation' | 'resource'>) { const root = `/api/v1/schools/${encodeURIComponent(intent.schoolId)}`, governance = `${root}/governance`, { operation, resource } = intent;
+  if (operation === 'assessmentDraftDetails') return `${root}/assessments/${encodeURIComponent(resource)}/actions/revise-draft-details/`;
+  if (operation === 'assessmentCycle') return `${root}/assessments/cycles/${encodeURIComponent(resource)}/`;
   if (operation === 'authorityDraft') return `${governance}/authority/draft/`;
   if (operation === 'regulatoryProfile') return `${governance}/profile/`;
   if (operation === 'customPolicy') return `${governance}/custom-policies/`;
@@ -33,9 +35,22 @@ export function setupCommandPath(intent: Pick<SetupIntent, 'schoolId' | 'operati
   if (operation === 'examPolicy' || operation === 'invigilationPolicy') return `${root}/assessments/${operation === 'examPolicy' ? 'exam-policy' : 'invigilation-invitations'}/`;
   return `${root}/organization/`;
 }
-export function setupCommandRead(intent: SetupIntent) { const root = `/api/v1/schools/${encodeURIComponent(intent.schoolId)}`; if (['authorityDraft', 'regulatoryProfile', 'customPolicy', 'policyDraft', 'policySubmit', 'policyReview'].includes(intent.operation)) return `${root}/governance/workspace/`; if (intent.operation === 'promotion') return `${root}/administration/`; return setupCommandPath(intent); }
+export function setupCommandRead(intent: SetupIntent) { const root = `/api/v1/schools/${encodeURIComponent(intent.schoolId)}`; if (['authorityDraft', 'regulatoryProfile', 'customPolicy', 'policyDraft', 'policySubmit', 'policyReview'].includes(intent.operation)) return `${root}/governance/workspace/`; if (intent.operation === 'assessmentDraftDetails') return `${root}/assessments/${encodeURIComponent(intent.resource)}/`; if (intent.operation === 'assessmentCycle') return `${root}/assessments/workspace/?academic_context=offering_v1`; if (intent.operation === 'promotion') return `${root}/administration/`; return setupCommandPath(intent); }
 export function setupIntentValid(value: unknown, scope: string, schoolId: string): value is SetupIntent { const intent = value as SetupIntent, body = object(intent?.body); if (!intent || intent.version !== 1 || intent.scope !== scope || intent.schoolId !== schoolId || !setupUuid(schoolId) || !body || typeof intent.resource !== 'string') return false;
   switch (intent.operation) {
+    case 'assessmentDraftDetails': {
+      const details = object(body.draft_details);
+      return intent.method === 'POST' && setupUuid(intent.resource) && setupUuid(body.idempotency_key) && setupRevision(body.expected_revision,1) &&
+        !!details && typeof details.title === 'string' && details.title.trim().length>=2 && details.title.length<=160 &&
+        typeof details.maximum_marks === 'number' && details.maximum_marks>0 && details.maximum_marks<=100000 &&
+        (details.grading_policy_id === null || setupUuid(details.grading_policy_id)) && typeof details.instructions === 'string' && details.instructions.length<=2000;
+    }
+    case 'assessmentCycle': return setupUuid(intent.resource) && intent.method === 'PATCH' && setupUuid(body.command_id) && setupRevision(body.expected_revision,1) &&
+      (body.action === 'archive' ? typeof body.reason === 'string' && body.reason.trim().length >= 3 && body.reason.length <= 500 :
+        body.action === 'edit' && typeof body.name === 'string' && body.name.trim().length >= 2 && body.name.length <= 120 &&
+        typeof body.code === 'string' && body.code.trim().length >= 2 && body.code.length <= 32 &&
+        typeof body.result_label === 'string' && body.result_label.trim().length >= 2 && body.result_label.length <= 80 &&
+        setupDay(body.starts_on) && setupDay(body.ends_on) && String(body.starts_on) <= String(body.ends_on));
     case 'authorityDraft': return intent.resource === schoolId && intent.method === 'POST' && setupUuid(intent.proof?.actorUserId) && ['legal_operator_name', 'lead_officeholder_name', 'authority_basis_title'].every(key => typeof body[key] === 'string' && String(body[key]).trim().length >= (key === 'authority_basis_title' ? 3 : 2) && String(body[key]).length <= 180) && typeof body.lead_is_current_user === 'boolean' && typeof body.authority_reference === 'string' && body.authority_reference.length <= 240;
     case 'regulatoryProfile': return intent.resource === schoolId && intent.method === 'PATCH' && setupRevision(body.expected_revision, 1) && regulatoryBodyValid(body);
     case 'customPolicy': return intent.method === 'POST' && setupUuid(intent.resource) && body.family_id === intent.resource && typeof body.title === 'string' && body.title.trim().length >= 3 && body.title.length <= 180 && ['standard', 'high'].includes(String(body.risk_level));
@@ -70,6 +85,15 @@ export function setupIntentValid(value: unknown, scope: string, schoolId: string
 }
 export function setupReceiptMatches(intent: SetupIntent, value: unknown) { try { return receiptMatches(intent, value); } catch { return false; } }
 function receiptMatches(intent: SetupIntent, value: unknown) { const result = object(value); if (!result) return false; const body = intent.body;
+  if (intent.operation === 'assessmentDraftDetails') {
+    const details = object(body.draft_details);
+    return !!details && result.school_id === intent.schoolId && result.id === intent.resource && result.status === 'draft' &&
+      result.revision === Number(body.expected_revision)+1 && result.title === details.title &&
+      Number(result.maximum_marks) === details.maximum_marks && result.grading_policy_id === details.grading_policy_id && result.instructions === details.instructions;
+  }
+  if (intent.operation === 'assessmentCycle') return result.school_id === intent.schoolId && result.id === intent.resource &&
+    result.command_id === body.command_id && result.revision === Number(body.expected_revision) + 1 &&
+    (body.action === 'archive' ? result.status === 'archived' : ['name', 'code', 'starts_on', 'ends_on', 'result_label'].every(key => result[key] === body[key]));
   if (intent.operation === 'authorityDraft') { const sources = result.sources as Array<Record<string, unknown>>, offices = result.offices as Array<Record<string, unknown>>; return Array.isArray(sources) && sources.some(source => setupUuid(source.id) && source.code === 'institution_foundation' && source.title === body.authority_basis_title && source.issuer === body.legal_operator_name && source.reference === body.authority_reference && ['recorded', 'self_attested'].includes(String(source.verification_state))) && Array.isArray(offices) && offices.some(office => setupUuid(office.appointment_id) && `${office.first_name ?? ''} ${office.last_name ?? ''}`.trim() === String(body.lead_officeholder_name).split(/\s+/).filter(Boolean).join(' ') && (body.lead_is_current_user ? office.linked_user_id === intent.proof?.actorUserId : office.linked_user_id === null)) && Array.isArray(result.rules); }
   if (intent.operation === 'regulatoryProfile') {
     const kind = body.institution_kind === 'hybrid' ? 'school' : body.institution_kind;

@@ -72,7 +72,7 @@ export const activityRangeInput = z.object({
 });
 export const activityPlanRangeInput=activityRangeInput.safeExtend({campus_id:uuid.optional()}).strict();
 /** Calendar consumers choose expected work explicitly; history remains readable. */
-export const activityOccurrenceRangeInput=activityRangeInput.safeExtend({state:z.enum(['all','expected','cancelled']).default('all'),projection_only:z.literal('1').optional(),campus_view:z.literal('1').optional(),campus_id:uuid.optional(),scope_view:z.literal('1').optional()});
+export const activityOccurrenceRangeInput=activityRangeInput.safeExtend({page_size:z.coerce.number().int().min(1).max(100).default(25),state:z.enum(['all','expected','cancelled']).default('all'),projection_only:z.literal('1').optional(),campus_view:z.literal('1').optional(),campus_id:uuid.optional(),scope_view:z.literal('1').optional()});
 export type ActivityPlanInput = z.infer<typeof activityPlanInput>;
 export interface ActivityParticipant {
   person_id: string; label: string; participation_role: 'participant' | 'lead';

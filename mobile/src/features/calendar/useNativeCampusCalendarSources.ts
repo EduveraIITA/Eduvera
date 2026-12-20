@@ -9,12 +9,12 @@ import { loadNativeCalendarSource, nativeCalendarSourceLabels } from '../../lib/
 type SourceResult = CalendarSourceResult & { campusDays?: ApiSchoolCalendarDay[] };
 
 /** Each source has its own finite, cancellable read in the selected native scope. */
-export function useNativeCampusCalendarSources(scope: CampusCalendarScope, from: string, until: string, browsing = true) {
+export function useNativeCampusCalendarSources(scope: CampusCalendarScope, from: string, until: string, browsing = true, includeSessions = false) {
   const { scopeKey, user, status, environment } = useSession();
   const focused = useIsFocused();
   const unavailable = Boolean(environment.unavailable);
   const authenticated = status === 'authenticated' && Boolean(user);
-  const categories: CalendarCategory[] = ['milestones', 'dates', ...(scope.eventHref ? ['events' as const] : []), ...(scope.assessmentHref ? ['assessments' as const] : []), ...(scope.includeDining ? ['services' as const] : [])];
+  const categories: CalendarCategory[] = ['milestones', 'dates', ...(scope.eventHref ? ['events' as const] : []), ...(scope.assessmentHref ? ['assessments' as const] : []), ...(scope.includeDining ? ['services' as const] : []), ...(includeSessions && scope.timetablePortal ? ['sessions' as const] : [])];
   const queries = useQueries({ queries: categories.map(category => ({
     queryKey: ['campus', scopeKey, 'important-calendar', user?.id, scope.schoolId, scope.surfaceKey, scope.studentId ?? '', scope.personId ?? '', scope.timeZone, from, until, category, category === 'events' ? scope.eventHref : category === 'assessments' ? scope.assessmentHref : ''],
     enabled: browsing && focused && authenticated && !unavailable,

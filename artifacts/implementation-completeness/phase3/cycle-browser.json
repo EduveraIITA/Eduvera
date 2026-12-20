@@ -1,0 +1,24 @@
+{
+  "checks": [
+    {
+      "name": "cycle-diagnostic",
+      "route": "/areas/assessments",
+      "visible": "Areas\nAssessments\nPlan assessment\nCreate assessment cycle\nManage assessment cycles\nNo assessments yet\nToday\nWork\nAreas\nMore",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      }
+    },
+    {
+      "name": "cycle-edit",
+      "route": "/areas/assessments",
+      "visible": "Assessments\nCycle audit 1797804531677\nTeaching period\nPrepared acceptance 1797801274343\nDates\n2027-04-01 – 2027-06-30\nAssessments\n0\nPublished\n0\nStatus\nactive\nEdit cycle\nName\nCycle code\nResult label\nStarts\nEnds\nSave cycle changes\nCancel\nToday\nWork\nAreas\nMore",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      }
+    }
+  ],
+  "errors": [],
+  "injected": []
+}

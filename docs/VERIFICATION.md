@@ -93,7 +93,6 @@ exercise school/class and institution-wide roles with campus, family and privacy
 boundaries. Hardware iOS/Android and synthetic school/university full role tours
 are separate acceptance activities. The isolated acceptance run wrote only to disposable test data.
 
-
 ### Dedicated sales demonstration release
 
 The earlier Aaroh Learning Centre workspace release served revision
@@ -275,7 +274,9 @@ counts, while selected source groups retain the complete record count.
   the date row was scrolled offscreen. The first run used a stale browser bundle;
   the next had an insufficient hide gesture. These are historical failures; the
   final explicit-control run and separate gesture screenshots verify the compact
-  layout with no unexpected business mutations. The earlier
+  layout with no unexpected business mutations. This cutout presentation was
+  superseded at the owner’s request; the following immersive preview restores the
+  surrounding landscape with a tight campus camera. The earlier
   [mobile regression](../artifacts/today-campus-live/checks/lean-mobile-test.log)
   passed 2,469 tests, and both [iOS](../artifacts/today-campus-live/checks/lean-ios-export.log)
   and [Android](../artifacts/today-campus-live/checks/lean-android-export.log) exports passed.
@@ -730,6 +731,25 @@ verified the PIN demo chooser, own ledger and approved schedule, acknowledged
 college safety policy and protected adult wellbeing detail in five rendered
 screens with two clean logouts. No domain records were written during either
 post-promotion smoke.
+
+The customer release `035c770574dab1435fa8acd467ab25c4fd5cdb7d` also passed
+[CI verification and deployment](https://github.com/EduveraIITA/Eduvera/actions/runs/50612868919).
+The [CI verification summary](../artifacts/sales-demo-institute/college-completion/customer-deployment/verification-summary.json)
+records 626 fast backend tests, 37 additional backend tests, all 369 isolated
+PostgreSQL cases with zero skips, 2,467 mobile tests and 45 release guards.
+The [release receipt](../artifacts/sales-demo-institute/college-completion/customer-deployment/release.json)
+records the migration execution, candidate smoke and public smoke. The
+[public health receipt](../artifacts/sales-demo-institute/college-completion/customer-deployment/public-health.json)
+confirms 100% traffic on the exact customer revision. The [anonymous browser receipt](../artifacts/sales-demo-institute/college-completion/customer-public/customer-public-browser-receipt.json)
+confirms login and navigation to the separate sales PIN screen at 393×852 with no
+horizontal overflow, API errors, page errors, credentials entered or writes.
+Customer records were untouched during browser acceptance. The local and hosted
+browser checks exercise the shared mobile application. The subsequent
+[iPhone build 54 installation receipt](../artifacts/sales-demo-institute/college-completion/iphone54/install-receipt.json)
+confirms a signed in-place update from build 53 with both hosted origins and
+the latest native college workflow UI. CoreDevice confirmed the installed build
+and successfully launched the app after the owner unlocked the device. No
+physical-device workflow tour was performed.
 
 ## Sales demonstration fixture: Nirvaan Grove School
 
@@ -9124,3 +9144,22 @@ copying a recipient link and opening it in a separate browser session without
 credentials, and navigation from an organization node to its canonical group.
 The ledger retains source and evidence paths. Independent review and current
 decision authority remain required where specified by the owning workflows.
+
+Phase 3 added published weekly schedules with desktop columns and mobile day
+groups, Calendar day/week and optional source-owned sessions, and scoped ICS.
+The class attendance report uses dated recorded statuses, with PDF/CSV and
+printable paper register. Assessment cycles can be corrected before use or
+archived after completion using exact Core receipts. Draft details bind the
+chosen policy snapshot, future scheduled nonphysical assessments can be
+rescheduled and cancelled, and imported marks retain the existing result
+register command. Published reports and transcripts download real PDF packets
+from the authorized release projections and can be revised through the existing
+scheme release workflow. Historical published records retain their audit trail.
+
+Verification includes 2,491 mobile tests, 15 passing isolated PostgreSQL
+integration cases (two previously scoped skips), authenticated mobile and desktop
+week/Calendar screenshots with an actual ICS download, a browser cycle edit and
+archive, PDF generation and visual inspection. During browser review, fixed role
+selection for the session reader, the assessment landing query, and mobile
+weekly layout. Evidence is in `artifacts/implementation-completeness/phase3`.
+The final cross-role and release gates remain pending.

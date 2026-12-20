@@ -4,6 +4,7 @@ import { ApiCookieAuth, ApiTags } from "@nestjs/swagger";
 import type { FastifyReply } from "fastify";
 import { z } from "zod";
 import type { AuthenticatedRequest } from "../common/request.js";
+import { reportCsv, reportPdf, type TabularReport } from "../common/tabular-report.js";
 import { SchoolEventService } from "./school-event.service.js";
 import { SchoolService, type UploadInput } from "./school.service.js";
 const diaryLearnerInput = z.object({ student_id: z.string().optional() }).strict();
@@ -337,6 +338,44 @@ export class SchoolController {
     @Query("date") date?: string,
   ) {
     return this.school.teacherAttendanceScreen(request.authUser, classSectionId, date);
+  }
+
+  @Get("attendance-registers/:classSectionId/report/")
+  @RequirePermission("attendance.view")
+  async classAttendanceReport(@Req() request: AuthenticatedRequest, @Param("classSectionId") classSectionId: string,
+    @Query() query: Record<string, string>, @Res({ passthrough: true }) reply: FastifyReply) {
+    const input = z.strictObject({ from: z.iso.date(), to: z.iso.date(), format: z.enum(["json","csv","pdf"]).default("json") }).parse(query);
+    const source = await this.school.classAttendanceReport(request.authUser,classSectionId,input.from,input.to);
+    if (input.format === "json") return source;
+    const report: TabularReport = {
+      title: `${source.class_name} attendance`, subtitle: `${source.from} to ${source.to} · Saved attendance decisions`,
+      columns: [{ label:"Learner",width:180 }, { label:"Admission ID",width:105 }, { label:"Counted days",width:68 }, { label:"Present",width:60 },
+        { label:"Absent",width:60 }, { label:"Late",width:50 }, { label:"Half day",width:60 }, { label:"Excused",width:60 }, { label:"Attendance %",width:90 }],
+      rows: source.learners.map(learner => [learner.name,learner.admission_number,learner.total,learner.present,learner.absent,learner.late,
+        learner.half_day,learner.excused,learner.percentage]),
+      note: "Excused days are outside the denominator. Late counts as present; half-day counts as half. Missing records are excluded.",
+    };
+    const file = `attendance-${input.from}-${input.to}.${input.format}`;
+    reply.header("Cache-Control","private, no-store").header("Content-Disposition",`attachment; filename="${file}"`);
+    return input.format === "pdf" ? reply.type("application/pdf").send(await reportPdf(report)) : reply.type("text/csv; charset=utf-8").send(reportCsv(report));
+  }
+
+  @Get("attendance-registers/:classSectionId/paper/")
+  @RequirePermission("attendance.view")
+  async paperAttendanceReport(@Req() request: AuthenticatedRequest, @Param("classSectionId") classSectionId: string,
+    @Query() query: Record<string,string>, @Res({ passthrough: true }) reply: FastifyReply) {
+    const input = z.strictObject({ date: z.iso.date(), format: z.enum(["csv","pdf"]).default("pdf") }).parse(query);
+    const source = await this.school.teacherAttendanceScreen(request.authUser,classSectionId,input.date);
+    if (request.authUser.active_school_id && source.class.school_id !== request.authUser.active_school_id) throw new ForbiddenException("Choose the institution before viewing attendance.");
+    const report: TabularReport = {
+      title: `${source.class.name} paper register`, subtitle: `${source.date} · Attendance observation sheet`,
+      columns: [{label:"Roll",width:55},{label:"Learner",width:220},{label:"Admission ID",width:110},
+        {label:"Recorded status",width:120},{label:"Observation",width:115},{label:"Notes",width:160}],
+      rows: source.roster.map(learner => [learner.roll_number,learner.name,learner.admission_number,learner.status ?? "", "", ""]),
+      note: "Use the observation column to record attendance. Return the completed sheet through the existing paper register entry and review workflow.",
+    };
+    reply.header("Cache-Control","private, no-store").header("Content-Disposition",`attachment; filename="attendance-sheet-${input.date}.${input.format}"`);
+    return input.format === "pdf" ? reply.type("application/pdf").send(await reportPdf(report)) : reply.type("text/csv; charset=utf-8").send(reportCsv(report));
   }
 
   @Post("attendance-registers/:classSectionId/lock/")

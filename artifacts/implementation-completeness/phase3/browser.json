@@ -1,0 +1,79 @@
+{
+  "checks": [
+    {
+      "name": "timetable-week-mobile",
+      "route": "/areas/timetable/schedule",
+      "visible": "Timetable\nTimetable\nMy schedule\nToday\nDay\nWeek\nToday uses Asia/Kolkata\nScheduled activities\nSunday, 20 Dec 2026\nNo sessions\nMonday, 21 Dec 2026\nNo sessions\nTuesday, 22 Dec 2026\nNo sessions\nWednesday, 23 Dec 2026\n9:00 AM – 10:00 AM\nPhase one collision 1797801113206\nThursday, 24 Dec 2026\nNo sessions\nFriday, 25 Dec 2026\nNo sessions\nSaturday, 26 Dec 2026\nNo sessions\nToday\nWork\nAreas\nMore",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      }
+    },
+    {
+      "name": "timetable-week-desktop",
+      "route": "/areas/timetable/schedule",
+      "visible": "RMC\nReview Map Campus\nToday\nWork\nAreas\nMore\nYour workspace\nReview Map Campus\nTools available through your responsibilities.\nTimetable\nTimetable\nMy schedule\nToday\nDay\nWeek\nToday uses Asia/Kolkata\nScheduled activities\nSunday, 20 Dec 2026\nNo sessions\nMonday, 21 Dec 2026\nNo sessions\nTuesday, 22 Dec 2026\nNo sessions\nWednesday, 23 Dec 2026\n9:00 AM – 10:00 AM\nPhase one collision 1797801113206\nThursday, 24 Dec 2026\nNo sessions\nFriday, 25 Dec 2026\nNo sessions\nSaturday, 26 Dec 2026\nNo sessions",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      }
+    },
+    {
+      "name": "calendar-week-mobile",
+      "route": "/areas/calendar",
+      "visible": "Areas\nCalendar\nCampus dates\nTimetable\n20 Dec 2026 – 26 Dec 2026\nToday\nMonth\nWeek\nDay\nList\nHide sessions\nExport .ics\nFilter\nThis week\nAdd important date\nPlan timed or recurring activity\nWednesday, 23 Dec 2026\n9:00 AM\nPhase one collision 1797801113206\nScheduled sessions\nCalendar sources and time\nToday\nWork\nAreas\nMore",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      }
+    },
+    {
+      "name": "calendar-week-desktop",
+      "route": "/areas/calendar",
+      "visible": "RMC\nReview Map Campus\nToday\nWork\nAreas\nMore\nYour workspace\nReview Map Campus\nTools available through your responsibilities.\nAreas\nCalendar\nCampus dates\nTimetable\n20 Dec 2026 – 26 Dec 2026\nToday\nMonth\nWeek\nDay\nList\nHide sessions\nExport .ics\nFilter\nThis week\nAdd important date\nPlan timed or recurring activity\nWednesday, 23 Dec 2026\n9:00 AM\nPhase one collision 1797801113206\nScheduled sessions\nCalendar sources and time",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      }
+    },
+    {
+      "name": "assessment-hub",
+      "route": "/areas/assessments",
+      "visible": "Areas\nAssessments\nPlan assessment\nCreate assessment cycle\nNo assessments yet\nToday\nWork\nAreas\nMore",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      }
+    },
+    {
+      "name": "assessment-cycle-form",
+      "route": "/areas/assessments/manage",
+      "visible": "Assessments\nCreate assessment cycle\nAssessment cycle\nTeaching period\nChoose teaching period\nCycle name\nShort code\nResult label\nStarts on\nEnds on\nReview cycle\nToday\nWork\nAreas\nMore",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      }
+    },
+    {
+      "name": "attendance-registers",
+      "route": "/areas/attendance/registers",
+      "visible": "Attendance\nAttendance\nMon, 21 Dec\nToday\n0 registers · 0 to record\nNo registers on this date\nScheduled activities that need attendance appear here within your responsibility.\nToday\nWork\nAreas\nMore",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      }
+    },
+    {
+      "name": "reports-hub",
+      "route": "/areas/reports",
+      "visible": "Areas\nReports\nLearning reports and authorized remarks\nAvailable to you\nReports & remarks\nAuthorized learning reports and remarks\nToday\nWork\nAreas\nMore",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      }
+    }
+  ],
+  "errors": [],
+  "injected": [],
+  "status": "passed"
+}

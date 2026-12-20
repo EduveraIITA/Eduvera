@@ -2,7 +2,7 @@
  * Keep domain authority and HTTP execution with the owning services. */
 import type { PublishedCampusDate } from './campusPublishedDates';
 
-export type CalendarCategory = "milestones" | "dates" | "events" | "assessments" | "services";
+export type CalendarCategory = "milestones" | "dates" | "events" | "assessments" | "services" | "sessions";
 
 export interface CalendarEntry {
   id: string;
@@ -32,6 +32,9 @@ export interface CampusCalendarScope {
   eventHref?: string;
   assessmentHref?: string;
   includeDining: boolean;
+  timetablePortal?: "principal" | "teacher" | "parent" | "student";
+  timetableHref?: string;
+
 }
 
 export interface CalendarSourceResult {

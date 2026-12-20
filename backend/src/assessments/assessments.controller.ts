@@ -1,6 +1,7 @@
-import { BadRequestException, Body, Controller, Get, Param, Post, Query, Req, Res } from "@nestjs/common";
+import { ForbiddenException, BadRequestException, Body, Controller, Get, Param, Patch, Post, Query, Req, Res } from "@nestjs/common";
 import type { FastifyReply } from "fastify";
 import type { AuthenticatedRequest } from "../common/request.js";
+import { reportCsv } from "../common/tabular-report.js";
 import { RequirePermission } from "../roles/permissions.js";
 import { AssessmentsService, type AssessmentUpload } from "./assessments.service.js";
 import { ExamOperationsService } from "./exam-operations.service.js";
@@ -56,6 +57,23 @@ export class AssessmentsController {
   detail(@Req() req: AuthenticatedRequest, @Param("schoolId") schoolId: string, @Param("assessmentId") assessmentId: string, @Query("projection_only") projectionOnly?: string) {
     if (projectionOnly !== undefined && projectionOnly !== "1") throw new BadRequestException("projection_only must be 1.");
     return this.assessments.detail(req.authUser, schoolId, assessmentId, projectionOnly === "1");
+  }
+
+  @Get(":assessmentId/results.csv")
+  async resultsCsv(@Req() req:AuthenticatedRequest,@Param("schoolId") schoolId:string,@Param("assessmentId") assessmentId:string,@Res() reply:FastifyReply) {
+    const detail = await this.assessments.detail(req.authUser,schoolId,assessmentId,true);
+    if (!["admin","examiner","moderator"].includes(detail.viewer_role)) throw new ForbiddenException("Result export requires current result responsibility.");
+    const body = reportCsv({title:"Assessment marks",subtitle:"Current saved result register",
+      columns:["result_id","learner","admission_id","outcome","marks"].map(label=>({label,width:1})),
+      rows:detail.results.map(result=>[String(result.id),`${result.first_name} ${result.last_name}`.trim(),
+        String(result.admission_number??""),String(result.outcome),result.marks === null ? null : Number(result.marks)])});
+    return reply.header("Cache-Control","private, no-store").header("Content-Disposition",`attachment; filename="assessment-marks-${assessmentId}.csv"`)
+      .type("text/csv; charset=utf-8").send(body);
+  }
+
+  @Patch("cycles/:cycleId/")
+  updateCycle(@Req() req:AuthenticatedRequest,@Param("schoolId") schoolId:string,@Param("cycleId") cycleId:string,@Body() body:unknown){
+    return this.assessments.updateCycle(req.authUser,schoolId,cycleId,body);
   }
 
   @Post("cycles/")

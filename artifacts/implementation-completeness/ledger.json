@@ -203,44 +203,78 @@
     {
       "phase": 3,
       "title": "Academic workflows",
-      "status": "in_progress",
+      "status": "verified",
       "findings": [
         {
           "id": "3.1",
           "finding": "Timetable weekly and daily grids",
-          "status": "pending",
-          "evidence": []
+          "status": "verified",
+          "evidence": [
+            "phase3/timetable-week-mobile.png",
+            "phase3/timetable-week-desktop.png",
+            "phase3/browser.json",
+            "phase3/mobile-final-suite.log"
+          ],
+          "resolution": "Published week uses seven real dates and source-bound item links, all-day list retained, responsive seven columns on desktop and stacked days on phones. Relationship and teacher week navigation use existing schedule ownership."
         },
         {
           "id": "3.2",
           "finding": "Calendar week/day, recurrence, timed dates, sessions and ICS",
-          "status": "pending",
-          "evidence": []
+          "status": "verified",
+          "evidence": [
+            "phase3/calendar-week-mobile.png",
+            "phase3/calendar-week-desktop.png",
+            "phase3/week.ics",
+            "phase3/academic-final-integration.log",
+            "phase3/browser.json"
+          ],
+          "resolution": "Week/day, optional session layer, actual ICS download containing a published activity, timed and recurring published plans through existing planner. No hard deletion of published history; cancellations/corrections remain auditable."
         },
         {
           "id": "3.3",
           "finding": "Attendance class/student summaries and PDF/CSV",
-          "status": "pending",
-          "evidence": []
+          "status": "verified",
+          "evidence": [
+            "phase3/attendance-http.log",
+            "phase3/synthetic-paper-register.pdf",
+            "phase3/synthetic-paper-register-1.png",
+            "phase3/academic-final-integration.log"
+          ],
+          "resolution": "Authorized class and learner totals, explicit absence/late/half-day/excused treatment, CSV and server-generated PDF, printable roster. Compiled HTTP denies learner access to another person\u2019s register."
         },
         {
           "id": "3.4",
           "finding": "Assessment cycles, grading policy, amendments, cancellations and marks import/export",
-          "status": "pending",
-          "evidence": []
+          "status": "verified",
+          "evidence": [
+            "phase3/assessment-cycle-form.png",
+            "phase3/cycle-edit.png",
+            "phase3/cycle-archive.png",
+            "phase3/cycle-browser.json",
+            "phase3/assessment-report-final.log",
+            "phase3/mobile-final-suite.log"
+          ],
+          "resolution": "Exact Core cycle edit/archive and amendment/cancel receipts, selected grading policy bound to draft, CSV results with exact IDs and existing marking command. Archived cycles and published history retained."
         },
         {
           "id": "3.5",
           "finding": "Reports PDF, guardian/student sharing and revisions",
-          "status": "pending",
-          "evidence": []
+          "status": "verified",
+          "evidence": [
+            "phase3/synthetic-report-card.pdf",
+            "phase3/synthetic-transcript.pdf",
+            "phase3/synthetic-report-card-1.png",
+            "phase3/synthetic-transcript-1.png",
+            "phase3/academic-final-integration.log"
+          ],
+          "resolution": "Real server PDF for published report, transcript and exact guardian/learner read; selected bulk packet; versioned report revisions reuse owning release generation. Authorized portal sharing uses existing published family/own projection."
         }
       ]
     },
     {
       "phase": 4,
       "title": "Communication and notifications",
-      "status": "pending",
+      "status": "in_progress",
       "findings": [
         {
           "id": "4.1",

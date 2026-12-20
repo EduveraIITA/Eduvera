@@ -9,13 +9,14 @@ import type { WorkspaceManifest } from '../../../packages/contracts/src/workspac
 import type { CalendarCategory, CalendarEntry } from '../../../packages/contracts/src/wire/features/calendar/campusCalendarSources';
 import type { PublishedCampusDatesPage } from '../../../packages/contracts/src/wire/features/calendar/campusPublishedDates';
 import { useSession } from '../auth/SessionProvider';
+import { captureApiContext, downloadCampusFile } from '../lib/api';
 import { useApi } from '../lib/query';
 import { calendarDateRoot } from '../lib/calendar-date-policy';
 import { nativeCalendarAttention } from '../lib/calendar-attention';
 import { nativeCalendarChangeHref, nativeCalendarExactContextHref, nativeCalendarLocation, nativeCalendarPublicationHref } from '../lib/calendar-route';
 import { useInstitutionCalendarPreferences } from '../lib/use-institution-calendar-preferences';
 import { useCalendarAttention } from '../lib/use-calendar-attention';
-import { nativeCalendarCivilFormatter, nativeCalendarDay, nativeCalendarMonthRange, nativeCalendarShiftMonth, nativeCalendarSourceLabels, nativeCalendarValidDate } from '../lib/native-calendar';
+import { nativeCalendarCivilFormatter, nativeCalendarDay, nativeCalendarMonthRange, nativeCalendarShiftMonth, nativeCalendarSourceLabels, nativeCalendarValidDate, nativeCalendarShiftDay, nativeCalendarWeekRange, nativeCalendarWeekStart } from '../lib/native-calendar';
 import { nativeCalendarSourceScope, nativeCalendarTimetableDestination, nativeScheduleDestination, type NativeScheduleAccess } from '../lib/schedule-access';
 import { isInternalHref } from '../lib/api-policy';
 import { CalendarMonthGrid } from '../ui/CalendarMonthGrid';
@@ -35,7 +36,7 @@ const dateLabel = (value: string, locale: string | null, long = false) =>
     ? nativeCalendarCivilFormatter(locale, { day: 'numeric', month: 'short', year: 'numeric', ...(long ? { weekday: 'long' } : {}) }).format(new Date(`${value}T12:00:00Z`))
     : value;
 
-/** Calendar composes published important dates. Routine activities remain Timetable. */
+/** Calendar composes published dates and the optional authorized session layer. */
 export function CalendarScreen(props: Props) {
   const { environment } = useSession();
   const scope = nativeCalendarSourceScope(props.manifest, props.selected);
@@ -52,19 +53,30 @@ export function CalendarScreen(props: Props) {
 function CalendarBody({ href, onNavigate, manifest, selected, options, onRefreshAccess, today }: Props & { today: string }) {
   const { colors } = useTheme();
   const focused = useIsFocused();
-  const scope = nativeCalendarSourceScope(manifest, selected);
+  const { memberships, user } = useSession();
+  const currentRoles = memberships?.filter(member => member.school_id === manifest.context?.institution_id) ?? [];
+  const role = currentRoles.find(member => member.role === "admin")?.role ?? currentRoles[0]?.role ?? user?.role;
+  const scope = nativeCalendarSourceScope(manifest, selected, role);
   const { locale, weekStart } = useInstitutionCalendarPreferences(scope.schoolId);
   const params = nativeCalendarLocation(href).params;
   const date = nativeCalendarValidDate(params.get('date')) ? params.get('date')! : today;
-  const monthLabel = nativeCalendarCivilFormatter(locale, { month: 'long', year: 'numeric' }).format(new Date(`${date}T12:00:00Z`));
-  const view = params.get('view') === 'list' || params.get('view') === 'day' ? 'list' : 'month';
+  const requestedView = params.get('view');
+  const view = requestedView === 'list' || requestedView === 'day' || requestedView === 'week' ? requestedView : 'month';
+  const firstDay = nativeCalendarWeekStart(locale, weekStart);
+  const range = view === 'day' ? { from: date, until: date } : view === 'week' ? nativeCalendarWeekRange(date, firstDay) : nativeCalendarMonthRange(date);
+  const monthLabel = view === 'day' ? dateLabel(date, locale, true) : view === 'week'
+    ? `${dateLabel(range.from, locale)} – ${dateLabel(range.until, locale)}`
+    : nativeCalendarCivilFormatter(locale, { month: 'long', year: 'numeric' }).format(new Date(`${date}T12:00:00Z`));
   const search = params.get('q')?.slice(0, 120) ?? '';
   const [searchOpen, setSearchOpen] = useState(Boolean(search));
   const [filtersOpen, setFiltersOpen] = useState(Boolean(params.get('type')));
   const [pickerOpen, setPickerOpen] = useState(false);
-  const { from, until } = nativeCalendarMonthRange(date);
+  const { from, until } = range;
+  const [exporting, setExporting] = useState(false), [exportError, setExportError] = useState('');
+  const includeSessions = Boolean(scope.timetablePortal && (params.get('sessions') === '1' ||
+    params.get('sessions') !== '0' && (view === 'day' || view === 'week')));
   const edition = params.has('calendar_action');
-  const data = useNativeCampusCalendarSources(scope, from, until, !edition);
+  const data = useNativeCampusCalendarSources(scope, from, until, !edition, includeSessions);
   const attention = nativeCalendarAttention(href, selected, { loaded: data.daysLoaded, days: data.campusDays, from, until });
   const opened = useCalendarAttention(attention.proof, data.daysVerifiedAt);
   const publicationAccess = useApi<PublishedCampusDatesPage>(`${calendarDateRoot(scope.schoolId)}?${new URLSearchParams({ from, until, page: '1' })}`);
@@ -74,7 +86,7 @@ function CalendarBody({ href, onNavigate, manifest, selected, options, onRefresh
   const change = (values: Record<string, string>, moving = false) => onNavigate(destination(values, moving));
   const category = data.sources.some(source => source.key === params.get('type')) ? params.get('type') as CalendarCategory : 'all';
   const filtered = data.entries.filter(entry => (category === 'all' || entry.category === category) && `${entry.title} ${entry.categoryLabel ?? ''} ${entry.location ?? ''} ${entry.summary ?? ''}`.toLocaleLowerCase().includes(search.toLocaleLowerCase()));
-  const wholeMonth = view === 'list' || Boolean(search);
+  const wholeMonth = view === 'list' || view === 'week' || Boolean(search);
   const shown = filtered.filter(entry => wholeMonth ? entry.startsOn <= until && entry.endsOn >= from : entry.startsOn <= date && entry.endsOn >= date);
   const requestedPage = Number(params.get('calendar_page') ?? 1), pages = Math.max(1, Math.ceil(shown.length / 8));
   const page = Number.isSafeInteger(requestedPage) && requestedPage > 0 ? Math.min(requestedPage, pages) : 1;
@@ -87,9 +99,10 @@ function CalendarBody({ href, onNavigate, manifest, selected, options, onRefresh
   const loadingSources = data.sources.some(source => source.state === 'loading');
   const problemSources = data.sources.filter(source => source.state === 'error' || source.state === 'partial');
   const publicationHref = nativeCalendarPublicationHref(href, date);
-  const viewChoices = [{ value: 'month', label: 'Month' }, { value: 'list', label: 'List' }];
-  const shiftMonth = (months: number) => nativeCalendarShiftMonth(date, months);
-  const categoryColor: Record<CalendarCategory, string> = { milestones: colors.positive, dates: colors.positive, events: colors.link, assessments: colors.warning, services: colors.danger };
+  const viewChoices = [{ value: 'month', label: 'Month' }, { value: 'week', label: 'Week' }, { value: 'day', label: 'Day' }, { value: 'list', label: 'List' }];
+  const stepLabel = view === 'day' ? 'day' : view === 'week' ? 'week' : 'month';
+  const shiftDate = (step: number) => view === 'day' || view === 'week' ? nativeCalendarShiftDay(date, step * (view === 'week' ? 7 : 1)) : nativeCalendarShiftMonth(date, step);
+  const categoryColor: Record<CalendarCategory, string> = { milestones: colors.positive, dates: colors.positive, events: colors.link, assessments: colors.warning, services: colors.danger, sessions: colors.link };
   const campus = options.find(option => option.kind === 'assigned') ?? options.find(option => option.kind === 'manage');
   const scopeOptions = options.filter(option => option.kind === 'self' || option.kind === 'dependent' || option === campus || option.kind === 'availability' && !campus);
   const labelFor = (option: NativeScheduleAccess) => option.kind === 'self' ? 'My calendar' : option.kind === 'dependent' ? `${option.relationshipLabel ?? 'Learner'} calendar` : 'Campus dates';
@@ -97,6 +110,19 @@ function CalendarBody({ href, onNavigate, manifest, selected, options, onRefresh
   const timetableParams = new URLSearchParams(params); timetableParams.set('date', date);
   const timetableHref = nativeCalendarTimetableDestination(manifest, selected, timetableParams);
   const closeSearch = () => { setSearchOpen(false); change({ q: '' }); };
+  const planningHref = manifest.areas?.find(area => area.key === 'timetable')?.surfaces.find(surface => surface.key === 'planning')?.href;
+  async function exportCalendar() {
+    if (!scope.timetablePortal || exporting) return;
+    setExporting(true); setExportError('');
+    try {
+      const context = captureApiContext();
+      const query = new URLSearchParams({ portal: scope.timetablePortal, from, to: until,
+        ...(scope.studentId ? { student_id: scope.studentId } : {}) });
+      await downloadCampusFile(`/api/v1/calendar-connections/export.ics?${query}`, `thatcampus-${from}-${until}.ics`);
+      context.assertCurrent();
+    } catch (cause) { setExportError(cause instanceof Error ? cause.message : 'The calendar could not be exported.'); }
+    finally { setExporting(false); }
+  }
   if (data.denied) return <Page title="Calendar"><Empty title="Your Calendar access changed" message="Refresh to use your current campus access." onRetry={refresh} /></Page>;
   if (edition) return <CalendarDateEditor {...{ href, date, onNavigate }} schoolId={scope.schoolId} />;
   return <Page title="Calendar" subtitle={scopeOptions.length > 1 ? undefined : labelFor(selected)} refreshing={data.refreshing} onRefresh={refresh}>
@@ -113,15 +139,17 @@ function CalendarBody({ href, onNavigate, manifest, selected, options, onRefresh
       {attention.resolution === 'stale' && data.daysLoaded ? <Notice message="This calendar update no longer matches the campus day. It was not marked as opened." /> : attention.resolution === 'exact' ? <Notice message="This date matches the update you opened." /> : null}
       {opened.error ? <View style={{ gap: 8 }}><Notice tone="warning" message={opened.error} /><ControlButton title="Retry opening acknowledgement" onPress={opened.retry} /></View> : null}
       <View style={styles.monthNavigation}>
-        <Pressable accessibilityRole="button" accessibilityLabel="Previous month" onPress={() => change({ date: shiftMonth(-1) }, true)} style={styles.iconButton}><Icon name="back" size={20} muted /></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Previous ${stepLabel}`} onPress={() => change({ date: shiftDate(-1) }, true)} style={styles.iconButton}><Icon name="back" size={20} muted /></Pressable>
         <Pressable accessibilityRole="button" accessibilityLabel={`Choose date, ${monthLabel}`} onPress={() => setPickerOpen(true)} style={styles.monthButton}><Text style={[styles.monthTitle, { color: colors.ink }]}>{monthLabel}</Text><View style={{ transform: [{ rotate: '90deg' }] }}><Icon name="chevron" size={15} muted /></View></Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Next month" onPress={() => change({ date: shiftMonth(1) }, true)} style={styles.iconButton}><Icon name="arrow" size={20} muted /></Pressable>
+        <Pressable accessibilityRole="button" accessibilityLabel={`Next ${stepLabel}`} onPress={() => change({ date: shiftDate(1) }, true)} style={styles.iconButton}><Icon name="arrow" size={20} muted /></Pressable>
         {date !== today ? <LinkButton title="Today" onPress={() => change({ date: today }, true)} /> : null}
       </View>
       <CalendarDatePicker date={date} open={pickerOpen && focused} onClose={() => setPickerOpen(false)} onChange={value => change({ date: value }, true)} />
+      <SegmentedControl label="Calendar view" value={view} options={viewChoices} onChange={value => change({ view: value })} />
       <View style={styles.tools}>
-        <View style={styles.mode}><SegmentedControl label="Calendar view" value={view} options={viewChoices} onChange={value => change({ view: value })} /></View>
         <View style={styles.secondaryTools}>
+          {scope.timetablePortal ? <LinkButton title={includeSessions ? 'Hide sessions' : 'Show sessions'} onPress={() => change({ sessions: includeSessions ? '0' : '1', ...(category === 'sessions' ? { type: '' } : {}) })} /> : null}
+          {scope.timetablePortal ? <LinkButton title={exporting ? 'Exporting…' : 'Export .ics'} disabled={exporting} onPress={() => void exportCalendar()} /> : null}
           <LinkButton title={category === 'all' ? 'Filter' : 'Filter · 1'} expanded={filtersOpen} onPress={() => setFiltersOpen(!filtersOpen)} />
           <Pressable accessibilityRole="button" accessibilityLabel={searchOpen ? 'Close calendar search' : 'Search important dates'}
             accessibilityState={{ expanded: searchOpen }} onPress={() => searchOpen ? closeSearch() : setSearchOpen(true)} style={styles.iconButton}>
@@ -129,8 +157,9 @@ function CalendarBody({ href, onNavigate, manifest, selected, options, onRefresh
           </Pressable>
         </View>
       </View>
+      {exportError ? <Notice tone="danger" message={exportError} /> : null}
       {filtersOpen ? <ChoiceMenu label="Date type" value={category} options={[{ value: 'all', label: 'All important dates' }, ...data.sources.map(source => ({ value: source.key, label: nativeCalendarSourceLabels[source.key] }))]} onChange={value => change({ type: value === 'all' ? '' : value })} /> : null}
-      {searchOpen ? <SearchField variant="outlined" label="Search this month's important dates" placeholder="Find an important date" value={search} onChangeText={value => change({ q: value.slice(0, 120) })} /> : null}
+      {searchOpen ? <SearchField variant="outlined" label="Search calendar" placeholder="Find a date or session" value={search} onChangeText={value => change({ q: value.slice(0, 120) })} /> : null}
       {view === 'month' ? <CalendarMonthGrid date={date} locale={locale} weekStart={weekStart} today={today} onDateChange={value => change({ date: value }, true)} getDayInfo={day => { const entries = filtered.filter(entry => entry.startsOn <= day && entry.endsOn >= day); const types = [...new Set(entries.map(entry => entry.category))]; return { label: day < from || day > until ? 'Outside selected month; select to load dates' : entries.length ? `${entries.length} ${incomplete ? 'loaded ' : ''}important ${entries.length === 1 ? 'date' : 'dates'}: ${types.map(type => nativeCalendarSourceLabels[type]).join(', ')}` : incomplete ? 'Dates are still loading or unavailable' : 'No published important dates', markers: types.map(type => ({ key: type, color: categoryColor[type] })) }; }} /> : null}
       {problemSources.length ? <View style={styles.sourceNotices}>
         {problemSources.map(source => <View key={source.key} style={[styles.sourceNotice, { backgroundColor: colors.surfaceSoft }]}>
@@ -141,15 +170,20 @@ function CalendarBody({ href, onNavigate, manifest, selected, options, onRefresh
       <View style={styles.results}>
         <View style={styles.resultsHeader}>
           <Text accessibilityRole="header" style={[styles.resultsTitle, { color: colors.ink }]}>
-            {search ? 'Search results' : wholeMonth ? 'Dates' : dateLabel(date, locale, true)}
+            {search ? 'Search results' : view === 'week' ? 'This week' : wholeMonth ? 'Dates' : dateLabel(date, locale, true)}
           </Text>
           {canManageDates ? <LinkButton title="Add important date" onPress={() => onNavigate(publicationHref)} /> : null}
         </View>
+        {planningHref && canManageDates ? <LinkButton title="Plan timed or recurring activity" onPress={() => {
+          const target = new URL(planningHref, 'https://thatcampus.invalid');
+          target.searchParams.set('create', 'activity'); target.searchParams.set('date', date);
+          onNavigate(`${target.pathname}?${target.searchParams}`);
+        }} /> : null}
         {loadingSources && groups.size ? <Text accessibilityLiveRegion="polite" style={[styles.body, { color: colors.muted }]}>More dates are loading…</Text> : null}
-        {groups.size ? [...groups].map(([day, entries]) => <View key={day}>{wholeMonth ? <Text accessibilityRole="header" style={[styles.groupDate, { color: colors.muted }]}>{dateLabel(day, locale, true)}</Text> : null}{entries.map((entry, entryIndex) => <CalendarRow key={entry.id} entry={entry} locale={locale} timezone={scope.timeZone} resultFrom={resultFrom} categoryColor={categoryColor[entry.category]} separator={entryIndex > 0} onPress={() => change({ entry: entry.id, calendar_page: String(page) })} />)}</View>) : <Text style={[styles.empty, { color: colors.muted }]}>{loadingSources ? 'Loading dates…' : incomplete ? 'Some dates are unavailable.' : search || category !== 'all' ? 'No dates match these filters.' : `No published dates ${wholeMonth ? 'this month' : 'for this day'}.`}</Text>}
+        {groups.size ? [...groups].map(([day, entries]) => <View key={day}>{wholeMonth ? <Text accessibilityRole="header" style={[styles.groupDate, { color: colors.muted }]}>{dateLabel(day, locale, true)}</Text> : null}{entries.map((entry, entryIndex) => <CalendarRow key={entry.id} entry={entry} locale={locale} timezone={scope.timeZone} resultFrom={resultFrom} categoryColor={categoryColor[entry.category]} separator={entryIndex > 0} onPress={() => change({ entry: entry.id, calendar_page: String(page) })} />)}</View>) : <Text style={[styles.empty, { color: colors.muted }]}>{loadingSources ? 'Loading dates…' : incomplete ? 'Some dates are unavailable.' : search || category !== 'all' ? 'No dates match these filters.' : `No published dates ${wholeMonth ? (view === 'week' ? 'this week' : 'this month') : 'for this day'}.`}</Text>}
         {pages > 1 ? <CalendarPagination page={page} pages={pages} total={shown.length} onChange={next => change({ calendar_page: String(next) })} /> : null}
       </View>
-      <InfoDisclosure title="Calendar sources and time"><Text style={[styles.body, { color: colors.muted }]}>Times use {scope.timeZone}. See Timetable for routine sessions and duties.</Text></InfoDisclosure>
+      <InfoDisclosure title="Calendar sources and time"><Text style={[styles.body, { color: colors.muted }]}>Times use {scope.timeZone}. Scheduled sessions come from published timetable and activity plans.</Text></InfoDisclosure>
     </View>
     {currentEntry && focused ? <CalendarDetail entry={currentEntry} locale={locale} timezone={scope.timeZone} onClose={() => change({ entry: '', calendar_page: String(page) })} onNavigate={onNavigate} canManage={canManageDates} onEdit={action => change({ calendar_action: action, calendar_date_id: currentEntry.sourceId, entry: '' })} /> : null}
   </Page>;
@@ -216,7 +250,7 @@ const styles = StyleSheet.create({
   monthNavigation: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4 },
   iconButton: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center' },
   monthButton: { flex: 1, minWidth: 100, minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6 }, monthTitle: { fontSize: 18, lineHeight: 26, fontWeight: '600', flexShrink: 1 },
-  tools: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }, mode: { flex: 1, minWidth: 148 }, secondaryTools: { flexDirection: 'row', alignItems: 'center', gap: 0 },
+  tools: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }, mode: { flex: 1, minWidth: 148 }, secondaryTools: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4 },
   sourceNotices: { gap: 8 }, sourceNotice: { padding: 12, borderRadius: 16, gap: 4 },
   results: { gap: 12 }, resultsHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', columnGap: 12 },
   resultsTitle: { fontSize: 20, lineHeight: 28, fontWeight: '600' }, groupDate: { fontSize: 14, lineHeight: 21, paddingVertical: 8 },
