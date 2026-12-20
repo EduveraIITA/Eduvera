@@ -1,0 +1,27 @@
+     89|       FROM context,valid_period,sunday
+     90|     `)).rows[0]!;
+     91|     schoolId = context.school_id;
+       |                        ^
+     92|     classId = context.class_id;
+     93|     subjectId = context.subject_id;
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  test/workspace-campus-http.integration.test.ts > Campus filtering through authenticated Today and Work
+Error: Isolated API did not become ready: 
+ ❯ IsolatedAppHttp.start test/isolated-app-http.test-support.ts:137:11
+    135|       await new Promise(resolve => setTimeout(resolve, 50));
+    136|     }
+    137|     throw new Error(`Isolated API did not become ready: ${this.diagnos…
+       |           ^
+    138|   }
+    139|   async stop() {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  2 failed | 4 passed (6)
+      Tests  21 passed | 17 skipped (38)
+   Start at  21:16:57
+   Duration  71.74s (transform 4.27s, setup 0ms, collect 13.43s, tests 57.58s, environment 0ms, prepare 205ms)
+

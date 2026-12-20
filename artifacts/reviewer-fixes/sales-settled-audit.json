@@ -1,0 +1,71 @@
+{
+  "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "release": "5b5233be690896437eab8371464e95183f92f2b4",
+  "shots": [
+    {
+      "route": "/today",
+      "path": "artifacts/reviewer-fixes/settled-mobile-today.png",
+      "actual": "/today",
+      "visible": "ALC\nAaroh Learning Centre\n11\nSunday, 20 Dec 2026\n9:56 PM\n3 other items in Work\nComing up\nCalendar\nMonday, 21 Dec 2026\nMon, Dec 21\nDecember mock test window\nMock tests\nUpcoming\n9:00–9:15 AM\nMorning centre and faculty check-in\nScheduled at Administration office · 3 scheduled people\n3:00–4:00 PM\nPhysics mock test — next series\nClass JEEClass 11 · Physics · Aaroh Learning Centre\nScheduled\nTuesday, 22 Dec 2026\n9:00–9:15 AM\nMorning centre and faculty check-in\nScheduled at Administration office · 3 sch"
+    },
+    {
+      "route": "/work",
+      "path": "artifacts/reviewer-fixes/settled-mobile-work.png",
+      "actual": "/work",
+      "visible": "ALC\nAaroh Learning Centre\n11\nWork\nNeeds me\n3\nWaiting\n2\nCompleted\n1\nFilters\nRecently completed\n1 item\n19 Dec 2026\n12:09 AM\nRepair verified and closed\nChecked by Vikram Deshmukh\nVerified closed\nToday\n3\nWork\nAreas\nMore"
+    },
+    {
+      "route": "/areas/calendar",
+      "path": "artifacts/reviewer-fixes/settled-mobile-areas-calendar.png",
+      "actual": "/areas/calendar",
+      "visible": "Areas\n11\nCalendar\nCampus dates\nTimetable\nDecember 2026\nMonth\nList\nFilter\nMon\nTue\nWed\nThu\nFri\nSat\nSun\n30\n1\n2\n3\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n14\n15\n16\n17\n18\n19\n20\n21\n22\n23\n24\n25\n26\n27\n28\n29\n30\n31\n1\n2\n3\nSunday, 20 Dec 2026\nAdd important date\n10:00 AM\nJEE problem solving clinic\nEvents\nCalendar sources and time\nToday\n3\nWork\nAreas\nMore"
+    },
+    {
+      "route": "/areas/resources",
+      "path": "artifacts/reviewer-fixes/settled-mobile-areas-resources.png",
+      "actual": "/areas/resources",
+      "visible": "Areas\n11\nResources & borrowing\n3 out · 1 overdue · 1 questions\nIssue item\nLoans\nItems\nMy borrowing\nOrganic Chemistry review\nAarav Deshmukh · AAR-BOOK-003\nDue 20 Dec 2026 · 10:20 AM · Asia/Kolkata\nReturned\nProjector 004\nRahul Joshi · AAR-PROJECTOR-004\nDue 19 Dec 2026 · 10:20 PM · Asia/Kolkata\nOverdue\nJEE Mathematics problems\nAarav Patil · AAR-BOOK-002\nDue 20 Dec 2026 · 10:20 PM · Asia/Kolkata\nOutstanding\nJEE Physics practice\nAarav Deshmukh · AAR-BOOK-001\nDue 21 Dec 2026 · 10:20 PM · Asia/Kolkata\n"
+    },
+    {
+      "route": "/areas/facilities",
+      "path": "artifacts/reviewer-fixes/settled-mobile-areas-facilities.png",
+      "actual": "/areas/facilities",
+      "visible": "Areas\n11\nRepairs & maintenance\n2 open\nReport problem\nMy repairs\nAll repairs\nAdministration office printer intermittently jams on the second sheet during admissions printing.\nAdministration office\nReported\nRohan Mehta\nComputer testing room network socket intermittently disconnects\nComputer-based test room\nIn progress\nRohan Mehta\nRepair settings\nToday\n3\nWork\nAreas\nMore"
+    },
+    {
+      "route": "/more/notifications",
+      "path": "artifacts/reviewer-fixes/settled-mobile-more-notifications.png",
+      "actual": "/more/notifications",
+      "visible": "More\n11\nNotifications\n11 unread\nNotification preferences\nChoose which routine updates appear in your bell. Safety alerts, required acknowledgements and assigned work stay available.\nEquipment loans and returns\nAccommodation acceptances and moves\nMark updates as read\nRepair ready to check\nOpen the repair to see the details and your next step.\n19 Dec at 12:08 AM\nUnread\nProtected care case updated\nOpen the restricted care workspace for the latest authorized update.\n18 Dec at 10:34 PM\nNeeds attentio"
+    },
+    {
+      "route": "/more/account",
+      "path": "artifacts/reviewer-fixes/settled-mobile-more-account.png",
+      "actual": "/more/account",
+      "visible": "More\n11\nProfile\nVD\nVikram Deshmukh\ndc@thatcampus.com\nYour account\nPersonal details\nName, photo and contact details\nSign-in & security\nEmail verified\nSend app feedback\nPreferences\nAppearance\nFollow device settings\nWorkspaces\nAaroh Learning Centre\nCurrent workspace\nSign out\nToday\n3\nWork\nAreas\nMore"
+    },
+    {
+      "route": "/areas/insights",
+      "path": "artifacts/reviewer-fixes/settled-mobile-areas-insights.png",
+      "actual": "/areas/insights",
+      "visible": "Areas\n11\nInsights\nView\nInstitution insights\nRefresh\nLoading attention summary…\nLoading insights…\nToday\n3\nWork\nAreas\nMore"
+    },
+    {
+      "route": "/areas/messages",
+      "path": "artifacts/reviewer-fixes/settled-mobile-areas-messages.png",
+      "actual": "/areas/messages",
+      "visible": "Areas\n11\nMessages\nConversations connected to your campus work\nNEET Class 12 practice\nPublish practice for this assigned class\nJEE Class 12 assignments\nPublish assignments and review submitted work\nJEE Class 11 practice\nPublish practice for this assigned class\nConversations\nSecure conversations within your current responsibility\nUpdates\nPublish notices, review delivery and collect authorized responses\nJEE Dropper practice\nPublish practice for this assigned class\nNEET Class 12 assignments\nPublish "
+    },
+    {
+      "route": "/areas/timetable/planning?create=attendance",
+      "path": "artifacts/reviewer-fixes/settled-mobile-areas-timetable-planning-create-attendance.png",
+      "actual": "/areas/timetable/planning",
+      "visible": "Timetable plans\n11\nPlan an activity\nActivity\nTitle\nActivity type\nWhen\nStarts on\nOnce\nWeekly\nScheduling time zone\nKolkata · Asia\nStarts at\nEnds at\nSame day\nNext day\nPeople and place\nPeople · 0\nGroups · 0\nLocation\nAttendance and responsibility\nMore activity details\nReview draft\nToday\n3\nWork\nAreas\nMore"
+    }
+  ],
+  "errors": [],
+  "apiFailures": [],
+  "notificationMobileFits": true,
+  "notificationDesktopFits": true,
+  "reviewDraftFits": true
+}

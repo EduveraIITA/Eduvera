@@ -1,0 +1,103 @@
+{
+  "status": "passed",
+  "checkedAt": "2026-12-20T16:07:20.162203+00:00",
+  "origin": "https://review-candidate---thatcampus-sales-demo-g4mo4unk4a-el.a.run.app",
+  "release": "5b5233be690896437eab8371464e95183f92f2b4",
+  "checks": [
+    {
+      "path": "/releasez",
+      "method": "GET",
+      "status": 200,
+      "contentType": "application/json",
+      "bytes": 85
+    },
+    {
+      "path": "/readyz",
+      "method": "GET",
+      "status": 200,
+      "contentType": "application/json",
+      "bytes": 48
+    },
+    {
+      "path": "/",
+      "method": "GET",
+      "status": 200,
+      "contentType": "text/html",
+      "bytes": 1406
+    },
+    {
+      "path": "/login",
+      "method": "GET",
+      "status": 200,
+      "contentType": "text/html",
+      "bytes": 1406
+    },
+    {
+      "path": "/manifest.webmanifest",
+      "method": "GET",
+      "status": 200,
+      "contentType": "application/manifest+json",
+      "bytes": 601
+    },
+    {
+      "path": "/icons/thatcampus-touch-v4.png",
+      "method": "GET",
+      "status": 200,
+      "contentType": "image/png",
+      "bytes": 13044,
+      "dimensions": [
+        180,
+        180
+      ],
+      "sha256": "5a6c1ec2dc674d1254cfafe5a50b814ebc24f0f16f2a074a81d19d45886ac523"
+    },
+    {
+      "path": "/apple-touch-icon.png",
+      "method": "GET",
+      "status": 200,
+      "contentType": "image/png",
+      "bytes": 13044,
+      "dimensions": [
+        180,
+        180
+      ],
+      "sha256": "5a6c1ec2dc674d1254cfafe5a50b814ebc24f0f16f2a074a81d19d45886ac523"
+    },
+    {
+      "path": "/icons/thatcampus-icon-192-v4.png",
+      "method": "GET",
+      "status": 200,
+      "contentType": "image/png",
+      "bytes": 14428,
+      "dimensions": [
+        192,
+        192
+      ],
+      "sha256": "4363f254ae7efe3a476697fdb1e68a9866433f052c2cf9a76c53728814ef6abc"
+    },
+    {
+      "path": "/icons/thatcampus-icon-512-v4.png",
+      "method": "GET",
+      "status": 200,
+      "contentType": "image/png",
+      "bytes": 62781,
+      "dimensions": [
+        512,
+        512
+      ],
+      "sha256": "c328dcfcc980ea21d91969583a9c5cc66a066261b6ce60542a6705b772d9196b"
+    },
+    {
+      "path": "/favicon.png",
+      "method": "GET",
+      "status": 200,
+      "contentType": "image/png",
+      "bytes": 3477,
+      "dimensions": [
+        64,
+        64
+      ],
+      "sha256": "630de8b3275ae0af74c7e9e3b8086f9d138b6fbaaf739a4cf34edf5c343e2534"
+    }
+  ]
+}

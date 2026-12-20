@@ -1,0 +1,13 @@
+{
+  "checks": [
+    {
+      "width": 375,
+      "continueVisible": true
+    },
+    {
+      "width": 1280,
+      "continueVisible": true
+    }
+  ],
+  "status": "passed"
+}

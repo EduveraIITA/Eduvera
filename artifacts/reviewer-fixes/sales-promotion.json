@@ -1,0 +1,12 @@
+{
+  "service": "thatcampus-sales-demo",
+  "traffic": [
+    {
+      "percent": 100,
+      "revisionName": "thatcampus-sales-demo-review-5b5233be6908",
+      "tag": "review-candidate",
+      "url": "https://review-candidate---thatcampus-sales-demo-g4mo4unk4a-el.a.run.app"
+    }
+  ],
+  "latestReadyRevision": "thatcampus-sales-demo-review-5b5233be6908"
+}

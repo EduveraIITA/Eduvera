@@ -1,0 +1,11 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/reviewer-accommodation-completed.integration.test.ts (2 tests | 1 skipped) 4377ms
+   ✓ Accommodation through the ordinary compiled authenticated application > assigns a room directly without a resident-decision task, and clears movement work after actual check-in  1925ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 1 skipped (2)
+   Start at  21:33:25
+   Duration  15.63s (transform 3.14s, setup 0ms, collect 10.34s, tests 4.38s, environment 0ms, prepare 452ms)
+

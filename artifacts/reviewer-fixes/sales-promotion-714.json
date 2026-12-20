@@ -1,0 +1,10 @@
+{
+  "status": "passed",
+  "traffic": {
+    "percent": 100,
+    "revisionName": "thatcampus-sales-demo-period-5c2b45e3c254",
+    "tag": "period-candidate",
+    "url": "https://period-candidate---thatcampus-sales-demo-g4mo4unk4a-el.a.run.app"
+  },
+  "latestReadyRevision": "thatcampus-sales-demo-period-5c2b45e3c254"
+}

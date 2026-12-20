@@ -1,0 +1,33 @@
+{
+  "status": "passed",
+  "checkedAt": "2026-12-20T16:52:42.802183+00:00",
+  "release": "5c2b45e3c254bd8db627789d9254e83b050e8967",
+  "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "stage": "after-live-714",
+  "accounts": [
+    {
+      "demo": "coaching",
+      "status": "ready",
+      "guidance": "whole_campus",
+      "authGuidanceRedirect": false,
+      "authGuidancePath": null,
+      "logout": 204
+    },
+    {
+      "demo": "school",
+      "status": "ready",
+      "guidance": "whole_campus",
+      "authGuidanceRedirect": false,
+      "authGuidancePath": null,
+      "logout": 204
+    },
+    {
+      "demo": "engineering",
+      "status": "ready",
+      "guidance": "whole_campus",
+      "authGuidanceRedirect": false,
+      "authGuidancePath": null,
+      "logout": 204
+    }
+  ]
+}

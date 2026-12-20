@@ -1,0 +1,21 @@
+{
+  "errors": [],
+  "apiFailures": [],
+  "steps": [
+    {
+      "name": "profile-continued",
+      "route": "/onboarding/start",
+      "text": "Institution details\nReview your setup\nCheck how dates and terms will appear.\nInstitution\nReview Map Campus\nCountry or territory\nIndia\nTime zone\nAsia/Kolkata\nDate style\n17 Dec 2026\nCalendar week starts on\nSunday\nYour academic terms\nPersonalise academic terms\nStart setup\nSave for later\nSkip optional setup\nSign out"
+    },
+    {
+      "name": "setup-start-setup",
+      "route": "/more/setup/whole-campus",
+      "text": "YC\nYour campus\nToday\nWork\nAreas\nMore\nYour workspace\nYour campus\nTools available through your responsibilities.\nSetup\nBring your campus to life\nStart with a place people recognize. Add more as it becomes useful.\nOur campus\nOur layout\nUseful places\nTry and share\nGive your campus a home\nAdd the first location. It can be one building or a whole campus. Address, rooms and other details can wait.\nAdd first campus\nFinish later\nSaved places and drafts stay here. Return through Campus setup."
+    },
+    {
+      "name": "entry",
+      "route": "/more/virtual-campus",
+      "text": "RMC\nReview Map Campus\nToday\nWork\nAreas\nMore\nYour workspace\nReview Map Campus\nTools available through your responsibilities.\nMore\nVirtual campus\nNo published campus yet\nSelect an authorized campus to explore its published layout."
+    }
+  ]
+}

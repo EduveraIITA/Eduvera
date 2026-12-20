@@ -1,0 +1,13 @@
+{
+  "errors": [],
+  "paths": [
+    "/signup",
+    "/login",
+    "/forgot-password",
+    "/login",
+    "/login"
+  ],
+  "apiFailures": [],
+  "protectedNext": "/areas/timetable",
+  "status": "passed"
+}

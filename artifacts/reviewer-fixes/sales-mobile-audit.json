@@ -1,0 +1,56 @@
+{
+  "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "release": "5b5233be690896437eab8371464e95183f92f2b4",
+  "shots": [
+    {
+      "route": "/today",
+      "path": "artifacts/reviewer-fixes/sales-mobile-today.png",
+      "actual": "/today",
+      "visible": "ALC\nAaroh Learning Centre\n11\nLoading campus data…\nToday\nWork\nAreas\nMore"
+    },
+    {
+      "route": "/work",
+      "path": "artifacts/reviewer-fixes/sales-mobile-work.png",
+      "actual": "/work",
+      "visible": "ALC\nAaroh Learning Centre\n11\nWork\nLoading campus data…\nToday\nWork\nAreas\nMore"
+    },
+    {
+      "route": "/areas/calendar",
+      "path": "artifacts/reviewer-fixes/sales-mobile-areas-calendar.png",
+      "actual": "/areas/calendar",
+      "visible": "Areas\n11\nCalendar\nLoading campus data…\nToday\nWork\nAreas\nMore"
+    },
+    {
+      "route": "/areas/resources",
+      "path": "artifacts/reviewer-fixes/sales-mobile-areas-resources.png",
+      "actual": "/areas/resources",
+      "visible": "Areas\n11\nResources & borrowing\n3 out · 1 overdue · 1 questions\nIssue item\nLoans\nItems\nMy borrowing\nOrganic Chemistry review\nAarav Deshmukh · AAR-BOOK-003\nDue 20 Dec 2026 · 10:20 AM · Asia/Kolkata\nReturned\nProjector 004\nRahul Joshi · AAR-PROJECTOR-004\nDue 19 Dec 2026 · 10:20 PM · Asia/Kolkata\nOverdue\nJEE Mathematics problems\nAarav Patil · AAR-BOOK-002\nDue 20 Dec 2026 · 10:20 PM · Asia/Kolkata\nOutstanding\nJEE Physics practice\nAarav Deshmukh · AAR-BOOK-001\nDue 21 Dec 2026 · 10:20 PM · Asia/Kolkata\n"
+    },
+    {
+      "route": "/areas/facilities",
+      "path": "artifacts/reviewer-fixes/sales-mobile-areas-facilities.png",
+      "actual": "/areas/facilities",
+      "visible": "Areas\n11\nRepairs & maintenance\n2 open\nReport problem\nMy repairs\nAll repairs\nAdministration office printer intermittently jams on the second sheet during admissions printing.\nAdministration office\nReported\nRohan Mehta\nComputer testing room network socket intermittently disconnects\nComputer-based test room\nIn progress\nRohan Mehta\nRepair settings\nToday\nWork\nAreas\nMore"
+    },
+    {
+      "route": "/more/notifications",
+      "path": "artifacts/reviewer-fixes/sales-mobile-more-notifications.png",
+      "actual": "/more/notifications",
+      "visible": "More\n11\nNotifications\n11 unread\nNotification preferences\nChoose which routine updates appear in your bell. Safety alerts, required acknowledgements and assigned work stay available.\nLoading campus data…\nMark updates as read\nRepair ready to check\nOpen the repair to see the details and your next step.\n19 Dec at 12:08 AM\nUnread\nProtected care case updated\nOpen the restricted care workspace for the latest authorized update.\n18 Dec at 10:34 PM\nNeeds attention\nProtected care case updated\nOpen the rest"
+    },
+    {
+      "route": "/more/account",
+      "path": "artifacts/reviewer-fixes/sales-mobile-more-account.png",
+      "actual": "/more/account",
+      "visible": "More\n11\nProfile\nVD\nVikram Deshmukh\ndc@thatcampus.com\nYour account\nPersonal details\nName, photo and contact details\nSign-in & security\nEmail verified\nSend app feedback\nPreferences\nAppearance\nFollow device settings\nWorkspaces\nAaroh Learning Centre\nCurrent workspace\nSign out\nToday\nWork\nAreas\nMore"
+    },
+    {
+      "route": "/areas/insights",
+      "path": "artifacts/reviewer-fixes/sales-mobile-areas-insights.png",
+      "actual": "/areas/insights",
+      "visible": "Areas\n11\nInsights\nLoading campus data…\nToday\nWork\nAreas\nMore"
+    }
+  ],
+  "errors": [],
+  "apiFailures": []
+}

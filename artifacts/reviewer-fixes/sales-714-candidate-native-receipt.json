@@ -1,0 +1,41 @@
+{
+  "status": "passed",
+  "checkedAt": "2026-12-20T16:52:21.822901+00:00",
+  "origin": "https://period-candidate---thatcampus-sales-demo-g4mo4unk4a-el.a.run.app",
+  "release": "5c2b45e3c254bd8db627789d9254e83b050e8967",
+  "accounts": [
+    {
+      "demo": "coaching",
+      "authenticated": true,
+      "status": "ready",
+      "guidance": "whole_campus",
+      "authGuidanceRedirect": false,
+      "workspaceStatus": 200,
+      "analyticsStatus": 200,
+      "teachingPeriodSelectionRequired": false,
+      "logout": 204
+    },
+    {
+      "demo": "school",
+      "authenticated": true,
+      "status": "ready",
+      "guidance": "whole_campus",
+      "authGuidanceRedirect": false,
+      "workspaceStatus": 200,
+      "analyticsStatus": 200,
+      "teachingPeriodSelectionRequired": false,
+      "logout": 204
+    },
+    {
+      "demo": "engineering",
+      "authenticated": true,
+      "status": "ready",
+      "guidance": "whole_campus",
+      "authGuidanceRedirect": false,
+      "workspaceStatus": 200,
+      "analyticsStatus": 200,
+      "teachingPeriodSelectionRequired": true,
+      "logout": 204
+    }
+  ]
+}

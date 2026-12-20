@@ -1,0 +1,35 @@
+{
+  "status": "passed",
+  "checkedAt": "2026-12-20T16:07:32.484643+00:00",
+  "origin": "https://review-candidate---thatcampus-sales-demo-g4mo4unk4a-el.a.run.app",
+  "release": "5b5233be690896437eab8371464e95183f92f2b4",
+  "accounts": [
+    {
+      "demo": "coaching",
+      "authenticated": true,
+      "status": "ready",
+      "guidance": "whole_campus",
+      "authGuidanceRedirect": false,
+      "workspaceStatus": 200,
+      "logout": 204
+    },
+    {
+      "demo": "school",
+      "authenticated": true,
+      "status": "ready",
+      "guidance": "whole_campus",
+      "authGuidanceRedirect": false,
+      "workspaceStatus": 200,
+      "logout": 204
+    },
+    {
+      "demo": "engineering",
+      "authenticated": true,
+      "status": "ready",
+      "guidance": "whole_campus",
+      "authGuidanceRedirect": false,
+      "workspaceStatus": 200,
+      "logout": 204
+    }
+  ]
+}

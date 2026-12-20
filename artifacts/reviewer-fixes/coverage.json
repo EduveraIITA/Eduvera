@@ -1,0 +1,94 @@
+{
+  "review": "Three localhost browser reviewers, 20 December 2026",
+  "sourceChanges": {
+    "campusMap": "Single cached map bootstrap and module import with visible recovery after a bounded wait.",
+    "onboarding": "Actor/environment scoped editor keys; retained profile read; initial pageshow no longer causes a redundant verification; sign-out from setup.",
+    "event": "Event clock and enrollment end date applied to publication eligibility; clearer empty-audience error; named staff fallback.",
+    "repairs": "Direct setup action for authorized administrators and deterministic back to the repair list.",
+    "work": "Completed activity attendance scoped to the submitting account, and a completed move-in receipt for the recording account.",
+    "account": "Workspace access link remains available for multi-workspace members with a confirmed session.",
+    "auth": "Coalesced Google configuration reads, invalid URL validation, password visibility and server-provided password rules, no default developer sales PIN.",
+    "navigation": "Explicit fallback on capability screens, reset Areas tab to its main list on web, return to directory after person creation, app-owned not-found route. Dedicated invitation Back and responsive inset, correct browser auth URLs, protected return targets with setup guard, and explicit logout returning to ordinary sign-in.",
+    "controls": "Native select appearance, switch row width, wrapping segmented control, required campus fields, place descendant exclusion, invitation code guidance. Empty teaching period/class forms are gated, and connected-app copy distinguishes configured links from external refresh. Work count badges now remain alongside labels at 320, 375 and 1280 px.",
+    "analyticsLabels": "All principal/attendance/result class names now reuse academic_class_label for school and coaching cohorts.",
+    "analyticsProgrammeCalendars": "Institution principal period choices include active programme teaching calendars even without legacy class sections. Selected period opens with honestly empty class-based metrics when no such records exist; campus filters retain exact class-placement scoping."
+  },
+  "existingBoundaries": {
+    "analytics": "The principal overview route exists. A 404 is an expected setup response when no active teaching period can be selected. Named programme calendar selection is supported before legacy class setup, and 18 PostgreSQL analytics tests passed.",
+    "messages": "A usable conversation requires a connected recipient and existing communication responsibility.",
+    "assistant": "Parked by owner product direction.",
+    "company": "Requires company operator access.",
+    "roleSwitching": "Current memberships and permissions govern access; no impersonation added.",
+    "publicDemo": "The separate sales PIN service remains the configured demo entry.",
+    "eventEligibility": "Enrollments must cover the event date; publication cannot include ineligible people."
+  },
+  "unverifiedOrOutstanding": [
+    "Transient workspace/departure 500/502 responses did not recur during the recorded browser retests. Their original server conditions were not reproduced.",
+    "Onboarding retry with an intentionally interrupted auth/me response and historical stale Insights metrics were not reproduced under their original conditions. The two-account signup and resize walkthrough and 18 analytics tests passed.",
+    "The representative browser audit covered the listed application routes, but some historical date/enum/avatar wording and remaining low-priority visual observations are not individually verified.",
+    "The legacy seeded campus-event suite could not run because its fixture generator hit the immutable published-event location guard; the independent whole-campus event HTTP publication and event catalogue/authorization tests passed."
+  ],
+  "tests": {
+    "mobile": 2484,
+    "backendFast": 626,
+    "analyticsPostgreSQL": 18,
+    "eventAuthorizationAndCatalogue": 2,
+    "salesFinalMobile": 2484,
+    "isolatedAttendanceCompleted": 1,
+    "isolatedAccommodationCompleted": 1,
+    "wholeCampusEventPublished": 1,
+    "localReady": true,
+    "finalSalesMobile": 2484,
+    "finalFocusedNavigation": 30,
+    "browserSignupTwoAccounts": "Passed on 375 \u00d7 812 and 1280 \u00d7 800 after resize; no browser errors or failed API requests.",
+    "browserMap": "Blank editor loaded and building was placed and saved; Items shows the learning building.",
+    "browserAuthRouting": "Sign-up, password recovery, back to sign-in, invitation Back and protected next passed.",
+    "customerCoreWorkflow": 50647065046,
+    "customerFinalWorkflow": 50652085061,
+    "browserRepairSetupAndBack": "Passed: setup CTA appears while sending is disabled, settings opens, and Back returns to repairs.",
+    "browserMapSave": "Passed: selected learning building saved, Map items lists the building and Review & publish is visible.",
+    "salesFinalCloudBuild": "3ab3c6ae-cf05-4a0b-9f80-f1918cfa02dc",
+    "finalAnalyticsPostgreSQL": 18,
+    "browserCampusesSwitch": "Passed: created a second workspace, switched back, refreshed and confirmed Campuses and branches remained visible.",
+    "browserWorkTabs": "Passed at 320, 375 and 1280 px with label and count in one row.",
+    "browserSampleScreens": "Sales director: Today, Work, Calendar, Resources, Repairs, Notifications, Account, Insights, Messages, and timetable planning. No browser errors or failed API requests. Notifications switches fit mobile and desktop, and Review draft was clear of the tab bar.",
+    "customerSupersededWorkflow": 50649665774,
+    "salesSupersededCloudBuild": "a5602d09-ae2d-4f10-8489-ec3cd514caa4",
+    "customerPolishSupersededWorkflow": 50650742196,
+    "salesPolishSupersededCloudBuild": "ed64fa91-4583-4899-af9e-3f8edfe3153f",
+    "salesLiveAuthentication": "All three owner accounts passed web and native session, onboarding ready, workspace and sign-out checks on the promoted revision. All three principal Analytics reads returned 200; engineering required an explicit teaching period.",
+    "salesHostChecks": 12,
+    "localReady714": true
+  },
+  "sourceRevisions": {
+    "customerCore": "e5c7caa1b18a1ee6504eaddb94273dee972d957d",
+    "salesCore": "5b5233be690896437eab8371464e95183f92f2b4",
+    "customerFinal": "ae598c5ad802b804d88a2d161f23484c195ab3a9",
+    "salesFinal": "5c2b45e3c254bd8db627789d9254e83b050e8967",
+    "simulationConformanceRevision": 714,
+    "customerSuperseded": "33814f67790da7dd2d2e220369d9132fb368d07b",
+    "salesSuperseded": "5926fc715c05c6983ffa258cc477b9ff48c06696",
+    "customerPolishSuperseded": "c0a9605f32c5bc55d5036d7945ee07cf0e7dbe73",
+    "salesPolishSuperseded": "e646804f675134fa791807f2a47162d6c74e91ff"
+  },
+  "deployment": {
+    "sales": {
+      "status": "passed",
+      "traffic": {
+        "percent": 100,
+        "revisionName": "thatcampus-sales-demo-period-5c2b45e3c254",
+        "tag": "period-candidate",
+        "url": "https://period-candidate---thatcampus-sales-demo-g4mo4unk4a-el.a.run.app"
+      },
+      "latestReadyRevision": "thatcampus-sales-demo-period-5c2b45e3c254"
+    },
+    "customer": {
+      "status": "passed",
+      "workflow": 50652085061,
+      "release": "ae598c5ad802b804d88a2d161f23484c195ab3a9",
+      "hostChecks": 10,
+      "origin": "https://app2.thatcampus.com",
+      "cloudBuild": "77afb8f2-239c-43d1-9601-98a0b55328b0"
+    }
+  }
+}
