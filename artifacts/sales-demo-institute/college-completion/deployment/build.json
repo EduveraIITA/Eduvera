@@ -1,0 +1,8 @@
+{
+  "status": "passed",
+  "buildId": "ea104883-d7ca-4c75-a87d-b25bda28c224",
+  "release": "2c8e03db9cbb86488bc0bf6ba7b6190ab89b5d9b",
+  "immutableImage": "asia-south1-docker.pkg.dev/eduera-511111/thatcampus-dt/app@sha256:c5f394bb45c7157c64f5340c8557269d484bf957f37f877d4ce417c6b6084cb1",
+  "source": "full pinned application build",
+  "schemaMigrationsVerified": true
+}

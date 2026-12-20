@@ -1,0 +1,172 @@
+{
+  "origin": "http://localhost:8086",
+  "nativeReceipt": "2026-12-20T10:09:20.836Z",
+  "startedAt": "2026-12-20T10:19:04.034Z",
+  "viewport": {
+    "width": 393,
+    "height": 852
+  },
+  "status": "failed",
+  "checks": [
+    {
+      "check": "exact authenticated workspace",
+      "role": "student"
+    },
+    {
+      "check": "own ledger and approved payment dates",
+      "role": "student",
+      "personId": "0d2f3c62-cbdb-4ac3-81ca-cd56a40ce2fa",
+      "invoiceId": "f7329d53-58db-5a3d-bec5-c37ea76b8940"
+    },
+    {
+      "check": "exact authenticated workspace",
+      "role": "jk_student"
+    },
+    {
+      "check": "work opens expected owning record",
+      "role": "jk_student",
+      "sourceId": "942b2f44-1a61-4b15-b2ad-2b66d6964d6f",
+      "href": "/areas/messages/updates/942b2f44-1a61-4b15-b2ad-2b66d6964d6f?scope=self&person_id=cc3b0a68-3cce-40e8-bb65-8f9ed6e10a7c"
+    },
+    {
+      "check": "learner notice acknowledged and removed from actionable Work",
+      "role": "jk_student",
+      "noticeId": "942b2f44-1a61-4b15-b2ad-2b66d6964d6f"
+    },
+    {
+      "check": "work opens expected owning record",
+      "role": "jk_student",
+      "sourceId": "7ea6e442-8d4e-4334-bba3-3a49fe84e7b3",
+      "href": "/more/policies?policy=7ea6e442-8d4e-4334-bba3-3a49fe84e7b3&policy_revision=3"
+    },
+    {
+      "check": "learner policy acknowledged and removed from actionable Work",
+      "role": "jk_student",
+      "policyVersionId": "7ea6e442-8d4e-4334-bba3-3a49fe84e7b3"
+    },
+    {
+      "check": "exact authenticated workspace",
+      "role": "jk_teacher"
+    }
+  ],
+  "screens": [
+    {
+      "name": "student-own-fee-ledger",
+      "route": "/areas/fees/account?scope=person&person_id=0d2f3c62-cbdb-4ac3-81ca-cd56a40ce2fa",
+      "width": 393,
+      "height": 852,
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "student-approved-payment-plan",
+      "route": "/areas/fees/account?scope=person&person_id=0d2f3c62-cbdb-4ac3-81ca-cd56a40ce2fa&invoice_id=f7329d53-58db-5a3d-bec5-c37ea76b8940",
+      "width": 393,
+      "height": 852,
+      "horizontalOverflow": 0,
+      "target": {
+        "visible": true,
+        "width": 353,
+        "height": 21
+      }
+    },
+    {
+      "name": "jk_student-942b2f44-work",
+      "route": "/work",
+      "width": 393,
+      "height": 852,
+      "horizontalOverflow": 0,
+      "target": {
+        "visible": true,
+        "width": 351,
+        "height": 201
+      }
+    },
+    {
+      "name": "jk-notice-pending-acknowledgement",
+      "route": "/areas/messages/updates/942b2f44-1a61-4b15-b2ad-2b66d6964d6f?scope=self&person_id=cc3b0a68-3cce-40e8-bb65-8f9ed6e10a7c",
+      "width": 393,
+      "height": 852,
+      "horizontalOverflow": 0,
+      "target": {
+        "visible": true,
+        "width": 353,
+        "height": 48
+      }
+    },
+    {
+      "name": "jk-notice-acknowledged",
+      "route": "/areas/messages/updates/942b2f44-1a61-4b15-b2ad-2b66d6964d6f?scope=self&person_id=cc3b0a68-3cce-40e8-bb65-8f9ed6e10a7c",
+      "width": 393,
+      "height": 852,
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "jk_student-7ea6e442-work",
+      "route": "/work",
+      "width": 393,
+      "height": 852,
+      "horizontalOverflow": 0,
+      "target": {
+        "visible": true,
+        "width": 351,
+        "height": 200
+      }
+    },
+    {
+      "name": "jk-policy-pending-acknowledgement",
+      "route": "/more/policies?policy=7ea6e442-8d4e-4334-bba3-3a49fe84e7b3&policy_revision=3",
+      "width": 393,
+      "height": 852,
+      "horizontalOverflow": 0,
+      "target": {
+        "visible": true,
+        "width": 353,
+        "height": 44
+      }
+    },
+    {
+      "name": "jk-policy-acknowledged",
+      "route": "/more/policies?policy=7ea6e442-8d4e-4334-bba3-3a49fe84e7b3&policy_revision=3",
+      "width": 393,
+      "height": 852,
+      "horizontalOverflow": 0
+    }
+  ],
+  "writes": [
+    {
+      "role": "jk_student",
+      "method": "POST",
+      "path": "/api/v1/notices/942b2f44-1a61-4b15-b2ad-2b66d6964d6f/open"
+    },
+    {
+      "role": "jk_student",
+      "method": "POST",
+      "path": "/api/v1/notices/942b2f44-1a61-4b15-b2ad-2b66d6964d6f/respond"
+    },
+    {
+      "role": "jk_student",
+      "method": "POST",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/governance/policy-versions/7ea6e442-8d4e-4334-bba3-3a49fe84e7b3/acknowledgements/"
+    }
+  ],
+  "unexpectedOrigins": [],
+  "unexpectedMutations": [],
+  "apiErrors": [],
+  "pageErrors": [],
+  "logouts": [
+    {
+      "role": "student",
+      "status": 204
+    },
+    {
+      "role": "jk_student",
+      "status": 204
+    },
+    {
+      "role": "jk_teacher",
+      "status": 204
+    }
+  ],
+  "failure": "Expected values to be strictly equal:",
+  "finishedAt": "2026-12-20T10:19:38.130Z"
+}

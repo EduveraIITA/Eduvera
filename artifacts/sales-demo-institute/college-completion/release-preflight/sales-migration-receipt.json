@@ -1,0 +1,20 @@
+{
+  "before": {
+    "db": "thatcampus_sales_demo_ready",
+    "role": "thatcampus_sales_demo_owner",
+    "session": "thatcampus_sales_demo_restore",
+    "tenants": 3,
+    "migration": "381_learner_notice_audiences.sql",
+    "people": 1156
+  },
+  "after": {
+    "db": "thatcampus_sales_demo_ready",
+    "role": "thatcampus_sales_demo_owner",
+    "session": "thatcampus_sales_demo_restore",
+    "tenants": 3,
+    "migration": "384_restricted_care_learner_wellbeing.sql",
+    "people": 1156
+  },
+  "at": "2026-12-20T10:21:30.085Z",
+  "status": "passed"
+}

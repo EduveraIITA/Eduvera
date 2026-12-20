@@ -1,0 +1,21 @@
+{
+  "scope": "Shared audience-choice checkbox state accessible in web and native. Both safe release checkouts.",
+  "paths": [
+    "mobile/src/features/UpdatesScreen.tsx",
+    "mobile/test/update-audience-mounted.test.ts"
+  ],
+  "conformanceRevision": 706,
+  "changedSeal": false,
+  "sales": {
+    "focusedRegressionPassed": 4,
+    "mobileTypes": "passed",
+    "conformanceAuditErrors": 0,
+    "conformanceAuditExit": 0
+  },
+  "customer": {
+    "focusedRegressionPassed": 4,
+    "mobileTypes": "passed",
+    "conformanceAuditErrors": 0,
+    "conformanceAuditExit": 0
+  }
+}

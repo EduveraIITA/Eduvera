@@ -1,0 +1,25 @@
+{
+  "origin": "http://localhost:8086",
+  "nativeReceipt": "2026-12-20T10:09:20.836Z",
+  "startedAt": "2026-12-20T10:16:13.069Z",
+  "viewport": {
+    "width": 393,
+    "height": 852
+  },
+  "status": "failed",
+  "checks": [],
+  "screens": [],
+  "writes": [],
+  "unexpectedOrigins": [],
+  "unexpectedMutations": [],
+  "apiErrors": [],
+  "pageErrors": [],
+  "logouts": [
+    {
+      "role": "student",
+      "status": 204
+    }
+  ],
+  "failure": "locator.click: Timeout 90000ms exceeded.",
+  "finishedAt": "2026-12-20T10:18:03.600Z"
+}

@@ -69,8 +69,9 @@ The engineering fixture has 1,080 adult course learners, 76 active staff, three
 B.Tech programmes, 36 intake groups, 180 course offerings, 648 weekly sessions,
 1,080 published progress reports, realistic operations and three published editable
 campuses. See [engineering fixture and live checks](../VERIFICATION.md#sales-demonstration-fixture-meridian-institute-of-engineering--technology)
-for verified workflow coverage and retained adult finance, notice, care and
-college governance policy limitations. The dedicated sales release includes
+for initial verified workflow coverage. The [college workflow follow-up](../VERIFICATION.md#college-role-workflow-completion)
+adds adult Finance, course announcements, confidential learner wellbeing and college
+governance policy publication and acknowledgement. The dedicated sales release includes
 bounded roster retrieval and exact session resolution under concurrent map reads.
 
 Three consecutive incorrect PIN attempts per validated ingress client trigger a

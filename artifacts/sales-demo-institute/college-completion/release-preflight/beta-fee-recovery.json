@@ -1,0 +1,22 @@
+{
+  "scope": "Beta fee destination recovery verified in both isolated safe release checkouts",
+  "paths": [
+    "mobile/src/lib/beta-availability.ts",
+    "mobile/test/beta-availability.test.ts",
+    "docs/blueprint/IMPLEMENTATION_PLAN.md"
+  ],
+  "conformanceRevision": 706,
+  "changedSeal": false,
+  "sales": {
+    "focusedRegressionPassed": 1,
+    "mobileTypes": "passed",
+    "conformanceAuditErrors": 0,
+    "conformanceAuditExit": 0
+  },
+  "customer": {
+    "focusedRegressionPassed": 1,
+    "mobileTypes": "passed",
+    "conformanceAuditErrors": 0,
+    "conformanceAuditExit": 0
+  }
+}

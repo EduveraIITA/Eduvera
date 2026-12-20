@@ -1,0 +1,164 @@
+{
+  "origin": "http://localhost:8086",
+  "nativeReceipt": "2026-12-20T10:09:20.836Z",
+  "startedAt": "2026-12-20T10:20:49.541Z",
+  "viewport": {
+    "width": 393,
+    "height": 852
+  },
+  "status": "passed",
+  "checks": [
+    {
+      "check": "exact authenticated workspace",
+      "role": "student"
+    },
+    {
+      "check": "own ledger and approved payment dates",
+      "role": "student",
+      "personId": "0d2f3c62-cbdb-4ac3-81ca-cd56a40ce2fa",
+      "invoiceId": "f7329d53-58db-5a3d-bec5-c37ea76b8940"
+    },
+    {
+      "check": "exact authenticated workspace",
+      "role": "jk_student"
+    },
+    {
+      "check": "learner notice acknowledged and removed from actionable Work",
+      "role": "jk_student",
+      "noticeId": "942b2f44-1a61-4b15-b2ad-2b66d6964d6f"
+    },
+    {
+      "check": "learner policy acknowledged and removed from actionable Work",
+      "role": "jk_student",
+      "policyVersionId": "7ea6e442-8d4e-4334-bba3-3a49fe84e7b3"
+    },
+    {
+      "check": "exact authenticated workspace",
+      "role": "jk_teacher"
+    },
+    {
+      "check": "faculty current course audience selectable",
+      "role": "jk_teacher",
+      "courseId": "0795748c-6877-4621-a34f-32423789d7b9",
+      "otherCampusAbsent": true
+    },
+    {
+      "check": "exact authenticated workspace",
+      "role": "counsellor"
+    },
+    {
+      "check": "protected Work uses neutral exact case link",
+      "role": "counsellor",
+      "caseId": "274df777-8a71-457b-a749-56f4e2eae96d"
+    },
+    {
+      "check": "counsellor current assigned adult learner wellbeing",
+      "role": "counsellor",
+      "caseId": "274df777-8a71-457b-a749-56f4e2eae96d",
+      "learnerId": "cc3b0a68-3cce-40e8-bb65-8f9ed6e10a7c"
+    }
+  ],
+  "screens": [
+    {
+      "name": "student-own-fee-ledger",
+      "route": "/areas/fees/account?scope=person&person_id=0d2f3c62-cbdb-4ac3-81ca-cd56a40ce2fa",
+      "width": 393,
+      "height": 852,
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "student-approved-payment-plan",
+      "route": "/areas/fees/account?scope=person&person_id=0d2f3c62-cbdb-4ac3-81ca-cd56a40ce2fa&invoice_id=f7329d53-58db-5a3d-bec5-c37ea76b8940",
+      "width": 393,
+      "height": 852,
+      "horizontalOverflow": 0,
+      "target": {
+        "visible": true,
+        "width": 353,
+        "height": 21
+      }
+    },
+    {
+      "name": "jk-notice-acknowledged",
+      "route": "/areas/messages/updates/942b2f44-1a61-4b15-b2ad-2b66d6964d6f?scope=self&person_id=cc3b0a68-3cce-40e8-bb65-8f9ed6e10a7c",
+      "width": 393,
+      "height": 852,
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "jk-policy-acknowledged",
+      "route": "/more/policies?policy=7ea6e442-8d4e-4334-bba3-3a49fe84e7b3&policy_revision=3",
+      "width": 393,
+      "height": 852,
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "jk-teacher-course-audience-picker",
+      "route": "/areas/messages/updates/new",
+      "width": 393,
+      "height": 852,
+      "horizontalOverflow": 0,
+      "target": {
+        "visible": true,
+        "width": 321,
+        "height": 66
+      }
+    },
+    {
+      "name": "counsellor-exact-adult-learner",
+      "route": "/areas/care/concerns?section=cases&case=274df777-8a71-457b-a749-56f4e2eae96d&case_revision=1",
+      "width": 393,
+      "height": 852,
+      "horizontalOverflow": 0,
+      "target": {
+        "visible": true,
+        "width": 353,
+        "height": 27
+      }
+    },
+    {
+      "name": "counsellor-protected-wellbeing-case",
+      "route": "/areas/care/concerns?section=cases&case=274df777-8a71-457b-a749-56f4e2eae96d&case_revision=1",
+      "width": 393,
+      "height": 852,
+      "horizontalOverflow": 0
+    }
+  ],
+  "writes": [
+    {
+      "role": "jk_student",
+      "method": "POST",
+      "path": "/api/v1/notices/942b2f44-1a61-4b15-b2ad-2b66d6964d6f/respond",
+      "retainedFromPriorRun": true
+    },
+    {
+      "role": "jk_student",
+      "method": "POST",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/governance/policy-versions/7ea6e442-8d4e-4334-bba3-3a49fe84e7b3/acknowledgements/",
+      "retainedFromPriorRun": true
+    }
+  ],
+  "unexpectedOrigins": [],
+  "unexpectedMutations": [],
+  "apiErrors": [],
+  "pageErrors": [],
+  "logouts": [
+    {
+      "role": "student",
+      "status": 204
+    },
+    {
+      "role": "jk_student",
+      "status": 204
+    },
+    {
+      "role": "jk_teacher",
+      "status": 204
+    },
+    {
+      "role": "counsellor",
+      "status": 204
+    }
+  ],
+  "finishedAt": "2026-12-20T10:21:16.438Z"
+}
