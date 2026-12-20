@@ -334,7 +334,11 @@ describe.runIf(enabled)('Campus filtering through authenticated Today and Work',
     const review = await owner.json<{ register: { revision: number }; capabilities: { can_finalize: boolean } }>(located.path);
     expect(review.capabilities.can_finalize).toBe(true);
     await owner.json(located.path + '/finalize', 'POST', { expected_revision: review.register.revision });
-    expect(workIds(await owner.json<Workspace>(scoped(north.id)))).not.toContain(located.workId);
+    const completedView = await owner.json<Workspace & { work: { completed: Array<{ id: string; status_label: string }> } }>(scoped(north.id));
+    expect(workIds(completedView)).not.toContain(located.workId);
+    expect(completedView.work.completed).toContainEqual(expect.objectContaining({ id: located.workId.replace('review:', 'submitted:'), status_label: 'Submitted' }));
+    const learnerView = await learner.json<{ work: { completed: Array<{ id: string }> } }>(scoped(north.id));
+    expect(learnerView.work.completed.map(item => item.id)).not.toContain(located.workId.replace('review:', 'submitted:'));
   }, 60_000);
 
 });

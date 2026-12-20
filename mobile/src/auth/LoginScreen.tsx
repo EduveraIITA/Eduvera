@@ -99,10 +99,19 @@ export function LoginScreen({ resetToken, resetContinuation, initialMode = 'logi
     } catch (cause) { if (mounted.current && presentation.current.focused) setMessage(cause instanceof Error ? cause.message : 'Google sign-in could not be confirmed. Start again.'); }
     finally { running.current = false; if (mounted.current) setBusy(false); }
   }
-  function changeMode(next: Mode) { if (running.current) return; setMode(next); setServerOpen(false); setPasswordVisible(false); setMessage(''); setPassword(''); setConfirmation(''); setRecoveryUnknown(false); setResetDone(false); setChallenge(null); }
+  function changeMode(next: Mode) { if (running.current) return; setMode(next); setServerOpen(false); setPasswordVisible(false); setMessage(''); setPassword(''); setConfirmation(''); setRecoveryUnknown(false); setResetDone(false); setChallenge(null);
+    if (Platform.OS === 'web' && next !== 'reset') {
+      const target = next === 'register' ? '/signup' : next === 'recovery' ? '/forgot-password' : '/login';
+      const continuation = safeAccountReturnTarget(params.next);
+      if (pathname !== target) router.replace((continuation ? target + '?next=' + encodeURIComponent(continuation) : target) as never);
+    }
+  }
   function leaveAccountForm() {
     if (mode === 'reset') signInAfterReset();
-    else if (initialMode === 'recovery') router.replace('/login');
+    else if (initialMode === 'recovery') {
+      const continuation = safeAccountReturnTarget(params.next);
+      router.replace((continuation ? '/login?next=' + encodeURIComponent(continuation) : '/login') as never);
+    }
     else changeMode(mode === 'login' && !challenge ? 'register' : 'login');
   }
   function signInAfterReset() {

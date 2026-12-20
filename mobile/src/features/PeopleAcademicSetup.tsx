@@ -289,6 +289,9 @@ function AcademicCatalogueEditor({ href, onNavigate, kind, initial, latest, writ
   const existingRoom = campusSetup?.spaces.find(space => space.id === existingPlacement?.home_space_id);
   const back = dailyReturn ?? placement?.href ?? peopleAcademicHref(href, { academic_edit: '', calendar_id: calendar?.id ?? '' }), stale = !!basis && (!latest || latest.id !== basis.id || latest.revision !== basis.revision), blocked = writer.locked || stale || !authority;
   const currentBasis = basis && !stale ? latest : basis;
+  const requiredFields = kind === 'terms' ? ['academic_year', 'name', 'starts_on', 'ends_on', 'attendance_threshold']
+    : kind === 'classes' ? ['academic_year', 'grade', 'section'] : [];
+  const requiredMissing = requiredFields.some(field => !String(values[field] ?? '').trim());
   const linked = academicCatalogueUsage(kind, currentBasis), requiresReview = !!basis && linked.total > 0;
   const usageKey = JSON.stringify(linked.details);
   useEffect(() => {
@@ -420,7 +423,7 @@ function AcademicCatalogueEditor({ href, onNavigate, kind, initial, latest, writ
       {kind === 'subjects' ? <><Field label={`${subject} code`} value={String(values.code)} maxLength={16} editable={!blocked} autoCapitalize="characters" onChangeText={value => set('code', value)} /><Field label={`${subject} name`} value={String(values.name)} maxLength={100} editable={!blocked} onChangeText={value => set('name', value)} /><Field label="Short name" placeholder="e.g. NLC" value={String(values.short_name)} maxLength={40} editable={!blocked} onChangeText={value => set('short_name', value)} /><AcademicSubjectAppearance icon={String(values.icon)} color={String(values.color)} disabled={blocked} onIcon={value => set('icon', value)} onColor={value => set('color', value)} /></> : null}
       {basis && kind !== 'calendars' ? <Disclosure title={`Counted records · ${linked.total}`}><Facts items={linked.details.map(item => ({ label: item.label, value: String(item.count) }))} /><Notice message={`${academicCatalogueUsageScope(kind)} This record keeps its identity. Connected schedules and histories use updated details immediately.`} /></Disclosure> : null}
       {requiresReview ? <Field label="Reason for change" placeholder="e.g. Correcting an entry" value={reason} onChangeText={value => { setReason(value); setReview(null); }} multiline maxLength={240} editable={!blocked} /> : null}
-      <Button title={requiresReview ? 'Review linked changes' : basis ? 'Save changes' : `Save ${recordLabel}`} disabled={blocked} busy={writer.busy} onPress={prepare} />
+      <Button title={requiresReview ? 'Review linked changes' : basis ? 'Save changes' : `Save ${recordLabel}`} disabled={blocked || requiredMissing} busy={writer.busy} onPress={prepare} />
     </>}
   </Page>;
 }

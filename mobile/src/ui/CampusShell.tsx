@@ -5,6 +5,7 @@ import { Image, Keyboard, Platform, Pressable, ScrollView, StyleSheet, Text, use
 import { Link, Redirect, usePathname, useUnstableGlobalHref, type Href } from 'expo-router';
 import { useSession } from '../auth/SessionProvider';
 import { nativeAuthDestination } from '../auth/auth-entry';
+import { safeAccountReturnTarget } from '../auth/account-return';
 import { canRetainScopedRead } from '../lib/scoped-read-policy';
 import { useApi } from '../lib/query';
 import { campusTabs, campusTabForHref } from '../lib/campus-tabs';
@@ -12,7 +13,9 @@ import { assistantEntryAvailable, assistantPerspective } from '../lib/assistant-
 import { assertWorkspaceManifestContext, normalizeWorkspaceManifest } from '../../../packages/contracts/src/workspace-normalizer';
 import { useAssistantPresentationState } from './assistant-presentation-context';
 import { assistantPresentationPermitted } from '../lib/assistant-presentation-policy';
-import { ApiError } from '../lib/api';
+import { ApiError, getApiOrigin } from '../lib/api';
+import { SALES_DEMO_ORIGIN } from '../auth/sales-demo-origin';
+import { EXPLICIT_WEB_LOGOUT_KEY } from '../auth/web-session-policy';
 import { assistantLayout, assistantVisibleHeight } from '../lib/assistant-layout';
 import { iosDockGeometry } from '../lib/dock-geometry';
 import { OperatingPaneContext, OperatingPaneNavigationContext } from './OperatingPane';
@@ -77,7 +80,14 @@ export function CampusShell() {
     catch { return null; }
   }, [workspace.data, workspace.error, session.user, session.schoolId, session.environment]);
   if (session.status === 'loading' && !session.user) return <Page title="Opening your campus"><Loading /></Page>;
-  if (session.status !== 'authenticated' && !session.user) return <Redirect href="/" />;
+  if (session.status !== 'authenticated' && !session.user) {
+    if (getApiOrigin() === SALES_DEMO_ORIGIN || Platform.OS !== 'web') return <Redirect href="/login" />;
+    let explicitlySignedOut = false;
+    try { explicitlySignedOut = window.localStorage.getItem(EXPLICIT_WEB_LOGOUT_KEY) === '1'; } catch { /* Storage is optional. */ }
+    if (explicitlySignedOut) return <Redirect href="/login" />;
+    const next = safeAccountReturnTarget(currentHref);
+    return <Redirect href={(next && !next.includes('#') ? '/login?next=' + encodeURIComponent(next) : '/login') as Href} />;
+  }
   if (session.status === 'authenticated' && !session.schoolId && !pathname.startsWith('/more/account') && pathname !== '/more/app-feedback') {
     const entry = nativeAuthDestination(session, currentHref);
     if (entry.startsWith('/more/account/campuses?choose=1')) return <Redirect href={entry as Href} />;

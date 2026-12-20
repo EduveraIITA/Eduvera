@@ -552,6 +552,10 @@ describe.runIf(enabled)(
       expect(stay.actual_move_in_at).not.toBeNull();
       expect(await work(owner, stay.id)).toEqual([]);
       expect(await work(resident, stay.id)).toEqual([]);
+      const completed = await owner.json<{ work: { completed: Array<{ id: string; status_label: string }> } }>("/api/v1/workspace/");
+      expect(completed.work.completed).toContainEqual(expect.objectContaining({ id: `stay:${stay.id}:move-in-completed`, status_label: "Completed" }));
+      const residentCompleted = await resident.json<{ work: { completed: Array<{ id: string }> } }>("/api/v1/workspace/");
+      expect(residentCompleted.work.completed.map(item => item.id)).not.toContain(`stay:${stay.id}:move-in-completed`);
       stay = await owner.json<Stay>(`${path}/actions`, "POST", {
         ...command(stay.revision), action: "change_end", ends_at: new Date(Date.now() + 172_800_000).toISOString(),
         note: "Coordinator confirmed a revised planned end",
