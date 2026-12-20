@@ -22,7 +22,7 @@ import { action, start, save, year, localConflicts, type Version, type Period } 
 import { TEMPORAL_CONTEXT_PORT, type TemporalContextPort } from '../campus-model-core/temporal-context.port.js';
 import { DOMAIN_COMMAND_GATEWAY_PORT, type DomainCommandGatewayPort } from '../campus-model-core/domain-command-gateway.port.js';
 import { executionNow } from '../campus-model-core/execution-time.runtime.js';
-import { ActivityPlanningService, retainedRefusal } from './activity-planning.service.js';
+import { ActivityPlanningService, retainedRefusal, retainedScheduleRefusal } from './activity-planning.service.js';
 import {
   STAFF_COVERAGE_RECONCILIATION_PORT,
   type StaffCoverageReconciliationPort,
@@ -99,11 +99,13 @@ export class SchedulePlanningService {
       const old=(await sql<{request_hash:string;result:T}>`SELECT request_hash,result FROM day_plan_commands WHERE school_id=${input.school_id}::uuid AND actor_id=${req.authUser.id}::uuid AND command_key=${input.idempotency_key}::uuid`.execute(db)).rows[0];
       if(old) {
         if(old.request_hash!==hash) throw new ConflictException('This retry belongs to a different action.');
-        if(retainedRefusal(old.result)) { refused.error=new HttpException(old.result.activity_command_refusal.response,old.result.activity_command_refusal.status_code);return undefined as T; }
+        if(retainedRefusal(old.result)) { refused.error=retainedScheduleRefusal(new HttpException(old.result.activity_command_refusal.response,old.result.activity_command_refusal.status_code),input.school_id,req.authUser.id,input.idempotency_key,{id:intent.id,expected_revision:intent.expected_revision,operation:intent.kind??'schedule.change'});return undefined as T; }
         return old.result;
       }
       const target=intent.id?(await sql<{revision:number}>`SELECT revision FROM schedule_versions WHERE school_id=${input.school_id}::uuid AND id=${intent.id}::uuid AND planning_origin='academic'`.execute(db)).rows[0]:null;
-      const prepared=await this.commandGateway.prepareDomainCommand(db,{
+      await sql`SAVEPOINT academic_command_preparation`.execute(db);
+      let prepared: Awaited<ReturnType<typeof this.commandGateway.prepareDomainCommand>>;
+      try { prepared=await this.commandGateway.prepareDomainCommand(db,{
         school_id:input.school_id,actor_user_id:req.authUser.id,command_type:intent.kind??'schedule.change',
         handler_key:'schedule_planning.academic',handler_version:2,source_domain:'timetable',
         target:{kind:intent.id?'schedule':'institution',domain:intent.id?'timetable':'institutions',domain_id:intent.id??input.school_id,
@@ -113,6 +115,16 @@ export class SchedulePlanningService {
         operating_rule_version_ref:null,configuration_refs:[],authority_attestation:{evaluator_domain:'timetable',decision:'allowed',reason_codes:['current_administrator_timetable_authority'],
           authority_source_refs:[{school_id:input.school_id,user_id:req.authUser.id,action:'schedule.manage'}],operating_rule_refs:[],valid_until:null},safe_context:{intent:identity},
       });
+      } catch(error) {
+        if (!(error instanceof HttpException) || error.getStatus() !== 409) throw error;
+        await sql`ROLLBACK TO SAVEPOINT academic_command_preparation`.execute(db);
+        await sql`RELEASE SAVEPOINT academic_command_preparation`.execute(db);
+        const envelope={activity_command_refusal:{status_code:error.getStatus(),response:error.getResponse()}};
+        await sql`INSERT INTO day_plan_commands(school_id,actor_id,command_key,request_hash,result) VALUES(${input.school_id}::uuid,${req.authUser.id}::uuid,${input.idempotency_key}::uuid,${hash},${JSON.stringify(envelope)}::jsonb)`.execute(db);
+        refused.error=retainedScheduleRefusal(error,input.school_id,req.authUser.id,input.idempotency_key,{id:intent.id,expected_revision:intent.expected_revision,operation:intent.kind??'schedule.change'});
+        return undefined as T;
+      }
+      await sql`RELEASE SAVEPOINT academic_command_preparation`.execute(db);
       if(prepared.status==='completed')throw new ConflictException('This academic timetable command was already completed. Refresh the retained draft.');
       await sql`SAVEPOINT academic_planning_effects`.execute(db);
       try {
@@ -136,7 +148,7 @@ export class SchedulePlanningService {
         await sql`RELEASE SAVEPOINT academic_planning_effects`.execute(db);
         const envelope={activity_command_refusal:{status_code:error.getStatus(),response:error.getResponse()}};
         await sql`INSERT INTO day_plan_commands(school_id,actor_id,command_key,request_hash,result) VALUES(${input.school_id}::uuid,${req.authUser.id}::uuid,${input.idempotency_key}::uuid,${hash},${JSON.stringify(envelope)}::jsonb)`.execute(db);
-        refused.error=error;
+        refused.error=retainedScheduleRefusal(error,input.school_id,req.authUser.id,input.idempotency_key,{id:intent.id,expected_revision:intent.expected_revision,operation:intent.kind??'schedule.change'});
         return undefined as T;
       }
     });

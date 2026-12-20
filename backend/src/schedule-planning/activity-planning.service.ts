@@ -69,6 +69,20 @@ const OCCURRENCE_READ_BATCH_SIZE = 500;
 interface ActivityCommandContext { prepared: PreparedDomainCommand | null; savepoint: boolean }
 interface ActivityRefusalEnvelope { activity_command_refusal: { status_code: number; response: string | object } }
 
+/** Only a retained rejection with a matching request hash can release an uncertain client action. */
+export function retainedScheduleRefusal(error: HttpException, schoolId: string, actorId: string, commandKey: string,
+  intent: { id?: string | undefined; expected_revision?: number | undefined; operation: string }): HttpException {
+  if (error.getStatus() !== 409) return error;
+  const original = error.getResponse();
+  const response = typeof original === 'object' ? original as Record<string, unknown> : {};
+  return new HttpException({ ...response, message: error.message, code: 'schedule_command_refused', fields: {
+    school_id: schoolId, actor_user_id: actorId, command_id: commandKey,
+    source_id: intent.id ?? schoolId, expected_revision: intent.expected_revision ?? 0, operation: intent.operation,
+    ...(response.conflicts ? { conflicts: response.conflicts } : {}),
+  } }, 409);
+}
+
+
 export function retainedRefusal(value: unknown): value is ActivityRefusalEnvelope {
   return Boolean(value && typeof value === 'object' && 'activity_command_refusal' in value);
 }
@@ -130,7 +144,7 @@ export class ActivityPlanningService {
     return results;
   }
 
-  private async command<T>(req: ActivityRequest, schoolId: string, key: string, identity: unknown,
+  private async command<T>(req: ActivityRequest, schoolId: string, key: string, identity: { action: string; id: string; expected_revision?: number | undefined },
     run: (db: Transaction<Database>, context: ActivityCommandContext) => Promise<T>): Promise<T> {
     const hash = createHash('sha256').update(JSON.stringify(identity)).digest('hex');
     const refused: { error: HttpException | null } = { error: null };
@@ -142,15 +156,17 @@ export class ActivityPlanningService {
       if (previous) {
         if (previous.request_hash !== hash) throw new ConflictException('This retry key belongs to a different action.');
         if (retainedRefusal(previous.result)) {
-          refused.error = new HttpException(previous.result.activity_command_refusal.response, previous.result.activity_command_refusal.status_code);
+          refused.error = retainedScheduleRefusal(new HttpException(previous.result.activity_command_refusal.response, previous.result.activity_command_refusal.status_code), schoolId, req.authUser.id, key, { ...identity, id: identity.action === 'create' ? undefined : identity.id, operation: `activity.${identity.action}` });
           return undefined as T;
         }
         return previous.result;
       }
       const context: ActivityCommandContext = { prepared: null, savepoint: false };
+      await sql`SAVEPOINT activity_command_attempt`.execute(db);
       try {
         const result = await run(db, context);
         if (context.savepoint) await sql`RELEASE SAVEPOINT activity_domain_effects`.execute(db);
+        await sql`RELEASE SAVEPOINT activity_command_attempt`.execute(db);
         await sql`INSERT INTO day_plan_commands(school_id,actor_id,command_key,request_hash,result)
           VALUES(${schoolId}::uuid,${req.authUser.id}::uuid,${key}::uuid,${hash},${JSON.stringify(result)}::jsonb)`.execute(db);
         return result;
@@ -158,18 +174,23 @@ export class ActivityPlanningService {
         // Preserve a prepared, authorized intent when the owning domain refuses
         // it. Only its effects roll back; no unexpected SQL/system failure is
         // converted into an accepted or apparently safe domain outcome.
-        if (!context.prepared || !context.savepoint || !(error instanceof HttpException)
-          || ![400, 403, 409, 422].includes(error.getStatus())) throw error;
-        await sql`ROLLBACK TO SAVEPOINT activity_domain_effects`.execute(db);
-        await this.commands.completeDomainCommand(db, { school_id: schoolId, command_id: context.prepared.command_id,
-          terminal_state: error.getStatus() === 409 ? 'conflicted' : 'rejected', code: 'activity_invariant_refused',
-          explanation: error.message.slice(0, 500), resulting_revision: null, domain_event_id: null,
-          metadata: { http_status: error.getStatus() }, completed_at: executionNow().toISOString() });
-        await sql`RELEASE SAVEPOINT activity_domain_effects`.execute(db);
+        if (!(error instanceof HttpException) || ![400, 403, 409, 422].includes(error.getStatus())) throw error;
+        if (!context.prepared || !context.savepoint) {
+          if (error.getStatus() !== 409) throw error;
+          await sql`ROLLBACK TO SAVEPOINT activity_command_attempt`.execute(db);
+        } else {
+          await sql`ROLLBACK TO SAVEPOINT activity_domain_effects`.execute(db);
+          await this.commands.completeDomainCommand(db, { school_id: schoolId, command_id: context.prepared.command_id,
+            terminal_state: error.getStatus() === 409 ? 'conflicted' : 'rejected', code: 'activity_invariant_refused',
+            explanation: error.message.slice(0, 500), resulting_revision: null, domain_event_id: null,
+            metadata: { http_status: error.getStatus() }, completed_at: executionNow().toISOString() });
+          await sql`RELEASE SAVEPOINT activity_domain_effects`.execute(db);
+        }
+        await sql`RELEASE SAVEPOINT activity_command_attempt`.execute(db);
         const envelope: ActivityRefusalEnvelope = { activity_command_refusal: { status_code: error.getStatus(), response: error.getResponse() } };
         await sql`INSERT INTO day_plan_commands(school_id,actor_id,command_key,request_hash,result)
           VALUES(${schoolId}::uuid,${req.authUser.id}::uuid,${key}::uuid,${hash},${JSON.stringify(envelope)}::jsonb)`.execute(db);
-        refused.error = error;
+        refused.error = retainedScheduleRefusal(error, schoolId, req.authUser.id, key, { ...identity, id: identity.action === 'create' ? undefined : identity.id, operation: `activity.${identity.action}` });
         return undefined as T;
       }
     });
@@ -253,11 +274,11 @@ export class ActivityPlanningService {
       purposes: ['teaching', 'duty', 'training', 'meeting', 'other'], people_limit: 2000, people_truncated: people.length === 2000 };
   }
 
-  private async row(db: PlanningDb, schoolId: string, id: string, lock = false): Promise<PlanRow> {
+  private async row(db: PlanningDb, schoolId: string, id: string, lock = false, includeDiscarded = false): Promise<PlanRow> {
     if (!z.uuid().safeParse(id).success) throw new BadRequestException('Choose a valid timetable plan.');
     const row = (await sql<PlanRow>`SELECT *,starts_on::text,ends_on::text FROM schedule_versions
       WHERE school_id=${schoolId}::uuid AND id=${id}::uuid ${lock ? sql`FOR UPDATE` : sql``}`.execute(db)).rows[0];
-    if (!row || row.state === 'discarded') throw new NotFoundException('This timetable plan was not found in this institution.');
+    if (!row || row.state === 'discarded' && !includeDiscarded) throw new NotFoundException('This timetable plan was not found in this institution.');
     return row;
   }
 
@@ -360,7 +381,7 @@ export class ActivityPlanningService {
 
   async getPlan(user: AuthUser, schoolId: string, id: string) {
     const manager = await this.manager(this.db, user, schoolId, false);
-    const row = await this.row(this.db, schoolId, id);
+    const row = await this.row(this.db, schoolId, id, false, manager);
     if (!manager) {
       const personId = await this.actingPerson(this.db, user, schoolId);
       const owned = (await sql`SELECT occurrence.id FROM schedule_activity_occurrences occurrence
@@ -956,6 +977,26 @@ export class ActivityPlanningService {
       receipts.push(await this.project(db,actor,row,occurrences,selected[0]!.projection_date,selected.at(-1)!.projection_date,correlation,change));
     }
     return receipts;
+  }
+
+  async discard(req: ActivityRequest, schoolId: string, id: string, body: unknown) {
+    const input = activityActionInput.parse(body);
+    return this.command(req, schoolId, input.idempotency_key, { action: 'discard', id, ...input }, async (db, commandContext) => {
+      const row = await this.row(db, schoolId, id, true, true);
+      const command = await this.prepare(db, req, schoolId, row, id, 'discard', input.idempotency_key,
+        input.expected_revision, { plan_id: id }, commandContext);
+      if (command.status === 'completed') return this.view(db, row);
+      if (row.planning_origin !== 'activity' || row.state !== 'draft') {
+        throw new ActivityPlanRuleConflict('Only an unpublished activity draft can be discarded.');
+      }
+      await sql`UPDATE schedule_versions SET state='discarded',revision=revision+1 WHERE id=${id}::uuid AND school_id=${schoolId}::uuid`.execute(db);
+      const updated = await this.row(db, schoolId, id, false, true);
+      const domainEventId = await this.audit(db, req, schoolId, id, 'discarded', updated.revision);
+      await this.commands.completeDomainCommand(db, { school_id: schoolId, command_id: command.command_id,
+        terminal_state: 'accepted', code: 'activity_draft_discarded', explanation: 'The unpublished draft was discarded.',
+        resulting_revision: updated.revision, domain_event_id: domainEventId, metadata: { plan_id: id }, completed_at: executionNow().toISOString() });
+      return this.view(db, updated);
+    });
   }
 
   async cancel(req: ActivityRequest, schoolId: string, id: string, body: unknown) {

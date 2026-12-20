@@ -1,0 +1,28 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/analytics.integration.test.ts > permission-scoped analytics against PostgreSQL > uses exact weighted totals, date bounds and distinct class denominators 1333ms
+ ✓ test/analytics.integration.test.ts > permission-scoped analytics against PostgreSQL > counts the institute's current enrolment and staff, without treating headcount as capacity 1710ms
+ ✓ test/analytics.integration.test.ts > permission-scoped analytics against PostgreSQL > keeps institution KPIs out of teacher and family responses, including dual-role accounts 1067ms
+ ✓ test/analytics.integration.test.ts > permission-scoped analytics against PostgreSQL > refreshes the same principal period from empty to recorded attendance and published results 645ms
+ ✓ test/analytics.integration.test.ts > permission-scoped analytics against PostgreSQL > counts scheduled class-days once and distinguishes missing schedules from unsubmitted registers 679ms
+ ✓ test/analytics.integration.test.ts > permission-scoped analytics against PostgreSQL > restricts teachers to currently authorized classes AND the assignment's historical dates 1135ms
+ ✓ test/analytics.integration.test.ts > permission-scoped analytics against PostgreSQL > keeps parent/student/teacher/admin contexts and tenants separate 1036ms
+ ✓ test/analytics.integration.test.ts > permission-scoped analytics against PostgreSQL > opens an administrator's assigned Insights using only the exact analytical appointment 112ms
+ ✓ test/analytics.integration.test.ts > permission-scoped analytics against PostgreSQL > bounds an administrator's assigned attendance by class, historical dates and current expiry 1158ms
+ ✓ test/analytics.integration.test.ts > permission-scoped analytics against PostgreSQL > reads latest publication only, omits private marks, and excludes non-scored outcomes 1599ms
+ ✓ test/analytics.integration.test.ts > permission-scoped analytics against PostgreSQL > rejects malformed filters and gives null rather than a fabricated zero 265ms
+ ✓ test/analytics.integration.test.ts > permission-scoped analytics against PostgreSQL > serves bounded principal learner analytics with published results and honest denominators 998ms
+ ✓ test/analytics.integration.test.ts > permission-scoped analytics against PostgreSQL > clarifies ambiguous names and classes, scopes every lookup, and validates pagination 1072ms
+ ✓ test/analytics.integration.test.ts > permission-scoped analytics against PostgreSQL > keeps a named calendar out of the institution comparison and reads it when the exact class is selected 1824ms
+ ✓ test/analytics.integration.test.ts > permission-scoped analytics against PostgreSQL > offers an institution teaching period even before legacy class sections are configured 1016ms
+ ✓ test/analytics.integration.test.ts > permission-scoped analytics against PostgreSQL > uses dated placements and expected register days for an explicitly selected past period 99ms
+ ✓ test/analytics.integration.test.ts > permission-scoped analytics against PostgreSQL > removes assessment aggregates immediately when the resource assignment ends 1158ms
+ ✓ test/analytics.integration.test.ts > permission-scoped analytics against PostgreSQL > projects subject attendance from effective lessons, with distinct denominators and scoped date access 1283ms
+ ✓ test/analytics.integration.test.ts > permission-scoped analytics against PostgreSQL > preserves an original historical checkout through import without inventing its unknown signer or observation time 97ms
+
+ Test Files  1 passed (1)
+      Tests  19 passed (19)
+   Start at  02:33:15
+   Duration  19.52s (transform 524ms, setup 0ms, collect 1.08s, tests 18.29s, environment 0ms, prepare 46ms)
+

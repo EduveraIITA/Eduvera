@@ -1,0 +1,11 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/family-event-work.integration.test.ts > exact family event Work > publishes a campus informational event without any eligible learner through the owning command and footprint 399ms
+ ✓ test/family-event-work.integration.test.ts > exact family event Work > projects only each eligible child's consent and clears it after receipt, revocation or start 461ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  02:37:43
+   Duration  2.33s (transform 716ms, setup 0ms, collect 1.31s, tests 861ms, environment 0ms, prepare 55ms)
+

@@ -44,7 +44,7 @@ export interface ActivityPlanInput {
 }
 
 export interface ActivityPlan extends ActivityPlanInput {
-  id: string; state: "draft" | "published" | "cancelled"; revision: number;
+  id: string; state: "draft" | "published" | "cancelled" | "discarded"; revision: number;
   can_edit: boolean; source: "activity" | "academic"; source_ref: string;
   academic_context?: LearningOfferingAcademicContext | null;
   academic_presentation?: AcademicPresentation;

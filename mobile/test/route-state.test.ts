@@ -31,3 +31,10 @@ test('current institution section deep links open their exact canonical owner an
   assert.equal(canonicalNativeHref('/more/setup/institution/campus?section=rules'), '/more/setup/institution/campus?section=rules');
   assert.equal(canonicalNativeHref('/more/setup/institution?section=other'), '/more/setup/institution?section=other');
 });
+
+test('legacy entry links redirect only to existing canonical operational areas', () => {
+  assert.equal(canonicalNativeHref('/areas/staff'), '/areas/responsibilities');
+  assert.equal(canonicalNativeHref('/areas/gate-control?campus_id=site'), '/areas/in-out?campus_id=site');
+  assert.equal(canonicalNativeHref('/areas/repairs'), '/areas/facilities');
+  assert.equal(canonicalNativeHref('/areas/nonexistent-area'), '/areas/nonexistent-area');
+});

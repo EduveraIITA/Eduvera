@@ -397,6 +397,10 @@ suite("permission-scoped analytics against PostgreSQL", () => {
       { id:f.term, name:base.name, calendar_id:null, calendar_name:null },
       { id:term.id, name:base.name, calendar_id:calendar.id, calendar_name:'Faculty calendar' },
     ] });
+    expect(choices.upcoming_teaching_periods).toContainEqual(expect.objectContaining({ id: future.id }));
+    expect(choices.teaching_periods.some(period => period.id === future.id)).toBe(false);
+    const teacherChoices = await f.service.teachingPeriods(f.teacher, f.school, 'teacher', {});
+    expect(teacherChoices.teaching_periods.some(period => period.id === term.id)).toBe(false);
     const aggregate = await f.service.overview(f.admin, f.school, 'principal', { teaching_period_id:term.id });
     expect(aggregate).toMatchObject({ school_id:f.school, term:{ id:term.id }, classes:[{ id:section.id }],
       institution:{ students:1, classes:[{id:section.id}] }, attendance:{recorded:1, classes:[{id:section.id}]},

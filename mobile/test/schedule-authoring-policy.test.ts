@@ -97,6 +97,9 @@ test('activity receipt validates key-derived creation/replacement ID, state and 
   const published = record(`${root}/plans/${source}/publish`, `${root}/plans/${source}`, { expected_revision: 3 }, 'activity_plan');
   assert.equal(scheduleActivityRefreshPath({ ...created, id: source, revision: 4, state: 'published' }, published), `${root}/plans/${source}`);
   assert.throws(() => scheduleActivityRefreshPath({ ...created, id: source, revision: 5, state: 'published' }, published));
+  const discard = record(`${root}/plans/${source}/discard`, `${root}/plans/${source}`, { expected_revision: 3 }, 'activity_plan');
+  assert.equal(validateNativePendingAction(discard, scope, 'schedule'), true);
+  assert.equal(scheduleActivityRefreshPath({ ...created, id: source, revision: 4, state: 'discarded' }, discard), `${root}/plans/${source}`);
 });
 test('activity validation retains overnight and canonical context without inventing attendance authority', () => {
   assert.equal(scheduleActivityInput({ ...input, starts_at: '22:00', ends_at: '06:00', end_day_offset: 1 }, catalogue).end_day_offset, 1);

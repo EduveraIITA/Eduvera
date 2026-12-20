@@ -1,0 +1,32 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/unified-activity-planning.integration.test.ts > unified planning real PostgreSQL and Digital Twin coordination > keeps a class’s exact teaching roster when the same class is also selected as a group 795ms
+ ✓ test/unified-activity-planning.integration.test.ts > unified planning real PostgreSQL and Digital Twin coordination > publishes no-account overnight activity, replays commands, rejects person conflicts and preserves cancelled history 386ms
+ ✓ test/unified-activity-planning.integration.test.ts > unified planning real PostgreSQL and Digital Twin coordination > requires an explicit recorder/reviewer, current revisions and institution authority 54ms
+ ✓ test/unified-activity-planning.integration.test.ts > unified planning real PostgreSQL and Digital Twin coordination > prepares a dated replacement and publishes atomically without changing the earlier plan or occurrence 560ms
+ ✓ test/unified-activity-planning.integration.test.ts > unified planning real PostgreSQL and Digital Twin coordination > uses the same person conflict engine against the existing academic effective timetable 668ms
+ ✓ test/unified-activity-planning.integration.test.ts > unified planning real PostgreSQL and Digital Twin coordination > shows only personal published work to a participant and discloses no campus people catalogue 127ms
+ ✓ test/unified-activity-planning.integration.test.ts > unified planning real PostgreSQL and Digital Twin coordination > reserves a canonical place without fabricating people and supports truthful off-site/online context 197ms
+ ✓ test/unified-activity-planning.integration.test.ts > unified planning real PostgreSQL and Digital Twin coordination > does not erase an ongoing overnight occurrence when a dated change starts the following day 624ms
+ ✓ test/unified-activity-planning.integration.test.ts > unified planning real PostgreSQL and Digital Twin coordination > moves a future one-off by-2 days, cancels its original key and preserves the publication basis 220ms
+ ✓ test/unified-activity-planning.integration.test.ts > unified planning real PostgreSQL and Digital Twin coordination > moves a future one-off by2 days, cancels its original key and preserves the publication basis 233ms
+ ✓ test/unified-activity-planning.integration.test.ts > unified planning real PostgreSQL and Digital Twin coordination > rechecks a pending one-off move at publication and never erases an activity that has already started overnight 120ms
+ ✓ test/unified-activity-planning.integration.test.ts > unified planning real PostgreSQL and Digital Twin coordination > publishes disjoint temporary windows on a resumed recurring base without overlapping or erasing earlier lineage 844ms
+ ✓ test/unified-activity-planning.integration.test.ts > unified planning real PostgreSQL and Digital Twin coordination > extends an indefinite published plan beyond a year from frozen membership without impersonating its inactive publisher 234ms
+ ✓ test/unified-activity-planning.integration.test.ts > unified planning real PostgreSQL and Digital Twin coordination > hydrates a retained horizon in bounded reads without changing its roster, appointments or core replay 310ms
+ ✓ test/unified-activity-planning.integration.test.ts > unified planning real PostgreSQL and Digital Twin coordination > routes the original academic editor through the gateway and the shared cross-purpose conflict engine 2878ms
+ ✓ test/unified-activity-planning.integration.test.ts > unified planning real PostgreSQL and Digital Twin coordination > uses finite stable pages for planning history without hiding the total 213ms
+ ✓ test/unified-activity-planning.integration.test.ts > unified planning real PostgreSQL and Digital Twin coordination > filters retained cancelled occurrences before calendar totals and stable page boundaries 653ms
+ ✓ test/unified-activity-planning.integration.test.ts > unified planning real PostgreSQL and Digital Twin coordination > distinguishes next activities in different weeks with source dates, campus time and singular participant wording 142ms
+ ✓ test/unified-activity-planning.integration.test.ts > unified planning real PostgreSQL and Digital Twin coordination > checks a known conflict after the bounded occurrence horizon of an indefinite plan 282ms
+ ✓ test/unified-activity-planning.integration.test.ts > unified planning real PostgreSQL and Digital Twin coordination > checks a full weekly cycle when a frozen group member joins beyond the persisted month 545ms
+ ✓ test/unified-activity-planning.integration.test.ts > unified planning real PostgreSQL and Digital Twin coordination > cancels all retained future expectations including an independently extended occurrence500 days away 297ms
+ ✓ test/unified-activity-planning.integration.test.ts > unified planning real PostgreSQL and Digital Twin coordination > supersedes a retained far-future expectation without erasing its original publication basis 464ms
+ ✓ test/unified-activity-planning.integration.test.ts > unified planning real PostgreSQL and Digital Twin coordination > rolls back an unexpected projection failure and recovers safely on the same publication key 96ms
+
+ Test Files  1 passed (1)
+      Tests  23 passed (23)
+   Start at  02:26:41
+   Duration  12.30s (transform 515ms, setup 0ms, collect 1.12s, tests 10.94s, environment 0ms, prepare 71ms)
+

@@ -8455,3 +8455,35 @@ application and release gates, and the immutable candidate promotion. The
 public host returned this exact SHA and passed ten live checks. Local API and
 web returned 200 after compiling the final source. The live receipt and CI
 recovery evidence are linked in the closure ledger.
+
+## Implementation completeness audit — eight-phase work
+
+The active [acceptance ledger](../artifacts/implementation-completeness/ledger.json)
+records the eight agreed phases, each finding, status, and exact evidence. The
+owner requires all mutations to retain the canonical domain and DT Core command,
+authority, event and outcome paths. The Assistant and new Simulation product
+work remain deferred. Existing isolation and source conformance remain release
+gates.
+
+Phase 1 corrected the planning journal's terminal 409 recovery and unpublished
+activity discard using the existing Core command and retained revision. The
+actual browser verified a conflicting publication, recovery without losing the
+plan, discard, and a separate published plan retained. The original audit term
+starts after its review date, so Insights distinguishes upcoming teaching
+periods from missing setup and discovers teaching-staff periods within assigned
+scope. Resource due-date change uses a validated single action and preserves the
+custody history. Informational campus events may publish with an empty learner
+audience when no consent, payment, or attendance obligations are created. The
+owner retains ordinary audience validation for tracked events. Browser-injected
+visitor approvals 502 recovered through bounded read retry; the retained API
+logs did not establish the original gateway cause. Staff, Gate Control and
+Repairs entry links redirect to their existing authorized domains. Transport
+setup preselects an unambiguous route and collector and explains missing
+prerequisites. Academic year preparation deliberately retains inactive terms;
+the direct activation action was followed and saved through its existing editor.
+
+Phase 1 evidence includes 2,489 mobile tests, 23 activity, 19 analytics, two event,
+55 transport/gate/year and 17 resource integration cases, plus the authenticated
+browser captures and exact recovery receipts in the ledger. The source
+conformance lock was reviewed and refreshed. No product release is declared
+until all eight phases pass the final acceptance and deployment gate.

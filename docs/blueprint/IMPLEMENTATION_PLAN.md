@@ -1036,6 +1036,16 @@ Read the owning contract before extending a workflow and inspect its exact recei
 | Simulation | Institution-neutral capture/run, same-app amber context, virtual workers, isolated effects, owner capacity/retention, unified Saved/History/Compare and guarded draft discard | Safety readiness is not exhaustive capability evidence. Cold large-campus first-open reads still took14–38seconds; universal performance remains under review. Physical iPhone Simulation mutations remain unverified; hardware checks are not an old-web retirement prerequisite. |
 | Cambridge Campus Lab | Retained synthetic development/sales reference and guarded normal-domain actor harness | Local-only conformance tooling, not a separate product route or production authority. Hosted enablement requires reviewed isolation/credentials. |
 
+## Implementation completeness audit (active)
+
+The owner approved eight sequential phases on 21 December 2026. Track exact
+findings and evidence in [the acceptance ledger](../../artifacts/implementation-completeness/ledger.json).
+Phase 1 has verified critical recovery and navigation, event eligibility,
+Insights period discovery, resources, transport prerequisites and explicit term
+activation. Phase 2 is underway. Release acceptance remains pending all eight
+phases. Maintain owning domain/DT Core paths and existing authority boundaries;
+new Assistant and Simulation product development are outside this scope.
+
 ## Latest accepted changes
 
 ### Map-first Virtual Campus setup

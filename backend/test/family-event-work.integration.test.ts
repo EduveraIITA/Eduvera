@@ -1,10 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { Kysely, PostgresDialect } from "kysely";
+import { Kysely, PostgresDialect, sql } from "kysely";
 import { Pool } from "pg";
 import { afterAll, describe, expect, it } from "vitest";
 import { CampusEventsService } from "../src/campus-events/campus-events.service.js";
 import { createLiveExecutionEnvironment } from "../src/campus-model-core/execution-environment.runtime.js";
 import { executionEnvironmentStorage } from "../src/campus-model-core/execution-time.runtime.js";
+import { ProgressiveWorkspaceProvisioner } from "../src/institution-onboarding/progressive-workspace.provisioner.js";
 import { ResponsibilityProjectionService } from "../src/campus-model-core/responsibility-projection.service.js";
 import type { AuthenticatedRequest, AuthUser } from "../src/common/request.js";
 import { ScopedExecutionClock, SystemWallClock } from "../src/database/execution-clock.runtime.js";
@@ -29,6 +30,34 @@ const request = (authUser: AuthUser): AuthenticatedRequest => ({
 }) as AuthenticatedRequest;
 
 describe.runIf(isolated)("exact family event Work", () => {
+  it("publishes a campus informational event without any eligible learner through the owning command and footprint", async () => {
+    const fixture = await createClassPracticeFixture(database);
+    const suffix = randomUUID();
+    const account = await database.insertInto('users').values({ username: `open-event-${suffix}`, email: `${suffix}@example.test`, password_hash: 'fixture-only', first_name: 'Open event', last_name: 'Owner', role: 'admin' }).returningAll().executeTakeFirstOrThrow();
+    const schoolId = await database.transaction().execute(tx => new ProgressiveWorkspaceProvisioner(fixture.core).createForAccount(tx, account, 'UTC'));
+    const owner = { ...account, active_school_id: schoolId } as AuthUser;
+    const participation = ownedParticipationTestServices(database, new ExecutionDataPlaneScope());
+    const events = new CampusEventsService(database, fixture.events, participation.bridge, participation.authorities,
+      participation.core, participation.footprints, participation.planning);
+    const start = new Date(Date.now() + 86400000), end = new Date(start.getTime() + 3600000);
+    const definition = { school_id: schoolId, event_type: 'other', title: 'Campus open information session', description: '', venue: 'Main hall',
+      starts_at: start.toISOString(), ends_at: end.toISOString(), audience: { mode: 'school', class_section_ids: [], student_ids: [] },
+      participation_requirement: 'optional', requires_rsvp: true, requires_guardian_consent: false, payment_required: false,
+      payment_amount_paise: null, payment_due_on: null, payment_currency: 'INR',
+      sessions: [{ title: 'Information session', session_type: 'general', venue: 'Main hall', starts_at: start.toISOString(), ends_at: end.toISOString(), attendance_mode: 'none', participant_student_ids: [] }], checklist: [], staff: [] };
+    const required = await events.create(request(owner), { ...definition, participation_requirement: 'mandatory', requires_rsvp: false, idempotency_key: randomUUID() });
+    expect(required.draft_audience).toEqual({ eligible_learners: 0, allows_empty_audience: false });
+    await expect(events.publish(request(owner), required.id, { school_id: schoolId, expected_revision: required.revision, idempotency_key: randomUUID() })).rejects.toThrow('No learner');
+    const draft = await events.create(request(owner), { ...definition, idempotency_key: randomUUID() });
+    expect(draft.draft_audience).toEqual({ eligible_learners: 0, allows_empty_audience: true });
+    const input = { school_id: schoolId, expected_revision: draft.revision, idempotency_key: randomUUID() };
+    const published = await events.publish(request(owner), draft.id, input);
+    expect(published).toMatchObject({ status: 'published', counts: { participants: 0 } });
+    expect(await events.publish(request(owner), draft.id, input)).toEqual(published);
+    const footprint = (await sql<{ id: string }>`SELECT id FROM schedule_activity_occurrences WHERE school_id=${schoolId}::uuid AND source='event' AND source_ref=${draft.sessions[0]!.id}`.execute(database)).rows[0];
+    expect(footprint).toBeTruthy();
+  });
+
   it("projects only each eligible child's consent and clears it after receipt, revocation or start", async () => {
     const fixture = await createClassPracticeFixture(database);
     const { schoolId, owner, guardian, learner, secondLearner } = fixture;

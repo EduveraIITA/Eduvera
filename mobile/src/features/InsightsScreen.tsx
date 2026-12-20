@@ -74,9 +74,12 @@ function InsightsContent({ href, onNavigate, schoolId, access, options, timeZone
   const route = nativeInsightsRoute(href), filters = nativeInsightsFilters(href, access);
   const { locale } = useInstitutionCalendarPreferences(schoolId, filters?.campusId ?? access.campusId);
   const { number, percent, date } = insightFormat(locale);
-  const query = useApi<unknown>(nativeInsightsAnalyticsPath(schoolId, access, href), { staleTime: 0 });
-  const periods = useApi<unknown>(nativeInsightsTeachingPeriodsPath(schoolId, access, href), { staleTime: 0 });
+  const periodsPath = nativeInsightsTeachingPeriodsPath(schoolId, access, href);
+  const periods = useApi<unknown>(periodsPath, { staleTime: 0 });
   const choices = !periods.error && nativeInsightsTeachingPeriodsMatch(periods.data, schoolId, access, href) ? periods.data : undefined;
+  const noStartedPeriods = !!choices && choices.teaching_periods.length === 0 && !filters?.teachingPeriodId;
+  const waitForChoices = !!periodsPath && periods.isPending;
+  const query = useApi<unknown>(noStartedPeriods || waitForChoices ? null : nativeInsightsAnalyticsPath(schoolId, access, href), { staleTime: 0 });
   const data = !query.error && nativeInsightsResponseMatches(query.data, schoolId, access, href) ? query.data : undefined;
   const updatedTime = data ? workspaceClockLabel(data.generated_at, data.timezone ?? timeZone, locale) : null;
   const family = access.kind === 'self' || access.kind === 'dependent';
@@ -87,15 +90,16 @@ function InsightsContent({ href, onNavigate, schoolId, access, options, timeZone
   const denied = !filters || route.kind === 'invalid' || review && access.kind !== 'institution' || !review && !nativeInsightsAnalyticsPath(schoolId, access, href);
   const institutionOverview = route.kind === 'overview' && access.kind === 'institution';
   const aggregateOverview = institutionOverview || route.kind === 'overview' && access.kind === 'campus';
-  const needsActiveTerm = !review && !family && !denied && query.error instanceof ApiError
-    && query.error.status === 404 && query.error.message === 'Set up an active academic term to view Analytics.';
+  const needsActiveTerm = !review && !family && !denied && (noStartedPeriods || query.error instanceof ApiError
+    && query.error.status === 404 && query.error.message === 'Set up an active academic term to view Analytics.');
+  const upcoming = choices?.upcoming_teaching_periods ?? [];
   const teachingPeriod = filters?.teachingPeriodId;
   const ambiguousDefault = !teachingPeriod && query.error instanceof ApiError && query.error.status === 400
-    && ['Choose a class to open its teaching calendar.', 'Choose a teaching period for this campus.'].includes(query.error.message);
+    && ['Choose a class to open its teaching calendar.', 'Choose a teaching period for this campus.', 'Choose a teaching period for your assigned work.'].includes(query.error.message);
   const teachingOptions = choices?.teaching_periods.map(item => ({ value: item.id, label: academicCalendarChoiceLabel(item) })) ?? [];
   const refresh = () => {
-    void query.refetch();
-    if (nativeInsightsTeachingPeriodsPath(schoolId, access, href)) void periods.refetch();
+    if (!noStartedPeriods && !waitForChoices) void query.refetch();
+    if (periodsPath) void periods.refetch();
   };
   const trendPeriods = teachingPeriod ? [
     { value: 'term', label: 'Full teaching period' }, { value: '30', label: '30 days' }, { value: '90', label: '90 days' },
@@ -120,12 +124,15 @@ function InsightsContent({ href, onNavigate, schoolId, access, options, timeZone
     {!denied && institutionOverview && !needsActiveTerm ? <InstitutionInsights {...{ schoolId, href, onNavigate }} overview="attention" /> : null}
     {denied ? <Empty title="This Insights topic is unavailable" message="Choose an authorized view or return to its overview." />
       : review ? <InstitutionInsights {...{ schoolId, href, onNavigate, selectCampus }} />
-      : query.isPending ? <Loading label="Loading insights…" />
       : needsActiveTerm ? <>
-        <Empty title={academicSetup ? 'Set up academics to unlock Insights' : 'No active academic term'}
-          message={academicSetup ? 'Create an active academic term and class in Setup.' : 'This dashboard will show data after an administrator sets up the academic term.'} />
-        {academicSetup ? <Button title="Open Academic setup" onPress={() => onNavigate('/more/setup/institution/academics')} /> : null}
+        {upcoming.length ? <Section title="Upcoming teaching periods">
+          {upcoming.map(item => <Row key={item.id} title={item.name} detail={`${date(item.starts_on)} – ${date(item.ends_on)}`} status="Upcoming" variant="plain" />)}
+          <DomainText>Setup is ready. Attendance and results will appear for recorded dates once teaching begins.</DomainText>
+        </Section> : <Empty title={access.kind === 'assigned' ? 'No assigned teaching period yet' : 'No active teaching period'}
+          message={access.kind === 'assigned' ? 'Insights follows your current teaching and assessment assignments.' : 'Create or activate a teaching period and link the relevant classes or courses.'} />}
+        {academicSetup && access.kind !== 'assigned' ? <Button title="Open Academic setup" onPress={() => onNavigate('/more/setup/institution/academics')} /> : null}
       </>
+      : query.isPending || waitForChoices ? <Loading label="Loading insights…" />
       : ambiguousDefault && teachingOptions.length ? <Empty title="Choose a teaching period to view Insights" />
       : query.error || !data ? <><Empty title={query.error instanceof ApiError && query.error.status === 403 ? 'Access to this Insights view is unavailable' : 'Insights could not be confirmed'} message={query.error instanceof ApiError && query.error.status === 403 ? 'The server could not confirm your current access to this work. You can retry or use Change view to choose another authorized context.' : query.error?.message ?? 'The response did not match the selected context and filters.'} onRetry={() => void query.refetch()} />{filters?.classId ? <Button title="Clear class filter" kind="secondary" onPress={() => change({ class: undefined, class_id: undefined, insight_class: undefined })} /> : null}</>
       : <>

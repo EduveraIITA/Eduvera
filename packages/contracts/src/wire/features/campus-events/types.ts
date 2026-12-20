@@ -128,6 +128,7 @@ export interface CampusEventDto {
   starts_at: string;
   ends_at: string;
   audience: CampusEventAudience;
+  draft_audience?: { eligible_learners: number; allows_empty_audience: boolean };
   participation_requirement: ParticipationRequirement;
   requires_rsvp: boolean;
   requires_guardian_consent: boolean;

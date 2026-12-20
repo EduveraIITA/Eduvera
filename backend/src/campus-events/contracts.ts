@@ -197,6 +197,7 @@ export interface CampusEventSessionDto {
   counts: Record<"recorded" | "not_recorded" | "present" | "late" | "excused" | "no_show" | "checked_out", number>;
 }
 export interface CampusEventDto {
+  draft_audience?: { eligible_learners: number; allows_empty_audience: boolean };
   id: string; school_id: string; event_type: z.infer<typeof eventType>;
   subject_id: string | null;
   status: z.infer<typeof eventStatus>; title: string; description: string; venue: string; space_id: string | null;

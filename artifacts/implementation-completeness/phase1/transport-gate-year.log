@@ -1,0 +1,65 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/transport-lifecycle.integration.test.ts > transport lifecycle and privacy > projects only exact assigned transport duties and dependent journey rosters 580ms
+ ✓ test/transport-lifecycle.integration.test.ts > transport lifecycle and privacy > projects exact Assistant journey sources without other learners, campuses or tracking data 105ms
+ ✓ test/transport-lifecycle.integration.test.ts > transport lifecycle and privacy > loads exact plan and trip targets outside the default operations window 87ms
+ ✓ test/transport-lifecycle.integration.test.ts > transport lifecycle and privacy > does not expose an own departure through app membership at another selected institution 67ms
+ ✓ test/transport-lifecycle.integration.test.ts > transport lifecycle and privacy > operates a 40-rider to_institution bus across eight geotagged stops 1240ms
+ ✓ test/transport-lifecycle.integration.test.ts > transport lifecycle and privacy > operates a 40-rider from_institution bus across eight geotagged stops 1245ms
+ ✓ test/transport-lifecycle.integration.test.ts > transport lifecycle and privacy > persists one-tap routine outcomes with actor, time, plan, handover and refresh evidence but no invented note 168ms
+ ✓ test/transport-lifecycle.integration.test.ts > transport lifecycle and privacy > runs accepted duty through boarding, exception reconciliation, private location, handover and closure 193ms
+ ✓ test/transport-lifecycle.integration.test.ts > transport lifecycle and privacy > supports morning journeys without a departure plan and isolates every child's data 194ms
+ ✓ test/transport-lifecycle.integration.test.ts > transport lifecycle and privacy > applies an approved pickup change atomically to the expected bus roster 416ms
+ ✓ test/transport-lifecycle.integration.test.ts > transport lifecycle and privacy > withdraws only the requester's open request and rejects duplicate/stale decisions 153ms
+ ✓ test/transport-lifecycle.integration.test.ts > transport lifecycle and privacy > cannot cancel an occupied bus, rewrite terminal riders, or bypass current membership 178ms
+ ✓ test/transport-lifecycle.integration.test.ts > transport lifecycle and privacy > emits one canonical family attention source when a from_institution journey is cancelled 127ms
+ ✓ test/transport-lifecycle.integration.test.ts > transport lifecycle and privacy > emits one canonical family attention source when a to_institution journey is cancelled 190ms
+ ✓ test/transport-lifecycle.integration.test.ts > transport lifecycle and privacy > serializes racing rider updates and keeps events for different riders at the same revision 333ms
+ ✓ test/transport-lifecycle.integration.test.ts > transport lifecycle and privacy > transfers duty only after colleague acceptance and school approval, then removes the previous collector's write access 419ms
+ ✓ test/transport-lifecycle.integration.test.ts > transport lifecycle and privacy > replays each duty-change command exactly once and rejects command payload collisions 127ms
+ ✓ test/transport-lifecycle.integration.test.ts > transport lifecycle and privacy > rejects revoked replacement staff at approval and blocks future boarding 128ms
+ ✓ test/transport-lifecycle.integration.test.ts > transport lifecycle and privacy > does not let a colleague accept an offer after its source trip changed 104ms
+ ✓ test/transport-lifecycle.integration.test.ts > transport lifecycle and privacy > keeps both exchange assignments unchanged when either trip changed before approval 111ms
+ ✓ test/transport-lifecycle.integration.test.ts > transport lifecycle and privacy > loads an exact live duty request older than the ordinary 30-day inbox window 87ms
+ ✓ test/transport-lifecycle.integration.test.ts > transport lifecycle and privacy > opens controls only in the configured window and closes self-service duty changes 133ms
+ ✓ test/transport-lifecycle.integration.test.ts > transport lifecycle and privacy > expires an outstanding duty invitation at the cutoff without changing the assignee 102ms
+ ✓ test/transport-lifecycle.integration.test.ts > transport lifecycle and privacy > requires school reassignment instead of approving a self-service swap after cutoff 100ms
+ ✓ test/transport-lifecycle.integration.test.ts > transport lifecycle and privacy > records pickup evidence with optimistic revision and matching outcome 112ms
+ ✓ test/transport-lifecycle.integration.test.ts > transport lifecycle and privacy > expires precise location without deleting handover/audit history and stops sharing when policy is disabled 187ms
+ ✓ test/transport-lifecycle.integration.test.ts > transport lifecycle and privacy > lets school operations reconcile an overdue journey without restoring expired collector access or inventing boarding 120ms
+ ✓ test/schedule-planning.integration.test.ts > annual scheduling > keeps recurring timetable reads and targets inside the selected teaching calendar 1112ms
+ ✓ test/schedule-planning.integration.test.ts > annual scheduling > keeps drafts invisible, rejects stale edits, and retries idempotently 105ms
+ ✓ test/schedule-planning.integration.test.ts > annual scheduling > publishes a bounded timetable and restores the previous pattern afterwards 305ms
+ ✓ test/schedule-planning.integration.test.ts > annual scheduling > keeps a teaching appointment without app access through recurring and daily publication 1151ms
+ ↓ test/schedule-planning.integration.test.ts > annual scheduling > publishes recurring and daily teaching appointments only in the selected world
+ ✓ test/schedule-planning.integration.test.ts > annual scheduling > isolates a campus teaching closure and retains non-teaching work on the same date 311ms
+ ✓ test/schedule-planning.integration.test.ts > annual scheduling > honours closures over the new published timetable 9ms
+ ✓ test/schedule-planning.integration.test.ts > annual scheduling > preserves an already published daily plan over a repeating version 28ms
+ ✓ test/schedule-planning.integration.test.ts > annual scheduling > rejects backdating, invalid scope and non-admin access 22ms
+ ✓ test/schedule-planning.integration.test.ts > annual scheduling > rolls back a conflicting publication and retains the draft 89ms
+ ✓ test/schedule-planning.integration.test.ts > annual scheduling > rejects overlapping periods even when no other class is involved 85ms
+ ✓ test/schedule-planning.integration.test.ts > annual scheduling > retains each recurring occurrence clock and checks teachers across civil dates 840ms
+ ✓ test/schedule-planning.integration.test.ts > annual scheduling > keeps the recurring timetable in draft for a 'New York spring gap' 90ms
+ ✓ test/schedule-planning.integration.test.ts > annual scheduling > keeps the recurring timetable in draft for a 'New York autumn repeat' 75ms
+ ✓ test/schedule-planning.integration.test.ts > annual scheduling > keeps the recurring timetable in draft for a 'Lord Howe spring half-hour gap' 91ms
+ ✓ test/schedule-planning.integration.test.ts > annual scheduling > keeps the recurring timetable in draft for a 'Lord Howe autumn half-hour repeat' 79ms
+ ✓ test/schedule-planning.integration.test.ts > annual scheduling > ties teaching access to validity dates and protects published data 251ms
+ ✓ test/schedule-planning.integration.test.ts > annual scheduling > prepares future terms/classes and reviewable drafts without copying enrollments 86ms
+ ✓ test/schedule-planning.integration.test.ts > annual scheduling > copies only explicitly mapped teaching patterns inside the named calendar 249ms
+ ✓ test/schedule-planning.integration.test.ts > annual scheduling > checks branch term dates on draft and again at publish while retaining prior schedules 245ms
+ ✓ test/schedule-planning.integration.test.ts > annual scheduling > projects assessment dates without marks and enforces family scope 19ms
+ ✓ test/gate-visitor-approval.integration.test.ts > visitor approval delivery and current host authority > atomically creates one request and delivers a durable host notification 127ms
+ ✓ test/gate-visitor-approval.integration.test.ts > visitor approval delivery and current host authority > denies other hosts, revoked hosts and foreign schools 50ms
+ ✓ test/gate-visitor-approval.integration.test.ts > visitor approval delivery and current host authority > rejects expired requests and serializes conflicting decisions 57ms
+ ✓ test/gate-visitor-approval.integration.test.ts > visitor approval delivery and current host authority > records host-free arrivals once without inventing a host approval 108ms
+ ✓ test/gate-visitor-approval.integration.test.ts > visitor approval delivery and current host authority > keeps photos private to current host, administrator and gate operators 57ms
+ ✓ test/gate-visitor-approval.integration.test.ts > visitor approval delivery and current host authority > routes only the exact current host and the recording desk to their respective sides 59ms
+ ✓ test/gate-visitor-approval.integration.test.ts > visitor approval delivery and current host authority > can open the selected request outside the inbox page and still tell expired, declined and revoked cases apart 60ms
+ ✓ test/gate-visitor-approval.integration.test.ts > visitor approval delivery and current host authority > carries an exact request from the desk to the host Work inbox and back to the recorded desk result over HTTP 3613ms
+
+ Test Files  3 passed (3)
+      Tests  55 passed | 1 skipped (56)
+   Start at  02:38:44
+   Duration  19.54s (transform 1.03s, setup 0ms, collect 2.28s, tests 16.77s, environment 0ms, prepare 128ms)
+

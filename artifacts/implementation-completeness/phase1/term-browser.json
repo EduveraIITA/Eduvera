@@ -1,0 +1,21 @@
+{
+  "checks": [
+    {
+      "name": "term-prepared",
+      "route": "/areas/timetable/planning/settings",
+      "visible": "Plan timetable\nSchedule settings\nThis teaching period is prepared. Activate it when you are ready to use it for enrollment and daily operations.\nReview and activate teaching period\nTerm\nPrepared acceptance 1797801274343 · 2027-28 · Institution calendar · Prepared\nAcademic settings\nPrepare academic year\nSet up terms and reuse an existing structure\nWorking days and holidays\nManage closures and teaching days\nTeaching time targets\nReview class and subject time\nRecurring class timetable\nPlan and publish a repeating schedule\nDaily Plan\nChange the timetable for one day\nToday\nWork\nAreas\nMore"
+    },
+    {
+      "name": "term-activation-editor",
+      "route": "/more/setup/institution/academics",
+      "visible": "Academics\nSchedule settings\nThis teaching period is prepared. Activate it when you are ready to use it for enrollment and daily operations.\nReview and activate teaching period\nTerm\nPrepared acceptance 1797801274343 · 2027-28 · Institution calendar · Prepared\nAcademic settings\nPrepare academic year\nSet up terms and reuse an existing structure\nWorking days and holidays\nManage closures and teaching days\nTeaching time targets\nReview class and subject time\nRecurring class timetable\nPlan and publish a repeating schedule\nDaily Plan\nChange the timetable for one day\nEdit Teaching period\nAcademic year\nTeaching period name\nStarts on\nEnds on\nAttendance minimum (%)\nActive\nInactive\nCounted records · 0\nSave changes\nToday\nWork\nAreas\nMore"
+    },
+    {
+      "name": "term-activated",
+      "route": "/more/setup/institution/academics",
+      "visible": "Schedule settings\nSchedule settings\nThis teaching period is prepared. Activate it when you are ready to use it for enrollment and daily operations.\nReview and activate teaching period\nTerm\nPrepared acceptance 1797801274343 · 2027-28 · Institution calendar · Prepared\nAcademic settings\nPrepare academic year\nSet up terms and reuse an existing structure\nWorking days and holidays\nManage closures and teaching days\nTeaching time targets\nReview class and subject time\nRecurring class timetable\nPlan and publish a repeating schedule\nDaily Plan\nChange the timetable for one day\nAcademic structure\nTeaching period\n2\nClasses\n0\nSubjects\n0\nAdd Teaching period\nAcademic calendars\nCampus term windows\n2 records\nPrepared acceptance 1797801274343\n2027-28 · 1 Apr 2027 – 30 Jun 2027\nAttendance minimum 75% · Active\nUpcoming review 1797801113206\n2026-27 · 23 Dec 202"
+    }
+  ],
+  "errors": [],
+  "status": "passed"
+}

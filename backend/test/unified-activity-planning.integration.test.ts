@@ -142,8 +142,8 @@ describe.skipIf(!enabled)('unified planning real PostgreSQL and Digital Twin coo
     const conflicting = await service.create(request(user), schoolId, { ...payload, idempotency_key: randomUUID(), title: 'Overlapping training', purpose: 'training',
       starts_on: addDays(tomorrow, 1), ends_on: addDays(tomorrow, 1), recurrence: 'once', weekdays: [], starts_at: '02:00', ends_at: '03:00', end_day_offset: 0 });
     const refusedPublication = { idempotency_key: randomUUID(), expected_revision: 1 };
-    await expect(service.publish(request(user), schoolId, conflicting.id, refusedPublication)).rejects.toThrow('conflicts');
-    await expect(service.publish(request(user), schoolId, conflicting.id, refusedPublication)).rejects.toThrow('conflicts');
+    await expect(service.publish(request(user), schoolId, conflicting.id, refusedPublication)).rejects.toMatchObject({ response: { code: 'schedule_command_refused', message: expect.stringContaining('conflicts'), fields: { school_id: schoolId, actor_user_id: user.id, source_id: conflicting.id, command_id: refusedPublication.idempotency_key, expected_revision: 1, operation: 'activity.publish' } } });
+    await expect(service.publish(request(user), schoolId, conflicting.id, refusedPublication)).rejects.toMatchObject({ response: { code: 'schedule_command_refused', message: expect.stringContaining('conflicts'), fields: { school_id: schoolId, actor_user_id: user.id, source_id: conflicting.id, command_id: refusedPublication.idempotency_key, expected_revision: 1, operation: 'activity.publish' } } });
     const refused = (await sql<{ count: number; outcome: string }>`SELECT count(*)::int AS count,min(outcome.status) AS outcome
       FROM campus_model_commands command JOIN campus_model_command_outcomes outcome ON outcome.command_id=command.id
       WHERE command.school_id=${schoolId}::uuid AND command.idempotency_key=${`timetable-activity:${user.id}:${refusedPublication.idempotency_key}`}`.execute(db)).rows[0]!;
@@ -153,6 +153,13 @@ describe.skipIf(!enabled)('unified planning real PostgreSQL and Digital Twin coo
     await expect(service.update(request(user), schoolId, draft.id, { ...payload, idempotency_key: randomUUID(), expected_revision: 2 })).rejects.toThrow('read-only');
     const trace = (await sql<{ count: number }>`SELECT count(*)::int AS count FROM campus_model_commands WHERE school_id=${schoolId}::uuid AND command_type LIKE 'timetable.activity.%' AND state='accepted'`.execute(db)).rows[0]!.count;
     expect(trace).toBe(3);
+    const discardInput = { idempotency_key: randomUUID(), expected_revision: 1 };
+    const discarded = await service.discard(request(user), schoolId, conflicting.id, discardInput);
+    expect(discarded).toMatchObject({ state: 'discarded', revision: 2 });
+    expect(await service.discard(request(user), schoolId, conflicting.id, discardInput)).toEqual(discarded);
+    expect(await service.getPlan(user, schoolId, conflicting.id)).toMatchObject({ state: 'discarded', can_edit: false });
+    expect((await service.listPlans(user, schoolId, { from: payload.starts_on, until: payload.starts_on })).items.some(plan => plan.id === conflicting.id)).toBe(false);
+    expect((await service.getPlan(user, schoolId, draft.id)).state).toBe('published');
     const cancel = await service.cancel(request(user), schoolId, draft.id, { idempotency_key: randomUUID(), expected_revision: 2, reason: 'Revised operational arrangement' });
     expect(cancel.state).toBe('cancelled');
     expect((await service.getOccurrence(schoolId, first.id)).state).toBe('cancelled');

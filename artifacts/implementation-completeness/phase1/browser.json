@@ -1,0 +1,77 @@
+{
+  "checks": [
+    {
+      "name": "insights-upcoming",
+      "route": "/areas/insights",
+      "visible": "Areas\nInsights\nInstitution insights\nRefresh\nUpcoming teaching periods\nUpcoming review 1797801113206\n23 Dec 2026 – 18 Feb 2027\nUpcoming\nSetup is ready. Attendance and results will appear for recorded dates once teaching begins.\nOpen Academic setup\nToday\nWork\nAreas\nMore",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      }
+    },
+    {
+      "name": "schedule-conflict-recovered",
+      "route": "/areas/timetable/planning",
+      "visible": "Plans\nConflict recovery 1797801199331\nRefresh plan\nActivity\nMeeting · Draft\nDates\n23 Dec 2026\nRepeats\nOnce\nTime\n9:00 AM – 10:00 AM · Asia/Kolkata\nAttendance\nNot required\nLocation\nNot specified\nSynthetic acceptance\nPeople and groups\nCampus administrator\nPublish this activity?\nCampus administrator conflicts with “Phase one collision 1797801113206” on 2026-12-23. Change the people, place or time before publishing.\nParticipants: 1 person.\nWe’ll check your access and schedule conflicts before publishing.\nConfirm and publish activity\nKeep draft\nEdit draft to resolve conflict\nToday\nWork\nAreas\nMore",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      }
+    },
+    {
+      "name": "schedule-discarded",
+      "route": "/areas/timetable/planning",
+      "visible": "Timetable\nPlan timetable\nSessions, duties and other activities\nPlan an activity\nSchedule settings\nPublished timetable\nFind plans\nWeek starting\nPlans in this week\nPhase one collision 1797801113206\nMeeting · 23 Dec 2026\n9:00 AM – 10:00 AM · Asia/Kolkata\nPublished\nDrafts do not change the published timetable. We check for conflicts before publishing.\nToday\nWork\nAreas\nMore",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      }
+    },
+    {
+      "name": "visitor-approvals-recovered",
+      "route": "/work/in-out/approvals",
+      "visible": "Work\nVisitor approvals\nNo pending visitor approvals\nहिन्दी\nToday\nWork\nAreas\nMore",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      }
+    },
+    {
+      "name": "alias-staff",
+      "route": "/areas/responsibilities",
+      "visible": "Institution setup\nPeople and responsibilities\nStaff directory\nCampus administrator\nOPS-B6F44E5F · Campus administrator\nActive\nAdd or attach a campus person\nImport staff from CSV\nReview staff invitations\nToday\nWork\nAreas\nMore",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      }
+    },
+    {
+      "name": "alias-gate-control",
+      "route": "/areas/in-out",
+      "visible": "Areas\nIn & Out\nVisits\nArrange a visit and keep its time, place and contact together\nRecord movements\nRecord authorized arrivals, departures and visitors\nManage entry points\nReview passes, visitor decisions and operating records\nToday\nWork\nAreas\nMore",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      }
+    },
+    {
+      "name": "alias-repairs",
+      "route": "/areas/facilities",
+      "visible": "Areas\nRepairs & maintenance\n0 open\nReport problem\nMy repairs\nAll repairs\nNo repairs in this view\nReports and their progress will appear here.\nRepair settings\nStart handling repair reports\nToday\nWork\nAreas\nMore",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      }
+    }
+  ],
+  "errors": [],
+  "injected": [
+    "visitor-approvals 502"
+  ],
+  "conflict": {
+    "status": 409,
+    "code": "schedule_command_refused",
+    "operation": "activity.publish"
+  },
+  "status": "passed"
+}

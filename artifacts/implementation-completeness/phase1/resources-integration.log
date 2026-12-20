@@ -1,0 +1,26 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/resource-loans-http.integration.test.ts > Resources through the ordinary authenticated API > disambiguates duplicate rooms and equipment before paging in Repairs and Resources 2133ms
+ ✓ test/resource-loans-http.integration.test.ts > Resources through the ordinary authenticated API > hands over exact custody and its open question through the ordinary named responsibility action 1573ms
+ ✓ test/resource-loans-http.integration.test.ts > Resources through the ordinary authenticated API > starts with borrowing alone and resolves a private claimed return without inventing physical receipt 2826ms
+ ✓ test/resource-loans.integration.test.ts > Resources exact physical custody owner > projects the exact outstanding borrower return and named custodian wait until physical return 763ms
+ ✓ test/resource-loans.integration.test.ts > Resources exact physical custody owner > records one current overdue bell notice per deadline and recipient until return or changed terms 528ms
+ ✓ test/resource-loans.integration.test.ts > Resources exact physical custody owner > starts from canonical People and topology alone, retains exact commands, and never invents a second catalogue 318ms
+ ✓ test/resource-loans.integration.test.ts > Resources exact physical custody owner > keeps a whole kit unavailable on partial or damaged receipt and appends exact corrections without rewriting evidence 369ms
+ ✓ test/resource-loans.integration.test.ts > Resources exact physical custody owner > can withdraw an entire mistaken full receipt, but cannot reopen custody after another issue 421ms
+ ✓ test/resource-loans.integration.test.ts > Resources exact physical custody owner > keeps reported physical times, due-date history, private claims, current work and explicit resolution separate 507ms
+ ✓ test/resource-loans.integration.test.ts > Resources exact physical custody owner > rechecks current exact custody and canonical identity before accepted replay; admin title does not replace a custodian 229ms
+ ✓ test/resource-loans.integration.test.ts > Resources exact physical custody owner > serializes concurrent issue, rolls all native/Core/outbox state back on journal failure, and preserves immutable typed boundaries 501ms
+ ✓ test/resource-loans.integration.test.ts > Resources exact physical custody owner > returns bounded option pages and preserves an explicitly selected copy beyond the first page 667ms
+ ✓ test/resource-loans.integration.test.ts > Resources exact physical custody owner > refuses orphan native advances, forged refresh evidence, late return quantities and cross-campus source references 530ms
+ ✓ test/resource-loans.integration.test.ts > Resources exact physical custody owner > does not infer item availability from a closed claim or inactive topology, and hides private bodies from other resource managers 512ms
+ ✓ test/resource-loans.integration.test.ts > Resources exact physical custody owner > projects every current question without per-question identity or redundant native loan lookup 484ms
+ ✓ test/resource-loans.integration.test.ts > Resources exact physical custody owner > lets a Resources-only custodian select exact canonical borrowers without granting SIS or academic profiles 444ms
+ ✓ test/resource-loans.integration.test.ts > Resources exact physical custody owner > retains an existing borrower follow-up without guessing a replacement when custodian permission is revoked 354ms
+
+ Test Files  2 passed (2)
+      Tests  17 passed (17)
+   Start at  02:43:38
+   Duration  16.48s (transform 656ms, setup 0ms, collect 1.44s, tests 14.77s, environment 0ms, prepare 99ms)
+

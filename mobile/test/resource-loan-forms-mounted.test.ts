@@ -165,11 +165,11 @@ test('loan forms keep exact data, ownership, validation and review', async () =>
     assert.equal(reason()?.placeholder, 'e.g. The class using the equipment was rescheduled');
     assert.equal(reason()?.value, '');
     assert.equal(container.querySelector<HTMLInputElement>('[data-date]')?.value, loan.due_at);
-    await click('I reviewed this action.');
-    assert.equal(button('Save')?.disabled, true);
+    assert.equal(button('Save due date')?.disabled, true);
     const due = '2026-12-20T08:10:25.409Z';
     await act(async () => { inputs.get('New due date')!(due); inputs.get('Reason')!('  Rescheduled class  '); });
-    await click('Save');
+    assert.equal(button('Save due date')?.disabled, false);
+    await click('Save due date');
     assert.deepEqual(JSON.parse(JSON.stringify(writes)), [{
       sourceId: loan.id, path: `${props.root}/loans/${loan.id}/due-date`, body: { expected_revision: loan.revision, due_at: due, reason: 'Rescheduled class' },
     }]);

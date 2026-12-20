@@ -12,6 +12,27 @@ function memory(initial: string | null = null) { let raw = initial; const writes
 const input = { endpoint: '/api/v1/learning/assignments/source/people/learner/submit/', body: { expected_revision: 7, attempt_id: 'fixed-attempt' }, serverKey: 'command_id' as const };
 function journal(store: NativePendingStorage, overrides: { send?: (action: NativePendingAction, assertActive: () => void) => Promise<unknown>; read?: (action: NativePendingAction) => Promise<unknown>; domain?: NativePendingDomain; obsolete?: (error: unknown, action: NativePendingAction) => boolean; captureContext?: () => Readonly<{ assertCurrent(): void }> } = {}) { return new NativePendingActionJournal({ scope, domain: overrides.domain ?? 'learning', storage: store, randomId: id, send: overrides.send ?? (async () => ({ revision: 8 })), read: overrides.read ?? (async () => ({ current: true })), obsolete: overrides.obsolete, captureContext: overrides.captureContext }); }
 
+test('an exact retained activity conflict unlocks planning after an interrupted publication', async () => {
+  const schoolId = id(), actorId = id(), planId = id(), key = id(), revision = 4;
+  const selected: NativePendingScope = { ...scope, schoolId, actorId };
+  const path = `/api/v1/schools/${schoolId}/activities/plans/${planId}`;
+  const request = { endpoint: `${path}/publish`, body: { expected_revision: revision }, serverKey: 'idempotency_key' as const,
+    source: { kind: 'activity_plan', sourceId: planId, revision } };
+  const owner = { ownerHref: `/areas/timetable/planning?plan=${planId}`, refreshPath: path, assertActive() {} };
+  const exact = { school_id: schoolId, actor_user_id: actorId, source_id: planId, command_id: key, expected_revision: revision, operation: 'activity.publish' };
+  for (const fields of [exact, { ...exact, command_id: id() }, { ...exact, actor_user_id: id() }, { ...exact, expected_revision: 5 }]) {
+    const store = memory();
+    const first = new NativePendingActionJournal({ scope: selected, domain: 'schedule', storage: store.storage, randomId: () => key,
+      send: async () => { throw Error('Response lost'); }, read: async () => { throw Error('Unexpected read'); } });
+    await first.hydrate(); await first.run(request, owner);
+    assert.ok(store.raw);
+    const resumed = new NativePendingActionJournal({ scope: selected, domain: 'schedule', storage: store.storage, randomId: () => key,
+      send: async () => { throw { status: 409, details: { error: { status: 409, code: 'schedule_command_refused', fields } } }; }, read: async () => { throw Error('Unexpected read'); } });
+    await resumed.hydrate(); await resumed.recover(owner);
+    assert.equal(store.raw === null, fields === exact);
+  }
+});
+
 test('exact refused Daily Plan publication releases the retained command after a lost response', async () => {
   const schoolId=id(),actorId=id(),planId=id(),key=id(), revision=4;
   const selected:NativePendingScope={...scope,schoolId,actorId};
