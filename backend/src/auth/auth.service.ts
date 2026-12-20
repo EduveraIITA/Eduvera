@@ -28,7 +28,7 @@ import { vettedFeesResume } from "../operations/fees-first-readiness.js";
 import { vettedResourceLoansResume } from "../resource-loans/resource-loan-readiness.js";
 import { vettedFacilitiesResume } from "../institution-onboarding/facilities-readiness.js";
 import { vettedAccommodationResume } from "../institution-onboarding/accommodation-readiness.js";
-import { wholeCampusGuidanceResume, type CampusSetupGuidance } from "../institution-onboarding/progressive-onboarding.contracts.js";
+import { type CampusSetupGuidance } from "../institution-onboarding/progressive-onboarding.contracts.js";
 import { firstSetupResume, type FirstSetupSource } from "../institution-onboarding/first-setup-profile.js";
 import {
   ExecutionDataPlaneError,
@@ -1054,8 +1054,9 @@ export class AuthService {
         status: onboardingStatus,
         selected_goal_count: progressive?.selected_count ?? 0,
         guidance: progressive?.guidance ?? null,
-        guidance_resume: wholeCampusGuidanceResume(user, progressive,
-          options.allowGuidanceResume !== false && executionEnvironmentStorage.getStore()?.kind !== "simulation"),
+        // Whole-campus layout guidance is an optional Setup destination. Older
+        // clients also read this auth field, so do not issue an entry redirect.
+        guidance_resume: null,
         first_setup_resume: firstSetupResume(user, progressive, options.allowGuidanceResume !== false
           && !isReferenceInstitutionDemo && executionEnvironmentStorage.getStore()?.kind !== "simulation"),
         resume: progressive ? Object.assign({ step: progressive.resume_step, goal: progressive.resume_goal_key, path: progressive.resume_path },
