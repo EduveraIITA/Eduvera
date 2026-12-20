@@ -598,20 +598,42 @@
         {
           "id": "8.2",
           "finding": "Responsive light/dark screenshots",
-          "status": "pending",
-          "evidence": []
+          "status": "verified",
+          "evidence": [
+            "phase7/browser.json",
+            "phase7/phone-dark-occupancy.png",
+            "phase7/desktop-light-occupancy.png",
+            "phase6/browser.json",
+            "phase5/browser.json",
+            "phase4/browser.json"
+          ],
+          "resolution": "Actual authenticated mobile and desktop screenshots and interaction evidence across phases 1\u20137, including light and dark map, occupancy, interior, route and record-link checks."
         },
         {
           "id": "8.3",
           "finding": "Authorization, integrity and regression checks",
-          "status": "pending",
-          "evidence": []
+          "status": "in_progress",
+          "evidence": [
+            "phase8/backend-fast.log",
+            "phase8/final-isolated-migration.log",
+            "phase8/customer-lint.log",
+            "phase8/customer-backend-types.log",
+            "phase8/customer-mobile-types.log",
+            "phase8/sales-backend-types.log",
+            "phase8/sales-mobile-types.log",
+            "phase8/release-guard.log",
+            "phase7/final-mobile-suite.log"
+          ],
+          "resolution": "Fresh isolated migrations, 626 backend fast checks, 2,493 mobile checks, native domain and permission integrations, mobile/customer/sales typechecks, exact release guard and source verification. Final hosted role and release checks pending."
         },
         {
           "id": "8.4",
           "finding": "Customer and sales deployment, exact live receipts",
           "status": "pending",
-          "evidence": []
+          "evidence": [
+            "phase8/push-secret-receipt.json",
+            "phase8/release-guard.log"
+          ]
         }
       ],
       "deployment_requirements": [

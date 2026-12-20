@@ -19,6 +19,11 @@ export const TARGET = Object.freeze({
   candidateTag: 'dt-candidate',
 });
 const account = role => `dt-${role}@${TARGET.project}.iam.gserviceaccount.com`;
+const pushSecrets = Object.freeze({
+  WEB_PUSH_PUBLIC_KEY:'thatcampus-dt-web-push-public-key',
+  WEB_PUSH_PRIVATE_KEY:'thatcampus-dt-web-push-private-key',
+  WEB_PUSH_SUBJECT:'thatcampus-dt-web-push-subject',
+});
 const shaPattern = /^[a-f0-9]{40}$/u, digestPattern = /^sha256:[a-f0-9]{64}$/u;
 
 /** This entry point is deliberately not a generic deploy script. It cannot be
@@ -91,6 +96,12 @@ export function assertRuntime(resource, binding, { job = false, image } = {}) {
   secretReference(env, 'COOKIE_SECRET', 'thatcampus-dt-cookie-secret');
   secretReference(env, 'METRICS_TOKEN', 'thatcampus-dt-metrics-token');
   secretReference(env, 'RESTRICTED_CASE_ENCRYPTION_KEY', 'thatcampus-dt-restricted-case-key');
+  if (image || Object.keys(pushSecrets).some(key => env[key])) {
+    for (const [key,name] of Object.entries(pushSecrets)) {
+      secretReference(env,key,name);
+      if(env[key].valueFrom.secretKeyRef.key!=='1')throw new Error('Unexpected Web Push secret version.');
+    }
+  }
   // Routine releases preserve the explicitly configured sender. They never
   // enable delivery or borrow an ERP/provider credential as a build default.
   if (env.INVITATION_EMAIL_ENABLED && !['false', 'true'].includes(env.INVITATION_EMAIL_ENABLED.value)) throw new Error('Unexpected Digital Twin email delivery flag.');
@@ -208,6 +219,9 @@ export async function verify(origin, sha, wasm, fetcher = fetch) {
     const bundle = await request(script.pathname, {}, { mime: /(?:java|ecma)script/iu, maximum: 32 * 1024 * 1024 });
     if (bundle.bytes.length < 128 || /^\s*</u.test(bundle.bytes.toString('utf8', 0, 256))) throw new Error('The entry script returned an HTML fallback.');
   }
+  const worker=await request('/notification-worker.js',{}, {mime:/(?:java|ecma)script/iu});
+  const workerSource=worker.bytes.toString('utf8');
+  if(!workerSource.includes('notificationclick')||!workerSource.includes('push'))throw new Error('The packaged notification service worker is unavailable.');
   if (!/^\/skia\/canvaskit-[0-9.]+-[a-f0-9]{12}\.wasm$/u.test(wasm?.path ?? '') || !/^[a-f0-9]{64}$/u.test(wasm?.sha256 ?? '')) throw new Error('The reviewed WebAssembly manifest is required.');
   const module = await request(wasm.path, {}, { mime: /^application\/wasm\b/iu, maximum: 24 * 1024 * 1024 });
   if (createHash('sha256').update(module.bytes).digest('hex') !== wasm.sha256) throw new Error('The deployed WebAssembly payload differs from the installed dependency.');
@@ -246,7 +260,7 @@ export async function release(env, { execute = defaultExecute, fetcher = fetch, 
   const built = await command(['builds', 'submit', '.', '--config', buildFile, '--ignore-file', join(dirname(buildFile), 'source.ignore'), '--gcs-source-staging-dir', TARGET.sourceStaging, '--suppress-logs', '--service-account', `projects/${TARGET.project}/serviceAccounts/${account('builder')}`]);
   const image = immutableImage(built, binding.sha); assertImage(image);
   onPhase('candidate');
-  await command(['run', 'deploy', TARGET.service, '--image', image, '--service-account', account('runtime'), '--revision-suffix', binding.suffix, '--tag', TARGET.candidateTag, '--no-traffic', '--min=1', '--max=1', '--min-instances=0', '--max-instances=1', '--no-cpu-throttling', '--update-env-vars', `RELEASE_SHA=${binding.sha}`]);
+  await command(['run', 'deploy', TARGET.service, '--image', image, '--service-account', account('runtime'), '--revision-suffix', binding.suffix, '--tag', TARGET.candidateTag, '--no-traffic', '--min=1', '--max=1', '--min-instances=0', '--max-instances=1', '--no-cpu-throttling', '--update-env-vars', `RELEASE_SHA=${binding.sha}`, '--update-secrets', Object.entries(pushSecrets).map(([key,name])=>`${key}=${name}:1`).join(',')]);
   const candidate = await command(['run', 'services', 'describe', TARGET.service]);
   assertRuntime(candidate, binding, { image });
   const origin = candidateOrigin(candidate, binding);
