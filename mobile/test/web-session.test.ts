@@ -207,6 +207,26 @@ test('a superseded selection rejects before its caller can navigate', async () =
   const refresh = f.controller.refresh(); late.resolve(json({ execution_environment: simulation })); await rejected; await refresh;
   assert.equal(f.latest().status, 'authenticated'); assert.equal(f.latest().environment.mode, 'live');
 });
+test('registration survives one interrupted profile read and later retry without replaying registration', async () => {
+  let profileReads = 0;
+  const f = fixture(path => {
+    if (path === '/api/v1/auth/me/') {
+      profileReads++;
+      if (profileReads <= 2) return Promise.reject(new TypeError('Connection interrupted'));
+      return Promise.resolve(json(profile()));
+    }
+    return Promise.resolve(json(path === '/api/v1/auth/session/' ? session() : { user }));
+  });
+  await assert.rejects(f.controller.register('member@example.test', 'password'), /connect/);
+  assert.equal(f.latest().status, 'error');
+  assert.equal(profileReads, 2);
+  await assert.rejects(f.api.apiFetch('/api/v1/workspace'), /Confirm the active campus/);
+  await f.controller.refresh();
+  assert.equal(f.latest().status, 'authenticated');
+  assert.equal(profileReads, 3);
+  assert.equal(f.calls.filter(call => call.path === '/api/v1/auth/register/').length, 1);
+});
+
 test('profile failure keeps campus data blocked without substituting an anonymous Live view', async () => {
   const f = fixture(path => Promise.resolve(path === '/api/v1/auth/session/' ? json(session(simulation)) : json({ detail: 'Profile unavailable' }, 503)));
   await f.controller.refresh(); assert.equal(f.latest().status, 'error'); assert.match(f.latest().error!, /Profile unavailable/);

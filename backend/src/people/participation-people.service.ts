@@ -509,7 +509,7 @@ export class ParticipationPeopleService {
           FROM participation_group_members m JOIN participation_groups g ON g.id=m.group_id AND g.school_id=m.school_id
           WHERE m.school_id=${schoolId}::uuid AND m.person_id=${id}::uuid AND g.is_active
             AND m.starts_on<=${date}::date AND (m.ends_on IS NULL OR m.ends_on>=${date}::date)
-          UNION ALL SELECT c.id,'class','Class '||c.grade||c.section||' · '||c.academic_year,
+          UNION ALL SELECT c.id,'class',(CASE WHEN c.grade IS NOT NULL THEN academic_class_label(c.cohort_kind,c.grade,c.section) END)||' · '||c.academic_year,
             min(greatest(e.enrolled_on,term.starts_on))::text,
             max(least(COALESCE(e.inactive_from-1,term.ends_on),term.ends_on))::text
           FROM students student JOIN enrollments e ON e.student_id=student.id
@@ -549,7 +549,7 @@ export class ParticipationPeopleService {
               ORDER BY edge.starts_on DESC LIMIT 1) AS parent,programme.name AS programme_name
             FROM participation_groups g LEFT JOIN academic_programmes programme ON programme.school_id=g.school_id AND programme.id=g.academic_programme_id
             WHERE g.school_id=${schoolId}::uuid AND g.is_active
-          UNION ALL SELECT c.id,'class','Class '||c.grade||c.section||' · '||c.academic_year,
+          UNION ALL SELECT c.id,'class',(CASE WHEN c.grade IS NOT NULL THEN academic_class_label(c.cohort_kind,c.grade,c.section) END)||' · '||c.academic_year,
             (SELECT count(DISTINCT student.person_id)::int FROM enrollments e JOIN students student ON student.id=e.student_id AND student.school_id=c.school_id
               JOIN school_people person ON person.school_id=student.school_id AND person.id=student.person_id AND person.retired_at IS NULL
               JOIN academic_terms term ON term.id=e.term_id AND term.school_id=c.school_id
@@ -579,7 +579,7 @@ export class ParticipationPeopleService {
       await this.authorize(db, user, schoolId);
       if (kind === "organization" && (await effectiveSchoolAccess(db, user.id, schoolId)).role !== "admin") throw new NotFoundException("Organization group is not available in this scope.");
       const date = await this.today(db, schoolId);
-      const source = kind === "class" ? (await sql<{ name: string }>`SELECT 'Class '||grade||section||' · '||academic_year AS name FROM class_sections WHERE school_id=${schoolId}::uuid AND id=${id}::uuid`.execute(db)).rows[0]
+      const source = kind === "class" ? (await sql<{ name: string }>`SELECT (CASE WHEN grade IS NOT NULL THEN academic_class_label(cohort_kind,grade,section) END)||' · '||academic_year AS name FROM class_sections WHERE school_id=${schoolId}::uuid AND id=${id}::uuid`.execute(db)).rows[0]
         : (await sql<{ name: string }>`SELECT name FROM organization_nodes WHERE school_id=${schoolId}::uuid AND id=${id}::uuid`.execute(db)).rows[0];
       if (!source) throw new NotFoundException("Group not found in this institution.");
       const membersQuery = kind === "class" ? sql`SELECT DISTINCT p.id AS person_id,trim(concat_ws(' ',p.first_name,p.last_name)) AS label

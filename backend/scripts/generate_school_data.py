@@ -1263,15 +1263,18 @@ ON CONFLICT DO NOTHING;
 """)
     # Demo events are inserted after every identity/scope dependency.  They are
     # deliberately immutable on a re-seed so review activity is never reset.
-    statements += insert_sql(
+    statements.append("CREATE TEMP TABLE omnischool_seed_new_events (id uuid PRIMARY KEY) ON COMMIT DROP;")
+    draft_events = [row[:3] + ("draft",) + row[4:] for row in dataset["campus_events"]]
+    for statement in insert_sql(
         "campus_events", [
             "id", "school_id", "event_type", "status", "title", "description", "venue", "starts_at", "ends_at",
             "audience_mode", "participation_requirement", "requires_rsvp", "requires_guardian_consent",
             "payment_required", "academic_attendance_impact", "revision", "created_by", "published_by",
             "published_at", "cancelled_by", "cancelled_at", "cancellation_reason", "completed_by", "completed_at",
             "created_at", "updated_at", "payment_amount_paise", "payment_due_on", "payment_currency", "subject_id",
-        ], dataset["campus_events"], conflict=" ON CONFLICT DO NOTHING",
-    )
+        ], draft_events, conflict=" ON CONFLICT DO NOTHING RETURNING id",
+    ):
+        statements.append(f"WITH inserted AS ({statement.rstrip(';')}) INSERT INTO omnischool_seed_new_events(id) SELECT id FROM inserted;")
     statements += insert_sql(
         "campus_event_class_sections", ["school_id", "event_id", "class_section_id"],
         dataset["campus_event_class_sections"], conflict=" ON CONFLICT DO NOTHING",
@@ -1284,13 +1287,21 @@ ON CONFLICT DO NOTHING;
         "campus_event_staff", ["school_id", "event_id", "user_id", "role", "assigned_at"],
         dataset["campus_event_staff"], conflict=" ON CONFLICT DO NOTHING",
     )
-    statements += insert_sql(
-        "campus_event_sessions", [
-            "id", "school_id", "event_id", "title", "session_type", "venue", "starts_at", "ends_at",
-            "attendance_mode", "state", "revision", "locked_by", "locked_at", "reopened_by", "reopened_at",
-            "reopen_reason", "created_at", "updated_at",
-        ], dataset["campus_event_sessions"], conflict=" ON CONFLICT DO NOTHING",
-    )
+    session_columns = [
+        "id", "school_id", "event_id", "title", "session_type", "venue", "starts_at", "ends_at",
+        "attendance_mode", "state", "revision", "locked_by", "locked_at", "reopened_by", "reopened_at",
+        "reopen_reason", "created_at", "updated_at",
+    ]
+    # The published-location guard also runs before ON CONFLICT. Only a newly
+    # created draft may receive seeded sessions; existing events are retained.
+    for session in dataset["campus_event_sessions"]:
+        values_sql = ",".join(sql_value(value) for value in session)
+        statements.append(f"INSERT INTO campus_event_sessions({','.join(session_columns)}) SELECT {values_sql} WHERE EXISTS (SELECT 1 FROM omnischool_seed_new_events WHERE id='{session[2]}'::uuid) ON CONFLICT DO NOTHING;")
+    for event in dataset["campus_events"]:
+        if event[3] != "draft":
+            statements.append(f"UPDATE campus_events SET status='published' WHERE id='{event[0]}'::uuid AND id IN (SELECT id FROM omnischool_seed_new_events);")
+            if event[3] != "published":
+                statements.append(f"UPDATE campus_events SET status={sql_value(event[3])} WHERE id='{event[0]}'::uuid AND id IN (SELECT id FROM omnischool_seed_new_events);")
     statements += insert_sql(
         "campus_event_session_selected_students", ["school_id", "event_id", "session_id", "student_id"],
         dataset["campus_event_session_selected_students"], conflict=" ON CONFLICT DO NOTHING",

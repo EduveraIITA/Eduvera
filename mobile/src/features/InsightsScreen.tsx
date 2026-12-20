@@ -74,8 +74,8 @@ function InsightsContent({ href, onNavigate, schoolId, access, options, timeZone
   const route = nativeInsightsRoute(href), filters = nativeInsightsFilters(href, access);
   const { locale } = useInstitutionCalendarPreferences(schoolId, filters?.campusId ?? access.campusId);
   const { number, percent, date } = insightFormat(locale);
-  const query = useApi<unknown>(nativeInsightsAnalyticsPath(schoolId, access, href));
-  const periods = useApi<unknown>(nativeInsightsTeachingPeriodsPath(schoolId, access, href));
+  const query = useApi<unknown>(nativeInsightsAnalyticsPath(schoolId, access, href), { staleTime: 0 });
+  const periods = useApi<unknown>(nativeInsightsTeachingPeriodsPath(schoolId, access, href), { staleTime: 0 });
   const choices = !periods.error && nativeInsightsTeachingPeriodsMatch(periods.data, schoolId, access, href) ? periods.data : undefined;
   const data = !query.error && nativeInsightsResponseMatches(query.data, schoolId, access, href) ? query.data : undefined;
   const updatedTime = data ? workspaceClockLabel(data.generated_at, data.timezone ?? timeZone, locale) : null;

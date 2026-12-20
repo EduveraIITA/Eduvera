@@ -171,9 +171,10 @@ export function Row({ title, detail, status, statusTone = 'link', icon, iconDest
 }
 export function Button({ title, onPress, kind = 'primary', busy, disabled, }: { title: string; onPress: () => void; kind?: 'primary' | 'secondary' | 'danger'; busy?: boolean; disabled?: boolean;   }) {
   const { colors } = useTheme();
-  const foreground = kind === 'secondary' ? colors.ink : kind === 'danger' ? colors.danger : colors.onAction;
+  const inactive = disabled && !busy;
+  const foreground = inactive ? colors.muted : kind === 'secondary' ? colors.ink : kind === 'danger' ? colors.danger : colors.onAction;
   return <Pressable accessibilityRole="button" accessibilityState={{ disabled: disabled || busy, busy }} disabled={disabled || busy} onPress={onPress}
-    style={({ pressed }) => [styles.button, { backgroundColor: kind === 'secondary' ? colors.row : kind === 'danger' ? colors.dangerSoft : colors.action, opacity: disabled || busy ? 0.5 : pressed ? 0.75 : 1 }]}>{busy ? <BrandLoadingIcon onFilledAction={kind === 'primary'} /> : null}<Text style={[styles.buttonTitle, { color: foreground }]}>{title}</Text></Pressable>;
+    style={({ pressed }) => [styles.button, { backgroundColor: inactive || kind === 'secondary' ? colors.row : kind === 'danger' ? colors.dangerSoft : colors.action, opacity: pressed && !inactive && !busy ? 0.75 : 1 }]}>{busy ? <BrandLoadingIcon onFilledAction={kind === 'primary'} /> : null}<Text style={[styles.buttonTitle, { color: foreground }]}>{title}</Text></Pressable>;
 }
 export function Field({ label,  ...props }: TextInputProps & { label: string;  }) {
   const { colors } = useTheme();

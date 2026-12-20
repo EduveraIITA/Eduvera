@@ -38,7 +38,7 @@ export class LearningAssignmentContextService {
         AND (${subjectId === undefined} OR binding.subject_id IS NULL OR binding.subject_id=${subjectId ?? null}::uuid)
       ORDER BY binding.source_id`.execute(tx)).rows;
     if (!grants.length) throw new ForbiddenException("Your current class assignment authority is unavailable. Ask your campus administrator to review it.");
-    const section = await tx.selectFrom("class_sections").select(["id", "grade", "section", "academic_year"])
+    const section = await tx.selectFrom("class_sections").select(["id", "grade", "section", "cohort_kind", "academic_year"])
       .where("id", "=", classId).where("school_id", "=", school.id).executeTakeFirst();
     if (!section) throw new NotFoundException("This class is unavailable.");
     return { school, section, grants };

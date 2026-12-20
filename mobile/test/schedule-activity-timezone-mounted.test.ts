@@ -1,3 +1,4 @@
+import { workspaceTimeZoneLabel } from '../src/lib/workspace-labels';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -52,7 +53,7 @@ test('the shared activity form labels its current time zone without moving wall 
     '../lib/query': { useApi: (path: string | null) => ({ data: path?.endsWith('/catalogue') ? catalogue : undefined }) },
     '../lib/native-pending-action': { useNativePendingAction: () => ({ ready: true, run: (request: { body: ActivityPlanInput }) => requests.push(request) }) },
     '../lib/use-operation-context': { useOperationContext: () => () => {} },
-    '../lib/native-calendar': calendar,
+    '../lib/native-calendar': calendar, '../lib/workspace-labels': { workspaceTimeZoneLabel },
     '../lib/schedule-planning-policy': schedulePolicy,
     '../ui/BackNavigation': { ScreenBack: Box, useScreenExitGuard: () => {} },
     '../ui/WorkspaceCampusContext': { useWorkspaceCampusView: (q: URLSearchParams) => ({ campusId: q.get('campus_id') }) },

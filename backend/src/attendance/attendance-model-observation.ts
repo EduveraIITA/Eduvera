@@ -1,3 +1,4 @@
+import { classLabel } from "../common/class-label.js";
 import { ConflictException } from "@nestjs/common";
 import type { Transaction } from "kysely";
 import type { ObservationIngressPort } from "../campus-model-core/observation-ingress.port.js";
@@ -56,7 +57,7 @@ export async function recordAttendanceModelObservations(input: AttendanceModelOb
       .where("student.id", "in", studentIds)
       .execute(),
     input.transaction.selectFrom("class_sections")
-      .select(["id", "grade", "section", "revision"])
+      .select(["id", "grade", "section", "cohort_kind", "revision"])
       .where("school_id", "=", input.schoolId)
       .where("id", "=", input.classSectionId)
       .executeTakeFirst(),
@@ -85,7 +86,7 @@ export async function recordAttendanceModelObservations(input: AttendanceModelOb
         kind: "class",
         domain: "academic_structure",
         domain_id: classRow.id,
-        label: `Class ${classRow.grade}${classRow.section}`,
+        label: classLabel(classRow),
         lifecycle_state: "active" as const,
         source_revision: classRow.revision,
         metadata: {},

@@ -13,8 +13,13 @@ export function resourceQuantityLabel(quantity: number, unit: string) {
   return `${quantity.toLocaleString()} ${label}`;
 }
 
+/** Older Intl implementations expose the historical IANA alias for Kolkata. */
+export function workspaceTimeZoneLabel(timeZone: string) {
+  return timeZone === 'Asia/Calcutta' ? 'Asia/Kolkata' : timeZone;
+}
+
 export function workspaceStatusLabel(value: string) {
-  const words = value.replaceAll('_', ' ');
+  const words = value.replaceAll('_', ' ').replace(/\b(?:qr|ptm|id|csv|pdf|av)\b/gi, word => word.toUpperCase());
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
 

@@ -166,6 +166,23 @@ suite("permission-scoped analytics against PostgreSQL", () => {
     }
   }));
 
+  it("refreshes the same principal period from empty to recorded attendance and published results", async () => withoutRecordedFacts(async f => {
+    const read = () => f.service.overview(f.admin, f.school, 'principal', { period: 'term' });
+    const before = await read();
+    expect(before.attendance?.recorded).toBe(0);
+    expect(before.assessments?.overall.scored).toBe(0);
+    await f.lessons();
+    const screen = await f.shared.school.teacherAttendanceScreen(f.admin, f.classA, f.today);
+    await f.shared.school.saveTeacherAttendance(f.admin, {class_section_id:f.classA,date:f.today,expected_revision:screen.register.revision,
+      records:screen.roster.map(person=>({student_id:person.id,status:'present'}))}, {authUser:f.admin,requestId:randomUUID(),headers:{'idempotency-key':randomUUID()}} as unknown as AuthenticatedRequest);
+    await f.assessment(f.classA, f.pupilA, [{outcome:'scored',marks:16}]);
+    const after = await read();
+    expect(after.attendance).toMatchObject({recorded:1,present:1,percentage:100});
+    expect(after.assessments?.overall).toMatchObject({scored:1,average:80});
+    expect(after.registers?.submitted).toBe(1);
+    expect(after.institution?.classes).toContainEqual(expect.objectContaining({id:f.classA,name:'Class 7 A'}));
+  }));
+
   it("counts scheduled class-days once and distinguishes missing schedules from unsubmitted registers", async () => withoutRecordedFacts(async (f, tx) => {
     const empty = await f.service.overview(f.admin,f.school,'principal',{ period: '30' });
     expect(empty.registers).toMatchObject({ expected: 0, outstanding: 0, percentage: null, unscheduled_classes: 2 });

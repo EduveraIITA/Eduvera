@@ -87,7 +87,7 @@ export async function effectiveSchoolAccess(
         AND task.duty_date>=campus.today
 
       UNION ALL
-      SELECT capability.permission,'coverage',period.id,'Lesson cover','Class '||section.grade||section.section,'assigned_resources',plan.date,plan.date
+      SELECT capability.permission,'coverage',period.id,'Lesson cover',(CASE WHEN section.grade IS NOT NULL THEN academic_class_label(section.cohort_kind,section.grade,section.section) END),'assigned_resources',plan.date,plan.date
       FROM day_plans plan JOIN day_plan_periods period ON period.plan_id=plan.id AND period.version=plan.published_version
       JOIN class_sections section ON section.id=plan.class_section_id
       JOIN school_memberships member ON member.id=period.teacher_membership_id AND member.user_id=${userId}::uuid AND member.is_active

@@ -1,3 +1,5 @@
+import { isTransientCampusRead } from '../lib/api-client';
+
 export interface SessionOperation { isCurrent(): boolean; assertCurrent(): void }
 
 /** Order Keychain jobs and invalidate delayed authentication work without exposing tokens. */
@@ -18,4 +20,20 @@ export function createSessionLifecycle(getOrigin: () => string) {
       return result;
     },
   };
+}
+
+/** Retry a verification read only while the exact account ceremony is still current. */
+export async function readCurrentSession<T>(operation: SessionOperation, read: () => Promise<T>): Promise<T> {
+  operation.assertCurrent();
+  try {
+    const response = await read();
+    operation.assertCurrent();
+    return response;
+  } catch (cause) {
+    operation.assertCurrent();
+    if (!isTransientCampusRead(cause)) throw cause;
+    const response = await read();
+    operation.assertCurrent();
+    return response;
+  }
 }

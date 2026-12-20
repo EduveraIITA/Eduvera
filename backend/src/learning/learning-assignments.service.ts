@@ -1,3 +1,4 @@
+import { classLabel } from "../common/class-label.js";
 import { createHash } from "node:crypto";
 import { basename, join } from "node:path";
 import { Readable } from "node:stream";
@@ -134,7 +135,7 @@ export class LearningAssignmentsService {
           AND ${access.school.today}::date>=binding.starts_on AND (binding.ends_on IS NULL OR ${access.school.today}::date<=binding.ends_on)
           AND campus_model_account_person_is_active(binding.school_id,account.id,person.id,${executionNow()}::timestamptz)
         ORDER BY name,account.id`.execute(tx)).rows;
-    return { class_section: { id: classId, label: `Class ${access.section.grade}${access.section.section}` },
+    return { class_section: { id: classId, label: classLabel(access.section) },
       timezone: access.school.timezone, can_general: access.grants.some(grant => !grant.subject_id), terms,
       subjects: subjects.filter(subject => access.grants.some(grant => !grant.subject_id || grant.subject_id === subject.id)), reviewers };
   }

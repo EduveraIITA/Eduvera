@@ -1,7 +1,7 @@
 import { executionEnvironmentStorage, executionNow } from "../campus-model-core/execution-time.runtime.js";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { createHash } from "node:crypto";
-import { sql, type Selectable, type Transaction } from "kysely";
+import { sql, type Kysely, type Selectable, type Transaction } from "kysely";
 import { z } from "zod";
 import type { AuthUser } from "../common/request.js";
 import { DatabaseService } from "../database/database.service.js";
@@ -147,10 +147,10 @@ export class DepartureCoordinationService {
     });
   }
 
-  private async membership(user:AuthUser,schoolId:string,admin=false) {
+  private async membership(user:AuthUser,schoolId:string,admin=false,db:Kysely<Database>=this.db) {
     uuid.parse(schoolId);
-    const row=await this.db.selectFrom("school_memberships").selectAll().where("school_id","=",schoolId).where("user_id","=",user.id).where("is_active","=",true).executeTakeFirst();
-    if(!row || (admin && !await hasScopedSchoolPermission(this.db,user.id,schoolId,"departure.manage","institution",schoolId))) throw new ForbiddenException(admin?"Departure management permission is required.":"This institution is not available to your account.");
+    const row=await db.selectFrom("school_memberships").selectAll().where("school_id","=",schoolId).where("user_id","=",user.id).where("is_active","=",true).executeTakeFirst();
+    if(!row || (admin && !await hasScopedSchoolPermission(db,user.id,schoolId,"departure.manage","institution",schoolId))) throw new ForbiddenException(admin?"Departure management permission is required.":"This institution is not available to your account.");
     return row;
   }
 
@@ -443,49 +443,54 @@ export class DepartureCoordinationService {
     await this.membership(user,schoolId,true);
     const planId=focusedPlanId?uuid.parse(focusedPlanId):null;
     const tripId=focusedTripId?uuid.parse(focusedTripId):null;
-    const school=await this.db.selectFrom("schools").select(["id","name","timezone","institution_kind"]).where("id","=",schoolId).executeTakeFirstOrThrow();
-    const [policy,routes,trips,patterns,swaps,requests,students,collectors,authorities,guardianLinks,plans]=await Promise.all([
-      this.db.selectFrom("departure_policies").selectAll().where("school_id","=",schoolId).executeTakeFirst(),
-      sql<any>`SELECT r.*,COALESCE(jsonb_agg(jsonb_build_object('id',s.id,'direction',s.direction,'sequence',s.sequence,'name',s.name,'planned_time',s.planned_time,'latitude',s.latitude,'longitude',s.longitude) ORDER BY s.direction,s.sequence) FILTER(WHERE s.id IS NOT NULL),'[]') stops FROM transport_routes r LEFT JOIN transport_stops s ON s.route_id=r.id WHERE r.school_id=${schoolId}::uuid GROUP BY r.id ORDER BY r.name`.execute(this.db),
-      sql<any>`SELECT t.*,r.name route_name,r.code route_code,r.vehicle_label,concat(u.first_name,' ',u.last_name) collector_name,
-        concat(backup.first_name,' ',backup.last_name) backup_collector_name,pattern.label service_pattern_label,
-        count(roster.*)::int roster_count,count(*) FILTER(WHERE roster.state='boarded')::int boarded_count,count(*) FILTER(WHERE roster.state='dropped')::int dropped_count,
-        (SELECT row_to_json(l) FROM transport_location_samples l WHERE l.trip_id=t.id ORDER BY l.observed_at DESC,l.id DESC LIMIT 1) latest_location
-        FROM transport_trips t JOIN transport_routes r ON r.id=t.route_id JOIN users u ON u.id=t.assigned_collector_user_id
-        LEFT JOIN users backup ON backup.id=t.backup_collector_user_id LEFT JOIN transport_service_patterns pattern ON pattern.id=t.service_pattern_id
-        LEFT JOIN transport_trip_roster roster ON roster.trip_id=t.id
-        WHERE t.school_id=${schoolId}::uuid AND (t.service_date BETWEEN current_date-7 AND current_date+90 OR t.id=${tripId}::uuid)
-        GROUP BY t.id,r.id,u.id,backup.id,pattern.id ORDER BY t.service_date,t.scheduled_departure_time,t.created_at`.execute(this.db),
-      sql<any>`SELECT pattern.*,route.name route_name,route.code route_code,route.vehicle_label,
-        concat(primary_user.first_name,' ',primary_user.last_name) primary_collector_name,
-        concat(backup_user.first_name,' ',backup_user.last_name) backup_collector_name
-        FROM transport_service_patterns pattern JOIN transport_routes route ON route.id=pattern.route_id
-        JOIN users primary_user ON primary_user.id=pattern.primary_collector_user_id
-        LEFT JOIN users backup_user ON backup_user.id=pattern.backup_collector_user_id
-        WHERE pattern.school_id=${schoolId}::uuid ORDER BY pattern.status,pattern.label,pattern.departure_time`.execute(this.db),
-      sql<any>`SELECT swap.*,request_trip.service_date requester_service_date,request_trip.scheduled_departure_time requester_departure_time,
-        request_route.name requester_route_name,target_trip.service_date target_service_date,target_trip.scheduled_departure_time target_departure_time,
-        target_route.name target_route_name,concat(requester.first_name,' ',requester.last_name) requester_name,
-        concat(target.first_name,' ',target.last_name) target_name
-        FROM transport_duty_swap_requests swap
-        JOIN transport_trips request_trip ON request_trip.id=swap.requester_trip_id JOIN transport_routes request_route ON request_route.id=request_trip.route_id
-        LEFT JOIN transport_trips target_trip ON target_trip.id=swap.target_trip_id LEFT JOIN transport_routes target_route ON target_route.id=target_trip.route_id
-        JOIN users requester ON requester.id=swap.requester_user_id JOIN users target ON target.id=swap.target_user_id
-        WHERE swap.school_id=${schoolId}::uuid AND swap.status IN ('submitted','accepted') ORDER BY swap.created_at`.execute(this.db),
-      sql<any>`SELECT req.*,concat(person.first_name,' ',person.last_name) student_name FROM departure_change_requests req JOIN students s ON s.id=req.student_id JOIN school_people person ON person.id=s.person_id WHERE req.school_id=${schoolId}::uuid AND req.status='submitted' ORDER BY req.created_at`.execute(this.db),
-      sql<any>`SELECT s.id,s.admission_number,concat(p.first_name,' ',p.last_name) name FROM students s JOIN school_people p ON p.id=s.person_id WHERE s.school_id=${schoolId}::uuid ORDER BY p.first_name,p.last_name LIMIT 500`.execute(this.db),
-      sql<any>`SELECT m.user_id AS id,concat(u.first_name,' ',u.last_name) name,m.role
-        FROM school_memberships m JOIN users u ON u.id=m.user_id
-        WHERE m.school_id=${schoolId}::uuid AND m.is_active AND m.role IN ('staff','admin')
-        ORDER BY u.first_name,u.last_name`.execute(this.db),
-      sql<any>`SELECT a.*,concat(person.first_name,' ',person.last_name) collector_name FROM departure_collection_authorities a LEFT JOIN guardian_relationships gr ON gr.id=a.guardian_relationship_id LEFT JOIN guardian_school_profiles gp ON gp.school_id=a.school_id AND gp.guardian_id=gr.guardian_id JOIN school_people person ON person.id=COALESCE(a.collector_person_id,gp.person_id) WHERE a.school_id=${schoolId}::uuid AND a.status='active' ORDER BY a.created_at DESC`.execute(this.db),
-      sql<any>`SELECT gr.id,gr.student_id,person.id person_id,concat(person.first_name,' ',person.last_name) guardian_name,gr.relationship FROM guardian_relationships gr JOIN guardian_school_profiles gp ON gp.school_id=gr.school_id AND gp.guardian_id=gr.guardian_id JOIN school_people person ON person.id=gp.person_id WHERE gr.school_id=${schoolId}::uuid ORDER BY person.first_name,person.last_name`.execute(this.db),
-      sql<any>`SELECT p.*,concat(person.first_name,' ',person.last_name) student_name,a.collector_name,
-        (p.source='residential_outing' OR EXISTS(SELECT FROM residential_outings outing
-          WHERE outing.school_id=p.school_id AND outing.pickup_plan_id=p.id AND outing.state IN ('approved','away'))) residential_outing_pickup
-        FROM departure_plans p JOIN students s ON s.id=p.student_id JOIN school_people person ON person.id=s.person_id LEFT JOIN LATERAL (SELECT concat(cp.first_name,' ',cp.last_name) collector_name FROM departure_collection_authorities ca LEFT JOIN guardian_relationships gr ON gr.id=ca.guardian_relationship_id LEFT JOIN guardian_school_profiles gp ON gp.school_id=ca.school_id AND gp.guardian_id=gr.guardian_id JOIN school_people cp ON cp.id=COALESCE(ca.collector_person_id,gp.person_id) WHERE ca.id=p.authority_id) a ON true WHERE p.school_id=${schoolId}::uuid AND p.is_current AND (p.service_date BETWEEN current_date AND current_date+7 OR p.id=${planId}::uuid) ORDER BY p.service_date,person.first_name`.execute(this.db),
-    ]);
-    return {school,policy:policy??{school_id:schoolId,enabled:true,enabled_modes:["guardian_pickup","authorized_collector","independent_departure","school_transport","external_transport"],change_cutoff:"13:00",location_retention_hours:24,location_stale_seconds:90,minimum_location_interval_seconds:10,maximum_location_accuracy_metres:250,revision:0},routes:routes.rows,trips:trips.rows,patterns:patterns.rows,swaps:swaps.rows,requests:requests.rows,students:students.rows,collectors:collectors.rows,authorities:authorities.rows,guardian_links:guardianLinks.rows,plans:plans.rows,map:{tile_url:process.env.MAP_TILE_URL||"https://tile.openstreetmap.org/{z}/{x}/{y}.png",attribution:"© OpenStreetMap contributors"}};
+    // The workspace is read-only. Use one connection for a consistent snapshot
+    // instead of acquiring eleven connections concurrently for each screen open.
+    return this.db.transaction().setIsolationLevel("repeatable read").execute(async tx => {
+      await this.membership(user,schoolId,true,tx);
+      const school=await tx.selectFrom("schools").select(["id","name","timezone","institution_kind"]).where("id","=",schoolId).executeTakeFirstOrThrow();
+      const [policy,routes,trips,patterns,swaps,requests,students,collectors,authorities,guardianLinks,plans]=await Promise.all([
+        tx.selectFrom("departure_policies").selectAll().where("school_id","=",schoolId).executeTakeFirst(),
+        sql<any>`SELECT r.*,COALESCE(jsonb_agg(jsonb_build_object('id',s.id,'direction',s.direction,'sequence',s.sequence,'name',s.name,'planned_time',s.planned_time,'latitude',s.latitude,'longitude',s.longitude) ORDER BY s.direction,s.sequence) FILTER(WHERE s.id IS NOT NULL),'[]') stops FROM transport_routes r LEFT JOIN transport_stops s ON s.route_id=r.id WHERE r.school_id=${schoolId}::uuid GROUP BY r.id ORDER BY r.name`.execute(tx),
+        sql<any>`SELECT t.*,r.name route_name,r.code route_code,r.vehicle_label,concat(u.first_name,' ',u.last_name) collector_name,
+          concat(backup.first_name,' ',backup.last_name) backup_collector_name,pattern.label service_pattern_label,
+          count(roster.*)::int roster_count,count(*) FILTER(WHERE roster.state='boarded')::int boarded_count,count(*) FILTER(WHERE roster.state='dropped')::int dropped_count,
+          (SELECT row_to_json(l) FROM transport_location_samples l WHERE l.trip_id=t.id ORDER BY l.observed_at DESC,l.id DESC LIMIT 1) latest_location
+          FROM transport_trips t JOIN transport_routes r ON r.id=t.route_id JOIN users u ON u.id=t.assigned_collector_user_id
+          LEFT JOIN users backup ON backup.id=t.backup_collector_user_id LEFT JOIN transport_service_patterns pattern ON pattern.id=t.service_pattern_id
+          LEFT JOIN transport_trip_roster roster ON roster.trip_id=t.id
+          WHERE t.school_id=${schoolId}::uuid AND (t.service_date BETWEEN current_date-7 AND current_date+90 OR t.id=${tripId}::uuid)
+          GROUP BY t.id,r.id,u.id,backup.id,pattern.id ORDER BY t.service_date,t.scheduled_departure_time,t.created_at`.execute(tx),
+        sql<any>`SELECT pattern.*,route.name route_name,route.code route_code,route.vehicle_label,
+          concat(primary_user.first_name,' ',primary_user.last_name) primary_collector_name,
+          concat(backup_user.first_name,' ',backup_user.last_name) backup_collector_name
+          FROM transport_service_patterns pattern JOIN transport_routes route ON route.id=pattern.route_id
+          JOIN users primary_user ON primary_user.id=pattern.primary_collector_user_id
+          LEFT JOIN users backup_user ON backup_user.id=pattern.backup_collector_user_id
+          WHERE pattern.school_id=${schoolId}::uuid ORDER BY pattern.status,pattern.label,pattern.departure_time`.execute(tx),
+        sql<any>`SELECT swap.*,request_trip.service_date requester_service_date,request_trip.scheduled_departure_time requester_departure_time,
+          request_route.name requester_route_name,target_trip.service_date target_service_date,target_trip.scheduled_departure_time target_departure_time,
+          target_route.name target_route_name,concat(requester.first_name,' ',requester.last_name) requester_name,
+          concat(target.first_name,' ',target.last_name) target_name
+          FROM transport_duty_swap_requests swap
+          JOIN transport_trips request_trip ON request_trip.id=swap.requester_trip_id JOIN transport_routes request_route ON request_route.id=request_trip.route_id
+          LEFT JOIN transport_trips target_trip ON target_trip.id=swap.target_trip_id LEFT JOIN transport_routes target_route ON target_route.id=target_trip.route_id
+          JOIN users requester ON requester.id=swap.requester_user_id JOIN users target ON target.id=swap.target_user_id
+          WHERE swap.school_id=${schoolId}::uuid AND swap.status IN ('submitted','accepted') ORDER BY swap.created_at`.execute(tx),
+        sql<any>`SELECT req.*,concat(person.first_name,' ',person.last_name) student_name FROM departure_change_requests req JOIN students s ON s.id=req.student_id JOIN school_people person ON person.id=s.person_id WHERE req.school_id=${schoolId}::uuid AND req.status='submitted' ORDER BY req.created_at`.execute(tx),
+        sql<any>`SELECT s.id,s.admission_number,concat(p.first_name,' ',p.last_name) name FROM students s JOIN school_people p ON p.id=s.person_id WHERE s.school_id=${schoolId}::uuid ORDER BY p.first_name,p.last_name LIMIT 500`.execute(tx),
+        sql<any>`SELECT m.user_id AS id,concat(u.first_name,' ',u.last_name) name,m.role
+          FROM school_memberships m JOIN users u ON u.id=m.user_id
+          WHERE m.school_id=${schoolId}::uuid AND m.is_active AND m.role IN ('staff','admin')
+          ORDER BY u.first_name,u.last_name`.execute(tx),
+        sql<any>`SELECT a.*,concat(person.first_name,' ',person.last_name) collector_name FROM departure_collection_authorities a LEFT JOIN guardian_relationships gr ON gr.id=a.guardian_relationship_id LEFT JOIN guardian_school_profiles gp ON gp.school_id=a.school_id AND gp.guardian_id=gr.guardian_id JOIN school_people person ON person.id=COALESCE(a.collector_person_id,gp.person_id) WHERE a.school_id=${schoolId}::uuid AND a.status='active' ORDER BY a.created_at DESC`.execute(tx),
+        sql<any>`SELECT gr.id,gr.student_id,person.id person_id,concat(person.first_name,' ',person.last_name) guardian_name,gr.relationship FROM guardian_relationships gr JOIN guardian_school_profiles gp ON gp.school_id=gr.school_id AND gp.guardian_id=gr.guardian_id JOIN school_people person ON person.id=gp.person_id WHERE gr.school_id=${schoolId}::uuid ORDER BY person.first_name,person.last_name`.execute(tx),
+        sql<any>`SELECT p.*,concat(person.first_name,' ',person.last_name) student_name,a.collector_name,
+          (p.source='residential_outing' OR EXISTS(SELECT FROM residential_outings outing
+            WHERE outing.school_id=p.school_id AND outing.pickup_plan_id=p.id AND outing.state IN ('approved','away'))) residential_outing_pickup
+          FROM departure_plans p JOIN students s ON s.id=p.student_id JOIN school_people person ON person.id=s.person_id LEFT JOIN LATERAL (SELECT concat(cp.first_name,' ',cp.last_name) collector_name FROM departure_collection_authorities ca LEFT JOIN guardian_relationships gr ON gr.id=ca.guardian_relationship_id LEFT JOIN guardian_school_profiles gp ON gp.school_id=ca.school_id AND gp.guardian_id=gr.guardian_id JOIN school_people cp ON cp.id=COALESCE(ca.collector_person_id,gp.person_id) WHERE ca.id=p.authority_id) a ON true WHERE p.school_id=${schoolId}::uuid AND p.is_current AND (p.service_date BETWEEN current_date AND current_date+7 OR p.id=${planId}::uuid) ORDER BY p.service_date,person.first_name`.execute(tx),
+      ]);
+      return {school,policy:policy??{school_id:schoolId,enabled:true,enabled_modes:["guardian_pickup","authorized_collector","independent_departure","school_transport","external_transport"],change_cutoff:"13:00",location_retention_hours:24,location_stale_seconds:90,minimum_location_interval_seconds:10,maximum_location_accuracy_metres:250,revision:0},routes:routes.rows,trips:trips.rows,patterns:patterns.rows,swaps:swaps.rows,requests:requests.rows,students:students.rows,collectors:collectors.rows,authorities:authorities.rows,guardian_links:guardianLinks.rows,plans:plans.rows,map:{tile_url:process.env.MAP_TILE_URL||"https://tile.openstreetmap.org/{z}/{x}/{y}.png",attribution:"© OpenStreetMap contributors"}};
+    });
   }
 
   async savePolicy(user:AuthUser,schoolId:string,body:unknown) {

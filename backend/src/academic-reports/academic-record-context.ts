@@ -71,7 +71,7 @@ export async function datedAcademicRoster(db: Db, schoolId: string, classId: str
 
 export async function captureAcademicContext(db: Db, schoolId: string, classId: string, termId: string): Promise<AcademicRecordContext> {
   const row = (await sql<Omit<AcademicRecordContext, "schema_version">>`SELECT section.id AS class_section_id,
-      'Class '||section.grade||section.section AS class_name,term.id AS term_id,term.name AS term_name,term.academic_year
+      (CASE WHEN section.grade IS NOT NULL THEN academic_class_label(section.cohort_kind,section.grade,section.section) END) AS class_name,term.id AS term_id,term.name AS term_name,term.academic_year
     FROM class_sections section JOIN academic_terms term ON term.school_id=section.school_id AND term.academic_year=section.academic_year
       AND term.calendar_id IS NOT DISTINCT FROM section.calendar_id AND term.period_kind='teaching'
     WHERE section.school_id=${schoolId}::uuid AND section.id=${classId}::uuid AND term.id=${termId}::uuid

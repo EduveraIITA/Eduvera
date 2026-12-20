@@ -1,3 +1,4 @@
+import { workspaceStatusLabel } from '../lib/workspace-labels';
 import { canRetainScopedRead, runFromScopedRead } from '../lib/scoped-read-policy';
 import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -24,7 +25,7 @@ import { CommandStatus } from './StaffCommands';
 import { CoverOfferRules } from './CoverOfferRules';
 import { StaffCoveragePolicy, useStaffSourceCommands } from './StaffManagement';
 import { boundedInteger, categoryRuleBodyValid, departureModes, messagingSwitches, workflowNumbers, workflowRulesValid, type InstitutionCategoryRules, type InstitutionWorkflowRules } from './InstitutionRulesPolicy';
-const label = (value: string) => value.replaceAll('_', ' ').replace(/^./, value => value.toUpperCase());
+const label = workspaceStatusLabel;
 const choices = (values: readonly string[]) => values.map(value => ({ value, label: label(value) }));
 const rulesRoot = '/more/setup/institution/operating-rules';
 export function InstitutionOperatingRules({ schoolId, rule, onNavigate }: { schoolId: string; rule: string | null; onNavigate(href: string): void }) {

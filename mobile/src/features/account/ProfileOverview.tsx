@@ -7,6 +7,7 @@ import { parsePersonalProfile } from '../../lib/personal-profile';
 import { personInitials } from '../../lib/workspace-labels';
 import { accountName, accountProfileHref } from '../../lib/account-profile';
 import { ListGroup, Notice, Row, Section } from '../../ui/components';
+import { Icon } from '../../ui/Icon';
 import { useTheme } from '../../ui/theme';
 import { DemoProfileSwitcher } from '../../auth/DemoProfileSwitcher';
 
@@ -14,8 +15,8 @@ type Props = { href: string; onNavigate(href: string): void };
 export function ProfileOverview({ href, onNavigate }: Props) {
   const session = useSession(), { colors, preference } = useTheme(), [failedAvatar, setFailedAvatar] = useState<string | null>(null);
   const profile=useAccountQuery('/api/v1/auth/profile/details/',parsePersonalProfile);
-  const user = session.user, details=profile.value?.user_id===user?.id?profile.value:undefined, label = details?accountName(details)||user?.username||'Your account':user?.display_name||user?.username||'Your account', avatar = details?.photo_override?details.photo_data_url:user?.avatar_url;
-  const initials = personInitials(label);
+  const user = session.user, details=profile.value?.user_id===user?.id?profile.value:undefined, name = details ? accountName(details) : user ? accountName(user) : '', label = name || 'Your account', avatar = details?.photo_override?details.photo_data_url:user?.avatar_url;
+  const initials = personInitials(name);
   const current = session.memberships.find(item => item.school_id === session.schoolId);
   const workspaces = new Set(session.memberships.map(item => item.school_id)).size;
   const go = (section: Parameters<typeof accountProfileHref>[0]) => onNavigate(accountProfileHref(section, href));
@@ -23,8 +24,8 @@ export function ProfileOverview({ href, onNavigate }: Props) {
   const needsName = user && !accountName(user), needsEmail = user?.email_verified !== true;
   return <>
     <View style={styles.identity}>
-      {avatar && failedAvatar !== avatar ? <Image source={{ uri: avatar.startsWith('/') ? getApiOrigin() + avatar : avatar }} onError={() => setFailedAvatar(avatar)} accessible={false} accessibilityIgnoresInvertColors style={styles.avatar} /> : <View accessible={false} style={[styles.avatar, styles.initials, { backgroundColor: colors.positiveSoft }]}><Text style={{ fontSize: 26, fontWeight: '600', color: colors.positive }}>{initials}</Text></View>}
-      <View style={styles.identityText}><Text style={[styles.name, { color: colors.ink }]}>{label}</Text><Text selectable style={[styles.body, { color: colors.muted }]}>{user?.email}</Text></View>
+      {avatar && failedAvatar !== avatar ? <Image source={{ uri: avatar.startsWith('/') ? getApiOrigin() + avatar : avatar }} onError={() => setFailedAvatar(avatar)} accessible={false} accessibilityIgnoresInvertColors style={styles.avatar} /> : <View accessible={false} style={[styles.avatar, styles.initials, { backgroundColor: colors.positiveSoft }]}>{initials ? <Text style={{ fontSize: 26, fontWeight: '600', color: colors.positive }}>{initials}</Text> : <Icon name="profile" size={36} color={colors.positive} />}</View>}
+      <View style={styles.identityText}><Text style={[styles.name, { color: colors.ink }]}>{label}</Text><Text selectable numberOfLines={1} ellipsizeMode="middle" accessibilityLabel={user?.email} style={[styles.body, { color: colors.muted }]}>{user?.email}</Text></View>
     </View>
     {session.publicDemo ? <Notice message="This public demo is read-only. Your own account has personal profile and security controls." /> : needsName || needsEmail || session.setupRequired ? <Section title="Finish setting up"><ListGroup inset>
       {needsName ? <Row variant="plain" title="Add your name" icon="profile" onPress={() => go('details')} /> : null}

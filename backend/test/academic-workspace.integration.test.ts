@@ -23,6 +23,27 @@ const db = new Kysely<Database>({ dialect: new PostgresDialect({ pool: new Pool(
 
 describe.runIf(enabled)("Academic personal schedule and institution oversight", () => {
   afterAll(() => db.destroy());
+  it("restarts a failed workspace snapshot on the real PostgreSQL deadlock SQLSTATE", async () => {
+    const {schoolId, owner, date} = await createTimetableCampusReadersFixture(db, "test-only");
+    const at = new Date(`${date}T08:00:00Z`);
+    const environment = createLiveExecutionEnvironment({institution_id:schoolId,clock:{now:()=>at,nowIso:()=>at.toISOString()}});
+    await executionEnvironmentStorage.run(environment, async () => {
+      const projection = new ResponsibilityProjectionService(new CampusModelCoreService(db));
+      const original = projection.loadEffectiveAgentWork.bind(projection);
+      let attempts=0;
+      projection.loadEffectiveAgentWork = async (transaction,input) => {
+        if (++attempts === 1) await sql`DO $$ BEGIN RAISE EXCEPTION 'forced snapshot deadlock' USING ERRCODE = '40P01'; END $$`.execute(transaction);
+        return original(transaction,input);
+      };
+      const repository = new WorkspaceRepository(db,projection);
+      const input={user_id:owner.id,school_id:schoolId,at,execution_environment:environment};
+      const snapshot = await repository.load(input);
+      expect(snapshot.institution.id).toBe(schoolId);
+      expect(attempts).toBe(2);
+      const concurrent = await Promise.all(Array.from({length:6},()=>repository.load(input)));
+      expect(concurrent.every(item=>item.acting_agent_id===snapshot.acting_agent_id)).toBe(true);
+    });
+  });
   it("retains all eight civil days without repeating a weekly identifier and gives a director a scoped aggregate only", async () => {
     const fixture = await createTimetableCampusReadersFixture(db, "test-only");
     const { schoolId, owner, teacher, otherTeacher, classId, termId, north } = fixture;

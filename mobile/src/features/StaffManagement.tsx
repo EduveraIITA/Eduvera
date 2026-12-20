@@ -65,7 +65,7 @@ function StaffProfileDetail({ profile, data, base, commands, onNavigate, balance
         { label: 'Employment', value: peopleEmploymentLabel(profile.employment_type) },
         { label: 'Status', value: label(profile.status) },
       ]} />
-      <Row title="Contact" detail={[profile.email, profile.phone].filter(Boolean).join(' · ')} />
+      {profile.email || profile.phone ? <Row title="Contact" detail={[profile.email, profile.phone].filter(Boolean).join(' · ')} /> : null}
     </Section>
     {profile.status === 'onboarding' ? roles : null}
     <Section title="Employment setup checks">

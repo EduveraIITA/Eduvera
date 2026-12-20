@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Platform, Text, View } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 import { useInstitutionCalendarPreferences } from '../lib/use-institution-calendar-preferences';
-import { resourceTagLabel, workspaceClockLabel, workspaceDateLabel } from '../lib/workspace-labels';
+import { resourceTagLabel, workspaceClockLabel, workspaceDateLabel, workspaceTimeZoneLabel } from '../lib/workspace-labels';
 import { useSession } from '../auth/SessionProvider';
 import type { useRecordedCommand } from '../lib/recorded-command';
 import { TemporalField } from '../ui/TemporalField';
@@ -37,9 +37,9 @@ export function NativeTimeField({ label, value, onChange, disabled, minimumDate,
   const date = Number.isFinite(Date.parse(value)) ? new Date(value) : new Date();
   const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const instant = date.toISOString();
-  if (Platform.OS === 'web') return <TemporalField locale={locale} label={`${label} · ${timeZone}`} mode="datetime" value={instant} precision={precision} disabled={disabled} minimumDate={minimumDate} maximumDate={maximumDate} onChange={onChange} />;
+  if (Platform.OS === 'web') return <TemporalField locale={locale} label={`${label} · ${workspaceTimeZoneLabel(timeZone)}`} mode="datetime" value={instant} precision={precision} disabled={disabled} minimumDate={minimumDate} maximumDate={maximumDate} onChange={onChange} />;
   return <View style={{ gap: 8, marginVertical: 8 }}>
-    <DomainText>{label} · {timeZone}</DomainText>
+    <DomainText>{label} · {workspaceTimeZoneLabel(timeZone)}</DomainText>
     {Platform.OS === 'ios' ? <DateTimePicker accessibilityLabel={label} value={date} mode="datetime" display="compact" minimumDate={minimumDate} maximumDate={maximumDate} disabled={disabled} onChange={(_event, selected) => { if (selected) onChange(selected.toISOString()); }} /> : <>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><Button title={workspaceDateLabel(instant, { locale, timeZone })} kind="secondary" disabled={disabled} onPress={() => setMode('date')} /><Button title={workspaceClockLabel(instant, timeZone) ?? 'Choose time'} kind="secondary" disabled={disabled} onPress={() => setMode('time')} /></View>
       {mode ? <DateTimePicker accessibilityLabel={label} value={date} mode={mode} display="default" minimumDate={minimumDate} maximumDate={maximumDate} onChange={(_event, selected) => { setMode(null); if (selected) onChange(selected.toISOString()); }} /> : null}

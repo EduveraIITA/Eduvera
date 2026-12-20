@@ -4,7 +4,7 @@ import { createRequire } from 'node:module';
 import { runInNewContext } from 'node:vm';
 import test, { after } from 'node:test';
 import ts from 'typescript';
-import { ApiConnectionError, ApiError } from '../src/lib/api-client';
+import { ApiConnectionError, ApiError, isTransientCampusRead } from '../src/lib/api-client';
 import { isExecutionRequest } from '../src/lib/api-policy';
 
 // QueryObserver's polling runs only in a client environment. No network or UI
@@ -19,7 +19,7 @@ const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms
 function hook(fetcher: (path: string) => Promise<unknown>, current = context()) {
   const exports: Record<string, any> = {}, client = new QueryClient({ defaultOptions: { queries: { gcTime: 0 } } });
   const source = ts.transpileModule(readFileSync(new URL('../src/lib/query.ts', import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const dependencies: Record<string, any> = { '@tanstack/react-query': { useQuery: (options: unknown) => options, useQueryClient: () => client }, 'expo-router': { useIsFocused: () => current.focused, useUnstableGlobalHref: () => current.href }, '../auth/SessionProvider': { useSession: () => current }, './api': { apiFetch: fetcher }, './api-client': { ApiConnectionError }, './api-policy': { isExecutionRequest } };
+  const dependencies: Record<string, any> = { '@tanstack/react-query': { useQuery: (options: unknown) => options, useQueryClient: () => client }, 'expo-router': { useIsFocused: () => current.focused, useUnstableGlobalHref: () => current.href }, '../auth/SessionProvider': { useSession: () => current }, './api': { apiFetch: fetcher }, './api-client': { isTransientCampusRead }, './api-policy': { isExecutionRequest } };
   runInNewContext(source, { exports, URLSearchParams, require(name: string) { assert.ok(name in dependencies, name); return dependencies[name]; } });
   return { client, context: current, pollInterval: exports.campusReadPollInterval, shouldRetry: exports.campusReadShouldRetry, options: (path = '/api/v1/workspace', options: Record<string, unknown> = {}) => exports.useApi(path, options) };
 }
@@ -126,8 +126,18 @@ test('one transient initial read failure recovers automatically without a termin
   finally { read.stop(); client.clear(); }
 });
 
+test('workspace and departure initial JSON server errors recover without retrying authority errors', async () => {
+  for (const [path, status] of [['/api/v1/workspace', 500], ['/api/v1/departure/schools/campus/workspace/', 502]] as const) {
+    let calls = 0;
+    const source = hook(async () => { if (++calls === 1) throw new ApiError('Temporarily unavailable', status); return { current: true }; });
+    const read = observed(source.client, source.options(path, { refetchInterval: false }));
+    try { assert.equal((await settled(read.observer)).status, 'success'); assert.equal(calls, 2); }
+    finally { read.stop(); source.client.clear(); }
+  }
+});
+
 test('authority, source-removal, contract and context errors are not retried as connection failures', async () => {
-  for (const failure of [...[401, 403, 404, 410, 422, 500].map(status => new ApiError('Verified response', status)), new Error('Campus context changed'), new TypeError('Invalid response contract')]) {
+  for (const failure of [...[401, 403, 404, 410, 422].map(status => new ApiError('Verified response', status)), new Error('Campus context changed'), new TypeError('Invalid response contract')]) {
     let calls = 0; const source = hook(async () => { calls++; throw failure; });
     const client = source.client, read = observed(client, source.options(undefined, { refetchInterval: 15 }));
     try { assert.equal((await settled(read.observer)).error, failure); assert.equal(calls, 1); assert.equal(source.options().refetchInterval(client.getQueryCache().find({ queryKey: read.observer.options.queryKey })), false); }
@@ -297,10 +307,10 @@ test('the actual campus snapshot can recover a terminal failure on foreground wi
   const path = '/api/v1/schools/campus/campus-view/operations?campus_id=published', options = source.options(path), client = source.client;
   client.mount(); const read = observed(client, scaledSnapshotOptions(options));
   try {
-    assert.equal((await settled(read.observer)).status, 'error'); assert.equal(calls, 1);
-    focusManager.setFocused(false); available = true; await wait(35); assert.equal(calls, 1);
+    assert.equal((await settled(read.observer)).status, 'error'); assert.equal(calls, 2);
+    focusManager.setFocused(false); available = true; await wait(35); assert.equal(calls, 2);
     focusManager.setFocused(true); await wait(0);
-    assert.equal((await settled(read.observer)).status, 'success'); assert.equal(calls, 2);
+    assert.equal((await settled(read.observer)).status, 'success'); assert.equal(calls, 3);
     assert.deepEqual(Array.from(read.observer.options.queryKey!), Array.from(options.queryKey));
   } finally { read.stop(); client.unmount(); client.clear(); focusManager.setFocused(undefined); }
 });

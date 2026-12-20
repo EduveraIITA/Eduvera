@@ -1,3 +1,4 @@
+import { classLabel } from "../common/class-label.js";
 import { primaryClassCampus } from "../common/class-campus-view.js";
 import { countryCodeForDefaults } from "../common/institution-country.js";
 import { executionEnvironmentStorage, executionNow } from "../campus-model-core/execution-time.runtime.js";
@@ -334,7 +335,7 @@ export class ProgressiveSetupService {
     const school = await this.access(user, schoolId);
     const [readiness, classes, students, staff, gates, selectedGoals, firstGateClock] = await Promise.all([
       this.readiness(user, schoolId),
-      this.db.selectFrom("class_sections").select(["id", "grade", "section"]).where("school_id", "=", schoolId).orderBy("grade").orderBy("section").execute(),
+      this.db.selectFrom("class_sections").select(["id", "grade", "section", "cohort_kind"]).where("school_id", "=", schoolId).orderBy("grade").orderBy("section").execute(),
       this.db.selectFrom("students as s").innerJoin("school_people as p", "p.id", "s.person_id").select(["s.id", "p.first_name", "p.last_name", "s.admission_number"]).where("s.school_id", "=", schoolId).orderBy("p.first_name").limit(200).execute(),
       this.db.selectFrom("school_memberships as m").innerJoin("users as u", "u.id", "m.user_id").select(["u.id", "u.first_name", "u.last_name", "m.role"]).where("m.school_id", "=", schoolId).where("m.is_active", "=", true).where("m.role", "in", ["admin", "staff"]).orderBy("u.first_name").execute(),
       this.db.selectFrom("campus_spaces").select(["id", "name", "campus_id"]).where("school_id", "=", schoolId).where("kind", "=", "gate").where("status", "=", "active").orderBy("name").execute(),
@@ -357,7 +358,7 @@ export class ProgressiveSetupService {
       available_anytime: notReady.filter((item) => !suggested.has(item.capability)),
       ...(firstGateClock ? { first_gate_clock: firstGateClock } : {}),
       options: {
-        classes: classes.map((item) => ({ id: item.id, label: `${item.grade}${item.section}`.trim() })),
+        classes: classes.map((item) => ({ id: item.id, label: classLabel(item) })),
         students: students.map((item) => ({ id: item.id, label: `${item.first_name} ${item.last_name}`.trim(), detail: item.admission_number })),
         staff: [...new Map(staff.map((item) => [item.id, { id: item.id, label: `${item.first_name} ${item.last_name}`.trim() || "Unnamed account", role: item.role }])).values()],
         gates: gates.map((item) => ({ id: item.id, label: item.name, campus_id: item.campus_id })),
