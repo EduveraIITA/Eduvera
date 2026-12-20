@@ -587,7 +587,20 @@ The dedicated sales release [passed candidate checks](../artifacts/web-install-a
 and [was promoted](../artifacts/web-install-and-sales-pin/sales-promotion.json)
 to all traffic on `10d2bbe76893138d537356923a3bc9324878093d`. Public asset reads
 matched the approved PNG bytes and the [live WebKit PIN check](../artifacts/web-install-and-sales-pin/sales-public-webkit.log)
-confirmed the three demo choices. The customer release is tracked separately.
+confirmed the three demo choices. A subsequent [three-demo WebKit receipt](../artifacts/web-install-and-sales-pin/sales-three-demo-webkit.json)
+confirmed each director/principal sign-in through the ordinary PIN selection,
+authenticated session/profile and logout. The initial browser navigation wait
+was inconclusive; this receipt covers authentication and sign-out.
+
+The [customer release](../artifacts/web-install-and-sales-pin/customer-deployment/release.json)
+passed [CI](https://github.com/EduveraIITA/Eduvera/actions/runs/50619080004),
+including 626 fast backend, 37 additional backend, 369 PostgreSQL, 2,468 mobile
+and 45 release guard tests. The [public asset receipt](../artifacts/web-install-and-sales-pin/customer-public-assets.json)
+confirms the exact deployed release `eb948b491cdeaf24f92ec33011711330965d7552`,
+healthy readiness, the actual home-screen icon and manifest metadata, and all
+five PNG URLs matching the packaged artwork. This web release needs no native
+app installation. The Add to Home Screen sheet on the affected physical phone
+was unavailable for repeat verification.
 
 ## College role workflow completion
 

@@ -1,0 +1,28 @@
+{
+  "conclusion": "success",
+  "headSha": "eb948b491cdeaf24f92ec33011711330965d7552",
+  "jobs": [
+    {
+      "completedAt": "2026-12-20T11:42:18Z",
+      "conclusion": "success",
+      "name": "verify",
+      "startedAt": "2026-12-20T11:27:04Z"
+    },
+    {
+      "completedAt": "2026-12-20T11:50:14Z",
+      "conclusion": "success",
+      "name": "deploy",
+      "startedAt": "2026-12-20T11:42:21Z"
+    }
+  ],
+  "status": "completed",
+  "url": "https://github.com/EduveraIITA/Eduvera/actions/runs/50619080004",
+  "tests": {
+    "backendFast": 626,
+    "backendAdditional": 37,
+    "postgres": 369,
+    "postgresSkipped": 0,
+    "mobile": 2468,
+    "releaseGuards": 45
+  }
+}
