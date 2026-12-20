@@ -85,8 +85,8 @@ describe.skipIf(!enabled)("Native Dining commands, facts and recovery", () => {
       await participation.record(f.user,f.schoolId,"service",f.service.id,{...command(),id:randomUUID(),action:"dietary",person_id:f.borrowerPersonId,dietary:"Vegetarian",allergens:"Milk"});
       const menu={...command(),id:randomUUID(),action:"menu",items:[{name:"Rice",course:"Main",dietary:"Vegetarian",allergens:""}]};
       await participation.record(f.user,f.schoolId,"session",source.id,menu);
-      let current=await f.dining.act(f.user,f.schoolId,source.id,{...command(source.revision),action:"publish"});
-      current=await f.dining.act(f.borrower,f.schoolId,current.id,{...command(current.revision),action:"open"});
+      const current=await f.dining.act(f.user,f.schoolId,source.id,{...command(source.revision),action:"publish"});
+      await f.dining.act(f.borrower,f.schoolId,current.id,{...command(current.revision),action:"open"});
       const operatorRead=await participation.read(f.borrower,f.schoolId,"session",source.id,"",f.borrowerPersonId);
       expect(operatorRead).toMatchObject({menu:{revision:1,items:menu.items},dietary:{allergens:"Milk"},can_serve:true});
       const serve={id:randomUUID(),...command(),action:"serve",person_id:f.borrowerPersonId};

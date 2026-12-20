@@ -1,3 +1,4 @@
+import type * as ConfigModule from "../src/config.js";
 import { randomBytes, randomUUID } from "node:crypto";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import webPush from "web-push";
@@ -6,7 +7,7 @@ import { createClassPracticeFixture } from "./class-practice.test-support.js";
 import { requireIsolatedTestDatabaseUrl } from "./test-database.js";
 import { registerNotificationPush, revokeNotificationPush, deliverPendingNotificationPush } from "../src/school/notification-push.js";
 vi.mock("../src/config.js",async load=>{
-  const source=await load<typeof import("../src/config.js")>();
+  const source=await load<typeof ConfigModule>();
   const keys={publicKey:"B"+"A".repeat(86),privateKey:"A".repeat(43)};
   return {...source,config:()=>({...source.config(),WEB_PUSH_PUBLIC_KEY:keys.publicKey,WEB_PUSH_PRIVATE_KEY:keys.privateKey,WEB_PUSH_SUBJECT:"mailto:notifications@example.test"})};
 });

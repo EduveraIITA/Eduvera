@@ -295,7 +295,7 @@ export class CampusSceneImportProvider {
         contents: pdfPlan ? [{role:'user',parts:[{text:contents},{fileData:{fileUri:pdfPlan,mimeType:'application/pdf'}}]}] : contents,
         config: {
         abortSignal: signal, maxOutputTokens: CAMPUS_MAP_HINT_OUTPUT_TOKENS,
-        candidateCount: 1, responseMimeType: 'application/json',
+        candidateCount: 1, automaticFunctionCalling: { disable: true }, responseMimeType: 'application/json',
         ...(researching ? (planUrl && !pdfPlan ? { tools: [{ urlContext: {} }] } : {}) : {
           systemInstruction: CAMPUS_MAP_HINT_INSTRUCTION,
           thinkingConfig: { thinkingLevel: ThinkingLevel.MINIMAL },

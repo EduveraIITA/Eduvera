@@ -153,8 +153,9 @@ describe('Floor tracing through the existing bounded Vertex provider', () => {
     const provider = new CampusSceneImportProvider();
     expect(provider.capabilities()).toMatchObject({ image_analysis: { available: false }, map_area: { available: true, ai_available: false } });
     vi.stubEnv('CAMPUS_MAP_AI_ENABLED_UNTIL', '2099-01-01T00:00:00Z');
-    expect(provider.capabilities()).toMatchObject({ image_analysis: { available: false }, map_area: { available: true, ai_available: true } });
-    await expect(provider.image(input(), vi.fn())).rejects.toThrow(/Image analysis is not enabled/);
+    expect(provider.capabilities()).toMatchObject({ image_analysis: { available: true }, map_area: { available: true, ai_available: true } });
+    await expect(provider.image(input(), vi.fn().mockResolvedValue(undefined))).resolves.toMatchObject({elements:expect.any(Array)});
+    model.generateContent.mockClear();
     const candidates = [{ id: 'map_1', label: 'Library', defaultKind: 'library', allowedKinds: ['building', 'library'], priority: 2 }];
     const expireDuringCount = vi.fn(() => {
       vi.stubEnv('CAMPUS_MAP_AI_ENABLED_UNTIL', '2000-01-01T00:00:00Z');
@@ -164,7 +165,7 @@ describe('Floor tracing through the existing bounded Vertex provider', () => {
     expect(model.generateContent).not.toHaveBeenCalled();
     vi.stubEnv('AGENT_ENABLED_UNTIL', '2099-01-01T00:00:00Z');
     vi.stubEnv('CAMPUS_MAP_AI_ENABLED_UNTIL', 'invalid');
-    expect(provider.capabilities()).toMatchObject({ image_analysis: { available: true }, map_area: { available: true, ai_available: false } });
+    expect(provider.capabilities()).toMatchObject({ image_analysis: { available: false }, map_area: { available: true, ai_available: false } });
     vi.stubEnv('CAMPUS_MAP_AI_ENABLED_UNTIL', '2099-01-01T00:00:00Z');
     vi.stubEnv('AGENT_ENABLED', 'false');
     expect(provider.capabilities()).toMatchObject({ image_analysis: { available: false }, map_area: { available: true, ai_available: false } });
@@ -197,7 +198,7 @@ describe('Current mapped-building and floor admission', () => {
       floor_id: floorId, expected_floor_revision: 3 } });
 
   function fixture(rows = places(), mapped = true) {
-    const workspace = vi.fn().mockResolvedValue({ scene: { draft: { elements: mapped ? [{ kind: 'building', space_id: buildingId }] : [] }, published: null } });
+    const workspace = vi.fn().mockResolvedValue({ campus: { name: 'Campus fixture' }, scene: { draft: { elements: mapped ? [{ kind: 'building', label:'Building fixture',space_id: buildingId }] : [] }, published: null } });
     const query = { select: vi.fn(), where: vi.fn(), execute: vi.fn().mockResolvedValue(rows) };
     query.select.mockReturnValue(query); query.where.mockReturnValue(query);
     const db = { selectFrom: vi.fn().mockReturnValue(query), transaction: vi.fn() };

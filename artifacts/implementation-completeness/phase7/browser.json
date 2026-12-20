@@ -1,0 +1,84 @@
+{
+  "checks": [
+    {
+      "name": "phone-dark-overview",
+      "status": "passed",
+      "text": "More\n2\nOperations Training Campus\nVirtual campus\nFind a place"
+    },
+    {
+      "name": "phone-dark-layers",
+      "status": "passed",
+      "text": "More\n2\nOperations Training Campus\nVirtual campus\nFind a place\nMap tools\nMap updates\nNeeds attention · Camera kit\n1 operational record · 1 need you\nRecorded occupancy · East Residence\n1/2 recorded occupied sleeping places\nAll activity records\nMy campus day\nCampus oversight\nMap settings\nAbout this map\nMap building interiors\nEdit layout"
+    },
+    {
+      "name": "phone-dark-occupancy",
+      "status": "passed",
+      "text": "More\n2\nOperations Training Campus\nVirtual campus\nFind a place\nEast Residence\n1/2 recorded occupied sleeping places\nView place\nEast Residence 101\n1 of 1 sleeping places have a recorded resident.\nRecorded occupancy\nEast Residence 102\n0 of 1 sleeping places have a recorded resident.\nRecorded occupancy\nAll updates"
+    },
+    {
+      "name": "phone-dark-accommodation-link",
+      "status": "passed"
+    },
+    {
+      "name": "phone-dark-building",
+      "status": "passed",
+      "text": "More\n2\nOperations Training Campus\nVirtual campus\nFind a place\nEast Residence\nBuilding\nEnter building\nDirections\n1 floor · 0 mapped resources\nPlaces & equipment\nGround floor\nFloor plan\nPlace records"
+    },
+    {
+      "name": "phone-dark-interior",
+      "status": "passed",
+      "text": "More\n2\nOperations Training Campus\nVirtual campus\nFind a place\nCampus\nGround floor\nGround floor\nFloor · East Residence\nPlace records\nEast Residence\nRooms & equipment\nEast Residence 101\nresidential room\nEast Residence 102\nresidential room"
+    },
+    {
+      "name": "phone-dark-directions-start",
+      "status": "passed",
+      "text": "More\n2\nOperations Training Campus\nVirtual campus\nFind a place\nWalking directions\nFrom · Choose starting place\nTo · East Residence\nUse only declared step-free links\nAbout walking directions"
+    },
+    {
+      "name": "phone-dark-directions",
+      "status": "passed",
+      "text": "More\n2\nOperations Training Campus\nVirtual campus\nFind a place\nWalking directions\nFrom · Main entrance\nTo · East Residence\nUse only declared step-free links\nReviewed drawing length · approximately 87 m. This is advisory drawing length, with no measured travel time.\nShow outdoor segment\nDeclared step-free access is an administrator’s reviewed property, rather than independent accessibility certification.\nAbout walking directions"
+    },
+    {
+      "name": "desktop-light-overview",
+      "status": "passed",
+      "text": "More\n2\nOperations Training Campus\nVirtual campus\nFind a place"
+    },
+    {
+      "name": "desktop-light-layers",
+      "status": "passed",
+      "text": "More\n2\nOperations Training Campus\nVirtual campus\nFind a place\nMap tools\nMap updates\nNeeds attention · Camera kit\n1 operational record · 1 need you\nRecorded occupancy · East Residence\n1/2 recorded occupied sleeping places\nAll activity records\nMy campus day\nCampus oversight\nMap settings\nAbout this map\nMap building interiors\nEdit layout"
+    },
+    {
+      "name": "desktop-light-occupancy",
+      "status": "passed",
+      "text": "More\n2\nOperations Training Campus\nVirtual campus\nFind a place\nEast Residence\n1/2 recorded occupied sleeping places\nView place\nEast Residence 101\n1 of 1 sleeping places have a recorded resident.\nRecorded occupancy\nEast Residence 102\n0 of 1 sleeping places have a recorded resident.\nRecorded occupancy\nAll updates"
+    },
+    {
+      "name": "desktop-light-accommodation-link",
+      "status": "passed"
+    },
+    {
+      "name": "desktop-light-building",
+      "status": "passed",
+      "text": "More\n2\nOperations Training Campus\nVirtual campus\nFind a place\nEast Residence\nBuilding\nEnter building\nDirections\n1 floor · 0 mapped resources\nPlaces & equipment\nGround floor\nFloor plan\nPlace records"
+    },
+    {
+      "name": "desktop-light-interior",
+      "status": "passed",
+      "text": "More\n2\nOperations Training Campus\nVirtual campus\nFind a place\nCampus\nGround floor\nGround floor\nFloor · East Residence\nPlace records\nEast Residence\nRooms & equipment\nEast Residence 101\nresidential room\nEast Residence 102\nresidential room"
+    },
+    {
+      "name": "desktop-light-directions-start",
+      "status": "passed",
+      "text": "More\n2\nOperations Training Campus\nVirtual campus\nFind a place\nWalking directions\nFrom · Choose starting place\nTo · East Residence\nUse only declared step-free links\nAbout walking directions"
+    },
+    {
+      "name": "desktop-light-directions",
+      "status": "passed",
+      "text": "More\n2\nOperations Training Campus\nVirtual campus\nFind a place\nWalking directions\nFrom · Main entrance\nTo · East Residence\nUse only declared step-free links\nReviewed drawing length · approximately 87 m. This is advisory drawing length, with no measured travel time.\nShow outdoor segment\nDeclared step-free access is an administrator’s reviewed property, rather than independent accessibility certification.\nAbout walking directions"
+    }
+  ],
+  "errors": [],
+  "status": "passed"
+}

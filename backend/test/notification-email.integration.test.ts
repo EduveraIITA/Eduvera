@@ -1,3 +1,4 @@
+import type * as ConfigModule from "../src/config.js";
 import { randomUUID } from "node:crypto";
 import { afterAll, describe, expect, it, vi } from "vitest";
 import { DatabaseService } from "../src/database/database.service.js";
@@ -7,7 +8,7 @@ import { changeNotificationEmail, deliverPendingNotificationMail, notificationCh
 import { sendTransactionalEmail } from "../src/common/email-transport.js";
 
 vi.mock("../src/config.js",async load=>{
-  const source=await load<typeof import("../src/config.js")>();
+  const source=await load<typeof ConfigModule>();
   return {...source,config:()=>({...source.config(),INVITATION_EMAIL_ENABLED:true})};
 });
 vi.mock("../src/common/email-transport.js",()=>({sendTransactionalEmail:vi.fn().mockResolvedValue({provider_message_id:"fixture-email"})}));

@@ -17,6 +17,8 @@ export interface SceneEvidenceRecord {
   expectedCount?: number;
   /** Exact disjoint accepted source records represented by a permitted summary. */
   recordCount?: number;
+  /** Count from the Accommodation owner’s recorded move-in/move-out facts. */
+  recordedOccupancy?: {occupied:number;capacity:number};
 }
 
 export interface SceneEvidenceMarker {
@@ -34,6 +36,7 @@ export interface SceneEvidenceMarker {
   plannedCapacityPressure?: {expectedCount:number;capacity:number};
   /** Single exact reviewed current assignment; never physical occupancy. */
   plannedLoad?: {expectedCount:number;capacity:number};
+  recordedOccupancy?: {occupied:number;capacity:number};
   tone?: "fault" | "attention";
 }
 

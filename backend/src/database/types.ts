@@ -7,7 +7,7 @@ import type { CampusVisualSceneTable, CampusSceneRevisionTable, CampusSceneImage
 import type { TeachingSessionTables } from "../teaching-sessions/teaching-session.tables.js";
 import type { ResourceLoanTable, ResourceLoanPartTable, ResourceLoanQuestionTable, ResourceLoanReceiptTable, ResourceLoanReceiptPartTable } from "../resource-loans/resource-loans.types.js";
 import type { FacilitiesIntakeRuleTable,FacilitiesUrgentAcceptanceNoticeTable,FacilitiesRepairTable,FacilitiesRepairReceiptTable,FacilitiesRepairPhotoTable,FacilitiesExternalAssignmentTable } from "../facilities/facilities.types.js";
-import type { AccommodationRoomTypeTable,AccommodationRoomTable,AccommodationPlaceTable,AccommodationStayTable,AccommodationReceiptTable,AccommodationSetupReceiptTable,AccommodationAccessLoanTable } from "../facilities/accommodation/accommodation.types.js";
+import type { AccommodationRoomBlockTable,AccommodationRoomTypeTable,AccommodationRoomTable,AccommodationPlaceTable,AccommodationStayTable,AccommodationReceiptTable,AccommodationSetupReceiptTable,AccommodationAccessLoanTable } from "../facilities/accommodation/accommodation.types.js";
 import type { DiningServiceTable,DiningServiceReceiptTable,DiningSessionTable,DiningSessionReceiptTable,DiningIssueTable,DiningIssueReceiptTable,DiningWeeklyPlanTable,DiningWeeklyDayTable,DiningWeeklyReceiptTable } from "../dining/dining.types.js";
 import type { GateVisitArrangementTable, GateVisitArrangementRevisionTable } from "../gate/visit-arrangements.types.js";
 import type { GateVisitShareTable, GateVisitQuestionTable, GateVisitQuestionEntryTable } from "../gate/visit-sharing.types.js";
@@ -1222,7 +1222,7 @@ export interface Database extends LearningAssignmentTables, TeachingSessionTable
   facilities_repair_photos: FacilitiesRepairPhotoTable;
   facilities_external_assignments: FacilitiesExternalAssignmentTable;
   accommodation_room_types: AccommodationRoomTypeTable;
-  accommodation_room_blocks: import("../facilities/accommodation/accommodation.types.js").AccommodationRoomBlockTable;
+  accommodation_room_blocks: AccommodationRoomBlockTable;
   accommodation_rooms: AccommodationRoomTable;
   accommodation_places: AccommodationPlaceTable;
   accommodation_stays: AccommodationStayTable;

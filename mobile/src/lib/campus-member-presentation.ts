@@ -44,7 +44,7 @@ function assetRecord(asset: CampusMapAsset, label: string, places: SceneCanonica
   return { id: `campus-asset-record:${asset.holding_id}`, spaceId: asset.space_id, dimension: 'accepted',
     title: asset.name, detail: [label, place?.name, asset.asset_tag, 'Shared asset status, not a physical measurement.'].filter(Boolean).join(' · '),
     sourceLabel: 'Shared equipment status', temporal: 'current', occurredAt: asset.signal.updated_at ?? undefined,
-    ...(asset.repairs[0]?.target_path ? { targetPath: asset.repairs[0].target_path } : {}) };
+    ...(asset.repairs[0]?.target_path||asset.resource_path ? { targetPath: asset.repairs[0]?.target_path??asset.resource_path } : {}) };
 }
 
 function managedIssueRecord(issue: CampusManagedIssue, places: SceneCanonicalPlace[]): SceneEvidenceRecord {
@@ -84,7 +84,7 @@ export function campusMemberMarkers(scene: CampusSceneDocument, places: CampusSc
   layer: 'none' | 'classes' | 'events' | 'maintenance', data: CampusOperationalProjection | undefined, floorId: string | null): { markers: SceneEvidenceMarker[]; groups: SceneEvidenceGroup[] } {
   if (!data || layer === 'none') return { markers: [], groups: [] };
   if (layer === 'maintenance' && data.managed_issues?.length) return campusLiveOverview(scene, places, campusId,
-    { ...data, activities: data.activities.filter(item => item.layer === 'maintenance') }, floorId);
+    { ...data, occupancy:undefined, activities: data.activities.filter(item => item.layer === 'maintenance') }, floorId);
   const reviewed = { ...scene, elements: scene.elements.filter(row => row.review_state === 'reviewed') };
   const records = campusActivityRecords(data.activities.filter(row => row.layer === layer));
   const spaces = markerPlaces(places, campusId, data);
@@ -123,6 +123,9 @@ export function campusLiveOverview(scene: CampusSceneDocument, places: CampusSce
   const mapAssets = boundCampusAssets(reviewed, data?.assets ?? []);
   const activityById = new Map(activities.map(item => [`campus-layer-record:${item.id}`, item]));
   const records = campusActivityRecords(activities);
+  for(const room of data?.occupancy??[])records.push({id:`campus-occupancy:${room.room_id}`,spaceId:room.space_id,dimension:'accepted',
+    title:room.label,detail:`${room.occupied} of ${room.capacity} sleeping places have a recorded resident.`,sourceLabel:'Recorded residential occupancy',
+    temporal:'current',targetPath:room.target_path,recordedOccupancy:{occupied:room.occupied,capacity:room.capacity}});
   const managed = new Map((data?.managed_issues ?? []).map(issue => [managedIssueRecord(issue, spaces).id, issue]));
   const toneByRecord = new Map<string, 'fault' | 'attention'>();
   for (const [id, item] of activityById) if (item.layer === 'maintenance') toneByRecord.set(id, item.urgent ? 'fault' : 'attention');
@@ -221,14 +224,17 @@ export function campusLiveOverview(scene: CampusSceneDocument, places: CampusSce
     const attention = group.records.filter(record => toneByRecord.get(record.id) === 'attention').length;
     const now = group.records.filter(record => record.dimension === 'expected' && record.temporal === 'current').length;
     const upcoming = group.records.filter(record => record.dimension === 'expected' && record.temporal === 'upcoming').length;
-    const work = group.records.filter(record => record.dimension === 'accepted').reduce((count, record) => count + (record.recordCount ?? 1), 0);
+    const work = group.records.filter(record => record.dimension === 'accepted'&&!record.recordedOccupancy).reduce((count, record) => count + (record.recordCount ?? 1), 0);
+    const occupancyRecords=group.records.filter(record=>record.recordedOccupancy);
+    const occupancy=occupancyRecords.length?occupancyRecords.reduce((sum,record)=>({occupied:sum.occupied+record.recordedOccupancy!.occupied,capacity:sum.capacity+record.recordedOccupancy!.capacity}),{occupied:0,capacity:0}):undefined;
     const actions = group.records.filter(record => activityById.get(record.id)?.action_required).length;
     const element = reviewed.elements.find(item => item.id === group.elementId)!;
-    const summary = [now ? `${now} scheduled now` : '', upcoming ? `${upcoming} upcoming` : '', work ? `${work} operational ${work === 1 ? 'record' : 'records'}` : '', actions ? `${actions} need you` : '', planned.length === 1 && now === 1 ? `${planned[0]!.expectedCount}/${planned[0]!.capacity} planned places` : '', pressures.length ? `${pressures.length} planned capacity ${pressures.length === 1 ? 'warning' : 'warnings'}` : ''].filter(Boolean).join(' · ');
-    return { id: group.id, elementId: group.elementId, dimension: work ? 'accepted' : 'expected', count: group.records.reduce((count, record) => count + (record.recordCount ?? 1), 0),
-      label: `${faults || attention ? 'Needs attention' : now ? 'Scheduled now' : 'Upcoming'} · ${element.label}`,
+    const summary = [now ? `${now} scheduled now` : '', upcoming ? `${upcoming} upcoming` : '', work ? `${work} operational ${work === 1 ? 'record' : 'records'}` : '', actions ? `${actions} need you` : '', occupancy ? `${occupancy.occupied}/${occupancy.capacity} recorded occupied sleeping places` : '', planned.length === 1 && now === 1 ? `${planned[0]!.expectedCount}/${planned[0]!.capacity} planned places` : '', pressures.length ? `${pressures.length} planned capacity ${pressures.length === 1 ? 'warning' : 'warnings'}` : ''].filter(Boolean).join(' · ');
+    return { id: group.id, elementId: group.elementId, dimension: work || occupancy ? 'accepted' : 'expected', count: group.records.reduce((count, record) => count + (record.recordCount ?? 1), 0),
+      label: `${faults || attention ? 'Needs attention' : now ? 'Scheduled now' : occupancy ? 'Recorded occupancy' : 'Upcoming'} · ${element.label}`,
       summary, ...(work ? { issueCount: work } : {}), ...(faults ? { tone: 'fault' as const } : attention ? { tone: 'attention' as const } : {}),
       ...(planned.length === 1 && now === 1 ? { plannedLoad: planned[0] } : {}),
+      ...(occupancy ? { recordedOccupancy: occupancy } : {}),
       ...(pressures.length === 1 ? { plannedCapacityPressure: pressures[0] } : {}) };
   });
   const severity = (marker: SceneEvidenceMarker) => marker.tone === 'fault' ? 0 : marker.tone === 'attention' ? 1 : 2;

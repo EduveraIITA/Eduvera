@@ -147,9 +147,9 @@ export class ResourceLoansService {
      AND (campus.name ILIKE ${pattern} OR ${location} ILIKE ${pattern})
    ))`);
  }
- private async item(tx:Tx,schoolId:string,id:string,lock=false) {
-  if(lock)await tx.selectFrom('campus_resource_holdings').select('id').where('school_id','=',schoolId).where('id','=',id).forUpdate().executeTakeFirstOrThrow();
-  const row=(await sql<{id:string;name:string;asset_tag:string|null;campus_id:string;campus_name:string;timezone:string;location_label:string;location_code:string|null;revision:number;resource_type_name:string;category:string;icon_code:string|null;tracking_mode:string;state:string;parent_active:boolean;type_active:boolean;active_loan_id:string|null;held:boolean;condition:string|null}>`
+ private async readItems(tx:Tx,schoolId:string,ids:string[],lock=false) {
+  if(!ids.length)return [];
+  const rows=(await sql<{id:string;name:string;asset_tag:string|null;campus_id:string;campus_name:string;timezone:string;location_label:string;location_code:string|null;revision:number;resource_type_name:string;category:string;icon_code:string|null;tracking_mode:string;state:string;parent_active:boolean;type_active:boolean;active_loan_id:string|null;held:boolean;condition:string|null}>`
    SELECT holding.id,holding.name,holding.asset_tag,holding.campus_id,campus.name AS campus_name,campus.timezone,
     concat_ws(' › ',campus.name,${campusPlaceTrail(sql.ref('holding.school_id'),sql.ref('holding.campus_id'),sql.ref('holding.space_id'))}) AS location_label,
     space.code AS location_code,holding.revision,type.name AS resource_type_name,type.category,type.icon_code,type.tracking_mode,holding.state,
@@ -160,12 +160,30 @@ export class ResourceLoansService {
    FROM campus_resource_holdings holding JOIN campus_resource_types type ON type.id=holding.resource_type_id AND type.school_id=holding.school_id
    JOIN institution_campuses campus ON campus.id=holding.campus_id AND campus.school_id=holding.school_id
    LEFT JOIN campus_spaces space ON space.id=holding.space_id AND space.school_id=holding.school_id AND space.campus_id=holding.campus_id
-   WHERE holding.id=${id}::uuid AND holding.school_id=${schoolId}::uuid ${lock?sql`FOR SHARE OF campus,type`:sql``}`.execute(tx)).rows[0];
-  if(!row)throw new NotFoundException('Choose an existing resource from this campus.');
-  if(lock)await sql`SELECT space.id FROM campus_spaces space JOIN campus_resource_holdings holding ON holding.space_id=space.id AND holding.school_id=space.school_id WHERE holding.school_id=${schoolId}::uuid AND holding.id=${id}::uuid FOR SHARE OF space`.execute(tx);
+   WHERE holding.id=ANY(${ids}::uuid[]) AND holding.school_id=${schoolId}::uuid ${lock?sql`FOR SHARE OF campus,type`:sql``}`.execute(tx)).rows;
+  return rows.map(row=>{
   const condition=row.condition;
   const reason=condition&&condition!=='usable'?'A condition check requires attention.':row.tracking_mode!=='individual'?'Pooled quantities are not exact copies; lending is unavailable in this version.':!row.asset_tag?.trim()?'This copy needs an exact asset tag before issue.':row.state!=='available'?`Resource is ${row.state}.`:!row.parent_active?'Its campus or location is inactive.':!row.type_active?'Its resource type is inactive.':row.active_loan_id?'An issued kit still has outstanding parts.':row.held?'A received part is damaged or held.':null;
   return {id:row.id,name:row.name,asset_tag:row.asset_tag,campus_id:row.campus_id,campus_name:row.campus_name,timezone:row.timezone,location_label:row.location_label,location_code:row.location_code,revision:row.revision,resource_type_name:row.resource_type_name,category:row.category,icon_code:row.icon_code,tracking_mode:row.tracking_mode,state:row.state,available:reason===null,unavailable_reason:reason,active_loan_id:row.active_loan_id};
+  });
+ }
+ private async item(tx:Tx,schoolId:string,id:string,lock=false) {
+  if(lock)await tx.selectFrom('campus_resource_holdings').select('id').where('school_id','=',schoolId).where('id','=',id).forUpdate().executeTakeFirstOrThrow();
+  const row=(await this.readItems(tx,schoolId,[id],lock))[0];
+  if(!row)throw new NotFoundException('Choose an existing resource from this campus.');
+  if(lock)await sql`SELECT space.id FROM campus_spaces space JOIN campus_resource_holdings holding ON holding.space_id=space.id AND holding.school_id=space.school_id WHERE holding.school_id=${schoolId}::uuid AND holding.id=${id}::uuid FOR SHARE OF space`.execute(tx);
+  return row;
+ }
+ /** Map only exposes resource availability and an exact authorized catalogue link. */
+ async mapAvailability(user:AuthUser,schoolId:string,campusId:string,holdingIds:string[]){
+  return this.db.transaction().execute(async tx=>{
+   await this.access.campus(tx,user,schoolId);
+   const canManage=await this.access.manages(tx,user,schoolId);
+   const rows=await this.readItems(tx,schoolId,holdingIds);
+   return rows.filter(row=>row.campus_id===campusId).map(row=>({holding_id:row.id,
+     state:row.state==='retired'?'retired' as const:row.available?'available' as const:'unavailable' as const,
+     ...(canManage?{target_path:`/areas/resources?view=items&holding_id=${row.id}`}:{})}));
+  });
  }
  options(user:AuthUser,schoolId:string,raw:unknown={}){const input=resourceLoanOptions.parse(raw);return this.db.transaction().execute(async tx=>{
   const actor=await this.access.campus(tx,user,schoolId),canManage=await this.access.manages(tx,user,schoolId);

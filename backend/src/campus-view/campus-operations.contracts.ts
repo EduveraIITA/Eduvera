@@ -27,6 +27,7 @@ export interface CampusOperationalAsset {
   reportable: boolean;
   signal: Omit<FacilitiesAssetSignal, 'holding_id' | 'repairs'>;
   repairs: FacilitiesAssetSignal['repairs'];
+  resource_path?: string;
 }
 export interface CampusOperationsProjection {
   schema_version: 1;
@@ -42,9 +43,11 @@ export interface CampusOperationsProjection {
   places: Array<{ id: string; parent_space_id: string | null; name: string; code: string; kind: string }>;
   /** Manager-only grouped source counts; no private repair identity or detail. */
   managed_issues?: Array<{ space_id: string | null; holding_id: string | null; open_reports: number; urgent_reports: number; awaiting_verification: number }>;
+  occupancy?: Array<{room_id:string;space_id:string;label:string;capacity:number;occupied:number;target_path:string}>;
   layer_status: Record<'classes' | 'events' | 'maintenance' | 'assets', {
     state: 'current' | 'unavailable' | 'restricted'; detail?: string;
   }>;
+  occupancy_status?: 'current' | 'restricted' | 'unavailable';
   bounds: { activities_per_layer: 20; events_source_limit: 30; events_has_more: boolean;
     shown: { classes: number; events: number; maintenance: number } };
   limitations: string[];
