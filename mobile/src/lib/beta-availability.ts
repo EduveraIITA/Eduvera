@@ -1,7 +1,9 @@
 import type { WorkspaceManifest } from '../../../packages/contracts/src/workspace';
 
 const parkedPaths = [
-  '/areas/fees', '/work/fee-reviews', '/areas/insights/finance',
+  // Operational fee accounts and exact review recovery use their own current
+  // manifest and server authority. Keep the separate Finance Insights paused.
+  '/areas/insights/finance',
   '/areas/assistant', '/more/account/assistant',
   '/more/simulation',
   '/more/verification',
