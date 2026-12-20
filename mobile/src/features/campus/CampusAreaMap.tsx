@@ -199,7 +199,7 @@ export function CampusAreaMap({ onAreaSelected, busy = false, disabled = false, 
                 ? 'Enter the public name of the campus inside your outline. Public sources may provide names and floor counts for review.'
                 : 'Add a public plan link for the campus inside your outline. Web search is unavailable.'}
             </Text>
-            <Field label="Public campus name" value={researchName} onChangeText={name => onResearchForm({ ...researchForm, name })} maxLength={120} editable={!locked}/>
+            <Field label="Public campus name" placeholder="e.g. North Campus" value={researchName} onChangeText={name => onResearchForm({ ...researchForm, name })} maxLength={120} editable={!locked}/>
             <Field label={canSearchPublicSources ? 'Public campus plan link (optional)' : 'Public campus plan link'}
               value={planUrl} onChangeText={planUrl => onResearchForm({ ...researchForm, planUrl })} maxLength={500} editable={!locked} autoCapitalize="none"/>
             {planUrl.trim() && !checkedCampusResearch('Campus plan', planUrl, false) ? <Text style={[styles.copy, { color: colors.muted }]}>

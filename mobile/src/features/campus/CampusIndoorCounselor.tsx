@@ -143,7 +143,7 @@ export function CampusIndoorCounselor(props: CampusIndoorCounselorProps) {
         <Text accessibilityRole="header" aria-level={2} style={[styles.heading, { color: colors.ink }]}>Review the proposed floor</Text>
         <Text style={[styles.copy, { color: colors.muted }]}>Correct the room names, then place the rooms and items you know.</Text>
         {props.rooms.map((room, index) => <Disclosure key={room.id} title={room.name.trim() || 'Unnamed room'} defaultOpen={index === 0}>
-          <Field label="Room name" value={room.name} editable={!locked} maxLength={160}
+          <Field label="Room name" placeholder="e.g. Room 101" value={room.name} editable={!locked} maxLength={160}
             onChangeText={name => props.onEditRoom(room.id, { name })} />
           {!room.linked ? <ChoiceMenu label="Room use" value={room.kind ?? ''} options={ROOM_OPTIONS} disabled={locked}
             onChange={kind => props.onEditRoom(room.id, { kind: kind as ScenePlaceKind })} /> : null}

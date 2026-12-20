@@ -121,7 +121,7 @@ function AccountSecurityContent({ href, verificationToken }: { href: string; ver
           if (!response.secret || !response.otpauth_uri || new URL(response.otpauth_uri).searchParams.get('secret') !== response.secret) throw new Error('The server did not confirm a matching authenticator setup key.'); setSetup(response); setCode('');
         }, true); }} /> : null}
         {setup && mfa.data?.status !== 'active' ? <><AuthenticatorQr uri={setup.otpauth_uri} /><Text style={{ color: colors.ink, fontSize: 16, lineHeight: 24 }}>Scan the QR code with an authenticator on another device, or enter this setup key in your authenticator.</Text><Text selectable style={{ color: colors.ink, fontFamily: 'monospace', fontSize: 16 }}>{setup.secret}</Text>
-          <Field label="Six-digit authenticator code" value={code} onChangeText={setCode} textContentType="oneTimeCode" keyboardType="number-pad" maxLength={6} />
+          <Field label="Six-digit authenticator code" placeholder="Enter six-digit code" value={code} onChangeText={setCode} textContentType="oneTimeCode" keyboardType="number-pad" maxLength={6} />
           <Button title="Activate two-step verification" busy={busy} disabled={!writable || uncertain || !/^\d{6}$/.test(code.trim())} onPress={() => { void perform(async () => {
             const context = captureApiContext(); const result = await apiFetch<{ active: boolean; recovery_codes: string[] }>('/api/v1/auth/mfa/confirm/', { method: 'POST', body: JSON.stringify({ code: code.trim() }) }); context.assertCurrent();
             if (result.active !== true || !Array.isArray(result.recovery_codes) || !result.recovery_codes.length) throw new Error('Activation and recovery codes were not confirmed. Check your security status.');

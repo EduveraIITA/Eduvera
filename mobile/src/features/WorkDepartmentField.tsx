@@ -47,7 +47,7 @@ export function WorkDepartmentField({ schoolId, value, disabled, onChange }: {
           ...(organization.data?.supports_department_paths === true ? { expected_ancestors: department.ancestors } : {}),
         } : next === 'custom' ? '' : null);
       }} />
-    {custom ? <Field label="Department name" value={value} onChangeText={onChange} maxLength={120} editable={!disabled} /> : null}
+    {custom ? <Field label="Department name" placeholder="e.g. Computer Science" value={value} onChangeText={onChange} maxLength={120} editable={!disabled} /> : null}
     {organization.isError || stale ? <ControlButton title="Refresh organization departments" disabled={disabled || organization.isFetching}
       onPress={() => void organization.refetch()} /> : null}
   </>;

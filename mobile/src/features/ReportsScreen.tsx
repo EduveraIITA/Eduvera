@@ -214,7 +214,7 @@ ${exactNote}`;
       <DomainText>{packetIds.length === 1 ? '1 published report' : `${packetIds.length} published reports`} · Each learner starts on a new page.</DomainText>
       <PublishedPrintControls schoolId={schoolId} labels={['Print reports', 'Save reports as PDF']} disabled={locked} load={printSelection(packetIds)} />
     </Section> : null}
-    <SearchField label="Find learner" placeholder="Name, roll or admission number" value={query} onChangeText={value => { setQuery(value); setPage(1); }} />
+    <SearchField label="Find learner" placeholder="Name, roll or admission no." value={query} onChangeText={value => { setQuery(value); setPage(1); }} />
     {canCoordinate && batchStatus==='published' && visibleLearners.length>1 && visibleLearners.every(student=>student.person_id) ?
       <InfoDisclosure title={`Export transcripts for these ${visibleLearners.length} learners`}>
         <PublishedPrintControls schoolId={schoolId} labels={['Print transcripts', 'Save transcripts as PDF']} disabled={locked} load={transcripts(visibleLearners)} />

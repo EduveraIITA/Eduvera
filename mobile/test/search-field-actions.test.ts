@@ -22,6 +22,17 @@ const dependencies: Record<string, any> = {
 runInNewContext(compiled, { exports, require: (name: string) => { assert.ok(name in dependencies, name); return dependencies[name]; } });
 function parts(value: any): any[] { return !value || typeof value !== 'object' ? [] : [value, ...React.Children.toArray(value.props?.children).flatMap(parts)]; }
 
+test('shared inputs explicitly reset native placeholder and value tracking', () => {
+  const email = parts(exports.Field({ label: 'Email', placeholder: 'name@example.com', value: '' })).find(node => node.type === 'native-input');
+  const password = parts(exports.Field({ label: 'Password', placeholder: 'Enter password', value: '', secureTextEntry: true })).find(node => node.type === 'native-input');
+  const search = parts(exports.SearchField({ label: 'Search', placeholder: 'Name or code', value: '', onChangeText() {} })).find(node => node.type === 'native-input');
+  for (const field of [email, password, search]) {
+    assert.ok(field);
+    assert.equal(Object.assign({}, ...field.props.style.flat(Infinity).filter(Boolean)).letterSpacing, 0);
+    assert.equal(Object.assign({}, ...field.props.style.flat(Infinity).filter(Boolean)).fontSize, 16);
+  }
+});
+
 test('search keyboard submission cannot bypass a busy, disabled or too-short search action', () => {
   for (const flags of [{ disabled: true }, { busy: true }, { submitDisabled: true }, {}]) {
     let submitted = 0;

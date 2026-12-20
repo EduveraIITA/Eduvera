@@ -294,7 +294,7 @@ const styles = StyleSheet.create({
   composer: { minHeight: 56, borderRadius: assistantSurfaceRadius, borderWidth: StyleSheet.hairlineWidth, paddingLeft: 18, paddingRight: 5, paddingVertical: 5, flexDirection: 'row', alignItems: 'flex-end', gap: 8, overflow: 'hidden' },
   composerExpanded: { flexDirection: 'column', alignItems: 'stretch', paddingLeft: 12, paddingRight: 12, paddingVertical: 8, gap: 4 },
   composerActions: { minHeight: 44, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' },
-  input: { flex: 1, minWidth: 0, minHeight: 36, maxHeight: 96, fontSize: 16, lineHeight: 24, paddingVertical: 6, paddingHorizontal: 0, alignSelf: 'center' },
+  input: { flex: 1, minWidth: 0, minHeight: 36, maxHeight: 96, fontSize: 16, letterSpacing: 0, lineHeight: 24, paddingVertical: 6, paddingHorizontal: 0, alignSelf: 'center' },
   inputExpanded: { flexGrow: 0, flexShrink: 0, flexBasis: 'auto', alignSelf: 'stretch', paddingHorizontal: 4 },
   sendButton: { width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center' },
   canvas: { flex: 1, minHeight: 0 }, transcript: { flexGrow: 1, paddingHorizontal: 20, paddingBottom: 12 }, transcriptContent: { width: '100%', maxWidth: 680, alignSelf: 'center', flexGrow: 1, gap: 28 }, turn: { gap: 16 }, question: { maxWidth: '88%', alignSelf: 'flex-end', borderRadius: 28, paddingVertical: 12, paddingHorizontal: 16 }, latestMark: { paddingLeft: 16, minHeight: 30, justifyContent: 'center', marginBottom: -8 }, latestAnswer: { borderRadius: 28, borderWidth: 1, paddingHorizontal: 16, paddingVertical: 12, gap: 16 }, earlierAnswer: { paddingHorizontal: 4, gap: 16 },
