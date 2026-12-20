@@ -8,7 +8,7 @@ import test from 'node:test';
 import React, { act } from 'react';
 import ts from 'typescript';
 import { normalizeApiOrigin, scopeIdentity } from '../src/lib/api-policy';
-import { createSessionLifecycle } from '../src/auth/session-lifecycle';
+import { createSessionLifecycle, readCurrentSession } from '../src/auth/session-lifecycle';
 import { canRetainSessionPresentation } from '../src/auth/session-presentation';
 import * as nativeSessionPolicy from '../src/auth/native-session-restore';
 import * as salesDemoAuth from '../src/auth/sales-demo-auth';
@@ -70,7 +70,7 @@ async function mounted(options: Options, run: (h: any) => Promise<void>) {
       bindApiSession(value: string | null) { token = value; bindings.push(value); }, blockApiRequests() {}, setApiCallbacks() {},
       revokeCurrentNativeSession: async () => { revokes++; },
       apiFetch: async (path: string, init?: RequestInit) => { calls.push({ path, origin, token, method: init?.method ?? 'GET' }); if (path === '/api/v1/auth/native/login/' && options.loginResponse) return options.loginResponse; if (path.endsWith('/sales-demo/unlock/') && options.salesUnlock) return options.salesUnlock; if (path.endsWith('/sales-demo/login/') && options.salesSelection) return { ...session, sales_demo_selection: options.salesSelection }; return path.endsWith('/me/') ? { user, memberships: [], execution_environment: { mode: 'live' } } : session; } },
-    '../lib/api-policy': { scopeIdentity }, './session-lifecycle': { createSessionLifecycle }, './session-presentation': { canRetainSessionPresentation },
+    '../lib/api-policy': { scopeIdentity }, './session-lifecycle': { createSessionLifecycle, readCurrentSession }, './session-presentation': { canRetainSessionPresentation },
     './native-session-restore': nativeSessionPolicy, './sales-demo-auth': salesDemoAuth, './demo-profile-policy': {}, './google-native-browser': {}, './google-native-flow': {}, './visit-onboarding-request': {},
   };
   const filename = join(mobile, 'src/auth/SessionProvider.tsx'), exports: any = {};

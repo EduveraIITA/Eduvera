@@ -79,7 +79,7 @@ export class AssessmentInvigilationOfferBridgeService {
         assignment.user_id AS selected_user_id,assignment.revision AS assignment_revision,
         assignment.status AS assignment_status,assignment.assigned_at,
         assessment.title AS assessment_title,subject.name AS subject_name,
-        COALESCE(offering.name,'Class '||section.grade||section.section) AS class_name,
+        COALESCE(offering.name,(CASE WHEN section.grade IS NOT NULL THEN academic_class_label(section.cohort_kind,section.grade,section.section) END)) AS class_name,
         sitting.starts_at,sitting.ends_at,space.name AS space_name
       FROM assessment_sitting_invigilators assignment
       JOIN assessment_sittings sitting ON sitting.school_id=assignment.school_id

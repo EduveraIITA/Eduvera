@@ -1,3 +1,4 @@
+import { workspaceTimeZoneLabel } from '../lib/workspace-labels';
 import { useMemo } from 'react';
 import {
   institutionCountryCodes,
@@ -34,6 +35,7 @@ export function CountryChoice({ value, onChange, disabled, label = 'Country or t
 }
 
 function zoneLabel(zone: string) {
+  zone = workspaceTimeZoneLabel(zone);
   if (zone === 'UTC') return 'UTC';
   const [area, ...city] = zone.replaceAll('_', ' ').split('/');
   return city.length ? `${city.join(' / ')} · ${area}` : zone;

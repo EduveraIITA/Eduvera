@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useIsFocused, useUnstableGlobalHref } from 'expo-router';
 import { useSession } from '../auth/SessionProvider';
 import { apiFetch } from './api';
-import { ApiConnectionError } from './api-client';
+import { isTransientCampusRead } from './api-client';
 import { isExecutionRequest } from './api-policy';
 
 /** A failed source settles on its recovery UI until an explicit read/focus. */
@@ -13,7 +13,7 @@ export function campusReadPollInterval(status: 'pending' | 'error' | 'success', 
 /** Only retry a transient first read. An errored cached private snapshot must
  * immediately settle on its authority-aware recovery surface. */
 export function campusReadShouldRetry(failureCount: number, error: Error, hasCachedValue: boolean): boolean {
-  return failureCount < 1 && error instanceof ApiConnectionError && !hasCachedValue;
+  return failureCount < 1 && isTransientCampusRead(error) && !hasCachedValue;
 }
 
 export function useApi<T>(path: string | null, options: { refetchInterval?: number | false; staleTime?: number; retainInFlight?: boolean } = {}) {

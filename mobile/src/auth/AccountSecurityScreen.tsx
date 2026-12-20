@@ -76,7 +76,7 @@ function AccountSecurityContent({ href, verificationToken }: { href: string; ver
     {error ? <Notice tone="danger" message={error} /> : null}{message ? <Notice message={message} tone={messageTone} /> : null}
     {session.publicDemo ? <Notice message="This public demo is read-only. Sign in with your own account to manage security." /> : session.environment.mode !== 'live' ? <><Notice message="Account security is managed in Live. Return to Live before changing your account." /><Button title="Open Simulation controls" kind="secondary" onPress={() => navigation.onNavigate('/more/simulation')} /></> : null}
     {uncertain ? <Notice tone="warning" message="The result is unconfirmed. Security actions are paused on this screen. Check your account’s current status before starting another setup; the action has not been repeated." /> : null}
-    <Section title="Email"><Row title={session.user?.email ?? 'Your email'} status={verified ? 'Verified' : 'Not verified'} />
+    <Section title="Email"><Row title="Email address" status={verified ? 'Verified' : 'Not verified'}><Text selectable numberOfLines={1} ellipsizeMode="middle" accessibilityLabel={session.user?.email} style={{ color: colors.ink, fontSize: 15, lineHeight: 22 }}>{session.user?.email ?? 'Your email'}</Text></Row>
     {alreadyVerified ? <Text style={{ color: colors.muted, fontSize: 15, lineHeight: 23 }}>If the email was sent to a different address, sign in to that account and reopen the link.</Text> : null}
     {!verified && (verification ? <>
       <Text style={{ color: colors.muted, fontSize: 15, lineHeight: 23 }}>Confirm this address if it matches the email you opened.</Text>

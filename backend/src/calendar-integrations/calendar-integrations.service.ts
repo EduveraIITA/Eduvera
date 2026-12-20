@@ -173,7 +173,7 @@ export class CalendarIntegrationsService {
       SELECT schedule.id,day::date::text AS date,
         schedule.effective_starts_at AS starts_at,schedule.effective_ends_at AS ends_at,
         COALESCE(subject.name,NULLIF(schedule.title,''),'School period') AS title,schedule.room,
-        'Class '||section.grade||section.section AS class_name,schedule.period_number,schedule.plan_version
+        (CASE WHEN section.grade IS NOT NULL THEN academic_class_label(section.cohort_kind,section.grade,section.section) END) AS class_name,schedule.period_number,schedule.plan_version
       FROM generate_series(${from}::date,${to}::date,'1 day') day
       CROSS JOIN LATERAL (${effectiveTeacherSchedule(scope.schoolId, sql`day::date`)}) schedule
       JOIN class_sections section ON section.id=schedule.class_section_id

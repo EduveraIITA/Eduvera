@@ -11,7 +11,7 @@ export async function institutionSnapshot(db: Kysely<Database>, scope: Instituti
   const { school, term, today, to } = scope;
   const [classResult, staffResult] = await Promise.all([
     sql<{ id: string; name: string; students: number }>`
-      SELECT c.id,'Class '||c.grade||c.section AS name,count(s.id)::int AS students
+      SELECT c.id,(CASE WHEN c.grade IS NOT NULL THEN academic_class_label(c.cohort_kind,c.grade,c.section) END) AS name,count(s.id)::int AS students
       FROM class_sections c JOIN academic_terms t ON ${sameTeachingCalendar("c","t")}
       LEFT JOIN enrollments e ON e.class_section_id=c.id AND e.term_id=t.id AND e.enrolled_on<=${to}::date
         AND (e.is_active OR (${!!scope.exactTeachingPeriod} AND e.inactive_from>${to}::date))
@@ -45,7 +45,7 @@ export async function registerSubmission(db: Kysely<Database>, scope: Institutio
   const { school, term, from, to, classId } = scope;
   const result = await sql<{ id: string; name: string; expected: number; submitted: number; locked: number; latest_unsubmitted: string | null }>`
     WITH roster AS MATERIALIZED (
-      SELECT c.id,'Class '||c.grade||c.section AS name,min(e.enrolled_on) AS first_enrollment
+      SELECT c.id,(CASE WHEN c.grade IS NOT NULL THEN academic_class_label(c.cohort_kind,c.grade,c.section) END) AS name,min(e.enrolled_on) AS first_enrollment
       FROM class_sections c JOIN academic_terms t ON t.id=${term}::uuid AND ${sameTeachingCalendar("c","t")}
       JOIN enrollments e ON e.class_section_id=c.id AND e.term_id=t.id
       JOIN students s ON s.id=e.student_id AND s.school_id=c.school_id

@@ -11,6 +11,11 @@ export class ApiError extends Error {
 export class ApiConnectionError extends Error {
   constructor(message: string, public readonly status?: number) { super(message); this.name = 'ApiConnectionError'; }
 }
+/** Bounded recovery is safe for a fresh read; mutation callers retain their own recovery protocol. */
+export function isTransientCampusRead(error: unknown): boolean {
+  return error instanceof ApiConnectionError || error instanceof ApiError && [500, 502, 503, 504].includes(error.status);
+}
+
 export class BrowserCookieUnavailableError extends Error {
   constructor() { super('The secure session token is unavailable. Refresh your session before continuing.'); this.name = 'BrowserCookieUnavailableError'; }
 }

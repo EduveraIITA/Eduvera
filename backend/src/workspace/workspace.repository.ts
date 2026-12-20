@@ -1,7 +1,7 @@
 import { primaryClassCampus } from "../common/class-campus-view.js";
 import { sameTeachingCalendar } from "../common/academic-teaching-periods.js";
 import { attendanceTaskPlaces } from "../attendance/attendance-work-place.js";
-import { ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
+import { ForbiddenException, Inject, Injectable, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
 import { sql, type Transaction } from "kysely";
 import type { ExecutionEnvironment } from "../campus-model-core/execution-environment.contracts.js";
 import type { CampusOperatingDayOccurrence, TemporalContextPort } from "../campus-model-core/temporal-context.port.js";
@@ -187,12 +187,26 @@ export class WorkspaceRepository {
       limitations: bounded ? ["The academic schedule reached its source limit. Open Timetable for the complete schedule."] : [] };
   }
 
-  load(input: {
+  async load(input: {
     user_id: string;
     school_id: string;
     at: Date;
     execution_environment: ExecutionEnvironment | null;
   }): Promise<WorkspaceRepositorySnapshot> {
+    // PostgreSQL can abort a snapshot while a concurrent account transition
+    // holds the identity rows. The failed transaction is rolled back in full;
+    // start a fresh snapshot with all identity and membership checks intact.
+    for (let attempt = 0; ; attempt++) {
+      try { return await this.loadSnapshot(input); }
+      catch (cause) {
+        const code = (cause as { code?: string } | null)?.code;
+        if (code !== "40P01" && code !== "40001") throw cause;
+        if (attempt >= 2) throw new ServiceUnavailableException("Campus information is temporarily busy. Please try again.");
+      }
+    }
+  }
+
+  private loadSnapshot(input: Parameters<WorkspaceRepository["load"]>[0]): Promise<WorkspaceRepositorySnapshot> {
     return this.db.transaction().setIsolationLevel("repeatable read").execute(async (transaction) => {
       const institution = (await sql<{ id: string; name: string; code: string; timezone: string }>`SELECT id::text,name,code,timezone
         FROM schools WHERE id=${input.school_id}::uuid`.execute(transaction)).rows[0];

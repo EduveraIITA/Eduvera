@@ -1,5 +1,5 @@
-import { ApiError } from '../lib/api-client';
-import { createSessionLifecycle, type SessionOperation } from './session-lifecycle';
+import { ApiError, isTransientCampusRead } from '../lib/api-client';
+import { createSessionLifecycle, readCurrentSession, type SessionOperation } from './session-lifecycle';
 import type { SessionState } from './session-types';
 import { browserAuthMutation } from './web-auth-mutation';
 import { canRetainSessionPresentation } from './session-presentation';
@@ -32,10 +32,11 @@ type SignInWire = { user?: { id?: string }; mfa_required?: boolean; challenge_to
 export function createBrowserSessionController(options: BrowserSessionControllerOptions) {
   const { api } = options, lifecycle = createSessionLifecycle(api.getApiOrigin);
   let state = initialWebSession, remoteSignOutUnconfirmed = false;
+  let pendingActor: string | undefined;
   const signOutWarning = 'This tab is signed out. Remote sign-out could not be confirmed; retry before using this account on a shared device.';
   const publish = (next: SessionState) => { state = next; options.onState(next); };
   const invalidate = (clear = true) => { options.cancelQueries?.(); api.blockApiRequests(); if (clear) options.clearQueries(); };
-  const anonymous = () => { options.clearQueries(); api.bindApiSession(null, null); publish({ ...initialWebSession, status: 'anonymous', error: remoteSignOutUnconfirmed ? signOutWarning : null }); };
+  const anonymous = () => { pendingActor = undefined; options.clearQueries(); api.bindApiSession(null, null); publish({ ...initialWebSession, status: 'anonymous', error: remoteSignOutUnconfirmed ? signOutWarning : null }); };
   const begin = (keepAnonymousForm = false) => {
     const operation = lifecycle.begin(); invalidate(!state.user);
     publish({ ...state, status: keepAnonymousForm && !state.user ? 'anonymous' : 'loading', error: null });
@@ -51,9 +52,9 @@ export function createBrowserSessionController(options: BrowserSessionController
   async function load(operation: SessionOperation, expectedActor?: string, ignoreExplicitLogout = false, validateSelection?: (next: SessionState) => void) {
     operation.assertCurrent();
     if (!ignoreExplicitLogout && options.isExplicitlyLoggedOut()) { anonymous(); return; }
-    const session = await api.apiFetch<BrowserSessionWire>('/api/v1/auth/session/'); operation.assertCurrent();
+    const session = await readCurrentSession(operation, () => api.apiFetch<BrowserSessionWire>('/api/v1/auth/session/')); operation.assertCurrent();
     if (session.authenticated === false && session.user === null) { if (expectedActor) throw new Error('The server did not confirm your sign-in. Please try again.'); anonymous(); return; }
-    const profile = await api.apiFetch<BrowserProfileWire>('/api/v1/auth/me/'); operation.assertCurrent();
+    const profile = await readCurrentSession(operation, () => api.apiFetch<BrowserProfileWire>('/api/v1/auth/me/')); operation.assertCurrent();
     const next = verifiedBrowserProfile(session, profile, expectedActor);
     validateSelection?.(next);
     options.markExplicitlyLoggedOut(false);
@@ -64,19 +65,20 @@ export function createBrowserSessionController(options: BrowserSessionController
     // changed identity after its old query data has been removed synchronously.
     if (!canRetainSessionPresentation(state, next)) options.clearQueries();
     api.bindCookieSession(world.namespace_id ?? (world.institution_id ? `live:${world.institution_id}` : 'live:global'), world.unavailable === true);
+    pendingActor = undefined;
     publish(next);
   }
 
   function refresh() {
     const operation = begin(state.status === 'anonymous');
-    return lifecycle.serialize(async () => { try { await load(operation); } catch (cause) { fail(cause, operation); } });
+    return lifecycle.serialize(async () => { try { await load(operation, pendingActor); } catch (cause) { fail(cause, operation); } });
   }
   function expire() { lifecycle.begin(); invalidate(); anonymous(); }
   function suspend() { lifecycle.begin(); invalidate(!state.user); publish({ ...state, status: state.status === 'anonymous' ? 'anonymous' : 'loading', error: null }); }
 
   function signIn(path: string, body: unknown, mfa = false, presentation?: Pick<GoogleLoginOptions, 'assertCurrent'>, validation?: { response: (value: SignInWire) => void; session: (value: SessionState) => void }): Promise<string | null> {
     presentation?.assertCurrent();
-    if (state.user) return Promise.reject(new Error('Sign out of your current account before starting another sign-in.'));
+    if (state.user || pendingActor) return Promise.reject(new Error('Sign out of your current account before starting another sign-in.'));
     const underlying = begin(true);
     const operation: SessionOperation = { isCurrent: underlying.isCurrent,assertCurrent() { underlying.assertCurrent(); presentation?.assertCurrent(); } };
     return lifecycle.serialize(async () => {
@@ -92,6 +94,7 @@ export function createBrowserSessionController(options: BrowserSessionController
           anonymous(); return response.challenge_token;
         }
         if (!response.user?.id) throw new Error('The server did not confirm this account.');
+        if (!validation) pendingActor = response.user.id;
         await load(operation, response.user.id, true, validation?.session);
         return null;
       } catch (cause) {
@@ -103,7 +106,14 @@ export function createBrowserSessionController(options: BrowserSessionController
           catch { remoteSignOutUnconfirmed = true; }
           if (operation.isCurrent()) options.markExplicitlyLoggedOut(true);
         }
-        if (operation.isCurrent()) anonymous();
+        if (operation.isCurrent()) {
+          if (!validation && pendingActor && isTransientCampusRead(cause)) {
+            // The mutation succeeded. Retain its exact actor for a read-only retry;
+            // creating the account or signing in again could duplicate the action.
+            options.markExplicitlyLoggedOut(false);
+            fail(cause, operation);
+          } else anonymous();
+        }
         throw cause;
       } finally { options.announceChange(); }
     });

@@ -38,7 +38,7 @@ export function VisitJoinScreen() {
   },[fragment,origin,router]);
   const id = typeof params.continue === 'string' && visitJoinUuid.test(params.continue) ? params.continue : '';
   const intent = id ? intents.read(id,origin) : null;
-  return fragment ? <Page title="Opening your visit" maxWidth={560}><Loading /></Page> : intent ? <VisitJoinForm key={`${origin}:${id}`} intent={intent} /> : <Page title="Open your visit" maxWidth={560}><Empty title="Open the original visit link" message={error || 'This continuation expired or was opened in another browser or app process. Open the original link supplied by the campus; no registration has been inferred.'} /><ControlButton title={session.status === 'authenticated' ? 'Open ThatCampus' : 'Sign in'} onPress={() => router.replace(session.status === 'authenticated' ? '/today' : '/login')} /></Page>;
+  return fragment ? <Page title="Opening your visit" maxWidth={560}><Loading /></Page> : intent ? <VisitJoinForm key={`${origin}:${id}`} intent={intent} /> : <Page title="Open your visit" maxWidth={560}><Empty title="Open the original visit link" message={error || 'This continuation expired or was opened in another browser or app process. Open the original link supplied by the campus; no registration has been inferred.'} /><Button title={session.status === 'authenticated' ? 'Open ThatCampus' : 'Sign in'} onPress={() => router.replace(session.status === 'authenticated' ? '/today' : '/login')} /></Page>;
 }
 
 function VisitJoinForm({ intent }: { intent: VisitJoinIntent }) {

@@ -51,3 +51,16 @@ test('disclosure supplies matching native expanded state and honors a controlled
   renderToStaticMarkup(React.createElement(exports.Disclosure, { title: 'Review', expanded: true }));
   assert.equal(seen[1]!.native, true); assert.equal(seen[1]!.aria, true);
 });
+
+test('web disclosure settles its clickable layout immediately while retaining a visual fade', () => {
+  const { renderToStaticMarkup } = require('react-dom/server');
+  const exports: Record<string, any> = {};
+  runInNewContext(source('DisclosureBody.web'), { exports, require(name: string) {
+    if (name === './Motion') return { useReducedMotion: () => false };
+    return require(name);
+  } });
+  const html = renderToStaticMarkup(React.createElement(exports.DisclosureBody, { open: true }, React.createElement('button', null, 'Open Insights')));
+  assert.match(html, /grid-template-rows:1fr/);
+  assert.match(html, /transition:opacity 140ms ease-out/);
+  assert.doesNotMatch(html, /transition:[^";]*grid-template-rows/);
+});

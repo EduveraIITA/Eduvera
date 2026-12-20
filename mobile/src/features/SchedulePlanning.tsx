@@ -1,3 +1,4 @@
+import { workspaceTimeZoneLabel } from '../lib/workspace-labels';
 import { TimeZoneChoice } from '../ui/InstitutionGeographyFields';
 import { courseContactHoursLabel } from '../lib/learning-academic-context';
 import { timetableCampusRoute } from '../lib/timetable-class-campus';
@@ -31,7 +32,7 @@ function activityTimeZoneLabel(timeZone: string) {
   if (typeof timeZone === 'string' && timeZone) {
     try {
       new Intl.DateTimeFormat('en', { timeZone });
-      return `Time zone · ${timeZone}`;
+      return `Time zone · ${workspaceTimeZoneLabel(timeZone)}`;
     } catch { /* An invalid or unsupported value cannot describe the wall times. */ }
   }
   return 'Time zone unavailable';

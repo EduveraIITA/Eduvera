@@ -9,7 +9,7 @@ import { useTheme } from '../ui/theme';
 import type { EventWriter } from '../lib/use-event-command';
 import { captureApiContext } from '../lib/api';
 
-export const eventLabel = (value: string) => value.replaceAll('_', ' ').replace(/\b\w/g, letter => letter.toUpperCase());
+export const eventLabel = (value: string) => value === 'ptm' ? 'Parent–teacher meeting' : value.replaceAll('_', ' ').replace(/\b\w/g, letter => letter.toUpperCase());
 export const eventMoney = (value: number) => new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(value / 100);
 export function EventToggle({ label, value, disabled, onChange }: { label: string; value: boolean; disabled?: boolean; onChange(value: boolean): void }) {
   const { colors } = useTheme();

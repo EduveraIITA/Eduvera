@@ -45,7 +45,7 @@ export async function feeChargeAudienceCatalogue(tx: Transaction<Database>, scop
       WHERE m.school_id=g.school_id AND m.group_id=g.id AND p.retired_at IS NULL
         AND m.starts_on<=${today}::date AND(m.ends_on IS NULL OR m.ends_on>=${today}::date)) AS member_count
       FROM participation_groups g WHERE g.school_id=${schoolId}::uuid AND g.is_active
-    UNION ALL SELECT c.id,'class','Class '||c.grade||c.section||' · '||c.academic_year,
+    UNION ALL SELECT c.id,'class',(CASE WHEN c.grade IS NOT NULL THEN academic_class_label(c.cohort_kind,c.grade,c.section) END)||' · '||c.academic_year,
       (SELECT count(DISTINCT p.id)::int FROM enrollments e JOIN students s ON s.id=e.student_id AND s.school_id=c.school_id
         JOIN school_people p ON p.school_id=s.school_id AND p.id=s.person_id JOIN academic_terms t ON t.id=e.term_id AND t.school_id=c.school_id
         WHERE e.class_section_id=c.id AND p.retired_at IS NULL AND e.enrolled_on<=${today}::date
@@ -77,7 +77,7 @@ async function readGroup(tx: Transaction<Database>, scope: FeeChargeAudienceScop
       ? (await sql<{ name: string; fact: Record<string, unknown> }>`SELECT name,jsonb_build_object('id',id,'revision',revision,'state',state) AS fact
           FROM learning_offerings WHERE school_id=${schoolId}::uuid AND id=${group.id}::uuid AND state='active' ${lock ? sql`FOR SHARE` : sql``}`.execute(tx)).rows[0]
       : group.kind === "class"
-        ? (await sql<{ name: string; fact: Record<string, unknown> }>`SELECT 'Class '||grade||section||' · '||academic_year AS name,
+        ? (await sql<{ name: string; fact: Record<string, unknown> }>`SELECT (CASE WHEN grade IS NOT NULL THEN academic_class_label(cohort_kind,grade,section) END)||' · '||academic_year AS name,
             jsonb_build_object('id',id,'revision',revision,'academic_year',academic_year) AS fact FROM class_sections
             WHERE school_id=${schoolId}::uuid AND id=${group.id}::uuid ${lock ? sql`FOR SHARE` : sql``}`.execute(tx)).rows[0]
         : (await sql<{ name: string; fact: Record<string, unknown> }>`SELECT n.name,jsonb_build_object('id',n.id,'structure_revision',s.revision) AS fact

@@ -234,7 +234,7 @@ export async function seedRolesDemo(pool: Pool, demoMode: boolean) {
           for(const [index,band] of bands.entries()) await client.query(`INSERT INTO grading_scheme_bands(school_id,scheme_id,code,label,minimum_percentage,maximum_percentage,display_order)
             VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(scheme_id,code) DO NOTHING`,[school.id,scheme.id,band[0],band[1],band[2],band[3],index+1]);
           const plan=(await client.query(`INSERT INTO grading_scheme_subjects(school_id,scheme_id,subject_id,pass_percentage,display_order) VALUES($1,$2,$3,40,1)
-            ON CONFLICT(scheme_id,subject_id) DO UPDATE SET pass_percentage=EXCLUDED.pass_percentage RETURNING id`,[school.id,scheme.id,context.subject_id])).rows[0];
+            ON CONFLICT(scheme_id,subject_id) WHERE offering_id IS NULL DO UPDATE SET pass_percentage=EXCLUDED.pass_percentage RETURNING id`,[school.id,scheme.id,context.subject_id])).rows[0];
           const component=(await client.query(`INSERT INTO grading_components(school_id,scheme_subject_id,code,name,weight_percentage,display_order) VALUES($1,$2,'TERM','Term assessment',100,1)
             ON CONFLICT(scheme_subject_id,code) DO UPDATE SET name=EXCLUDED.name RETURNING id`,[school.id,plan.id])).rows[0];
           await client.query("INSERT INTO grading_component_assessments(school_id,component_id,assessment_id) VALUES($1,$2,$3) ON CONFLICT(component_id,assessment_id) DO NOTHING",[school.id,component.id,assessment.id]);
@@ -249,7 +249,7 @@ export async function seedRolesDemo(pool: Pool, demoMode: boolean) {
             ON CONFLICT(batch_id,student_id) DO NOTHING`,[school.id,batch.id,publication.id]);
           await client.query(`INSERT INTO grading_report_subjects(school_id,batch_id,report_student_id,scheme_subject_id,subject_id,outcome,percentage,grade,pass_percentage,passed)
             SELECT $1,$2,report.id,$3,$4,'complete',report.overall_percentage,report.overall_grade,40,report.overall_percentage>=40 FROM grading_report_students report WHERE report.batch_id=$2
-            ON CONFLICT(batch_id,report_student_id,subject_id) DO NOTHING`,[school.id,batch.id,plan.id,context.subject_id]);
+            ON CONFLICT(batch_id,report_student_id,scheme_subject_id) DO NOTHING`,[school.id,batch.id,plan.id,context.subject_id]);
           await client.query(`INSERT INTO grading_report_components(school_id,batch_id,report_subject_id,component_id,component_name,weight_percentage,outcome,percentage,weighted_points,source_assessment_count)
             SELECT $1,$2,subject.id,$3,'Term assessment',100,'complete',subject.percentage,subject.percentage,1 FROM grading_report_subjects subject WHERE subject.batch_id=$2
             ON CONFLICT(report_subject_id,component_id) DO NOTHING`,[school.id,batch.id,component.id]);
@@ -292,7 +292,7 @@ export async function seedRolesDemo(pool: Pool, demoMode: boolean) {
             const annualPlans=[] as Array<{planId:string;componentId:string;assessmentId:string;publicationId:string;subjectId:string}>;
             for(const [index,source] of annualSources.entries()){
               const annualPlan=(await client.query(`INSERT INTO grading_scheme_subjects(school_id,scheme_id,subject_id,pass_percentage,display_order) VALUES($1,$2,$3,40,$4)
-                ON CONFLICT(scheme_id,subject_id) DO UPDATE SET pass_percentage=EXCLUDED.pass_percentage RETURNING id`,[school.id,annualScheme.id,source.subjectId,index+1])).rows[0];
+                ON CONFLICT(scheme_id,subject_id) WHERE offering_id IS NULL DO UPDATE SET pass_percentage=EXCLUDED.pass_percentage RETURNING id`,[school.id,annualScheme.id,source.subjectId,index+1])).rows[0];
               const annualComponent=(await client.query(`INSERT INTO grading_components(school_id,scheme_subject_id,code,name,weight_percentage,display_order) VALUES($1,$2,'ANNUAL','Annual examination',100,1)
                 ON CONFLICT(scheme_subject_id,code) DO UPDATE SET name=EXCLUDED.name RETURNING id`,[school.id,annualPlan.id])).rows[0];
               await client.query("INSERT INTO grading_component_assessments(school_id,component_id,assessment_id) VALUES($1,$2,$3) ON CONFLICT(component_id,assessment_id) DO NOTHING",[school.id,annualComponent.id,source.assessmentId]);
@@ -319,7 +319,7 @@ export async function seedRolesDemo(pool: Pool, demoMode: boolean) {
                   40,(published.marks/assessment.maximum_marks)*100>=40
                 FROM grading_report_students report JOIN assessment_publication_results published ON published.publication_id=$5 AND published.student_id=report.student_id
                 JOIN assessments assessment ON assessment.id=$6 WHERE report.batch_id=$2
-                ON CONFLICT(batch_id,report_student_id,subject_id) DO UPDATE SET percentage=EXCLUDED.percentage,grade=EXCLUDED.grade,passed=EXCLUDED.passed`,[school.id,annualBatch.id,plan.planId,plan.subjectId,plan.publicationId,plan.assessmentId]);
+                ON CONFLICT(batch_id,report_student_id,scheme_subject_id) DO UPDATE SET percentage=EXCLUDED.percentage,grade=EXCLUDED.grade,passed=EXCLUDED.passed`,[school.id,annualBatch.id,plan.planId,plan.subjectId,plan.publicationId,plan.assessmentId]);
               await client.query(`INSERT INTO grading_report_components(school_id,batch_id,report_subject_id,component_id,component_name,weight_percentage,outcome,percentage,weighted_points,source_assessment_count)
                 SELECT $1,$2,subject.id,$3,'Annual examination',100,'complete',subject.percentage,subject.percentage,1 FROM grading_report_subjects subject
                 WHERE subject.batch_id=$2 AND subject.subject_id=$4 ON CONFLICT(report_subject_id,component_id) DO UPDATE SET percentage=EXCLUDED.percentage,weighted_points=EXCLUDED.weighted_points`,[school.id,annualBatch.id,plan.componentId,plan.subjectId]);

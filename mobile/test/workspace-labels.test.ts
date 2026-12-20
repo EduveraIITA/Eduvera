@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { countLabel, personInitials, placeCodeLabel, resourceQuantityLabel, resourceTagLabel, workspaceClockLabel, workspaceDateLabel, workspaceEvidenceTimestampLabel, workspaceNumberLabel, workspaceStatusLabel } from '../src/lib/workspace-labels';
+import { countLabel, personInitials, placeCodeLabel, resourceQuantityLabel, resourceTagLabel, workspaceClockLabel, workspaceDateLabel, workspaceEvidenceTimestampLabel, workspaceNumberLabel, workspaceStatusLabel, workspaceTimeZoneLabel } from '../src/lib/workspace-labels';
 
 test('workspace labels retain assigned tags and give generated identifiers a readable presentation', () => {
   const uuid = '00000000-0000-4000-8000-000000000000';
@@ -23,6 +23,10 @@ test('workspace labels retain assigned tags and give generated identifiers a rea
   assert.equal(workspaceDateLabel('2026-12-13', { timeZone: 'Pacific/Honolulu' }), '13 Dec 2026');
   assert.equal(workspaceDateLabel('2026-12-12T19:00:00Z', { timeZone: 'Asia/Kolkata' }), '13 Dec 2026');
   assert.equal(workspaceStatusLabel('awaiting_review'), 'Awaiting review');
+  assert.equal(workspaceStatusLabel('student_qr'), 'Student QR');
+  assert.equal(workspaceStatusLabel('ptm'), 'PTM');
+  assert.equal(workspaceTimeZoneLabel('Asia/Calcutta'), 'Asia/Kolkata');
+  assert.equal(workspaceTimeZoneLabel('America/New_York'), 'America/New_York');
 });
 
 test('person initials omit honorifics and retain the given and family initials', () => {

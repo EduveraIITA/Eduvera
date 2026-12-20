@@ -3,7 +3,7 @@ import * as SecureStore from 'expo-secure-store';
 import { useQueryClient } from '@tanstack/react-query';
 import { apiFetch, bindApiSession, blockApiRequests, getApiOrigin, getConfiguredApiOrigin, revokeCurrentNativeSession, setApiCallbacks, setApiOrigin } from '../lib/api';
 import { scopeIdentity } from '../lib/api-policy';
-import { createSessionLifecycle, type SessionOperation } from './session-lifecycle';
+import { createSessionLifecycle, readCurrentSession, type SessionOperation } from './session-lifecycle';
 import { canRetainSessionPresentation } from './session-presentation';
 import { confirmedNativeDemoSwitch, type DemoSwitchWire } from './demo-profile-policy';
 import type { AuthUser, Membership, Environment, SessionState, SessionContext, NativeSignInServer } from './session-types';
@@ -58,10 +58,10 @@ export function SessionProvider({ children }: React.PropsWithChildren) {
     setState(previous => ({ ...previous, status: 'loading', error: null }));
     bindApiSession(stored.token, null);
     try {
-      const session = await apiFetch<SessionWire>('/api/v1/auth/native/session/');
+      const session = await readCurrentSession(operation, () => apiFetch<SessionWire>('/api/v1/auth/native/session/'));
       if (!operation.isCurrent() || started !== revision.current) return;
       const environment = confirmedEnvironment(session.execution_environment);
-      const me = await apiFetch<MeWire>('/api/v1/auth/me/');
+      const me = await readCurrentSession(operation, () => apiFetch<MeWire>('/api/v1/auth/me/'));
       if (!operation.isCurrent() || started !== revision.current) return;
       if (!me.user?.id || me.user.id !== session.user.id || expectedActor && me.user.id !== expectedActor) throw new Error('Your account context changed. Please sign in again.');
       const world = confirmedEnvironment(me.execution_environment ?? environment);

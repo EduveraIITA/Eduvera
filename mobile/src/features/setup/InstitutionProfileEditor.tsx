@@ -174,7 +174,7 @@ export function InstitutionProfileEditor({ source, href, first }: { source: Acti
       {reviewedStarter ? <InstitutionTermsReview key={`${reviewedStarter.id}:${reviewedStarter.version}:${applyStarter}`} draft={draft}
         starter={reviewedStarter} defaultOpen={!!chosenStarter} /> : null}
     </Disclosure> : null}
-    {first && phase === 'review' && !academic ? <Disclosure title="Personalise academic terms"><InstitutionEducationFields {...fields} starter={reviewedStarter} /></Disclosure> : null}
+    {first && phase === 'review' && !academic ? <ControlButton title="Personalise academic terms" disabled={blocked} onPress={() => setPhase('education')} /> : null}
     {error ? <Notice tone="warning" message={error} /> : null}
     {recovery === 'retry' ? <Button title="Retry the same save" busy={busy} onPress={() => {
       const value = pending.current;

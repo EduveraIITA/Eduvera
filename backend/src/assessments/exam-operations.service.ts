@@ -277,7 +277,7 @@ export class ExamOperationsService {
       school_id:string; title:string; class_label:string; subject_label:string;
       space_id:string; space_name:string; space_kind:string; space_revision:number; expected_count:number;
     }>`SELECT assessment.school_id,assessment.title,
-        COALESCE(offering.name,'Class '||section.grade||section.section) AS class_label,
+        COALESCE(offering.name,(CASE WHEN section.grade IS NOT NULL THEN academic_class_label(section.cohort_kind,section.grade,section.section) END)) AS class_label,
         subject.name AS subject_label,space.id AS space_id,space.name AS space_name,
         space.kind AS space_kind,
         space.revision AS space_revision,
@@ -927,7 +927,7 @@ export class ExamOperationsService {
   async projection(schoolId:string,assessmentId:string,knownSitting?:Selectable<AssessmentSittingTable>,viewerUserId?:string,projectionOnly=false){
     const sitting=knownSitting??await this.db.selectFrom("assessment_sittings").selectAll().where("school_id","=",schoolId).where("assessment_id","=",assessmentId).executeTakeFirst();
     if(!sitting) return null;
-    const assessment=(await sql<AssessmentRecord&{subject_name:string;class_name:string;time_zone:string}>`SELECT assessment.*,${assessmentOperatingZone()} AS time_zone,subject.name AS subject_name,COALESCE(offering.name,'Class '||section.grade||section.section) AS class_name FROM assessments assessment JOIN schools school ON school.id=assessment.school_id JOIN subjects subject ON subject.id=assessment.subject_id LEFT JOIN class_sections section ON section.id=assessment.class_section_id LEFT JOIN learning_offerings offering ON offering.school_id=assessment.school_id AND offering.id=assessment.offering_id WHERE assessment.school_id=${schoolId}::uuid AND assessment.id=${assessmentId}::uuid`.execute(this.db)).rows[0];
+    const assessment=(await sql<AssessmentRecord&{subject_name:string;class_name:string;time_zone:string}>`SELECT assessment.*,${assessmentOperatingZone()} AS time_zone,subject.name AS subject_name,COALESCE(offering.name,(CASE WHEN section.grade IS NOT NULL THEN academic_class_label(section.cohort_kind,section.grade,section.section) END)) AS class_name FROM assessments assessment JOIN schools school ON school.id=assessment.school_id JOIN subjects subject ON subject.id=assessment.subject_id LEFT JOIN class_sections section ON section.id=assessment.class_section_id LEFT JOIN learning_offerings offering ON offering.school_id=assessment.school_id AND offering.id=assessment.offering_id WHERE assessment.school_id=${schoolId}::uuid AND assessment.id=${assessmentId}::uuid`.execute(this.db)).rows[0];
     if(!assessment) throw new NotFoundException("Assessment not found.");
     const space = await assessmentRooms(this.db, schoolId).where('space.id', '=', sitting.space_id).executeTakeFirstOrThrow();
     const invitationRows=(await sql<Selectable<AssessmentSittingInvigilatorTable>&{username:string;name:string;avatar_url:string|null}>`SELECT assignment.*,account.username,
