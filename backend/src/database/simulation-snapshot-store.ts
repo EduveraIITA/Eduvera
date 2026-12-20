@@ -51,7 +51,7 @@ const globalTables = new Set([
   "model_semantic_type_definitions", "model_protocol_schema_definitions", "model_capability_manifests",
   "model_snapshot_adapter_definitions", "progressive_onboarding_goal_catalog",
 ]);
-const excludedTable = /^(?:auth_|api_rate_|simulation_|hosted_campus_lab_|matrix_|ai_|agent_|event_maintenance|invitation_email|restricted_care_case_entries|restricted_care_external_reports)/u;
+const excludedTable = /^(?:auth_|api_rate_|simulation_|hosted_campus_lab_|matrix_|ai_|agent_|event_maintenance|invitation_email|notification_push_|restricted_care_case_entries|restricted_care_external_reports)/u;
 const sensitiveKey = /(?:password|secret|credential|(?:^|_)token(?:_|$)|access_token|refresh_token|api_key|private_key|cookie|csrf_token|webhook_token|ciphertext|encrypted_secret|(?:token|code|proof)_(?:hash|digest))/iu;
 
 function hash(value: unknown): string {

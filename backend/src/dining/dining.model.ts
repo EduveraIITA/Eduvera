@@ -592,6 +592,12 @@ export class DiningModel {
         link: diningHref(sessionId, source.id),
       });
     }
+    if (kind === "session" && ["published","opened","ended","paused","cancelled","resumed"].includes(action)) {
+      await recordOperationalNotification(tx,refresh.id,acceptedAudience.filter(id=>id!==user.id),{
+        title:action==="cancelled"?"Dining service cancelled":action==="paused"?"Dining service paused":"Dining service update",body:"The dining service status has changed.",link:diningHref(source.id),
+        ...(["paused","cancelled"].includes(action)?{}:{routineCategory:"dining_activity" as const}),
+      });
+    }
     return receipt;
   }
 }

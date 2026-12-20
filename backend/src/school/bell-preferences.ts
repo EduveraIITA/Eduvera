@@ -9,6 +9,11 @@ type Db = Kysely<Database> | Transaction<Database>;
 const categoriesByName: Record<RoutineNotificationCategory, true> = {
   equipment_activity: true,
   accommodation_activity: true,
+  fee_activity: true,
+  dining_activity: true,
+  repair_activity: true,
+  feedback_activity: true,
+  announcement_activity: true,
 };
 const routineCategories = Object.keys(categoriesByName) as RoutineNotificationCategory[];
 const preferenceChange = z.object({

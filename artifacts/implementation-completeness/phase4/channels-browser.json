@@ -1,0 +1,21 @@
+{
+  "checks": [
+    {
+      "name": "notification-preferences",
+      "route": "/more/notifications",
+      "visible": "More\n2\nNotifications\n2 unread\nNotification preferences\nChoose which routine updates appear in your bell. Safety alerts, required acknowledgements and assigned work stay available.\nEquipment loans and returns\nAccommodation acceptances and moves\nFee account updates\nDining service updates\nVerified repair completion\nFeedback campaign updates\nInformational announcements\nDelivery channels\nIn-app notifications are always available.\nEmail notifications\nEmail delivery is not configured for this service.\nDevice push notifications\nReceive updates on this device.\nMark updates as read\nReview announcement 1797805802225\nPlease confirm tomorrow’s synthetic staff briefing.\n21 Dec at 4:00 AM\nUnread\nReview announcement 1797805642975\nPlease confirm tomorrow’s synthetic staff briefing.\n21 Dec at 3:57 AM\nUnread\nToday\n2\nWork\nAreas\nMore"
+    },
+    {
+      "name": "delivery-channels",
+      "route": "/more/notifications",
+      "visible": "More\n2\nNotifications\n2 unread\nNotification preferences\nChoose which routine updates appear in your bell. Safety alerts, required acknowledgements and assigned work stay available.\nEquipment loans and returns\nAccommodation acceptances and moves\nFee account updates\nDining service updates\nVerified repair completion\nFeedback campaign updates\nInformational announcements\nDelivery channels\nIn-app notifications are always available.\nEmail notifications\nEmail delivery is not configured for this service.\nDevice push notifications\nReceive updates on this device.\nMark updates as read\nReview announcement 1797805802225\nPlease confirm tomorrow’s synthetic staff briefing.\n21 Dec at 4:00 AM\nUnread\nReview announcement 1797805642975\nPlease confirm tomorrow’s synthetic staff briefing.\n21 Dec at 3:57 AM\nUnread\nToday\n2\nWork\nAreas\nMore"
+    },
+    {
+      "name": "delivery-channels-desktop",
+      "route": "/more/notifications",
+      "visible": "YC\nYour campus\nToday\n2\nWork\nAreas\nMore\nYour workspace\nYour campus\nTools available through your responsibilities.\nMore\n2\nNotifications\n2 unread\nNotification preferences\nChoose which routine updates appear in your bell. Safety alerts, required acknowledgements and assigned work stay available.\nEquipment loans and returns\nAccommodation acceptances and moves\nFee account updates\nDining service updates\nVerified repair completion\nFeedback campaign updates\nInformational announcements\nDelivery channels\nIn-app notifications are always available.\nEmail notifications\nEmail delivery is not configured for this service.\nDevice push notifications\nReceive updates on this device.\nMark updates as read\nReview announcement 1797805802225\nPlease confirm tomorrow’s synthetic staff briefing.\n21 Dec at 4:00 AM\nUnread\nReview announcement 1797805642975\nPlease confirm tomorrow’s synthetic staff briefing.\n21 Dec at 3"
+    }
+  ],
+  "errors": [],
+  "status": "passed"
+}

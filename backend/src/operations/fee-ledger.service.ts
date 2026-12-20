@@ -12,6 +12,8 @@ import type { Database } from "../database/types.js";
 import { assertInrChargeAvailable } from "./fee-region.js";
 import { financeHash } from "./finance-arrangements.store.js";
 import { retainFeesContinuation } from "../institution-onboarding/operating-resume.js";
+import { recordOperationalNotification } from "../school/operational-notification.js";
+import { currentAccountEndpoints } from "../campus-model-core/human-agent-account-projections.js";
 import { operationalFeeAccess } from "./operational-fee-access.js";
 
 export const personInvoiceSchema = z.object({ command_id: z.uuid(), invoice_id: z.uuid(),
@@ -105,8 +107,13 @@ export class FeeLedgerService {
         AND event_user_is_authorized(${schoolId}::uuid,'fees.updated',${JSON.stringify(payload)}::jsonb,user_id)`.execute(db)).rows.map(row => row.user_id);
       const event = await db.insertInto("event_outbox").values({ school_id: schoolId, event_type: "finance.charge.issued", aggregate_type: "fee_invoice", aggregate_id: data.invoice_id,
         audience_user_ids: audience, payload, idempotency_key: `fee-charge:${prepared.command_id}`, notification_user_ids: [], notification_payload: null, created_at: executionNow() }).returning("id").executeTakeFirstOrThrow();
-      await db.insertInto("event_outbox").values({ school_id: schoolId, event_type: "fees.updated", aggregate_type: "fee_invoice", aggregate_id: data.invoice_id,
-        audience_user_ids: audience, payload, idempotency_key: `fee-charge-refresh:${prepared.command_id}`, notification_user_ids: [], notification_payload: null, created_at: executionNow() }).execute();
+      const updateEvent = await db.insertInto("event_outbox").values({ school_id: schoolId, event_type: "fees.updated", aggregate_type: "fee_invoice", aggregate_id: data.invoice_id,
+        audience_user_ids: audience, payload, idempotency_key: `fee-charge-refresh:${prepared.command_id}`, notification_user_ids: [], notification_payload: null, created_at: executionNow() }).returning("id").executeTakeFirstOrThrow();
+      const beneficiaries = (await sql<{user_id:string}>`SELECT DISTINCT endpoint.user_id
+        FROM (${currentAccountEndpoints(sql`${schoolId}::uuid`,null,executionNow())}) endpoint WHERE endpoint.person_id=${person.id}::uuid`.execute(db)).rows.map(row=>row.user_id);
+      await recordOperationalNotification(db,updateEvent.id, beneficiaries.filter(id=>id!==user.id), {
+        title:"New fee charge", body:"Open your fee account to review the recorded charge and due date.",
+        link:`/areas/fees/account?scope=person&person_id=${person.id}`, routineCategory:"fee_activity" });
       const at = executionNow().toISOString();
       await this.journal.recordAcceptedEvent(db, { school_id: schoolId, source_outbox_event_id: event.id, event_type: "finance.charge.issued",
         subject: { kind: "fee_invoice", domain: "finance", domain_id: data.invoice_id, label: "Fee account", lifecycle_state: "active", source_revision: 1, metadata: {} }, context: null,

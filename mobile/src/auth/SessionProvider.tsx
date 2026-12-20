@@ -1,3 +1,4 @@
+import { disableWebPush } from "../lib/web-push-notifications";
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import * as SecureStore from 'expo-secure-store';
 import { useQueryClient } from '@tanstack/react-query';
@@ -214,6 +215,7 @@ export function SessionProvider({ children }: React.PropsWithChildren) {
     await accept(await apiFetch<SessionWire>('/api/v1/auth/native/register/', { method: 'POST', body: JSON.stringify({ email: email.trim(), password }) }), operation);
   }, [accept, beginSignIn]);
   const logout = useCallback(async () => {
+    await disableWebPush().catch(()=>{});
     const revocation = revokeCurrentNativeSession();
     await forget();
     await revocation;

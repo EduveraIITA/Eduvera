@@ -43,6 +43,13 @@ describe.runIf(enabled)('Work and protected-care notifications through the isola
       owner.request(path,'PATCH',{expected_revision:2,muted_categories:[category]})));
     expect(outcomes.map(result=>result.status).sort()).toEqual([200,409]);
     expect(await owner.json<{revision:number}>(path)).toMatchObject({revision:3});
+    const expanded=await owner.json(path,'PATCH',{expected_revision:3,muted_categories:['fee_activity','dining_activity','repair_activity','feedback_activity','announcement_activity']});
+    expect(expanded).toMatchObject({revision:4,muted_categories:['fee_activity','dining_activity','repair_activity','feedback_activity','announcement_activity']});
+    const delivery=await owner.json('/api/v1/notifications/channels/');
+    expect(delivery).toMatchObject({revision:4,in_app:{enabled:true},email:{enabled:false,available:false},push:{available:false}});
+    expect((await owner.request('/api/v1/notifications/channels/email/','PATCH',{expected_revision:4,enabled:true})).status).toBe(400);
+    expect((await anonymous.request('/api/v1/notifications/channels/')).status).toBe(401);
+
 
   }, 30_000);
 

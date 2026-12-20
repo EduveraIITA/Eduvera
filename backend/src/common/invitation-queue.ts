@@ -1,3 +1,5 @@
+import { deliverPendingNotificationPush } from "../school/notification-push.js";
+import { deliverPendingNotificationMail } from "../school/notification-email.js";
 import { createCipheriv, createDecipheriv, createHmac, randomBytes } from 'node:crypto';
 import { Injectable, Logger, type OnModuleInit, type OnModuleDestroy } from '@nestjs/common';
 import { sql, type Kysely, type Transaction } from 'kysely';
@@ -81,9 +83,11 @@ export class InvitationEmailWorker implements OnModuleInit, OnModuleDestroy {
         FROM school_invitations i WHERE j.invitation_id=i.id AND j.delivery_state='queued'
         AND (i.token_hash<>j.token_hash OR i.revoked_at IS NOT NULL OR i.accepted_at IS NOT NULL OR i.expires_at<=now()
           OR NOT ${currentInvitationSource})`.execute(this.db);
+      await deliverPendingNotificationPush(this.db, 2);
       if (!config().INVITATION_EMAIL_ENABLED) return;
       const accountMails = await deliverPendingAccountMail(this.db, 2);
-      for (let n = accountMails; n < 10; n++) {
+      const notificationMails = await deliverPendingNotificationMail(this.db, 1);
+      for (let n = accountMails + notificationMails; n < 10; n++) {
         const job = (await sql<{id:string;invitation_id:string;encrypted_token:string;email:string;expires_at:Date}>`
           WITH candidate AS (
             SELECT j.id,i.email,i.expires_at FROM invitation_email_jobs j JOIN school_invitations i ON i.id=j.invitation_id

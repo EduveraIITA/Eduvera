@@ -61,6 +61,8 @@ async function mounted(options: Options, run: (h: any) => Promise<void>) {
   const session = { user, execution_environment: { mode: 'live' }, access_token: 'new-device-credential', expires_at: expiresAt };
   const client = { cancelQueries: async () => {}, clear() { clears++; } };
   const dependencies: Record<string, unknown> = {
+    '../lib/web-push-notifications': {disableWebPush:async()=>{}},
+
     react: React, 'react/jsx-runtime': require('react/jsx-runtime'),
     'expo-secure-store': { WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'private-device', getItemAsync: async (key: string) => key === 'thatcampus.native-sign-in-server.v1' ? selected : options.read ? options.read : raw,
       deleteItemAsync: async () => { deletes++; if (options.deleteFails) throw new Error('Storage unavailable'); raw = null; },

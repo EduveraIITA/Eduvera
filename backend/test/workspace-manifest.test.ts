@@ -420,10 +420,15 @@ describe("responsibility-composed workspace manifest", () => {
     const learning = { projectWork: vi.fn().mockResolvedValue([]), readiness: vi.fn().mockResolvedValue({ can_setup: false, contexts: [],
       operation: { state: "unavailable", action: "unavailable", scope: null, source_revision: null } }) };
     const current = service(base, { learning }), view = { mode: "live" as const, institution_id: ids.school, namespace_id: `live:${ids.school}` as const };
-    expect((await current.instance.manifest(user, null, view)).areas.some(area => area.key === "messages")).toBe(false);
+    expect((await current.instance.manifest(user, null, view)).areas.find(area => area.key === "messages")?.surfaces).toEqual([
+      expect.objectContaining({key:"conversations",href:"/areas/messages/conversations"}),
+      expect.objectContaining({key:"updates",href:"/areas/messages/updates"}),
+    ]);
     learning.readiness.mockResolvedValue({ can_setup: true, contexts: [], operation: { state: "ready_to_create", action: "create", scope: null, source_revision: null } });
     const ready = await current.instance.manifest(user, null, view), messages = ready.areas.find(area => area.key === "messages");
-    expect(messages?.surfaces).toEqual([expect.objectContaining({ key: "assignments:setup", href: "/areas/messages/assignments", capabilities: ["learning.assignments.setup"] })]);
+    expect(messages?.surfaces).toEqual(expect.arrayContaining([
+      expect.objectContaining({key:"conversations"}),expect.objectContaining({key:"updates"}),
+      expect.objectContaining({ key: "assignments:setup", href: "/areas/messages/assignments", capabilities: ["learning.assignments.setup"] })]));
     expect(messages?.capabilities).not.toContain("learning.assignments.manage");
     expect(messages?.capabilities).not.toContain("learning.assignments.review");
   });
@@ -580,6 +585,10 @@ describe("responsibility-composed workspace manifest", () => {
         surfaces: [expect.objectContaining({ key: "manage", href: "/areas/assessments/manage" })] }),
       expect.objectContaining({ key: "events", capabilities: ["events.manage"],
         surfaces: [expect.objectContaining({ key: "manage", href: "/areas/events/manage" })] }),
+      expect.objectContaining({ key:"messages",capabilities:["messages.send","messages.view"],surfaces:[
+        expect.objectContaining({key:"conversations",href:"/areas/messages/conversations"}),
+        expect.objectContaining({key:"updates",href:"/areas/messages/updates"}),
+      ]}),
       expect.objectContaining({ key: "reports", capabilities: ["reports.comment"],
         surfaces: [expect.objectContaining({ key: "remarks", href: "/areas/reports/remarks" })] }),
       expect.objectContaining({
@@ -898,6 +907,10 @@ describe("responsibility-composed workspace manifest", () => {
       expect.objectContaining({ key: "assessments", capabilities: ["assessments.moderate"] }),
       expect.objectContaining({ key: "events", capabilities: ["events.manage"],
         surfaces: [expect.objectContaining({ key: "manage", href: "/areas/events/manage" })] }),
+      expect.objectContaining({ key:"messages",capabilities:["messages.send","messages.view"],surfaces:[
+        expect.objectContaining({key:"conversations",href:"/areas/messages/conversations"}),
+        expect.objectContaining({key:"updates",href:"/areas/messages/updates"}),
+      ]}),
       expect.objectContaining({ key: "reports", capabilities: ["reports.comment"] }),
       expect.objectContaining({ key: "insights", capabilities: ["insights.manage"] }),
       expect.objectContaining({key:"people",capabilities:["sis.manage"]}),

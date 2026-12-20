@@ -25,7 +25,7 @@ import { DomainText } from './DomainScreenSupport';
 import { BrandLoadingIcon } from '../ui/AssistantMark';
 import { useTheme } from '../ui/theme';
 
-type Props = { href: string; onNavigate: (href: string) => void };
+type Props = { href: string; onNavigate: (href: string) => void; hubLinks?: readonly { key: string; href: string; label: string }[] };
 type DirectoryPage = { results: Conversation[]; has_more: boolean; next_cursor: string | null };
 const queryOf = (href: string) => new URLSearchParams(href.split('?')[1] ?? '');
 function hrefWith(href: string, values: Record<string, string>) { const query = queryOf(href); for (const [key, value] of Object.entries(values)) { if (value) query.set(key, value); else query.delete(key); } return `${href.split('?')[0]}${query.size ? `?${query}` : ''}`; }
@@ -64,12 +64,12 @@ export function MessagesScreen(props: Props) {
   const threadId = conversationIdFromHref(props.href);
   return threadId ? <Thread key={`${scopeKey}:${threadId}:${queryOf(props.href).get('student_id') ?? ''}`} {...props} id={threadId} /> : <ConversationDirectory key={`${scopeKey}:${props.href}`} {...props} />;
 }
-function ConversationDirectory({ href, onNavigate }: Props) {
+function ConversationDirectory({ href, onNavigate, hubLinks }: Props) {
   const { complete } = useCampusNavigation(href);
   const { schoolId } = useSession(), query = queryOf(href), cursor = query.get('cursor') ?? '', studentId = query.get('student_id') ?? '';
   const compose = query.get('compose');
-  const access = useApi<{ permissions: string[] }>(`/api/v1/schools/${encodeURIComponent(schoolId!)}/roles/effective/`);
-  const canCreateGroups = !access.isError && access.data?.permissions.includes('groups.create') === true, canStartMessage = !access.isError && access.data?.permissions.includes('messages.send') === true;
+  const access = useApi<{ role?: string; permissions: string[] }>(`/api/v1/schools/${encodeURIComponent(schoolId!)}/roles/effective/`);
+  const canCreateGroups = !access.isError && access.data?.permissions.includes('groups.create') === true, canStartMessage = !access.isError && (access.data?.permissions.includes('messages.send') === true || ['student','guardian'].includes(access.data?.role ?? ''));
   const [search, setSearch] = useState(query.get('q') ?? query.get('search') ?? '');
   const [contactSearch, setContactSearch] = useState(''), [selectedIds, setSelectedIds] = useState<string[]>([]), [title, setTitle] = useState(''), [groupType, setGroupType] = useState<ChatGroupType>('student_group'), [localError, setLocalError] = useState('');
   useScreenExitGuard({ dirty: compose === 'group' && Boolean(title.trim() || selectedIds.length || groupType !== 'student_group'),
@@ -101,12 +101,15 @@ function ConversationDirectory({ href, onNavigate }: Props) {
       {access.isPending ? <Loading /> : compose !== 'direct' && compose !== 'group' || compose === 'group' && !canCreateGroups || compose === 'direct' && !canStartMessage ? <Empty title="This conversation action is unavailable" message="Open a current action from your Messages workspace." /> : <>
         <InfoDisclosure title="Who you can contact"><DomainText>Your campus sets who you can contact.</DomainText></InfoDisclosure>
         {policy.isPending ? <Loading /> : !policyReady ? <Empty title="Communication policy could not be confirmed" message={policy.error?.message} onRetry={() => void policy.refetch()} /> : null}
-        {compose === 'group' ? <><Field label="Group name" value={title} onChangeText={setTitle} maxLength={180} editable={!write.locked} /><ChoiceMenu label="Group type" value={groupType} options={nativeChatGroupKinds(policy.data?.can_manage === true, studentId).map(kind => ({ value: kind, label: chatGroupLabels[kind] }))} disabled={write.locked} onChange={value => { setGroupType(value as ChatGroupType); setSelectedIds([]); }} />{groupType === 'parent_group' || groupType === 'announcement' ? <Notice message="Only moderators can post in this group." /> : null}</> : null}
+        {compose === 'group' ? <><Field label="Group name" placeholder="e.g. Robotics workshop" value={title} onChangeText={setTitle} maxLength={180} editable={!write.locked} /><ChoiceMenu label="Group type" value={groupType} options={nativeChatGroupKinds(policy.data?.can_manage === true, studentId).map(kind => ({ value: kind, label: chatGroupLabels[kind] }))} disabled={write.locked} onChange={value => { setGroupType(value as ChatGroupType); setSelectedIds([]); }} />{groupType === 'parent_group' || groupType === 'announcement' ? <Notice message="Only moderators can post in this group." /> : null}</> : null}
         <SearchField label="Find an approved contact" value={contactSearch} onChangeText={value => setContactSearch(value.slice(0, 120))} placeholder="Name or contact detail" disabled={write.locked} />
         {recipients.isPending ? <Loading /> : recipients.isError ? <Empty title="Approved contacts could not load" message={recipients.error.message} onRetry={() => void recipients.refetch()} /> : <Section title={compose === 'group' ? `Choose members · ${selectedIds.length} selected` : 'Approved contacts'}>{filtered.length ? <ListGroup inset borderless>{filtered.map((recipient, index) => <Row key={recipient.id} variant="plain" separator={index > 0} title={recipient.name} detail={recipient.detail} status={compose === 'group' && selectedIds.includes(recipient.id) ? 'Selected' : undefined} onPress={!write.locked && policyReady ? () => { if (compose === 'direct') void openConversation(recipient.id); else setSelectedIds(ids => ids.includes(recipient.id) ? ids.filter(id => id !== recipient.id) : ids.length < 200 ? [...ids, recipient.id] : ids); } : undefined} />)}</ListGroup> : <Empty title={contactSearch ? "No matching approved contacts" : "No approved contacts yet"} message={contactSearch ? "Try another name or clear the search." : "Ask your campus office to confirm who you can contact. Once approved, they will appear here."} onRetry={() => void recipients.refetch()} />}</Section>}
         {compose === 'group' ? <Button title="Create group" busy={write.busy} disabled={write.locked || !policyReady || recipients.isError || title.trim().length < 3 || !selectedIds.length} onPress={() => void createGroup()} /> : null}
       </>}
     </> : <>
+      {hubLinks?.length ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+        {hubLinks.map(link => <ControlButton key={link.key} title={link.href.includes('/updates') ? 'Announcements' : link.label} onPress={() => onNavigate(link.href)} />)}
+      </View> : null}
       {access.isError ? <Notice tone="warning" message="Start a conversation after access is confirmed. You can still view existing messages." /> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{canStartMessage ? <ControlButton title="New message" kind="primary" disabled={write.locked} onPress={() => onNavigate(hrefWith(href, { compose: 'direct' }))} /> : null}{canCreateGroups ? <ControlButton title="Create group" disabled={write.locked} onPress={() => onNavigate(hrefWith(href, { compose: 'group' }))} /> : null}</View>
       <SearchField label="Find a conversation" value={search} onChangeText={value => setSearch(value.slice(0, 120))} placeholder="Name or group" onSubmit={() => onNavigate(hrefWith(href, { q: search.trim(), cursor: '' }))} onClear={() => { setSearch(''); onNavigate(hrefWith(href, { q: '', search: '', cursor: '' })); }} />

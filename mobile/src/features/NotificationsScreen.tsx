@@ -1,3 +1,4 @@
+import { supportsWebPush, webPushEnabled, enableWebPush, disableWebPush } from "../lib/web-push-notifications";
 import React from 'react';
 import { Switch, Text, View } from 'react-native';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
@@ -16,9 +17,16 @@ type Notification = { id: string; kind: string; title: string; body: string; lin
   attention_eligible: boolean; read_at: string | null; created_at: string };
 type NotificationPage = { results: Notification[]; unread_count: number; unread_update_count?: number; next_cursor: string | null };
 const preferencePath = '/api/v1/notifications/preferences/';
+const channelsPath = '/api/v1/notifications/channels/';
+type NotificationChannels = { revision:number; in_app:{enabled:boolean}; email:{enabled:boolean;available:boolean;verified:boolean;provider_configured:boolean}; push:{available:boolean;public_key?:string} };
 const preferenceLabel: Record<RoutineNotificationCategory, string> = {
   equipment_activity: 'Equipment loans and returns',
   accommodation_activity: 'Accommodation acceptances and moves',
+  fee_activity: 'Fee account updates',
+  dining_activity: 'Dining service updates',
+  repair_activity: 'Verified repair completion',
+  feedback_activity: 'Feedback campaign updates',
+  announcement_activity: 'Informational announcements',
 };
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 function when(value: string) { const date = new Date(value); return Number.isNaN(date.getTime()) ? '' : new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }).format(date); }
@@ -37,6 +45,26 @@ function NotificationList({ onNavigate }: Props) {
   const [preferencesBusy, setPreferencesBusy] = React.useState(false);
   const [preferenceError, setPreferenceError] = React.useState('');
   const preferences = useApi<unknown>(preferencesOpen ? preferencePath : null);
+  const channels = useApi<NotificationChannels>(preferencesOpen ? channelsPath : null);
+  const currentChannels = channels.data && Number.isSafeInteger(channels.data.revision) &&
+    typeof channels.data.email?.enabled === 'boolean' && typeof channels.data.email.available === 'boolean'
+    && typeof channels.data.email.verified === 'boolean' && typeof channels.data.email.provider_configured === 'boolean'
+    && channels.data.in_app?.enabled === true && typeof channels.data.push?.available === 'boolean'
+    ? channels.data : undefined;
+  const [channelBusy,setChannelBusy]=React.useState(false);
+  const [channelError,setChannelError]=React.useState('');
+  const [pushEnabled,setPushEnabled]=React.useState(false);
+  React.useEffect(()=>{ if(preferencesOpen)void webPushEnabled().then(setPushEnabled).catch(()=>setPushEnabled(false)); },[preferencesOpen]);
+  async function savePush(enabled:boolean) {
+    if(channelBusy||!currentChannels||environment.mode==='simulation')return;
+    setChannelBusy(true);setChannelError('');
+    try{
+      if(enabled){if(!currentChannels.push.public_key)throw new Error('Push delivery is unavailable.');await enableWebPush(currentChannels.push.public_key);}
+      else await disableWebPush();
+      setPushEnabled(await webPushEnabled());
+    }catch(cause){setChannelError(cause instanceof Error?cause.message:'Device delivery could not be confirmed.');}
+    finally{setChannelBusy(false);}
+  }
   let confirmed: ReturnType<typeof parseNotificationPreferences> | undefined;
   if (!preferences.isError && preferences.data) {
     try { confirmed = parseNotificationPreferences(preferences.data); } catch { /* An invalid response cannot enable changes. */ }
@@ -66,6 +94,7 @@ function NotificationList({ onNavigate }: Props) {
       await client.cancelQueries({ queryKey: ['campus', scopeKey, preferencePath] });
       context.assertCurrent();
       client.setQueryData(['campus', scopeKey, preferencePath], result);
+      void channels.refetch();
       // Start from page one so filtered keyset pages and unread counts agree.
       await Promise.all([
         client.resetQueries({ queryKey: ['campus', scopeKey, 'notifications'], exact: true }),
@@ -80,6 +109,19 @@ function NotificationList({ onNavigate }: Props) {
       saving.current = false;
       setPreferencesBusy(false);
     }
+  }
+  async function saveEmail(enabled:boolean) {
+    if(channelBusy||saving.current||!currentChannels||channels.isError||readOnlyPreferences)return;
+    setChannelBusy(true);setChannelError('');
+    try{
+      const context=captureApiContext();
+      const changed=await apiFetch<NotificationChannels>(channelsPath+'email/',{method:'PATCH',
+        body:JSON.stringify({expected_revision:currentChannels.revision,enabled})});
+      context.assertCurrent();
+      if(changed.email.enabled!==enabled)throw new Error('Email delivery was not confirmed.');
+      await Promise.all([channels.refetch(),preferences.refetch()]);
+    }catch(cause){setChannelError(cause instanceof Error?cause.message:'Email delivery could not be updated.');}
+    finally{setChannelBusy(false);}
   }
   async function markInformational() {
     if (marking.current || saving.current) return;
@@ -144,10 +186,35 @@ function NotificationList({ onNavigate }: Props) {
           : routineNotificationCategories.map(category => <View key={category} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, minWidth: 0, alignSelf: 'stretch' }}>
             <Text style={{ color: colors.ink, flex: 1, minWidth: 0, flexShrink: 1, fontSize: 16, lineHeight: 24 }}>{preferenceLabel[category]}</Text>
             <Switch style={{ flexShrink: 0 }} accessibilityLabel={preferenceLabel[category]} value={!confirmed.muted_categories.includes(category)}
-              disabled={readOnlyPreferences || preferencesBusy || markingRead || preferences.isFetching}
+              disabled={readOnlyPreferences || channelBusy || preferencesBusy || markingRead || preferences.isFetching}
               onValueChange={visible => void savePreference(category,visible)} />
           </View>)}
         {preferenceError ? <Notice tone="warning" message={preferenceError} /> : null}
+        <Text accessibilityRole="header" style={{color:colors.ink,fontSize:16,fontWeight:'700',marginTop:10}}>Delivery channels</Text>
+        <Text style={{color:colors.muted,fontSize:14}}>In-app notifications are always available.</Text>
+        {channels.isPending ? <Loading /> : channels.isError || !currentChannels ? <Empty title="Delivery channels could not load" onRetry={()=>void channels.refetch()} /> :
+          <View style={{gap:6}}>
+            <View style={{flexDirection:'row',alignItems:'center',gap:12,minHeight:48}}>
+              <View style={{flex:1,gap:4}}>
+                <Text style={{color:colors.ink,fontSize:16}}>Email notifications</Text>
+                <Text style={{color:colors.muted,fontSize:13}}>{currentChannels.email.available ? 'A private sign-in reminder for each new update.' :
+                  currentChannels.email.provider_configured ? 'Verify your account email to enable delivery.' : 'Email delivery is not configured for this service.'}</Text>
+              </View>
+              <Switch accessibilityLabel="Email notifications" value={currentChannels.email.enabled}
+                disabled={readOnlyPreferences||channelBusy||preferencesBusy||!currentChannels.email.enabled&&!currentChannels.email.available}
+                onValueChange={value=>void saveEmail(value)} />
+            </View>
+            <View style={{flexDirection:'row',alignItems:'center',gap:12,minHeight:48}}>
+              <View style={{flex:1,gap:4}}>
+                <Text style={{color:colors.ink,fontSize:16}}>Device push notifications</Text>
+                <Text style={{color:colors.muted,fontSize:13}}>{!currentChannels.push.available?'Push delivery is not configured for this service.':supportsWebPush()?'Receive updates on this device.':'Install the web app on a supported device to enable push.'}</Text>
+              </View>
+              <Switch accessibilityLabel="Device push notifications" value={pushEnabled}
+                disabled={readOnlyPreferences||channelBusy||preferencesBusy||!supportsWebPush()||!pushEnabled&&!currentChannels.push.available}
+                onValueChange={value=>void savePush(value)} />
+            </View>
+          </View>}
+        {channelError?<Notice tone="warning" message={channelError}/>:null}
       </> : null}
     </Disclosure> : null}
     {retained && !environment.unavailable && hasUnreadUpdates

@@ -1,0 +1,46 @@
+{
+  "checks": [
+    {
+      "name": "inbox",
+      "route": "/areas/messages",
+      "visible": "Areas\n1\nMessages\nAnnouncements\nLearning groups\nNew message\nCreate group\nConversations\nMeera Practice Fixture\nSynthetic timetable handoff 1797805641447\nGrade 7 · A\nAttachment\nModeration\nToday\n1\nWork\nAreas\nMore"
+    },
+    {
+      "name": "contacts",
+      "route": "/areas/messages/conversations",
+      "visible": "Messages\n1\nNew message\nWho you can contact\nApproved contacts\nAsha Practice Fixture\nStudent\nGuardian Practice Fixture\nParent or guardian\nMeera Practice Fixture\nTeacher or staff\nOtherTeacher Practice Fixture\nTeacher or staff\nSana Practice Fixture\nStudent\nToday\n1\nWork\nAreas\nMore"
+    },
+    {
+      "name": "message-thread",
+      "route": "/areas/messages/conversations",
+      "visible": "Messages\n1\nMeera Practice Fixture\nMessage options\nMessages\nYou\nSynthetic timetable handoff 1797805641447\n21/12/2026, 3:57:21 AM\nYou\nSynthetic timetable handoff 1797805800913\n21/12/2026, 4:00:01 AM\nEdit message\nToday\n1\nWork\nAreas\nMore"
+    },
+    {
+      "name": "recipient-inbox",
+      "route": "/areas/messages/conversations",
+      "visible": "Messages\n3\nMessages\nNew message\nConversations\nOwner Practice Fixture\nSynthetic timetable handoff 1797805800913\n2 unread\nGrade 7 · A\nAttachment\nToday\n1\nWork\nAreas\nMore"
+    },
+    {
+      "name": "work-acknowledgement",
+      "route": "/work",
+      "visible": "YC\nYour campus\n4\nWork\nNeeds me\n2\nWaiting\n0\nCompleted\n0\nFilters\nOpen work\n2 items\nReview announcement 1797805642975\nAcknowledgement needed\nDue Mon, Dec 21 · 10:27 PM\nRead and acknowledge the update.\nAnnouncements\nAcknowledge update\nReview announcement 1797805802225\nAcknowledgement needed\nDue Mon, Dec 21 · 10:30 PM\nRead and acknowledge the update.\nAnnouncements\nAcknowledge update\nToday\n2\nWork\nAreas\nMore"
+    },
+    {
+      "name": "announcement-response",
+      "route": "/areas/messages/updates/18ec5e99-31cb-474d-a5e9-c3711997ed5f",
+      "visible": "Work\n3\nWork\nNeeds me\n2\nWaiting\n0\nCompleted\n0\nFilters\nOpen work\n2 items\nReview announcement 1797805642975\nAcknowledgement needed\nDue Mon, Dec 21 · 10:27 PM\nRead and acknowledge the update.\nAnnouncements\nAcknowledge update\nReview announcement 1797805802225\nAcknowledgement needed\nDue Mon, Dec 21 · 10:30 PM\nRead and acknowledge the update.\nAnnouncements\nAcknowledge update\nReview announcement 1797805802225\nAnnouncements\nCampus update · Response due 22 Dec 2026 at 4:00 AM\nPlease confirm tomorrow’s synthetic staff briefing.\nYour response\nAcknowledge\nToday\n2\nWork\nAreas\nMore"
+    },
+    {
+      "name": "announcement-confirmed",
+      "route": "/areas/messages/updates/18ec5e99-31cb-474d-a5e9-c3711997ed5f",
+      "visible": "Work\n3\nWork\nNeeds me\n1\nWaiting\n0\nCompleted\n1\nFilters\nOpen work\n1 item\nReview announcement 1797805642975\nAcknowledgement needed\nDue Mon, Dec 21 · 10:27 PM\nRead and acknowledge the update.\nAnnouncements\nAcknowledge update\nReview announcement 1797805802225\nAnnouncements\nCampus update · Response due 22 Dec 2026 at 4:00 AM\nPlease confirm tomorrow’s synthetic staff briefing.\nYour response was recorded.\nYour response\nAcknowledged\nRecorded 21 Dec 2026 at 4:00 AM\nToday\n1\nWork\nAreas\nMore"
+    },
+    {
+      "name": "notification-preferences",
+      "route": "/more/notifications",
+      "visible": "More\n2\nNotifications\n2 unread\nNotification preferences\nChoose which routine updates appear in your bell. Safety alerts, required acknowledgements and assigned work stay available.\nEquipment loans and returns\nAccommodation acceptances and moves\nFee account updates\nDining service updates\nVerified repair completion\nFeedback campaign updates\nInformational announcements\nDelivery channels\nIn-app notifications are always available.\nEmail notifications\nEmail delivery is not configured for this service.\nDevice push notifications\nPush delivery is not configured for this service.\nMark updates as read\nReview announcement 1797805802225\nPlease confirm tomorrow’s synthetic staff briefing.\n21 Dec at 4:00 AM\nUnread\nReview announcement 1797805642975\nPlease confirm tomorrow’s synthetic staff briefing.\n21 Dec at 3:57 AM\nUnread\nToday\n2\nWork\nAreas\nMore"
+    }
+  ],
+  "errors": [],
+  "status": "passed"
+}

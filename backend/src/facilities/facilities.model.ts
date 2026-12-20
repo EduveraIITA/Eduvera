@@ -130,6 +130,11 @@ export class FacilitiesModel {
     link: facilitiesHref(repair.id),
    });
   }
+  if (repair.state==='closed' && receipt.action!=='photo_added') {
+    await recordOperationalNotification(tx,refresh.id,audience.filter(id=>id!==user.id),{
+      title:'Repair completed',body:'The repair has been closed after verification.',link:facilitiesHref(repair.id),routineCategory:'repair_activity',
+    });
+  }
   await this.refreshAsset(tx,repair,receipt,prepared);
   return retained;
  }

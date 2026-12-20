@@ -389,7 +389,7 @@ export class NoticesService {
       )
       LIMIT 1
     `.execute(this.db)).rows[0];
-    return { items: [...personal,...followUp], direct_updates: Boolean(direct?.allowed) || followUp.length > 0,
+    return { items: [...personal,...followUp], direct_updates: institutionCommunicationResponsibility || Boolean(direct?.allowed) || followUp.length > 0,
       ...(person ? { person_update_id: person.person_id } : {}) };
   }
 
@@ -1078,7 +1078,7 @@ export class NoticesService {
   }
 
   private async createAppNotifications(db: Db, notice: NoticeRow) {
-    await sql`INSERT INTO notifications(recipient_id,kind,title,body,link,metadata,dedupe_key)
+    await sql`INSERT INTO notifications(recipient_id,kind,title,body,link,metadata,dedupe_key,routine_category)
       SELECT recipient.user_id,'general',${notice.title},left(${notice.body},240),
         CASE recipient.recipient_role WHEN 'guardian' THEN '/areas/messages/updates/'||notice.id::text||'?scope=dependent&student_id='||recipient.student_id::text
           WHEN 'student' THEN '/areas/messages/updates/'||notice.id::text||'?scope=self&student_id='||recipient.student_id::text
@@ -1086,7 +1086,8 @@ export class NoticesService {
           ELSE '/areas/messages/updates/'||notice.id::text END,
         jsonb_build_object('notice_id',notice.id,'notice_recipient_id',recipient.id,'notice_revision',notice.revision,
           'response_mode',notice.response_mode,'student_id',recipient.student_id,'person_id',recipient.person_id,'notice_status',notice.status),
-        'notice:'||notice.id::text||':recipient:'||recipient.id::text
+        'notice:'||notice.id::text||':recipient:'||recipient.id::text,
+        CASE WHEN notice.response_mode='information' AND notice.priority='normal' THEN 'announcement_activity' END
       FROM school_notice_recipients recipient JOIN school_notices notice ON notice.id=recipient.notice_id
       WHERE recipient.notice_id=${notice.id}::uuid AND recipient.user_id IS NOT NULL
       ON CONFLICT(recipient_id,dedupe_key) WHERE dedupe_key IS NOT NULL DO NOTHING`.execute(db);

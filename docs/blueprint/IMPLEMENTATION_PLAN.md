@@ -1074,7 +1074,8 @@ Phase 1 has verified critical recovery and navigation, event eligibility,
 Insights period discovery, resources, transport prerequisites and explicit term
 activation. Phase 2 verified People, governance, organization, invitations and fee
 onboarding improvements. Phase 3 verified academic timetable, Calendar, attendance,
-assessment and report workflows. Phase 4 is underway. Release acceptance remains
+assessment and report workflows. Phase 4 verified communication, announcement
+acknowledgement and notification delivery controls. Phase 5 is underway. Release acceptance remains
 pending all eight phases. Maintain owning domain/DT Core paths and existing authority boundaries;
 new Assistant and Simulation product development are outside this scope.
 

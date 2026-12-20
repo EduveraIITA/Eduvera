@@ -562,8 +562,9 @@ continue through typed delivery and require the exact destination to acknowledge
 the notification. The bell omits private repair, accommodation and care narrative.
 
 Notification preferences let a signed-in person choose whether to see routine
-equipment loan and return updates, and accommodation acceptance and movement
-updates. By default, both appear. The preference belongs to that person's bell
+equipment loan and return updates, accommodation acceptance and movement, fee
+account notices, routine dining updates, verified repair completion, feedback
+campaign closure, and informational announcements. By default, they appear. The preference belongs to that person's bell
 across their currently authorized campuses. A captured Simulation has its own
 copy for its eligible accounts. Changes there stay in the selected run.
 
@@ -573,6 +574,18 @@ existing read state and current source access. Changed borrowing deadlines,
 new work handoffs, required acknowledgements, security notices and protected
 care continue to follow their current delivery and acknowledgement rules.
 Source modules explicitly identify routine entries eligible for these settings.
+Required responses and action assignments remain available through Work.
+
+The existing bell is the source for optional external delivery. A signed-in
+person may enable email only for a verified account email and configured
+transactional provider. Device push uses an individually registered standard
+Web Push subscription on supported browsers and installed web apps. VAPID
+credentials are deployment-owned; native builds without such browser capability
+show the availability state. Both delivery routes send only a generic prompt
+to sign in, recheck current source access and preferences, begin at opt-in time,
+and record accepted or uncertain delivery without replaying uncertain sends.
+Subscription endpoints and keys stay in Live and are excluded from Simulation
+snapshots. Telegram remains part of the separately deferred Assistant connector.
 
 ### 7.2 Aggregation
 
