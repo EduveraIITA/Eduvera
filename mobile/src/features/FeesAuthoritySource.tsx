@@ -13,7 +13,7 @@ import { feesDay, feesMoney, feesUuid } from './FeesCommandPolicy';
 export function FeesAuthoritySource({ schoolId, writer }: { schoolId: string; writer: FeesWriter }) {
   const session = useSession();
   const allowed = session.memberships.some(item => item.school_id === schoolId && item.role === 'admin' && item.access_scope !== 'assigned_work');
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
   const query = useApi<FeeAuthoritySourceWorkspace>(open && allowed ? `/api/v1/schools/${encodeURIComponent(schoolId)}/governance/fee-authority/source/` : null);
   if (!allowed) return null;
   return <>
@@ -25,14 +25,15 @@ export function FeesAuthoritySource({ schoolId, writer }: { schoolId: string; wr
 
 function AuthorityDocument({ data, writer, schoolId, paused }: { data: FeeAuthoritySourceWorkspace; writer: FeesWriter; schoolId: string; paused: boolean }) {
   const [editing, setEditing] = useState(data.state === 'not_configured');
-  const [holder, setHolder] = useState(data.draft?.holder_user_id ?? '');
+  const initialHolder = data.draft?.holder_user_id ?? (data.candidates.length === 1 ? data.candidates[0]!.user_id : '');
+  const [holder, setHolder] = useState(initialHolder);
   const [document, setDocument] = useState<FeeAuthoritySourceDocument>(data.draft?.document ?? { issuer: '', title: '', reference: '', provision: '', effective_from: data.today, effective_until: null, max_amount_inr: null });
   const [limit, setLimit] = useState(document.max_amount_inr === null ? '' : String(document.max_amount_inr));
   const [confirmed, setConfirmed] = useState(false);
   const [note, setNote] = useState('');
   const locked = writer.locked || paused;
   const initial = data.draft?.document;
-  useScreenExitGuard({ dirty: !writer.pending && (confirmed || !!note || editing && (!!initial ? JSON.stringify(document) !== JSON.stringify(initial) || holder !== data.draft?.holder_user_id || limit !== String(initial.max_amount_inr ?? '') : !!(document.issuer || document.title || document.reference || document.provision || holder || limit))), blocked: writer.busy, title: 'Leave delegation setup?', message: 'Unsaved document details will be lost.' });
+  useScreenExitGuard({ dirty: !writer.pending && (confirmed || !!note || editing && (!!initial ? JSON.stringify(document) !== JSON.stringify(initial) || holder !== data.draft?.holder_user_id || limit !== String(initial.max_amount_inr ?? '') : !!(document.issuer || document.title || document.reference || document.provision || holder !== initialHolder || limit))), blocked: writer.busy, title: 'Leave delegation setup?', message: 'Unsaved document details will be lost.' });
   if (!['not_configured', 'draft'].includes(data.state)) return <Notice message={data.reason ?? 'Review the existing authority arrangement.'} />;
   const selected = data.candidates.find(item => item.user_id === holder);
   const amount = limit.trim() === '' ? null : Number(limit);
@@ -43,7 +44,7 @@ function AuthorityDocument({ data, writer, schoolId, paused }: { data: FeeAuthor
   const draft = data.draft;
   return <Section title="Finance delegation">
     {editing && data.can_prepare ? <>
-      <Notice message="Use the institution's existing signed delegation or governing decision. Another administrator must review the original document before the named holder can adopt payment-plan authority. Use an institution-wide delegation with only date and amount limits that this workflow can enforce." />
+      <Notice message="Choose the Finance approver and enter the existing signed delegation. Another administrator reviews it before the approver can adopt payment-plan authority." />
       <ChoiceMenu label="Named Finance holder" value={holder} options={[{ value: '', label: 'Choose the named holder' }, ...data.candidates.map(item => ({ value: item.user_id, label: item.name }))]} onChange={value => { setHolder(value); setConfirmed(false); }} disabled={locked} />
       <Field label="Issuing body" value={document.issuer} onChangeText={value => update('issuer', value)} placeholder="e.g. Governing Council" maxLength={180} editable={!locked} />
       <Field label="Document title" value={document.title} onChangeText={value => update('title', value)} placeholder="e.g. Delegation resolution" maxLength={180} editable={!locked} />
@@ -53,7 +54,12 @@ function AuthorityDocument({ data, writer, schoolId, paused }: { data: FeeAuthor
       <Field label="Effective until (optional)" value={document.effective_until ?? ''} onChangeText={value => update('effective_until', value || null)} placeholder="YYYY-MM-DD" editable={!locked} />
       <Field label="Maximum amount (INR), if specified" value={limit} onChangeText={value => { setLimit(value); setConfirmed(false); }} placeholder="e.g. 50000" keyboardType="number-pad" editable={!locked} />
       <EventToggle label="I recorded the existing institution-wide delegation accurately, including its dates and amount limit." value={confirmed} disabled={locked} onChange={setConfirmed} />
-      <Button title="Record for independent review" disabled={locked || !valid} onPress={() => Alert.alert('Record this delegation?', `${selected?.name}\n${document.title}\n${document.reference}\n${amount === null ? 'No recorded amount limit' : `Up to INR ${amount}`}`, [{ text: 'Keep editing', style: 'cancel' }, { text: 'Record document', onPress: () => { void writer.run({ kind: 'authoritySourceDraft', sourceId: draft?.expected.mandate.id ?? schoolId, body: { expected: draft?.expected ?? null, holder_user_id: selected!.user_id, holder_person_id: selected!.person_id, document: { ...document, max_amount_inr: amount }, confirmed: true } }).then(result => { if (result) { setEditing(false); setConfirmed(false); } }); } }])} />
+      <Button title="Send delegation for review" disabled={locked || !valid} onPress={() => {
+        if (!valid || locked || !selected) return;
+        void writer.run({ kind: 'authoritySourceDraft', sourceId: draft?.expected.mandate.id ?? schoolId,
+          body: { expected: draft?.expected ?? null, holder_user_id: selected.user_id, holder_person_id: selected.person_id,
+            document: { ...document, max_amount_inr: amount }, confirmed: true } }).then(result => { if (result) { setEditing(false); setConfirmed(false); } });
+      }} />
     </> : draft ? <>
       <Facts items={[{ label: 'Finance holder', value: draft.holder_name }, { label: 'Issuer', value: draft.document.issuer }, { label: 'Document', value: draft.document.title }, { label: 'Reference', value: draft.document.reference }, { label: 'Provision', value: draft.document.provision }, { label: 'Dates', value: `${draft.document.effective_from} – ${draft.document.effective_until ?? 'No fixed end'}` }, { label: 'Amount limit', value: draft.document.max_amount_inr === null ? 'No recorded limit' : `INR ${draft.document.max_amount_inr}` }]} />
       {data.can_review ? <>

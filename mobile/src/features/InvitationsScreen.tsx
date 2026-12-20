@@ -1,6 +1,8 @@
 import { staffOnboardingHref } from './StaffOnboardingScreen';
 import { useEffect, useRef, useState } from 'react';
-import { AppState, View } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
+import { invitationEntryLink } from '../auth/invitation-entry';
+import { AppState, Platform, View } from 'react-native';
 import { useIsFocused } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSession } from '../auth/SessionProvider';
@@ -47,6 +49,19 @@ function LiveInvitations({ href, onNavigate, schoolId }: Props & { schoolId: str
   useScreenExitGuard({ blocked: writer.busy || preparing, dirty: dirty && !writer.action, title: 'Leave this invitation?', message: 'The unsent recipient details will be discarded. An already submitted exact request remains retained for inspection.', onLeave: () => { setEmail(''); setTarget(''); } });
   const locked = preparing || writer.locked, sourceCurrent = !!data && !query.isError && !malformed;
   const back = q.get('from') === 'staff' ? '/more/setup/responsibilities' : q.get('from') === 'students' ? '/areas/people/records' : q.get('from') === 'settings' ? `/more/setup/people/access?school=${schoolId}` : '/more/setup/people';
+  async function copyLink(item: CampusInvitation) {
+    if (!sourceCurrent || locked || campusInvitationStatus(item, now) !== 'Pending') return;
+    try {
+      const assertCurrent = capture();
+      assertCurrent();
+      const copied = await Clipboard.setStringAsync(invitationEntryLink(Platform.OS === 'web' ? window.location.origin : getApiOrigin(), item.email), {
+        inputFormat: Clipboard.StringFormat.PLAIN_TEXT, android: { isSensitive: true },
+      });
+      assertCurrent();
+      if (!copied) throw new Error('The invitation link could not be copied.');
+      Alert.alert('Join link copied', 'Share it with the invited person. They enter the one-time code sent to their email.');
+    } catch (cause) { setError(causeMessage(cause)); }
+  }
   const rows = data?.invitations.filter(item => (filter === 'All' || campusInvitationStatus(item, now) === filter) && `${item.email} ${item.role}`.toLowerCase().includes(search.trim().toLowerCase())) ?? [], pages = Math.max(1, Math.ceil(rows.length / 10)), currentPage = Math.min(page, pages);
   const shownSaved = saved ? data?.invitations.find(item => item.id === saved.id && item.delivery_job_id === saved.delivery_job_id) ?? saved : null;
   const records = role === 'staff' ? data?.staff : role === 'student' ? data?.students : data?.guardians;
@@ -78,9 +93,9 @@ function LiveInvitations({ href, onNavigate, schoolId }: Props & { schoolId: str
       <Button title="Invite member" disabled={locked || !sourceCurrent} onPress={() => { setTarget(''); setEmail(''); setSaved(null); const next = new URLSearchParams(q); next.set('create', 'invitation'); onNavigate(`${route}?${next}`); }} />
       <ChoiceMenu label="Invitation status" value={filter} options={campusInvitationStatuses.map(value => ({ value, label: value }))} disabled={locked} onChange={value => { setFilter(value); setPage(1); }} />
       <SearchField label="Find invitation" placeholder="Email or account type" value={search} onChangeText={value => { setSearch(value); setPage(1); }} onClear={() => { setSearch(''); setPage(1); }} />
-      <Section title={`${rows.length} invitations`}>{rows.length ? <ListGroup>{rows.slice((currentPage - 1) * 10, currentPage * 10).map((item, index) => { const status = campusInvitationStatus(item, now); return <View key={item.id}><Row variant="plain" separator={index > 0} title={item.email} detail={`${item.role} · expires ${new Date(item.expires_at).toLocaleString()}`} status={status} /><View style={{ paddingHorizontal: 16, paddingBottom: 14, gap: 8 }}><Notice message={workInvitationDelivery(item.delivery)} /><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{['Pending', 'Expired'].includes(status) ? <ControlButton title="Resend email" disabled={locked || !sourceCurrent || campusInvitationDeliveryPending(item.delivery)} onPress={() => Alert.alert('Resend invitation email?', `Send a replacement code to ${item.email}? Check their inbox first when delivery is unconfirmed.`, [{ text: 'Cancel', style: 'cancel' }, { text: 'Resend', onPress: () => void manage(item, 'resend') }])} /> : null}{status === 'Pending' ? <ControlButton title="Revoke" kind="danger" disabled={locked || !sourceCurrent} onPress={() => Alert.alert('Revoke invitation?', `${item.email} will no longer be able to accept this invitation. Their other app access is separate.`, [{ text: 'Keep invitation', style: 'cancel' }, { text: 'Revoke', style: 'destructive', onPress: () => void manage(item, 'revoke') }])} /> : null}</View></View></View>; })}</ListGroup> : <Empty title={data.invitations.length ? `No ${filter.toLowerCase()} invitations` : 'No invitations yet'} />}</Section>
+      <Section title={`${rows.length} invitations`}>{rows.length ? <ListGroup>{rows.slice((currentPage - 1) * 10, currentPage * 10).map((item, index) => { const status = campusInvitationStatus(item, now); return <View key={item.id}><Row variant="plain" separator={index > 0} title={item.email} detail={`${item.role} · expires ${new Date(item.expires_at).toLocaleString()}`} status={status} /><View style={{ paddingHorizontal: 16, paddingBottom: 14, gap: 8 }}><Notice message={workInvitationDelivery(item.delivery)} /><View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{['Pending', 'Expired'].includes(status) ? <ControlButton title="Resend email" disabled={locked || !sourceCurrent || campusInvitationDeliveryPending(item.delivery)} onPress={() => Alert.alert('Resend invitation email?', `Send a replacement code to ${item.email}? Check their inbox first when delivery is unconfirmed.`, [{ text: 'Cancel', style: 'cancel' }, { text: 'Resend', onPress: () => void manage(item, 'resend') }])} /> : null}{status === 'Pending' ? <><ControlButton title="Copy join link" disabled={locked || !sourceCurrent} onPress={() => void copyLink(item)} /><ControlButton title="Revoke" kind="danger" disabled={locked || !sourceCurrent} onPress={() => Alert.alert('Revoke invitation?', `${item.email} will no longer be able to accept this invitation. Their other app access is separate.`, [{ text: 'Keep invitation', style: 'cancel' }, { text: 'Revoke', style: 'destructive', onPress: () => void manage(item, 'revoke') }])} /></> : null}</View></View></View>; })}</ListGroup> : <Empty title={data.invitations.length ? `No ${filter.toLowerCase()} invitations` : 'No invitations yet'} />}</Section>
       {pages > 1 ? <View style={{ flexDirection: 'row', gap: 8 }}><ControlButton title="Previous" disabled={currentPage <= 1} onPress={() => setPage(currentPage - 1)} /><ControlButton title={`Next · ${currentPage} of ${pages}`} disabled={currentPage >= pages} onPress={() => setPage(currentPage + 1)} /></View> : null}
-      <Notice message="The current owner returns the latest 100 invitations. Email-provider acceptance does not prove recipient acceptance. Invitation tokens are never displayed or stored here." />
+      <Notice message="The current owner returns the latest 100 invitations. Email-provider acceptance does not prove recipient acceptance. A copied join link still requires the recipient’s one-time email code." />
     </>}
   </Page>;
 }

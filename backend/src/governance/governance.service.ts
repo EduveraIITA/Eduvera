@@ -2,9 +2,13 @@ import { executionNow } from "../campus-model-core/execution-time.runtime.js";
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException, Optional } from "@nestjs/common";
 import { sql, type Kysely, type Transaction } from "kysely";
 import { z } from "zod";
-import type { AuthUser } from "../common/request.js";
+import type { AuthenticatedRequest, AuthUser } from "../common/request.js";
 import { DatabaseService } from "../database/database.service.js";
 import type { Database } from "../database/types.js";
+import { DOMAIN_COMMAND_GATEWAY_PORT, type DomainCommandGatewayPort } from "../campus-model-core/domain-command-gateway.port.js";
+import { DOMAIN_COMMAND_RECEIPT_READ_PORT, type DomainCommandReceiptReadPort } from "../campus-model-core/domain-command-receipt-read.port.js";
+import { DOMAIN_EVENT_JOURNAL_PORT, type DomainEventJournalPort } from "../campus-model-core/domain-event-journal.port.js";
+import { randomUUID } from "node:crypto";
 import { SchoolEventService } from "../school/school-event.service.js";
 import { HUMAN_AGENT_IDENTITY_PORT, type HumanAgentIdentityPort } from "../campus-model-core/human-agent-identity.port.js";
 import { publishedPolicyVersions } from "./published-policy-versions.js";
@@ -109,7 +113,10 @@ const decisionMatterLabels: Record<GovernanceDecisionMatter, { label: string; ti
 @Injectable()
 export class GovernanceService implements GovernanceDecisionAuthorityPort {
   constructor(private readonly db: DatabaseService, private readonly events: SchoolEventService,
-    @Optional() @Inject(HUMAN_AGENT_IDENTITY_PORT) private readonly identities?: HumanAgentIdentityPort) {}
+    @Optional() @Inject(HUMAN_AGENT_IDENTITY_PORT) private readonly identities?: HumanAgentIdentityPort,
+    @Optional() @Inject(DOMAIN_COMMAND_GATEWAY_PORT) private readonly gateway?: DomainCommandGatewayPort,
+    @Optional() @Inject(DOMAIN_EVENT_JOURNAL_PORT) private readonly journal?: DomainEventJournalPort,
+    @Optional() @Inject(DOMAIN_COMMAND_RECEIPT_READ_PORT) private readonly receipts?: DomainCommandReceiptReadPort) {}
 
   private async memberships(user: AuthUser, schoolId: string, db: Db = this.db) {
     uuid.parse(schoolId);
@@ -644,6 +651,74 @@ export class GovernanceService implements GovernanceDecisionAuthorityPort {
       WHERE family.school_id=${schoolId}::uuid AND family.id=${familyId}::uuid`.execute(db);
     if (!family?.applicable) throw new ConflictException({ code: "governance.policy_family_unavailable",
       message: "This policy template is unavailable for the current regulatory profile." });
+  }
+
+  async createCustomPolicy(req: AuthenticatedRequest, schoolId: string, raw: unknown) {
+    const input = z.strictObject({ family_id: uuid, title: z.string().trim().min(3).max(180),
+      risk_level: z.enum(["standard", "high"]) }).parse(raw);
+    const { gateway, journal, receipts, identities } = this;
+    if (!gateway || !journal || !receipts || !identities) throw new ConflictException("Policy command service is unavailable.");
+    if (req.authUser.active_school_id !== schoolId) throw new ForbiddenException("Select this institution before creating a policy.");
+    const code = `custom_${input.family_id.replaceAll("-", "")}`;
+    return this.db.transaction().execute(async trx => {
+      await this.admin(req.authUser, schoolId, trx);
+      await this.lockPolicyProfile(trx, schoolId);
+      const now = executionNow().toISOString();
+      const target = { kind: "policy_family", domain: "governance", domain_id: input.family_id,
+        label: input.title, lifecycle_state: "active" as const, source_revision: 1, metadata: {} };
+      const actor = await identities.resolveAccountEndpoint(trx, { school_id: schoolId, user_id: req.authUser.id, at: now });
+      if (!actor.acting) throw new ForbiddenException("A current campus identity is required.");
+      const key = `custom-policy:${req.authUser.id}:${input.family_id}`;
+      const receipt = { school_id: schoolId, family_id: input.family_id, code, title: input.title, risk_level: input.risk_level };
+      const retained = await receipts.readDomainCommandReceipt(trx, { school_id: schoolId, actor_user_id: req.authUser.id,
+        source_domain: "governance", handler_key: "governance.custom_policy", handler_version: 1, idempotency_key: key });
+      if (retained) {
+        if (retained.actor_agent_id !== actor.agent_id || retained.target.domain_id !== input.family_id ||
+            retained.command_type !== "governance.policy_family.create" || retained.safe_context.title !== input.title ||
+            retained.safe_context.risk_level !== input.risk_level || retained.state !== "completed" ||
+            retained.receipt.terminal_state !== "accepted") throw new ConflictException("This policy creation key belongs to different or unconfirmed work.");
+        return receipt;
+      }
+      if (await trx.selectFrom("institution_policy_families").select("id").where("id", "=", input.family_id).executeTakeFirst()) {
+        throw new ConflictException("This policy identifier already exists.");
+      }
+      const command = await gateway.prepareDomainCommand(trx, {
+        school_id: schoolId, actor_user_id: req.authUser.id, command_type: "governance.policy_family.create",
+        handler_key: "governance.custom_policy", handler_version: 1, source_domain: "governance", target,
+        current_revision: 0, expected_revision: 0, capability: "governance:manage", purpose: "create_institution_policy",
+        requested_at: now, correlation_id: req.requestId, causation_id: null,
+        idempotency_key: key, operating_rule_version_ref: null, configuration_refs: [],
+        authority_attestation: { evaluator_domain: "governance", decision: "allowed", reason_codes: ["current_institution_administrator"],
+          authority_source_refs: [{ role: "admin", school_id: schoolId }], operating_rule_refs: [], valid_until: null },
+        safe_context: { title: input.title, risk_level: input.risk_level },
+      });
+      if (command.status !== "ready" || command.actor_agent_id !== actor.agent_id) throw new ConflictException("This policy creation could not be confirmed.");
+      await trx.insertInto("institution_policy_families").values({ id: input.family_id, school_id: schoolId, code, title: input.title,
+        category: "custom", capability_pack: "institution_custom", applicable_institution_kinds: ["school", "college", "coaching", "hybrid"],
+        source_references: sql`'[]'::jsonb`, default_audiences: ["admin", "staff"], risk_level: input.risk_level, is_custom: true, sort_order: 1000 }).execute();
+      const versionId = randomUUID();
+      await trx.insertInto("institution_policy_versions").values({ id: versionId, school_id: schoolId, family_id: input.family_id,
+        version: 1, title: input.title, audience_roles: ["admin", "staff"], created_by: req.authUser.id,
+        effective_on: null, review_due_on: null, submitted_by: null, submitted_at: null, reviewed_by: null,
+        reviewed_at: null, review_separation_met: null, published_at: null, retired_at: null }).execute();
+      await this.audit(trx, req.authUser, schoolId, "governance.policy.draft_saved", "policy_version", versionId,
+        { family_code: code, version: 1, revision: 1, custom: true });
+      const eventKey = `governance.custom_policy:${input.family_id}`;
+      await trx.insertInto("event_outbox").values({ school_id: schoolId, event_type: "governance.policy.draft_saved",
+        aggregate_type: "policy_family", aggregate_id: input.family_id, audience_user_ids: [req.authUser.id],
+        payload: { version_id: versionId, revision: 1, refresh: ["governance", "policies"] }, idempotency_key: eventKey,
+        notification_user_ids: [], notification_payload: null }).execute();
+      const outbox = await trx.selectFrom("event_outbox").select("id").where("idempotency_key", "=", eventKey).executeTakeFirstOrThrow();
+      const event = await journal.recordAcceptedEvent(trx, { school_id: schoolId, source_outbox_event_id: outbox.id,
+        event_type: "governance.policy.draft_saved", subject: target, context: null, actor_user_id: req.authUser.id,
+        audience_user_ids: [], occurred_at: now, effective_from: now, effective_until: null, source_domain: "governance",
+        source_record_id: input.family_id, source_revision: 1, correlation_id: req.requestId, causation_event_id: null,
+        idempotency_key: eventKey, payload: { kind: "custom_policy" } });
+      await gateway.completeDomainCommand(trx, { school_id: schoolId, command_id: command.command_id, terminal_state: "accepted",
+        code: "custom_policy_created", explanation: "Institution policy draft created.", resulting_revision: 1,
+        domain_event_id: outbox.id, metadata: { family_id: input.family_id, model_event_id: event.event_id }, completed_at: now });
+      return receipt;
+    });
   }
 
   async saveDraft(user: AuthUser, schoolId: string, code: string, body: unknown) {

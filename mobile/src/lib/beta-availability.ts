@@ -8,7 +8,7 @@ const parkedPaths = [
   '/more/simulation',
   '/more/verification',
 ];
-const parkedGoals = new Set(['fees', 'simulation', 'policies', 'assistant', 'verification']);
+const parkedGoals = new Set(['simulation', 'policies', 'assistant', 'verification']);
 
 export function betaDestinationVisible(href: string | null | undefined) {
   if (!href) return true;

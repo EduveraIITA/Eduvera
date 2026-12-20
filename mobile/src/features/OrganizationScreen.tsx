@@ -23,7 +23,7 @@ function newOrganizationNode(parentId: string | null): OrganizationNode {
 }
 export function OrganizationScreen(props: Props) { return <MoreToolBoundary itemKey="organization" title="Organization">{({ manifest }) => <OrganizationSource {...props} schoolId={manifest.context.institution_id} />}</MoreToolBoundary>; }
 function OrganizationSource({ schoolId, ...props }: Props & { schoolId: string }) { const query = useApi<OrganizationWorkspace>(`/api/v1/schools/${encodeURIComponent(schoolId)}/organization/`); return !query.data && query.isPending ? <Page title="Organization"><Loading /></Page> : !canRetainScopedRead(query.data, query.error) || !query.data ? <Page title="Organization"><Empty title="Organization could not load" message={query.error?.message} onRetry={() => void query.refetch()} /></Page> : <OrganizationEditor {...props} schoolId={schoolId} data={query.data} readError={query.isError} refresh={() => query.refetch()} />; }
-function OrganizationEditor({ schoolId, href, data, refresh, readError }: Props & { schoolId: string; data: OrganizationWorkspace; readError: boolean; refresh(): Promise<unknown> }) {
+function OrganizationEditor({ schoolId, href, onNavigate, data, refresh, readError }: Props & { schoolId: string; data: OrganizationWorkspace; readError: boolean; refresh(): Promise<unknown> }) {
   const { colors } = useTheme(), writer = useSetupSourceWriter(useSetupCommand(schoolId, href), readError), [source, setSource] = useState(data), [nodes, setNodes] = useState(data.nodes), [undo, setUndo] = useState<OrganizationNode[][]>([]), [redo, setRedo] = useState<OrganizationNode[][]>([]), [search, setSearch] = useState(''), [department, setDepartment] = useState(''), [collapsed, setCollapsed] = useState(new Set<string>()), [editing, setEditing] = useState<OrganizationNode | null>(null), [memberSearch, setMemberSearch] = useState(''), [memberPage, setMemberPage] = useState(1);
   const savedNode = editing && nodes.find(node => node.id === editing.id);
   const nodeChanged = !!editing && JSON.stringify(editing) !== JSON.stringify(savedNode);
@@ -102,6 +102,12 @@ function OrganizationEditor({ schoolId, href, data, refresh, readError }: Props 
       <Button title={savedNode ? "Apply node changes" : "Add node to draft"} disabled={locked || !!nodeProblem || !nodeChanged}
         onPress={() => applyNode()} />
       {savedNode ? <>
+        {!nodeChanged && !structureChanged && !stale && !readError ? <Section title="Explore this group">
+          <Row icon="groups" title="View people in this group" detail="Open the saved membership directory"
+            onPress={() => { setEditing(null); onNavigate(`/areas/people/groups/${encodeURIComponent(selected.id)}?kind=organization`); }} />
+          {selected.head_staff_id ? <Row icon="staff" title={name(selected.head_staff_id)} detail="Open the head’s work profile"
+            onPress={() => { setEditing(null); onNavigate(`/more/setup/responsibilities/${encodeURIComponent(selected.head_staff_id!)}?context=work`); }} /> : null}
+        </Section> : null}
         <Button title={nodeChanged ? "Apply changes and add child" : "Add child node"} kind="secondary"
           disabled={locked || !!nodeProblem || nodes.length >= 250} onPress={() => applyNode(true)} />
         <ControlButton title="Remove this node from draft" kind="danger" disabled={locked || nodeChanged}

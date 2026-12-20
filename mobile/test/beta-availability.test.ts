@@ -32,6 +32,6 @@ test('beta preserves authorized operational fees and review Work while keeping p
   assert.equal(betaDestinationVisible('/more/account/assistant'), false);
   assert.equal(betaDestinationVisible('/more/app-feedback'), true);
   assert.equal(betaDestinationVisible('/more/policies?policy=published'), true);
-  assert.equal(betaGoalVisible('fees', '/more/setup/capabilities?task=fees'), false);
+  assert.equal(betaGoalVisible('fees', '/more/setup/capabilities?task=fees'), true);
   assert.equal(betaGoalVisible('facilities', '/more/setup/capabilities?task=facilities'), true);
 });

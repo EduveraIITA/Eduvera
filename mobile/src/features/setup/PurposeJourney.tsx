@@ -19,6 +19,7 @@ const starterPaths: Array<{ title: string; detail: string; goals: GoalKey[] }> =
   { title: 'Attendance & timetable', detail: 'Plan classes and keep daily registers.', goals: ['attendance', 'timetable', 'staff'] },
   { title: 'Facilities & gate operations', detail: 'Handle repairs, visits, and equipment.', goals: ['facilities', 'gate', 'resources'] },
   { title: 'Teaching & assessment', detail: 'Set classroom work and track progress.', goals: ['assignments', 'examinations', 'performance'] },
+  { title: 'Fees & receipts', detail: 'Create charges, track payments and manage fee accounts.', goals: ['fees'] },
   { title: 'Campus services', detail: 'Coordinate accommodation, dining, and updates.', goals: ['accommodation', 'dining', 'messages'] },
 ];
 

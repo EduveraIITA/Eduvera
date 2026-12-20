@@ -18,6 +18,12 @@ import type { AcademicIntakeWindow, ProgrammeIntake } from "../../../packages/co
 
 const uuid = z.string().uuid();
 const paging = z.object({ search: z.string().trim().max(80).default(""), page: z.coerce.number().int().min(1).max(100000).default(1) }).strict();
+const participantPaging = paging.extend({
+  affiliation: z.enum(["learner", "worker", "guardian", "contractor", "visitor", "other"]).optional(),
+  class_section_id: uuid.optional(),
+  enrollment_state: z.enum(["current", "former"]).optional(),
+  record_state: z.enum(["current", "archived"]).default("current"),
+});
 const personContactEmail = z.union([z.email(), z.literal("")]).transform(value => value.trim()).pipe(z.string().max(254));
 const personContactPhone = z.string().trim().max(32);
 export const participantCreateSchema = z.object({
@@ -101,29 +107,49 @@ export class ParticipationPeopleService {
   }
 
   async list(user: AuthUser, schoolId: string, raw: unknown) {
-    const input = paging.parse(raw);
+    const input = participantPaging.parse(raw);
     return this.db.transaction().execute(async db => {
       await this.authorize(db, user, schoolId);
       const date = await this.today(db, schoolId);
       const pattern = `%${input.search.replace(/[\\%_]/g, "\\$&")}%`;
-      const result = await sql<{ id: string; label: string; affiliations: string[]; total: number }>`SELECT person.id,
-        trim(concat_ws(' ',person.first_name,person.last_name)) AS label,
-        ARRAY(SELECT DISTINCT affiliation FROM (
-          SELECT affiliation FROM person_affiliations a WHERE a.school_id=person.school_id AND a.person_id=person.id
-            AND a.starts_on<=${date}::date AND (a.ends_on IS NULL OR a.ends_on>=${date}::date)
-          UNION SELECT 'learner' WHERE EXISTS(SELECT 1 FROM students WHERE person_id=person.id)
-          UNION SELECT 'worker' WHERE EXISTS(SELECT 1 FROM staff_profiles WHERE person_id=person.id)
-        ) affiliations ORDER BY affiliation) AS affiliations,
-        count(*) OVER()::int AS total
-        FROM school_people person WHERE person.school_id=${schoolId}::uuid AND person.retired_at IS NULL
-          AND trim(concat_ws(' ',person.first_name,person.last_name)) ILIKE ${pattern}
-        ORDER BY lower(person.first_name),lower(person.last_name),person.id LIMIT 25 OFFSET ${(input.page - 1) * 25}`.execute(db);
-      const total = result.rows[0]?.total ?? (await sql<{ total: number }>`SELECT count(*)::int AS total FROM school_people person
-        WHERE person.school_id=${schoolId}::uuid AND person.retired_at IS NULL
-          AND trim(concat_ws(' ',person.first_name,person.last_name)) ILIKE ${pattern}`.execute(db)).rows[0]!.total;
-      const metadata = await this.accountMetadata(db, user, schoolId, result.rows.map(row => row.id));
-      return { results: result.rows.map(({ total, ...row }) => { void total; return { ...row, ...metadata.people.get(row.id)! }; }),
-        page: input.page, page_size: 25, total, capabilities: { ...metadata.capabilities, can_manage_enrollment: true } };
+      const result = await sql<{ results: Array<{ id: string; label: string; affiliations: string[] }>; total: number }>`
+        WITH directory AS (
+          SELECT person.id, person.first_name, person.last_name, person.retired_at, trim(concat_ws(' ',person.first_name,person.last_name)) AS label,
+            ARRAY(SELECT DISTINCT affiliation FROM (
+              SELECT affiliation FROM person_affiliations a WHERE a.school_id=person.school_id AND a.person_id=person.id
+                AND a.starts_on<=${date}::date AND (a.ends_on IS NULL OR a.ends_on>=${date}::date)
+              UNION SELECT 'learner' WHERE EXISTS(SELECT 1 FROM students WHERE school_id=person.school_id AND person_id=person.id)
+              UNION SELECT 'worker' WHERE EXISTS(SELECT 1 FROM staff_profiles WHERE school_id=person.school_id AND person_id=person.id)
+              UNION SELECT 'guardian' WHERE EXISTS(SELECT 1 FROM guardian_school_profiles WHERE school_id=person.school_id AND person_id=person.id)
+            ) affiliations ORDER BY affiliation) AS affiliations
+          FROM school_people person WHERE person.school_id=${schoolId}::uuid AND (person.retired_at IS NOT NULL)=(${input.record_state}='archived')
+            AND (trim(concat_ws(' ',person.first_name,person.last_name)) ILIKE ${pattern}
+              OR EXISTS(SELECT 1 FROM students s WHERE s.school_id=person.school_id AND s.person_id=person.id AND s.admission_number ILIKE ${pattern})
+              OR EXISTS(SELECT 1 FROM staff_profiles s WHERE s.school_id=person.school_id AND s.person_id=person.id AND s.staff_code ILIKE ${pattern}))
+            AND (${input.class_section_id ?? null}::uuid IS NULL OR EXISTS(
+              SELECT 1 FROM students s JOIN enrollments e ON e.student_id=s.id JOIN academic_terms t ON t.id=e.term_id
+              WHERE s.school_id=person.school_id AND s.person_id=person.id AND e.class_section_id=${input.class_section_id ?? null}::uuid
+                AND e.is_active AND greatest(e.enrolled_on,t.starts_on)<=${date}::date))
+            AND (${input.enrollment_state ?? null}::text IS NULL OR EXISTS(
+              SELECT 1 FROM students s WHERE s.school_id=person.school_id AND s.person_id=person.id
+              AND CASE WHEN ${input.enrollment_state ?? null}::text='current' THEN EXISTS(
+                SELECT 1 FROM enrollments e JOIN academic_terms t ON t.id=e.term_id WHERE e.student_id=s.id
+                  AND e.is_active AND greatest(e.enrolled_on,t.starts_on)<=${date}::date)
+              ELSE EXISTS(SELECT 1 FROM enrollments e WHERE e.student_id=s.id AND e.inactive_from<=${date}::date)
+                AND NOT EXISTS(SELECT 1 FROM enrollments e JOIN academic_terms t ON t.id=e.term_id WHERE e.student_id=s.id
+                  AND e.is_active AND greatest(e.enrolled_on,t.starts_on)<=${date}::date) END))
+        ), filtered AS (
+          SELECT * FROM directory WHERE ${input.affiliation ?? null}::text IS NULL OR
+            ${input.affiliation ?? null}::text=ANY(affiliations) OR (${input.affiliation ?? null}::text='other' AND cardinality(affiliations)=0)
+        ), page AS (
+          SELECT * FROM filtered ORDER BY lower(first_name),lower(last_name),id LIMIT 25 OFFSET ${(input.page - 1) * 25}
+        ) SELECT COALESCE((SELECT jsonb_agg(jsonb_build_object('id',id,'label',label,'affiliations',affiliations,'archived_at',retired_at)
+          ORDER BY lower(first_name),lower(last_name),id) FROM page),'[]'::jsonb) AS results,
+          (SELECT count(*)::int FROM filtered) AS total`.execute(db);
+      const { results, total } = result.rows[0]!;
+      const metadata = await this.accountMetadata(db, user, schoolId, input.record_state === "current" ? results.map(row => row.id) : []);
+      return { results: results.map(row => ({ ...row, ...(input.record_state === "current" ? metadata.people.get(row.id)! : { has_account: false, account_state: "not_linked", is_you: false }) })),
+        page: input.page, page_size: 25, total, capabilities: { ...metadata.capabilities, can_manage_enrollment: input.record_state === "current" } };
     });
   }
 
@@ -222,15 +248,20 @@ export class ParticipationPeopleService {
     uuid.parse(id);
     return this.db.transaction().execute(async db => {
       await this.authorize(db, user, schoolId);
-      const person = (await sql<PersonRow & { contact_email: string; contact_phone: string }>`SELECT id,first_name,last_name,revision,contact_email,contact_phone
-        FROM school_people WHERE school_id=${schoolId}::uuid AND id=${id}::uuid AND retired_at IS NULL`.execute(db)).rows[0];
+      const person = (await sql<PersonRow & { contact_email: string; contact_phone: string; retired_at: Date | null }>`SELECT id,first_name,last_name,revision,contact_email,contact_phone,retired_at
+        FROM school_people WHERE school_id=${schoolId}::uuid AND id=${id}::uuid`.execute(db)).rows[0];
       if (!person) throw new NotFoundException("Person not found in this institution.");
+      if (person.retired_at) return { id: person.id, first_name: person.first_name, last_name: person.last_name,
+        label: `${person.first_name} ${person.last_name}`.trim(), revision: person.revision, archived_at: person.retired_at,
+        affiliation_sources: [], source_profiles: [], profile: { contact_email: person.contact_email, contact_phone: person.contact_phone },
+        has_account: false, account_state: "not_linked", is_you: false, capabilities: {} };
       const date = await this.today(db, schoolId);
       const sources = (await sql<{ affiliation: string; source: string }>`SELECT affiliation,'recorded'::text AS source
         FROM person_affiliations WHERE school_id=${schoolId}::uuid AND person_id=${id}::uuid
           AND starts_on<=${date}::date AND (ends_on IS NULL OR ends_on>=${date}::date)
         UNION SELECT 'learner','learner record' WHERE EXISTS(SELECT 1 FROM students WHERE school_id=${schoolId}::uuid AND person_id=${id}::uuid)
         UNION SELECT 'worker','staff profile' WHERE EXISTS(SELECT 1 FROM staff_profiles WHERE school_id=${schoolId}::uuid AND person_id=${id}::uuid)
+        UNION SELECT 'guardian','guardian contact' WHERE EXISTS(SELECT 1 FROM guardian_school_profiles WHERE school_id=${schoolId}::uuid AND person_id=${id}::uuid)
         ORDER BY affiliation,source`.execute(db)).rows;
       const metadata = await this.accountMetadata(db, user, schoolId, [id]);
       const access = await effectiveSchoolAccess(db, user.id, schoolId);
@@ -249,6 +280,43 @@ export class ParticipationPeopleService {
           can_manage_connections: true, can_manage_groups: true, can_enroll: !profiles.some(profile => profile.kind === "learning"),
           can_add_work_profile: administrator && !profiles.some(profile => profile.kind === "work"), can_link_guardian: true } };
     });
+  }
+
+  archive(req: AuthenticatedRequest, schoolId: string, id: string, raw: unknown) {
+    uuid.parse(id);
+    const input = z.strictObject({ expected_revision: z.number().int().positive(),
+      expected_label: z.string().trim().min(1).max(301), reason: z.string().trim().min(3).max(500), idempotency_key: uuid }).parse(raw);
+    if (executionEnvironmentStorage.getStore()?.kind === "simulation") throw new ForbiddenException("Archive campus people in Live.");
+    return this.command(req, schoolId, input.idempotency_key, { id, action: "archive", ...input },
+      { kind: "person", domain: "people", domain_id: id, label: input.expected_label.slice(0, 200), lifecycle_state: "archived",
+        source_revision: input.expected_revision + 1, metadata: {} }, input.expected_revision,
+      async db => {
+        const person = (await sql<PersonRow & { account_user_id: string | null }>`SELECT id,first_name,last_name,revision,account_user_id
+          FROM school_people WHERE school_id=${schoolId}::uuid AND id=${id}::uuid AND retired_at IS NULL FOR UPDATE`.execute(db)).rows[0];
+        if (!person || person.revision !== input.expected_revision || `${person.first_name} ${person.last_name}`.trim() !== input.expected_label) throw new ConflictException("This person changed. Refresh the profile.");
+        if (person.account_user_id) throw new ConflictException("Manage this person's account or enrollment before archiving.");
+        // A person linked to any operational owner must use that owner's exit
+        // workflow. Discover foreign-key references so newly added owners cannot
+        // inadvertently bypass the conservative archive guard.
+        const relations = await sql<{ schema_name: string; table_name: string; column_name: string }>`
+          SELECT DISTINCT ns.nspname AS schema_name, relation.relname AS table_name, local_column.attname AS column_name
+          FROM pg_constraint constraint_row
+          JOIN pg_class relation ON relation.oid=constraint_row.conrelid
+          JOIN pg_namespace ns ON ns.oid=relation.relnamespace
+          CROSS JOIN LATERAL unnest(constraint_row.conkey,constraint_row.confkey) AS keys(local_key,foreign_key)
+          JOIN pg_attribute local_column ON local_column.attrelid=constraint_row.conrelid AND local_column.attnum=keys.local_key
+          JOIN pg_attribute foreign_column ON foreign_column.attrelid=constraint_row.confrelid AND foreign_column.attnum=keys.foreign_key
+          WHERE constraint_row.contype='f' AND constraint_row.confrelid='school_people'::regclass AND foreign_column.attname='id'
+            AND relation.relname NOT IN ('person_affiliations','people_profile_history')`.execute(db);
+        for (const relation of relations.rows) {
+          const used = await sql<{ present: boolean }>`SELECT EXISTS(SELECT 1 FROM ${sql.table(`${relation.schema_name}.${relation.table_name}`)}
+            WHERE ${sql.ref(relation.column_name)}=${id}::uuid) AS present`.execute(db);
+          if (used.rows[0]?.present) throw new ConflictException("This person has linked campus records. Use their enrollment, work or other owning profile to end active arrangements.");
+        }
+        await sql`UPDATE school_people SET retired_at=${executionNow().toISOString()}::timestamptz,revision=revision+1
+          WHERE school_id=${schoolId}::uuid AND id=${id}::uuid`.execute(db);
+        return { id, label: `${person.first_name} ${person.last_name}`.trim(), revision: input.expected_revision + 1, archived: true };
+      }, () => ({ change_kind: "archive", reason: input.reason }));
   }
 
   correctName(req: AuthenticatedRequest, schoolId: string, id: string, raw: unknown) {

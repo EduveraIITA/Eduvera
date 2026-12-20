@@ -1,0 +1,22 @@
+{
+  "checks": [
+    {
+      "name": "invitation-copied",
+      "route": "/more/setup/people/invitations",
+      "visible": "People setup\nInvitations\nApp access starts only when the recipient accepts.\nInvite member\nPending\nAccepted\nExpired\nRevoked\nAll\n1 invitations\ninvite-audit-1797802571609@example.invalid\nguardian · expires 12/21/2026, 3:36:11 AM\nPending\nEmail delivery is not confirmed. The invitation still requires recipient acceptance.\nResend email\nCopy join link\nRevoke\nThe current owner returns the latest 100 invitations. Email-provider acceptance does not prove recipient acceptance. A copied join link still requires the recipient’s one-time email code.\nToday\nWork\nAreas\nMore\nJoin link copied\n\nShare it with the invited person. They enter the one-time code sent to their email.\n\nOK",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      }
+    },
+    {
+      "name": "recipient code required",
+      "path": "/join",
+      "emailPrefilled": true,
+      "credentialInLink": false
+    }
+  ],
+  "errors": [],
+  "injected": [],
+  "status": "passed"
+}

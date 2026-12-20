@@ -47,8 +47,8 @@ export const regulatoryJurisdictionUnconfirmed = sql<boolean>`
  * the institution's own review. */
 export const policyFamilyApplicability = sql<boolean>`
   (family.is_active
-   AND NOT ${regulatoryJurisdictionUnconfirmed}
+   AND (family.is_custom OR (NOT ${regulatoryJurisdictionUnconfirmed}
    AND profile.institution_kind = ANY(family.applicable_institution_kinds)
    AND family.capability_pack = ANY(profile.capability_packs)
-   AND (NOT starts_with(family.capability_pack, ${INDIA_PACK_PREFIX}) OR profile.country_code = 'IN'))
+   AND (NOT starts_with(family.capability_pack, ${INDIA_PACK_PREFIX}) OR profile.country_code = 'IN'))))
 `;

@@ -114,7 +114,7 @@ function InvitationForm({ fragment }: { fragment: string }) {
     {error ? <Notice tone="danger" message={error} /> : null}
     {accepted ? <><Notice tone="success" message={accepted.role === 'member' ? 'Your account is linked to your campus person. Campus work is available when assigned.' : 'Your campus membership is active.'} />{session.status === 'authenticated' && !sameAccount ? <Notice message={`You are still signed in as ${session.user?.email}. Continue with the invited account.`} /> : null}<Button title={sameAccount ? accepted.continuation?.label ?? 'Open campus' : session.status === 'authenticated' ? 'Sign in with invited account' : 'Sign in'} busy={busy} onPress={() => { void continueAfterJoining(); }} /></> : !details ? <Section title="Invitation details">
       {fromLink ? <Facts items={[{ label: 'Invited email', value: email }]} /> : <>
-        {fragment ? <Notice tone="warning" message="This invitation link is incomplete. Open the original email, or enter the invitation details below." /> : null}
+        {fragment && !initial.email ? <Notice tone="warning" message="This invitation link is incomplete. Open the original email, or enter the invitation details below." /> : null}
         <Field label="Email" placeholder="name@example.com" value={email} onChangeText={setEmail} keyboardType="email-address" autoComplete="email" maxLength={254} editable={!busy} />
         <Field label="Invitation code" placeholder="Enter invitation code" value={token} onChangeText={setToken} autoCapitalize="none" autoComplete="one-time-code" maxLength={100} editable={!busy} />
       </>}

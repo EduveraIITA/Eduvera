@@ -11,6 +11,7 @@ export class ParticipationPeopleController {
   @Get("resolve-person") resolve(@Req() req: AuthenticatedRequest, @Param("schoolId") schoolId: string, @Query() query: Record<string, string>) { return this.people.resolvePerson(req.authUser, schoolId, query); }
   @Get("participants/:id") detail(@Req() req: AuthenticatedRequest, @Param("schoolId") schoolId: string, @Param("id") id: string) { return this.people.detail(req.authUser, schoolId, id); }
   @Patch("participants/:id") correctName(@Req() req: AuthenticatedRequest, @Param("schoolId") schoolId: string, @Param("id") id: string) { return this.people.correctName(req, schoolId, id, req.body); }
+  @Post("participants/:id/archive") @HttpCode(200) archive(@Req() req: AuthenticatedRequest, @Param("schoolId") schoolId: string, @Param("id") id: string) { return this.people.archive(req, schoolId, id, req.body); }
   @Patch("participants/:id/profile") correctProfile(@Req() req: AuthenticatedRequest, @Param("schoolId") schoolId: string, @Param("id") id: string) { return this.people.correctProfile(req, schoolId, id, req.body); }
   @Get("participants/:id/connections") connections(@Req() req: AuthenticatedRequest, @Param("schoolId") schoolId: string, @Param("id") id: string, @Query() query: Record<string, string>) { return this.people.connections(req.authUser, schoolId, id, query); }
   @Post("participants/:id/connections") @HttpCode(201) connect(@Req() req: AuthenticatedRequest, @Param("schoolId") schoolId: string, @Param("id") id: string) { return this.people.createConnection(req, schoolId, id, req.body); }

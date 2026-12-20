@@ -9,7 +9,9 @@ import { usePeopleEditorGuard, usePeopleSourceWriter } from './people/usePeopleE
 import { useOperationContext } from '../lib/use-operation-context';
 import { ScreenBack, useCampusNavigation, useScreenExitGuard } from '../ui/BackNavigation';
 import React, { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Platform, Text, View } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
+import { invitationEntryLink } from '../auth/invitation-entry';
 import { Alert } from '../ui/Alert';
 import { useQueryClient } from '@tanstack/react-query';
 import { useSession } from '../auth/SessionProvider';
@@ -31,7 +33,7 @@ import type { AcademicIntakeWindow, ProgrammeIntake, ProgrammeIntakeSelection } 
 export { NativePeopleBulkAdd as NativePeopleBulkCreate } from './people/NativePeopleBulkAdd';
 
 type Props = { href: string; onNavigate: (href: string) => void; retrySource?(): void };
-type Person = { id: string; label: string; affiliations?: string[]; has_account?: boolean; account_state?: 'active' | 'inactive' | 'not_linked'; is_you?: boolean; pending_invitation?: { id: string; expires_at: string; state: 'pending' | 'expired' } };
+type Person = { id: string; label: string; archived_at?: string | null; affiliations?: string[]; has_account?: boolean; account_state?: 'active' | 'inactive' | 'not_linked'; is_you?: boolean; pending_invitation?: { id: string; expires_at: string; state: 'pending' | 'expired' } };
 type PersonDetail = Person & { first_name: string; last_name: string; revision: number; capabilities?: PeopleCapabilities; affiliation_sources: Array<{ affiliation: string; source: string }>; profile?: { contact_email: string; contact_phone: string }; source_profiles?: Array<{ id: string; kind: string; label: string; href: string }> };
 type Group = { id: string; source_id: string; kind: 'participation' | 'class' | 'organization'; name: string; member_count: number; parent?: { id: string; name: string } | null; programme_name?: string | null; href: string | null };
 type GroupDetail = { id: string; name: string; revision: number; member_count: number; member_ids?: string[]; total: number; page_size: number; members: Array<{ person_id: string; label: string; starts_on?: string; ends_on?: string | null }>; parent?: { id: string; name: string; starts_on?: string } | null; source_href?: string | null; programme_intake?: ProgrammeIntake; capabilities?: { can_manage: boolean }; parent_history?: Array<{ id: string; parent_name: string | null; starts_on: string; ends_on: string | null }> };
@@ -44,7 +46,7 @@ const rootOf = (school: string) => `/api/v1/schools/${encodeURIComponent(school)
 const pageOf = (value: string | null) => Math.max(1, Number.parseInt(value ?? '1', 10) || 1);
 const queryOf = (href: string) => new URLSearchParams(href.split('?')[1] ?? '');
 function hrefWith(href: string, values: Record<string, string>) { const query = queryOf(href); for (const [key, value] of Object.entries(values)) { if (value) query.set(key, value); else query.delete(key); } return `${href.split('?')[0]}${query.size ? `?${query}` : ''}`; }
-function access(person: Person) { return person.account_state === 'inactive' ? 'App account inactive' : person.has_account ? `App account${person.is_you ? ' · You' : ''}` : person.pending_invitation ? `Invitation ${person.pending_invitation.state}` : 'No app account'; }
+function access(person: Person) { return person.archived_at ? 'Archived' : person.account_state === 'inactive' ? 'App account inactive' : person.has_account ? `App account${person.is_you ? ' · You' : ''}` : person.pending_invitation ? `Invitation ${person.pending_invitation.state}` : 'No app account'; }
 function groupDescription(group: Group) {
   const category = group.programme_name || (group.kind === 'participation' ? 'Participation group' : group.kind === 'organization' ? 'Organization' : 'Class');
   return `${countLabel(group.member_count, 'member')} · ${category}${group.parent ? `\nWithin ${group.parent.name}` : ''}`;
@@ -134,7 +136,17 @@ function Directory({ href, onNavigate, schoolId, writer: sourceWriter }: Context
   const [search, setSearch] = useState(query.get('search') ?? '');
   const base = rootOf(schoolId), suffix = new URLSearchParams({ search: query.get('search') ?? '', page: String(page) });
   // This successful directory capability is returned by the canonical sis.manage owner.
-  const people = useApi<PeoplePage<Person>>(`${base}/participants?${groups ? 'page=1' : suffix}`);
+  const peopleSuffix = new URLSearchParams(suffix);
+  for (const key of ['affiliation', 'class_section_id', 'enrollment_state', 'record_state']) {
+    const value = query.get(key);
+    if (value) peopleSuffix.set(key, value);
+  }
+  const people = useApi<PeoplePage<Person>>(`${base}/participants?${groups ? 'page=1' : peopleSuffix}`);
+  const enrollmentOptions = useApi<{ results: EnrollmentOption[] }>(!groups && query.get('affiliation') === 'learner'
+    ? `/api/v1/people/enrollment-options?school_id=${encodeURIComponent(schoolId)}` : null);
+  const classes = [...new Map((enrollmentOptions.data?.results ?? []).map(option =>
+    [option.class_section_id, { value: option.class_section_id, label: option.class_name }])).values()];
+  const updateFilter = (key: string, value: string) => onNavigate(hrefWith(href, { [key]: value, page: '' }));
   const groupList = useApi<PeoplePage<Group>>(groups ? `${base}/group-catalogue?${suffix}` : null);
   const writer = usePeopleSourceWriter(sourceWriter, !!people.error || groups && !!groupList.error);
   const result = groups ? groupList : people, canCreate = peopleEditorCanRetain(people.data, people.error) && people.data?.capabilities?.can_manage_enrollment === true;
@@ -181,8 +193,24 @@ function Directory({ href, onNavigate, schoolId, writer: sourceWriter }: Context
     {people.error || groupList.error ? <><Notice tone="warning" message="The latest directory could not refresh. Your draft is kept; saving is paused." /><ControlButton title="Retry People directory" onPress={() => { void people.refetch(); if (groups) void groupList.refetch(); }} /></> : null}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}><View style={{ flex: 1, minWidth: 170 }}><SegmentedControl label="People directory view" value={groups ? 'groups' : 'people'} options={[{ value: 'people', label: 'People' }, { value: 'groups', label: 'Groups' }]} onChange={value => onNavigate(hrefWith('/areas/people/participants', { view: value === 'groups' ? 'groups' : '', page: '' }))} /></View>{canCreate && !edit ? <ControlButton title={groups ? 'Create group' : 'Add people'} kind="primary" disabled={writer.locked} onPress={() => onNavigate(hrefWith(href, { edit: groups ? 'create_group' : 'add_options' }))} /> : null}</View>
     {edit === 'create_group' && canCreate ? <GroupEditor schoolId={schoolId} writer={writer} onClose={close} /> : null}
-    <SearchField label={groups ? 'Find a group' : 'Find a person'} value={search} onChangeText={value => setSearch(value.slice(0, 80))} placeholder={groups ? 'Group name' : 'Person name'} onSubmit={() => onNavigate(hrefWith(href, { search: search.trim(), page: '' }))} onClear={() => { setSearch(''); onNavigate(hrefWith(href, { search: '', page: '' })); }} />
-    {result.isPending ? <Loading /> : result.isError ? <Empty title={`${groups ? 'Groups' : 'People'} could not load`} message={result.error.message} onRetry={() => void result.refetch()} /> : !result.data?.results.length ? <Empty title={search ? 'No matches' : groups ? 'No groups available' : 'No people available'} message={search ? 'Try another name or clear the search.' : 'Your current campus access determines what appears here.'} /> : <Section title={`${groups ? countLabel(result.data.total, 'group') : countLabel(result.data.total, 'person', 'people')}`}><ListGroup><View style={{ paddingHorizontal: 16 }}>{groups ? groupList.data?.results.map((group, index) => <Row key={group.id} variant="plain" separator={index > 0} icon={group.kind === 'class' ? 'classes' : group.kind === 'organization' ? 'organization' : 'groups'} title={group.name} detail={groupDescription(group)} onPress={() => onNavigate(hrefWith('/areas/people/participants', { view: 'groups', group_id: group.source_id, group_kind: group.kind }))} />) : people.data?.results.map((person, index) => <Row key={person.id} variant="plain" separator={index > 0} icon="person" title={person.label} detail={[...new Set((person.affiliations ?? []).map(peopleAffiliationLabel))].join(' · ') || 'Campus person'} status={access(person)} onPress={() => onNavigate(hrefWith(href, { person_id: person.id, edit: '' }))} />)}</View></ListGroup></Section>}
+    <SearchField label={groups ? 'Find a group' : 'Find a person'} value={search} onChangeText={value => setSearch(value.slice(0, 80))} placeholder={groups ? 'Group name' : 'Name, admission or staff ID'} onSubmit={() => onNavigate(hrefWith(href, { search: search.trim(), page: '' }))} onClear={() => { setSearch(''); onNavigate(hrefWith(href, { search: '', page: '' })); }} />
+    {!groups ? <View style={{ gap: 8 }}>
+      <ChoiceMenu label="Directory status" variant="surface" value={query.get('record_state') ?? 'current'} options={[
+          { value: 'current', label: 'Current directory' }, { value: 'archived', label: 'Archived people' }
+        ]} onChange={value => updateFilter('record_state', value)} />
+      <ChoiceMenu label="People type" variant="surface" value={query.get('affiliation') ?? ''} options={[
+        { value: '', label: 'All people' }, ...['learner', 'worker', 'guardian', 'contractor', 'visitor', 'other'].map(value => ({ value, label: peopleAffiliationLabel(value) }))
+      ]} onChange={value => onNavigate(hrefWith(href, { affiliation: value, class_section_id: '', enrollment_state: '', page: '' }))} />
+      {query.get('affiliation') === 'learner' ? <>
+        <ChoiceMenu label="Enrollment status" variant="surface" value={query.get('enrollment_state') ?? ''} options={[
+          { value: '', label: 'All enrollment statuses' }, { value: 'current', label: 'Currently enrolled' }, { value: 'former', label: 'Former learners' }
+        ]} onChange={value => onNavigate(hrefWith(href, { enrollment_state: value, class_section_id: value === 'former' ? '' : (query.get('class_section_id') ?? ''), page: '' }))} />
+        {query.get('enrollment_state') !== 'former' && classes.length ? <ChoiceMenu label="Class or cohort" variant="surface"
+          value={query.get('class_section_id') ?? ''} options={[{ value: '', label: 'All classes and cohorts' }, ...classes]}
+          onChange={value => updateFilter('class_section_id', value)} /> : null}
+      </> : null}
+    </View> : null}
+    {result.isPending ? <Loading /> : result.isError ? <Empty title={`${groups ? 'Groups' : 'People'} could not load`} message={result.error.message} onRetry={() => void result.refetch()} /> : !result.data?.results.length ? <Empty title={search ? 'No matches' : groups ? 'No groups available' : 'No people available'} message={search || query.get('affiliation') ? 'Try another name or change the filters.' : 'Your current campus access determines what appears here.'} /> : <Section title={`${groups ? countLabel(result.data.total, 'group') : countLabel(result.data.total, 'person', 'people')}`}><ListGroup><View style={{ paddingHorizontal: 16 }}>{groups ? groupList.data?.results.map((group, index) => <Row key={group.id} variant="plain" separator={index > 0} icon={group.kind === 'class' ? 'classes' : group.kind === 'organization' ? 'organization' : 'groups'} title={group.name} detail={groupDescription(group)} onPress={() => onNavigate(hrefWith('/areas/people/participants', { view: 'groups', group_id: group.source_id, group_kind: group.kind }))} />) : people.data?.results.map((person, index) => <Row key={person.id} variant="plain" separator={index > 0} icon="person" title={person.label} detail={[...new Set((person.affiliations ?? []).map(peopleAffiliationLabel))].join(' · ') || 'Campus person'} status={access(person)} onPress={() => onNavigate(hrefWith(href, { person_id: person.id, edit: '' }))} />)}</View></ListGroup></Section>}
     {result.data ? <Pagination page={result.data.page ?? page} total={result.data.total} size={result.data.page_size} onPage={next => onNavigate(hrefWith(href, { page: String(next) }))} /> : null}
   </Page>;
 }
@@ -192,8 +220,8 @@ function PersonProfile({ href, onNavigate, schoolId, writer: sourceWriter, id, r
   const { environment } = useSession(), { colors } = useTheme();
   const base = `${rootOf(schoolId)}/participants/${encodeURIComponent(id)}`, person = useApi<PersonDetail>(base);
   const [connectionPage, setConnectionPage] = useState(1), [groupPage, setGroupPage] = useState(1), [ending, setEnding] = useState<Connection | null>(null);
-  const connections = useApi<PeoplePage<Connection>>(peopleEditorCanRetain(person.data, person.error) ? `${base}/connections?page=${connectionPage}` : null);
-  const groups = useApi<PeoplePage<{ id: string; name: string; kind: string; starts_on: string | null; ends_on: string | null; href: string }>>(peopleEditorCanRetain(person.data, person.error) ? `${base}/groups?page=${groupPage}` : null);
+  const connections = useApi<PeoplePage<Connection>>(peopleEditorCanRetain(person.data, person.error) && !person.data?.archived_at ? `${base}/connections?page=${connectionPage}` : null);
+  const groups = useApi<PeoplePage<{ id: string; name: string; kind: string; starts_on: string | null; ends_on: string | null; href: string }>>(peopleEditorCanRetain(person.data, person.error) && !person.data?.archived_at ? `${base}/groups?page=${groupPage}` : null);
   const edit = queryOf(href).get('edit'), current = peopleEditorCanRetain(person.data, person.error) ? person.data : undefined, caps = current?.capabilities ?? {};
   const retainConnections = peopleEditorCanRetain(connections.data, connections.error);
   const navigationBlocked = sourceWriter.busy;
@@ -204,6 +232,14 @@ function PersonProfile({ href, onNavigate, schoolId, writer: sourceWriter, id, r
   const [profileView, setProfileView] = useState(['mentor', 'guardian', 'guardian_authority'].includes(edit ?? '') ? 'connections' : edit ? 'overview' : rememberedView === 'connections' || rememberedView === 'groups' ? rememberedView : 'overview');
   const changeEdit = (next: string) => { setEnding(null); onNavigate(hrefWith(href, { edit: next, guardian: '', profile_view: profileView })); };
   const backHref = edit ? hrefWith(href, { edit: '', guardian: '', profile_view: profileView }) : (() => { const query = queryOf(href); ['person_id', 'edit', 'group_id', 'group_kind', 'guardian', 'profile_view'].forEach(key => query.delete(key)); return `/areas/people/participants${query.size ? `?${query}` : ''}`; })();
+  if (current?.archived_at) return <Page title={current.label}>
+    <ScreenBack title="Back to People" fallbackHref={backHref} />
+    <Pending writer={writer} onNavigate={onNavigate} />
+    <Notice message="Archived campus person. The record and its history are retained." />
+    <Facts items={[{ label: 'Archived', value: workspaceDateLabel(current.archived_at, { locale }) },
+      ...(current.profile?.contact_email ? [{ label: 'Email', value: current.profile.contact_email }] : []),
+      ...(current.profile?.contact_phone ? [{ label: 'Phone', value: current.profile.contact_phone }] : [])]} />
+  </Page>;
   return <Page avoidDockOverlap={!!edit} title={current?.label ?? 'Person'} refreshing={person.isRefetching} onRefresh={() => { retrySource?.(); void person.refetch(); void connections.refetch(); void groups.refetch(); }}>
     <ScreenBack preferFallback={!!edit} title={edit ? 'Back to profile' : 'Back to people'} disabled={navigationBlocked} fallbackHref={backHref} />{ending ? <ScreenBack title="Back to profile" priority={1} disabled={navigationBlocked} onPress={() => setEnding(null)} /> : null}<Pending writer={writer} onNavigate={onNavigate} />
     {person.isPending ? <Loading /> : !current ? <Empty title="Profile unavailable" message={person.error?.message} onRetry={() => void person.refetch()} /> : <>
@@ -221,6 +257,9 @@ function PersonProfile({ href, onNavigate, schoolId, writer: sourceWriter, id, r
       {edit === 'add_work' && caps.can_add_work_profile ? <WorkProfileEditor schoolId={schoolId} person={current} writer={writer} onClose={() => changeEdit('')} /> : null}
       {edit === 'enrollment_record' && current.source_profiles?.find(source => source.kind === 'learning') ? <EnrollmentRecord schoolId={schoolId} person={current} studentId={current.source_profiles.find(source => source.kind === 'learning')!.id} writer={writer} onEditingChange={setProfileRecordEditing} onClose={() => changeEdit('')} /> : null}
       {edit === 'work_record' && current.source_profiles?.find(source => source.kind === 'work') ? <WorkRecord schoolId={schoolId} person={current} profileId={current.source_profiles.find(source => source.kind === 'work')!.id} writer={writer} onEditingChange={setProfileRecordEditing} onClose={() => changeEdit('')} /> : null}
+      {!edit && !current.has_account && !current.pending_invitation && !current.source_profiles?.length && environment.mode === 'live' ?
+        <ControlButton title="Archive unused person" disabled={writer.locked} onPress={() => changeEdit('archive')} /> : null}
+      {edit === 'archive' ? <ArchivePerson schoolId={schoolId} person={current} writer={writer} onClose={() => changeEdit('')} /> : null}
       {current.source_profiles?.length ? <Section title="Profiles"><ListGroup inset>{current.source_profiles.map((source, index) => <Row key={`${source.kind}:${source.href}`} variant="plain" separator={index > 0} title={source.label} detail={source.kind === 'work' ? undefined : source.kind === 'learning' ? 'Learning profile' : 'Family profile'} onPress={() => source.kind === 'learning' ? changeEdit('enrollment_record') : source.kind === 'work' ? changeEdit('work_record') : onNavigate(source.href)} />)}</ListGroup></Section> : null}
       </View>
       <View style={{ display: profileView === 'groups' ? 'flex' : 'none' }} accessibilityElementsHidden={profileView !== 'groups'} importantForAccessibility={profileView === 'groups' ? 'auto' : 'no-hide-descendants'}>
@@ -239,6 +278,23 @@ function PersonProfile({ href, onNavigate, schoolId, writer: sourceWriter, id, r
   </Page>;
 }
 
+function ArchivePerson({ schoolId, person, writer, onClose }: { schoolId: string; person: PersonDetail; writer: Writer; onClose(): void }) {
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState('');
+  return <Section title="Archive person">
+    <Notice message="Archive an unused directory entry. People linked to campus operations must first be managed through their owning records." />
+    <Field label="Reason" placeholder="e.g. Duplicate unused entry" value={reason} onChangeText={setReason} maxLength={500} editable={!writer.locked} />
+    {error ? <Notice tone="danger" message={error} /> : null}
+    <Button title="Archive person" kind="secondary" disabled={writer.locked || reason.trim().length < 3} onPress={() => {
+      try {
+        void writer.run({ endpoint: `${rootOf(schoolId)}/participants/${encodeURIComponent(person.id)}/archive`, body: {
+          expected_revision: person.revision, expected_label: person.label, reason: peopleReason(reason),
+        }, serverKey: 'idempotency_key', source: { kind: 'person', sourceId: person.id, revision: person.revision } });
+      } catch (cause) { setError(errorMessage(cause)); }
+    }} />
+    <Button title="Cancel" kind="secondary" disabled={writer.locked} onPress={onClose} />
+  </Section>;
+}
 function PersonEditor({ schoolId, person, mode, writer, onClose }: { schoolId: string; person: PersonDetail; mode: 'name' | 'contact'; writer: Writer; onClose(): void }) {
   const [name, setName] = useState(person.label), [email, setEmail] = useState(person.profile?.contact_email ?? ''), [phone, setPhone] = useState(person.profile?.contact_phone ?? ''), [reason, setReason] = useState(''), [error, setError] = useState(''), [revision] = useState(person.revision);
   const [baseline] = useState({ name: person.label, email: person.profile?.contact_email ?? '', phone: person.profile?.contact_phone ?? '', reason: '' });
@@ -430,7 +486,18 @@ function AppInvitation({ schoolId, person, writer, onClose }: { schoolId: string
   const editor = usePeopleEditorGuard({ source: JSON.stringify([schoolId, person.id, 'app-invitation']), busy: writer.busy, dirty: !pending && !!email, onError: setError });
   async function invite() { try { const address = peopleContact(email, '').contact_email.toLowerCase(); if (!address) throw new Error('Enter the recipient email.'); if (await writer.run({ endpoint: `/api/v1/schools/${encodeURIComponent(schoolId)}/invitations/`, body: { email: address, role: 'member', person_id: person.id }, serverKey: 'idempotency_key' })) editor.complete(onClose); } catch (cause) { setError(errorMessage(cause)); } }
   async function manage(action: 'resend' | 'revoke') { if (!verified || !path) return; if (await writer.run({ endpoint: `${path}${action}/`, body: {}, serverKey: null, replayPolicy: 'inspect_only' })) { await invitation.refetch(); } }
-  return <Section title={pending ? 'App invitation' : 'Invite to app'}><Notice message="App access starts after the recipient accepts. Sending email does not establish acceptance or grant operational permissions." />{pending ? invitation.isPending ? <Loading /> : invitation.isError ? <Empty title="Invitation unavailable" message={invitation.error.message} onRetry={() => void invitation.refetch()} /> : !verified ? <Notice tone="danger" message="This invitation does not match the selected campus person. Refresh People before continuing." /> : <><Row title={status === 'Accepted' ? 'App account linked' : `Invitation ${status.toLowerCase()}`} detail={`${current.email}\nExpires ${new Date(current.expires_at).toLocaleString()}`} /><Notice message={current.delivery === 'queued' || current.delivery === 'sending' ? 'Email delivery is in progress.' : current.delivery === 'email_accepted' ? 'The email provider accepted the invitation email. Recipient acceptance is separate.' : current.delivery === 'failed' ? 'Email delivery failed. Review the address before resending.' : current.delivery === 'unknown' ? 'Email delivery is unconfirmed. Check before resending.' : 'Check invitation delivery in the web app when a manual invitation handoff is needed.'} />{status === 'Pending' || status === 'Expired' ? <><Button title="Resend invitation email" disabled={writer.locked || current.delivery === 'queued' || current.delivery === 'sending'} onPress={() => Alert.alert('Resend invitation email?', `Send a new invitation email to ${current.email}?`, [{ text: 'Cancel', style: 'cancel' }, { text: 'Resend', onPress: () => void manage('resend') }])} /><Button title="Revoke invitation" kind="danger" disabled={writer.locked} onPress={() => Alert.alert('Revoke this invitation?', 'This invitation will no longer activate app access.', [{ text: 'Keep invitation', style: 'cancel' }, { text: 'Revoke', style: 'destructive', onPress: () => void manage('revoke') }])} /></> : null}</> : <><Field label="Recipient email" placeholder="name@example.com" value={email} onChangeText={setEmail} keyboardType="email-address" maxLength={254} editable={!writer.locked} /><Button title="Send invitation" disabled={writer.locked || !email.trim()} onPress={() => Alert.alert('Send app invitation?', `Invite ${person.label} using ${email.trim()}?`, [{ text: 'Cancel', style: 'cancel' }, { text: 'Send invitation', onPress: () => void invite() }])} /></>}{error ? <Notice tone="danger" message={error} /> : null}<Button title="Close" kind="secondary" disabled={writer.locked} onPress={() => editor.leave(onClose)} /></Section>;
+  async function copyJoinLink() {
+    if (!verified || invitation.isError || status !== 'Pending' || writer.locked) return;
+    try {
+      const context = captureApiContext();
+      const copied = await Clipboard.setStringAsync(invitationEntryLink(Platform.OS === 'web' ? window.location.origin : getApiOrigin(), current.email),
+        { inputFormat: Clipboard.StringFormat.PLAIN_TEXT, android: { isSensitive: true } });
+      context.assertCurrent();
+      if (!copied) throw new Error('The join link could not be copied.');
+      Alert.alert('Join link copied', 'The invited person enters the one-time code from their email.');
+    } catch (cause) { setError(errorMessage(cause)); }
+  }
+  return <Section title={pending ? 'App invitation' : 'Invite to app'}><Notice message="App access starts after the recipient accepts. Sending email does not establish acceptance or grant operational permissions." />{pending ? invitation.isPending ? <Loading /> : invitation.isError ? <Empty title="Invitation unavailable" message={invitation.error.message} onRetry={() => void invitation.refetch()} /> : !verified ? <Notice tone="danger" message="This invitation does not match the selected campus person. Refresh People before continuing." /> : <><Row title={status === 'Accepted' ? 'App account linked' : `Invitation ${status.toLowerCase()}`} detail={`${current.email}\nExpires ${new Date(current.expires_at).toLocaleString()}`} /><Notice message={current.delivery === 'queued' || current.delivery === 'sending' ? 'Email delivery is in progress.' : current.delivery === 'email_accepted' ? 'The email provider accepted the invitation email. Recipient acceptance is separate.' : current.delivery === 'failed' ? 'Email delivery failed. Review the address before resending.' : current.delivery === 'unknown' ? 'Email delivery is unconfirmed. Check before resending.' : 'Check invitation delivery in the web app when a manual invitation handoff is needed.'} />{status === 'Pending' ? <Button title="Copy join link" kind="secondary" disabled={writer.locked} onPress={() => void copyJoinLink()} /> : null}{status === 'Pending' || status === 'Expired' ? <><Button title="Resend invitation email" disabled={writer.locked || current.delivery === 'queued' || current.delivery === 'sending'} onPress={() => Alert.alert('Resend invitation email?', `Send a new invitation email to ${current.email}?`, [{ text: 'Cancel', style: 'cancel' }, { text: 'Resend', onPress: () => void manage('resend') }])} /><Button title="Revoke invitation" kind="danger" disabled={writer.locked} onPress={() => Alert.alert('Revoke this invitation?', 'This invitation will no longer activate app access.', [{ text: 'Keep invitation', style: 'cancel' }, { text: 'Revoke', style: 'destructive', onPress: () => void manage('revoke') }])} /></> : null}</> : <><Field label="Recipient email" placeholder="name@example.com" value={email} onChangeText={setEmail} keyboardType="email-address" maxLength={254} editable={!writer.locked} /><Button title="Send invitation" disabled={writer.locked || !email.trim()} onPress={() => Alert.alert('Send app invitation?', `Invite ${person.label} using ${email.trim()}?`, [{ text: 'Cancel', style: 'cancel' }, { text: 'Send invitation', onPress: () => void invite() }])} /></>}{error ? <Notice tone="danger" message={error} /> : null}<Button title="Close" kind="secondary" disabled={writer.locked} onPress={() => editor.leave(onClose)} /></Section>;
 }
 
 function EnrollmentOptionsPicker({ options, selected, onChoose, disabled }: { options: EnrollmentOption[]; selected: string; onChoose(option: EnrollmentOption): void; disabled: boolean }) {
@@ -479,7 +546,12 @@ function EnrollmentRecord({ schoolId, person, studentId, writer: sourceWriter, o
   const [editing, setEditing] = useState(false);
   const writer = usePeopleSourceWriter(sourceWriter, !!lifecycle.error || !!options.error);
   const retainLifecycle = peopleEditorCanRetain(lifecycle.data, lifecycle.error), retainOptions = peopleEditorCanRetain(options.data, options.error);
-  return <Section title="Enrollment">{lifecycle.isPending ? <Loading /> : !retainLifecycle || !lifecycle.data ? <Empty title="Enrollment unavailable" message={lifecycle.error?.message} onRetry={() => void lifecycle.refetch()} /> : <>{lifecycle.error || options.error ? <Notice tone="warning" message="The latest enrollment source could not refresh. Your edits are kept and saving is paused." /> : null}{lifecycle.error || options.error ? <ControlButton title="Retry enrollment source" onPress={() => { void lifecycle.refetch(); void options.refetch(); }} /> : null}{lifecycle.data.current ? <Row title={lifecycle.data.current.class_name} detail={`${lifecycle.data.current.term_name} · Roll ${lifecycle.data.current.roll_number}\nFrom ${workspaceDateLabel(lifecycle.data.current.enrolled_on, { locale })}`} status="Current enrollment" /> : <Notice message="There is no current enrollment. The learner identity and earlier records remain available." />}{lifecycle.data.current && !editing ? <Button title="Change enrollment" kind="secondary" disabled={writer.locked} onPress={() => { onEditingChange(true); setEditing(true); }} /> : null}{editing && lifecycle.data.current ? options.isPending ? <Loading /> : !retainOptions ? <Empty title="Classes could not load" message={options.error?.message} onRetry={() => void options.refetch()} /> : <EnrollmentChangeEditor schoolId={schoolId} person={person} studentId={studentId} current={lifecycle.data.current} today={lifecycle.data.today} options={options.data?.results ?? []} writer={writer} onClose={() => { setEditing(false); onEditingChange(false); }} onSaved={async () => { await lifecycle.refetch({ throwOnError: true }); setEditing(false); onEditingChange(false); }} /> : null}<Section title="Enrollment history">{lifecycle.data.history.map(item => <Row key={item.id} title={`${item.class_name} · ${item.term_name}`} status={item.effective_from && item.effective_from > lifecycle.data!.today ? 'Upcoming' : undefined} detail={`Roll ${item.roll_number} · From ${workspaceDateLabel(item.effective_from ?? item.enrolled_on, { locale })}${item.inactive_from ? ` · Previous placement ends before ${workspaceDateLabel(item.inactive_from, { locale })}` : ''}${item.exit_kind ? `\n${item.exit_kind.replaceAll('_', ' ')}${item.exit_reason ? ` · ${item.exit_reason}` : ''}` : ''}`} />)}</Section></>}</Section>;
+  return <Section title="Enrollment">{lifecycle.isPending ? <Loading /> : !retainLifecycle || !lifecycle.data ? <Empty title="Enrollment unavailable" message={lifecycle.error?.message} onRetry={() => void lifecycle.refetch()} /> : <>{lifecycle.error || options.error ? <Notice tone="warning" message="The latest enrollment source could not refresh. Your edits are kept and saving is paused." /> : null}{lifecycle.error || options.error ? <ControlButton title="Retry enrollment source" onPress={() => { void lifecycle.refetch(); void options.refetch(); }} /> : null}{lifecycle.data.profile ? <Facts items={[
+    { label: 'Admission ID', value: lifecycle.data.profile.admission_number },
+    ...(lifecycle.data.profile.date_of_birth ? [{ label: 'Date of birth', value: workspaceDateLabel(lifecycle.data.profile.date_of_birth, { locale }) }] : []),
+    ...(lifecycle.data.profile.blood_group ? [{ label: 'Blood group', value: lifecycle.data.profile.blood_group }] : []),
+    ...(lifecycle.data.profile.emergency_contact ? [{ label: 'Emergency contact', value: lifecycle.data.profile.emergency_contact }] : []),
+  ]} /> : null}{lifecycle.data.current ? <Row title={lifecycle.data.current.class_name} detail={`${lifecycle.data.current.term_name} · Roll ${lifecycle.data.current.roll_number}\nFrom ${workspaceDateLabel(lifecycle.data.current.enrolled_on, { locale })}`} status="Current enrollment" /> : <Notice message="There is no current enrollment. The learner identity and earlier records remain available." />}{lifecycle.data.current && !editing ? <Button title="Change enrollment" kind="secondary" disabled={writer.locked} onPress={() => { onEditingChange(true); setEditing(true); }} /> : null}{editing && lifecycle.data.current ? options.isPending ? <Loading /> : !retainOptions ? <Empty title="Classes could not load" message={options.error?.message} onRetry={() => void options.refetch()} /> : <EnrollmentChangeEditor schoolId={schoolId} person={person} studentId={studentId} current={lifecycle.data.current} today={lifecycle.data.today} options={options.data?.results ?? []} writer={writer} onClose={() => { setEditing(false); onEditingChange(false); }} onSaved={async () => { await lifecycle.refetch({ throwOnError: true }); setEditing(false); onEditingChange(false); }} /> : null}<Section title="Enrollment history">{lifecycle.data.history.map(item => <Row key={item.id} title={`${item.class_name} · ${item.term_name}`} status={item.effective_from && item.effective_from > lifecycle.data!.today ? 'Upcoming' : undefined} detail={`Roll ${item.roll_number} · From ${workspaceDateLabel(item.effective_from ?? item.enrolled_on, { locale })}${item.inactive_from ? ` · Previous placement ends before ${workspaceDateLabel(item.inactive_from, { locale })}` : ''}${item.exit_kind ? `\n${item.exit_kind.replaceAll('_', ' ')}${item.exit_reason ? ` · ${item.exit_reason}` : ''}` : ''}`} />)}</Section></>}</Section>;
 }
 function EnrollmentChangeEditor({ schoolId, person, studentId, current, today, options, writer, onClose, onSaved }: { schoolId: string; person: PersonDetail; studentId: string; current: EnrollmentHistory; today: string; options: EnrollmentOption[]; writer: Writer; onClose(): void; onSaved(): Promise<void> }) {
   const { locale } = useInstitutionCalendarPreferences(schoolId);

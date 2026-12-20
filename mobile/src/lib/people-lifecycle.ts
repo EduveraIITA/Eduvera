@@ -13,7 +13,7 @@ export function enrollmentChoiceLabel(option: EnrollmentOption) {
 }
 
 export interface EnrollmentHistory { id: string; class_section_id: string; term_id: string; class_name: string; term_name: string; roll_number: number; enrolled_on: string; effective_from?: string; inactive_from: string | null; exit_kind: string | null; exit_reason: string | null; revision: number }
-export interface EnrollmentLifecycle { today: string; current: EnrollmentHistory | null; history: EnrollmentHistory[] }
+export interface EnrollmentLifecycle { today: string; profile?: { admission_number: string; date_of_birth: string | null; blood_group: string | null; emergency_contact: string | null }; current: EnrollmentHistory | null; history: EnrollmentHistory[] }
 export interface EnrollmentInput { school_id: string; person: { id: string; expected_revision: number }; admission_number: string; date_of_birth: string | null; class_section_id: string; term_id: string; roll_number: number; enrolled_on: string; guardian: null; can_authorize_leave: false }
 export interface EnrollmentReview { id: string; expires_at: string; input: EnrollmentInput & { first_name?: string; last_name?: string }; class_name: string; term_name: string; guardian: unknown; warnings: string[] }
 export type EnrollmentAction = 'move_class' | 'withdraw' | 'transfer_out';
