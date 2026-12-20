@@ -73,10 +73,14 @@ describe("canonical occurrence source scoping", () => {
   });
 
   it.each([undefined, { source: "activity" as const }])("forwards the optional source through the same retain/project service path (%j)", async query => {
-    const { db } = sourceDatabase([]);
+    const { db, queries } = sourceDatabase([]);
     const service = new ActivityPlanningService(db as never, {} as never, {} as never, {} as never, {} as never, {} as never);
     const engine = (service as unknown as { engine: ActivityOccurrenceEngine }).engine;
-    const expand = vi.spyOn(engine, "expand").mockResolvedValue([]);
+    const expand = vi.spyOn(engine, "expand").mockImplementation(async () => {
+      expect(queries).toHaveLength(2);
+      expect(queries.every(sql => sql.includes("pg_advisory_xact_lock"))).toBe(true);
+      return [];
+    });
     const retain = vi.spyOn(engine, "retain").mockResolvedValue(undefined);
     try {
       expect(await service.ensureOccurrences("school", "2026-10-25", "2026-11-02", db as never, query)).toEqual([]);
