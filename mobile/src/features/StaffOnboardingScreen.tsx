@@ -128,7 +128,7 @@ export function StaffOnboardingScreen({ href, schoolId, readPaused, onNavigate }
         { value: 'new', label: 'New person' }, { value: 'existing', label: 'Existing person' },
       ]} onChange={value => setIntent(value as typeof intent)} />
       {intent === 'new' ? <>
-        <Field label="First name" value={first} maxLength={100} editable={!locked} onChangeText={value => { setFirst(value); setDistinct(false); }} />
+        <Field label="First name" placeholder="e.g. Asha" value={first} maxLength={100} editable={!locked} onChangeText={value => { setFirst(value); setDistinct(false); }} />
         <Field label="Last name (optional)" placeholder="e.g. Mehta" value={last} maxLength={100} editable={!locked} onChangeText={value => { setLast(value); setDistinct(false); }} />
         {/already exists/.test(writer.error) ? <LabeledSwitch label="I checked existing people. This is a different person." value={distinct} disabled={locked} onChange={setDistinct} /> : null}
       </> : <>

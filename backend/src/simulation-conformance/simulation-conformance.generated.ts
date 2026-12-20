@@ -5,12 +5,12 @@
  */
 export const SIMULATION_CONFORMANCE_BUILD = Object.freeze({
   revision: 707,
-  fingerprint: "sha256:cfccd8f226cb086b29f6120ca8d1be79bad4bc7b8a57f0b30dc1d74c1da2df53",
+  fingerprint: "sha256:9e392e45965d8545a35448d8577fc0d62bd58fc2db0033910fd1159a2ac8a5c7",
   components: Object.freeze({
     conformance_verifier: "sha256:d8d2b1637cc305beb3580f9e4a52a664607260542411268e567a37b78e2f9203",
     effects: "sha256:691416da87ae2f81cbd22e278c5ca993b76d090947f3a502257469005d0bcc32",
     evidence_tests: "sha256:c4f02236db6133da0a32198abcbfdfbef124590ec4c25c124a2e6fa206ff1ae4",
-    frontend_environment: "sha256:747096c2a126b5c6bbd44c4d23cbbfa360f84fec3d21f4231dbe574518250312",
+    frontend_environment: "sha256:25e5cb1b800c8f076bc87a3a9feac3b21589c8302dc9347f65aaa770a647f991",
     module_graph: "sha256:6481b5cf223cb9e8c754544399e67ac8d6ac9d3387eb459f1054d9df0224e51f",
     operational_sources: "sha256:386ffd8a5b86a5781cf59f35dbc618b710ef9ad8da9a3ce317c8925503572a40",
     platform_runtime_sources: "sha256:17e450171f47cbda91e029f90d11eaaf72851e8677f8995885ebbde786e6d99a",
