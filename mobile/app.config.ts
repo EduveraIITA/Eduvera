@@ -19,7 +19,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   orientation: 'default',
   userInterfaceStyle: 'automatic',
   icon: './assets/icon.png',
-  web: { bundler: 'metro', output: 'single', favicon: './assets/icon.png' },
+  web: { bundler: 'metro', output: 'single' },
   ios: {
     supportsTablet: true,
     bundleIdentifier: 'app.thatcampus.mobile',
