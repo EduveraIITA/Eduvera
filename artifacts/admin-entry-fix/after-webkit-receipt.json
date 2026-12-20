@@ -1,0 +1,13 @@
+{
+  "status": "inconclusive",
+  "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "release": "6c5fab65b00c79f3c42179d30167367fc3887789",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "writes": [],
+  "errors": [],
+  "authGuidanceRedirect": false,
+  "reason": "WebKit navigation wait timed out after successful auth profile response; subsequent Chromium browser test verified all three destinations."
+}

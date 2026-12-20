@@ -1,0 +1,25 @@
+✔ new learner intake preserves explicit guardian and signing choices without an account (1.477625ms)
+✔ server preview must match every submitted identity, placement and authority field (1.093208ms)
+✔ retained review is bound to exact campus and native session scope (0.198958ms)
+✔ real shared commit gate permits only empty exact review commands in their retained scope (2.327833ms)
+✔ accepted intake binds receipt IDs to retained review and canonical learner source (0.653666ms)
+✔ fresh enrollment proof requires the exact reviewed placement even after a later move (0.114375ms)
+✔ lost intake receipt recovers the identical stored review and accepted read failure never sends again (2.002792ms)
+✔ real shared stage gate accepts UTF-8 CSV over generic body limit but never over 512 KiB (5.921166ms)
+✔ shared import gate rejects wrong scope, endpoints, sources and refresh queries (2.164541ms)
+✔ commit binds exact reviewed rows and token; malformed receipts cannot resolve (0.492333ms)
+✔ canonical guardian profile attachment uses the receipt-bound preview range without inventing counts (0.230833ms)
+✔ row correction keeps original revision, trims raw cells and removes overriding CSV guardian references (0.385291ms)
+✔ unknown receipt-backed import replays the identical revision/token after relaunch (2.43925ms)
+✔ known accepted upload retains its returned ID and recovers by read only (1.351583ms)
+✔ legacy row uncertainty never replays or infers success from current matching values (0.504625ms)
+✔ discard validates exact source and outcome; malformed draft views are refused (0.913958ms)
+✔ read-only enrollment permits profile tabs, while the change editor protects its draft and civil dates remain display-only (353.22475ms)
+ℹ tests 17
+ℹ suites 0
+ℹ pass 17
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 41076.040875

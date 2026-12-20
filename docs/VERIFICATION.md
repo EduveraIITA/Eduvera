@@ -7,6 +7,72 @@ cleanup itself did not run product tests, change data, deploy code or certify a
 device. Use the [contract map](blueprint/README.md) for the owning requirements and
 the [implementation plan](blueprint/IMPLEMENTATION_PLAN.md) for current priorities.
 
+## Input typography and administrator entry
+
+The 20 December native sign-in report showed excessive placeholder tracking and
+clipping. Source inspection found a 12-point spacing override on the PIN input;
+the shared editable fields did not explicitly reset tracking. The correction
+removes the override, explicitly resets shared field/search typography, and
+shortens crowded single-line hints. The [source audit](../artifacts/input-typography-audit/source-audit.json)
+records 597 editable input declarations, 14 initially overlong single-line
+literal hints and no remaining single-line literal hint over 30 characters or
+positive input-specific tracking override. High-frequency invitation, staff,
+learner and related setup fields received example text. Some contextual and
+prepopulated inputs retain their labels without example text.
+
+Four public account flows were rendered at 320×568 and 393×852 before and after.
+See the [sign-in](../artifacts/input-typography-audit/after/login-393.png),
+[invitation](../artifacts/input-typography-audit/after/join-393.png), and actual
+hosted [staff creation](../artifacts/input-typography-audit/after/add-staff.png)
+images. Five authenticated synthetic screens and the PIN screen were also
+captured before and after. The after receipt records zero horizontal placeholder
+clipping among visible inspected inputs; one zero-width hidden search control
+was excluded from the visual claim. All 2,483 sales mobile tests passed, with
+17 targeted learner/name checks after the final examples. The customer CI
+passed 626 fast backend, 37 additional backend, 369 isolated PostgreSQL, 2,469
+mobile and 45 release guard tests. The [sales promotion](../artifacts/input-typography-audit/sales-promotion.json)
+and [customer release](../artifacts/input-typography-audit/customer-deployment/release.json)
+were verified. The [public customer sign-in screenshot](../artifacts/input-typography-audit/customer-live-login.png)
+confirms the concise email and password hints on the exact deployed web release.
+The [iPhone installation receipt](../artifacts/input-typography-audit/iphone55-install-receipt.json)
+records the signed in-place upgrade from build 54 to 55 and successful launch.
+A repeat screenshot of the physical native input itself was unavailable.
+
+The separate administrator entry report was traced to the persistent
+`whole_campus` guidance preference. [Before verification](../artifacts/admin-entry-fix/before-auth-receipt.json)
+confirmed all three demo owners were already ready yet received the same
+`/more/setup/whole-campus` authentication continuation. Auth profiles now omit
+that redirect using the existing nullable field, which also fixes installed
+build 55. Current entry routing ignores the optional guide even if a stale
+client receives its earlier metadata. The ordinary Setup link and explicit
+workspace guidance remain available. Required new institution entry and other
+vetted workflow continuations retain their owning checks.
+
+The [local regression receipt](../artifacts/admin-entry-fix/local-receipt.json)
+records 16 mobile routing/first-setup tests, 29 isolated backend tests including
+an actual published campus, and one explicitly skipped Simulation-target case.
+The separately reviewed conformance receipts verify revision 708. Candidate
+[native sign-ins](../artifacts/admin-entry-fix/after-candidate-native-receipt.json)
+and [public cookie sign-ins](../artifacts/admin-entry-fix/after-auth-receipt.json)
+confirmed all three demo administrators are ready, receive no authentication
+setup redirect, and sign out successfully. The [rendered browser receipt](../artifacts/admin-entry-fix/after-browser-receipt.json)
+confirms each owner lands on `/today` after the ordinary PIN entry and signs out.
+The screenshots show the correct campus shell and selected Today tab during
+initial loading.
+The earlier WebKit navigation wait was inconclusive and is retained separately.
+The [sales promotion](../artifacts/admin-entry-fix/sales-promotion.json)
+serves release `6c5fab65b00c79f3c42179d30167367fc3887789`. No guidance or
+published layout records were changed. Local port 8082 and its API are healthy
+with the updated code. The [customer release receipt](../artifacts/admin-entry-fix/customer-deployment/release.json)
+confirms deployment of `6282f2ccf646f61addac67ee7ab5438d0f3b310f` with 100%
+traffic on the exact revision. Its [CI verification](../artifacts/admin-entry-fix/customer-deployment/ci-summary.json)
+passed 626 fast backend, 37 additional backend, 369 isolated PostgreSQL,
+2,470 mobile and 45 release guard tests, including the current entry routing
+regression. The [public customer smoke](../artifacts/admin-entry-fix/customer-public-assets.json)
+passed. The owner's personal production account was not used in testing, and
+there were no synthetic writes to customer production. The existing iPhone
+build 55 uses the corrected server profile on its next sign-in.
+
 ## Web home-screen artwork and sales PIN recovery
 
 On 20 December 2026 the active Expo web document linked a missing favicon and

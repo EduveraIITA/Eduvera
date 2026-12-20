@@ -1,0 +1,24 @@
+✔ entry uses actual company and onboarding authority, never a role label (2.062167ms)
+✔ ready administrators start on Today even with saved whole-campus guidance (0.12625ms)
+✔ entry keeps a valid in-app continuation and rejects external or auth-loop next values (0.158791ms)
+✔ company privilege revocation clears protected presentation on recheck (0.094709ms)
+✔ unselected multi-campus entry opens the existing chooser and keeps only a scoped return (0.249875ms)
+✔ first-setup draft restores the proposed name, explicit clock, language and several education models (2.311334ms)
+✔ first setup submits only explicit preferences and excludes technical display placeholders (0.292ms)
+✔ country labels remain familiar when region display names fall back to the built-in reference (1.609ms)
+✔ format choices retain readable language and region names without Intl display names (1.654666ms)
+✔ institution format choices can differ from the institution country (147.305417ms)
+✔ an unknown saved country remains editable and adds no assumed regional format (0.199208ms)
+✔ profile acknowledgement binds the exact request, revision, institution and accepted values (0.211167ms)
+✔ mixed institutions preview neutral terms while academic paths retain their scoped vocabulary (29.172667ms)
+✔ a versioned starter is reviewed against the draft, while current screens use the accepted snapshot (0.368291ms)
+✔ dated class campus wording inherits approved defaults and rejects a different campus response (0.131375ms)
+✔ root auth resumes only the exact authorized first setup and preserves a vetted timetable draft (0.375625ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4865.873709

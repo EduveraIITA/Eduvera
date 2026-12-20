@@ -1,0 +1,13 @@
+{
+  "status": "passed",
+  "origin": "https://app2.thatcampus.com",
+  "release": "36baeb729c99b0cc5113f708d033cd2b34789c43",
+  "viewport": {
+    "width": 393,
+    "height": 852
+  },
+  "placeholders": [
+    "name@example.com",
+    "Enter password"
+  ]
+}

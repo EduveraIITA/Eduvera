@@ -1,0 +1,119 @@
+{
+  "stage": "before",
+  "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "screens": [
+    {
+      "name": "staff-directory",
+      "route": "/more/setup/responsibilities",
+      "fields": [
+        {
+          "label": "Find a staff member",
+          "placeholder": "Name, staff code or designation",
+          "spacing": "normal",
+          "visible": true,
+          "available": 289,
+          "needed": 232,
+          "multiline": false,
+          "potentialClip": false
+        }
+      ]
+    },
+    {
+      "name": "add-staff",
+      "route": "/more/setup/responsibilities?section=onboarding",
+      "fields": [
+        {
+          "label": "First name",
+          "placeholder": "",
+          "spacing": "normal",
+          "visible": true,
+          "available": 287,
+          "needed": 0,
+          "multiline": false,
+          "potentialClip": false
+        },
+        {
+          "label": "Last name (optional)",
+          "placeholder": "",
+          "spacing": "normal",
+          "visible": true,
+          "available": 287,
+          "needed": 0,
+          "multiline": false,
+          "potentialClip": false
+        },
+        {
+          "label": "Staff code",
+          "placeholder": "",
+          "spacing": "normal",
+          "visible": true,
+          "available": 287,
+          "needed": 0,
+          "multiline": false,
+          "potentialClip": false
+        },
+        {
+          "label": "Designation",
+          "placeholder": "",
+          "spacing": "normal",
+          "visible": true,
+          "available": 287,
+          "needed": 0,
+          "multiline": false,
+          "potentialClip": false
+        }
+      ]
+    },
+    {
+      "name": "people",
+      "route": "/areas/people/participants",
+      "fields": [
+        {
+          "label": "Find a person",
+          "placeholder": "Person name",
+          "spacing": "normal",
+          "visible": true,
+          "available": 237,
+          "needed": 94,
+          "multiline": false,
+          "potentialClip": false
+        }
+      ]
+    },
+    {
+      "name": "resources",
+      "route": "/areas/resources",
+      "fields": [
+        {
+          "label": "Find an item or borrower",
+          "placeholder": "Search loans",
+          "spacing": "normal",
+          "visible": true,
+          "available": 93,
+          "needed": 93,
+          "multiline": false,
+          "potentialClip": false
+        }
+      ]
+    },
+    {
+      "name": "equipment",
+      "route": "/more/setup/institution/campus?section=equipment",
+      "fields": [
+        {
+          "label": "Find catalogue item",
+          "placeholder": "Name, tag, serial or location",
+          "spacing": "normal",
+          "visible": true,
+          "available": 289,
+          "needed": 202,
+          "multiline": false,
+          "potentialClip": false
+        }
+      ]
+    }
+  ],
+  "refusedWrites": [],
+  "errors": [],
+  "logout": 204
+}

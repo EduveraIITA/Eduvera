@@ -1,0 +1,180 @@
+[
+  {
+    "screen": "/login",
+    "size": {
+      "width": 393,
+      "height": 852
+    },
+    "fields": [
+      {
+        "label": "Email or username",
+        "placeholder": "name@example.com",
+        "spacing": "normal",
+        "width": 319,
+        "overflow": 0
+      },
+      {
+        "label": "Password",
+        "placeholder": "Enter password",
+        "spacing": "normal",
+        "width": 319,
+        "overflow": 0
+      }
+    ],
+    "screenshot": "login-393.png"
+  },
+  {
+    "screen": "/forgot-password",
+    "size": {
+      "width": 393,
+      "height": 852
+    },
+    "fields": [
+      {
+        "label": "Email",
+        "placeholder": "name@example.com",
+        "spacing": "normal",
+        "width": 319,
+        "overflow": 0
+      }
+    ],
+    "screenshot": "forgot-password-393.png"
+  },
+  {
+    "screen": "/signup",
+    "size": {
+      "width": 393,
+      "height": 852
+    },
+    "fields": [
+      {
+        "label": "Email",
+        "placeholder": "name@example.com",
+        "spacing": "normal",
+        "width": 319,
+        "overflow": 0
+      },
+      {
+        "label": "Password",
+        "placeholder": "Choose a password",
+        "spacing": "normal",
+        "width": 319,
+        "overflow": 0
+      }
+    ],
+    "screenshot": "signup-393.png"
+  },
+  {
+    "screen": "/join",
+    "size": {
+      "width": 393,
+      "height": 852
+    },
+    "fields": [
+      {
+        "label": "Email",
+        "placeholder": "name@example.com",
+        "spacing": "normal",
+        "width": 319,
+        "overflow": 0
+      },
+      {
+        "label": "Invitation code",
+        "placeholder": "Enter invitation code",
+        "spacing": "normal",
+        "width": 319,
+        "overflow": 0
+      }
+    ],
+    "screenshot": "join-393.png"
+  },
+  {
+    "screen": "/login",
+    "size": {
+      "width": 320,
+      "height": 568
+    },
+    "fields": [
+      {
+        "label": "Email or username",
+        "placeholder": "name@example.com",
+        "spacing": "normal",
+        "width": 246,
+        "overflow": 0
+      },
+      {
+        "label": "Password",
+        "placeholder": "Enter password",
+        "spacing": "normal",
+        "width": 246,
+        "overflow": 0
+      }
+    ],
+    "screenshot": "login-320.png"
+  },
+  {
+    "screen": "/forgot-password",
+    "size": {
+      "width": 320,
+      "height": 568
+    },
+    "fields": [
+      {
+        "label": "Email",
+        "placeholder": "name@example.com",
+        "spacing": "normal",
+        "width": 246,
+        "overflow": 0
+      }
+    ],
+    "screenshot": "forgot-password-320.png"
+  },
+  {
+    "screen": "/signup",
+    "size": {
+      "width": 320,
+      "height": 568
+    },
+    "fields": [
+      {
+        "label": "Email",
+        "placeholder": "name@example.com",
+        "spacing": "normal",
+        "width": 246,
+        "overflow": 0
+      },
+      {
+        "label": "Password",
+        "placeholder": "Choose a password",
+        "spacing": "normal",
+        "width": 246,
+        "overflow": 0
+      }
+    ],
+    "screenshot": "signup-320.png"
+  },
+  {
+    "screen": "/join",
+    "size": {
+      "width": 320,
+      "height": 568
+    },
+    "fields": [
+      {
+        "label": "Email",
+        "placeholder": "name@example.com",
+        "spacing": "normal",
+        "width": 246,
+        "overflow": 0
+      },
+      {
+        "label": "Invitation code",
+        "placeholder": "Enter invitation code",
+        "spacing": "normal",
+        "width": 246,
+        "overflow": 0
+      }
+    ],
+    "screenshot": "join-320.png"
+  }
+]

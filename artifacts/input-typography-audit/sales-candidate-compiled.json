@@ -1,0 +1,11 @@
+{
+  "status": "passed",
+  "checks": [
+    "name@example.com",
+    "Enter password",
+    "Helpfulness of examples",
+    "Name, code or role"
+  ],
+  "origin": "https://input-candidate---thatcampus-sales-demo-g4mo4unk4a-el.a.run.app",
+  "scripts": 3
+}

@@ -1,0 +1,34 @@
+{
+  "inputDeclarationsReviewed": 597,
+  "initialSingleLineLiteralPlaceholdersAtLeast34Characters": 14,
+  "finalSingleLineLiteralPlaceholdersOver30Characters": 0,
+  "finalPositiveInputSpacingOverrides": 0,
+  "existingFieldsWithoutLiteralHint": 167,
+  "note": "The remaining label-only fields include prepopulated values, contextual notes, and fields whose labels specify the requested input. This audit focused on input typography, clipping, and high-frequency creation guidance. Dynamic placeholders and every authenticated screen were not rendered individually.",
+  "beforePublicViewports": [
+    [
+      393,
+      852
+    ],
+    [
+      320,
+      568
+    ]
+  ],
+  "afterPublicViewports": [
+    [
+      393,
+      852
+    ],
+    [
+      320,
+      568
+    ]
+  ],
+  "mobileTestsPassed": 2483,
+  "focusedNameTestsPassed": 17,
+  "focusedRegressionTestsPassed": 32,
+  "customerRelease": "36baeb729c99b0cc5113f708d033cd2b34789c43",
+  "salesRelease": "b4ed0d51ca9372757d2b633c3029f0066e6345f8",
+  "conformanceRevision": 707
+}

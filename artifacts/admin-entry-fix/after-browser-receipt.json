@@ -1,0 +1,37 @@
+{
+  "stage": "after",
+  "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "accounts": [
+    {
+      "demo": "Coaching centre",
+      "landed": "/today",
+      "status": "ready",
+      "guidance": "whole_campus",
+      "authGuidanceRedirect": false,
+      "logout": 204
+    },
+    {
+      "demo": "School",
+      "landed": "/today",
+      "status": "ready",
+      "guidance": "whole_campus",
+      "authGuidanceRedirect": false,
+      "logout": 204
+    },
+    {
+      "demo": "Engineering institute",
+      "landed": "/today",
+      "status": "ready",
+      "guidance": "whole_campus",
+      "authGuidanceRedirect": false,
+      "logout": 204
+    }
+  ],
+  "unexpectedWrites": [],
+  "pageErrors": [],
+  "release": {
+    "release_sha": "6c5fab65b00c79f3c42179d30167367fc3887789",
+    "environment": "production"
+  },
+  "status": "passed"
+}

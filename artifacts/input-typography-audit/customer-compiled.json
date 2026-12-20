@@ -1,0 +1,10 @@
+{
+  "status": "passed",
+  "checks": [
+    "name@example.com",
+    "Enter password",
+    "Name, code or role",
+    "e.g. Asha"
+  ],
+  "release": "36baeb729c99b0cc5113f708d033cd2b34789c43"
+}
