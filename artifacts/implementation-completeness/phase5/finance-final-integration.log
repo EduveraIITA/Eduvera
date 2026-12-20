@@ -1,0 +1,64 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/finance-arrangements.integration.test.ts (8 tests | 1 skipped) 4751ms
+   ✓ private Finance instalment agreements through current Core and native ledger > routes one guardian proposal, records one exact decision/replay and never creates charges, payments or receipts  575ms
+   ✓ private Finance instalment agreements through current Core and native ledger > enables only explicitly attested dated invoice self-service and preserves withdrawal after revocation  637ms
+   ✓ private Finance instalment agreements through current Core and native ledger > rejects stale ledger proposals and approvals, while allowing an explained decline and a fresh balance  994ms
+   ✓ private Finance instalment agreements through current Core and native ledger > fails closed for missing authority, amount limits, changed route, stale source and ended current identities  799ms
+   ✓ private Finance instalment agreements through current Core and native ledger > confirms the exact actor/source receipt before stale basis checks and never unlocks an existing pending command  761ms
+   ✓ private Finance instalment agreements through current Core and native ledger > projects current agreed dates and only overdue instalments for self and guardian reads, then flags credit/refund divergence  684ms
+stdout | test/fee-ledger-pagination.integration.test.ts > bounded ledger reads with complete balances > pages without duplicating charges, retains server totals, and opens an invoice beyond page one exactly
+{"check":"bounded_fee_ledger","fixture_invoices":56,"query_count_10":18,"query_count_40":18,"duration_ms_10":24.075,"duration_ms_40":16.482,"production_capacity_claim":false}
+
+ ✓ test/fee-ledger-pagination.integration.test.ts (1 test) 13466ms
+   ✓ bounded ledger reads with complete balances > pages without duplicating charges, retains server totals, and opens an invoice beyond page one exactly  13465ms
+ ✓ test/person-fee-ledger.integration.test.ts (7 tests | 1 skipped) 2818ms
+   ✓ canonical-person fee beneficiaries > issues a real immutable charge without academic scaffolding, retaining exact command acceptance after a person change  891ms
+   ✓ canonical-person fee beneficiaries > keeps accepted INR charges and receipts available when new charges become unavailable  305ms
+   ✓ canonical-person fee beneficiaries > extends existing Finance authority/entitlement without changing legacy ledger bases and immediately revokes native private access  479ms
+   ✓ canonical-person fee beneficiaries > enforces native person/invoice consistency without relaxing same-campus legacy constraints  586ms
+   ✓ canonical-person fee beneficiaries > does not broaden resource-only Finance exceptions into institution-wide native charges, private reads or events  305ms
+ ✓ test/fee-corrections.integration.test.ts (11 tests | 1 skipped) 8513ms
+   ✓ append-only correction of posted non-event fees and receipts > amends, cancels and explicitly restores current truth without rewriting original invoices or collection manifests  864ms
+   ✓ append-only correction of posted non-event fees and receipts > corrects fixed selected collection invoices atomically, never current roster expansion or unrelated collection members  647ms
+   ✓ append-only correction of posted non-event fees and receipts > rolls back all selected corrections, audits, events and outcome on journal or completion failure  1121ms
+   ✓ append-only correction of posted non-event fees and receipts > retains terminal stale rejection for the whole selection and cannot accept the old key when the exact original date returns  481ms
+   ✓ append-only correction of posted non-event fees and receipts > converges concurrent exact corrections and rejects competing writes without double reversal or duplicate references  750ms
+   ✓ append-only correction of posted non-event fees and receipts > replaces and reverses exact receipts with their actual reference while preserving original independent verification  924ms
+   ✓ append-only correction of posted non-event fees and receipts > shows excess credit without refund or transfer and invalidates prior reports and approved payment-plan allocation  991ms
+   ✓ append-only correction of posted non-event fees and receipts > rechecks tenant, current operational access and the original native submitter person before replacement  939ms
+   ✓ append-only correction of posted non-event fees and receipts > keeps untouched v1/v2 basis commitments and old issue receipts exact while supporting ordinary retained student corrections  517ms
+   ✓ append-only correction of posted non-event fees and receipts > keeps event reconciliation and provider-linked receipts outside the manual correction path  1278ms
+ ✓ test/native-fee-reviews.integration.test.ts (11 tests | 2 skipped) 8766ms
+   ✓ native Finance reports, exact independent handoffs and ledger closure > operates a person invoice without class, term or student; routes one private report and verifies one receipt  1246ms
+   ✓ native Finance reports, exact independent handoffs and ledger closure > answers a private charge question without money, and fails closed for revoked invoice access or reviewer responsibility  996ms
+   ✓ native Finance reports, exact independent handoffs and ledger closure > supports attributed assisted reporting but never self-verification, rejects stale money and rolls back failed Core outcomes  1004ms
+   ✓ native Finance reports, exact independent handoffs and ledger closure > keeps exact unknown commands locked and confirms receipts only for their actor, invoice, review and action  870ms
+   ✓ native Finance reports, exact independent handoffs and ledger closure > never grants permanent-obsolete recovery for an invented hash or future ledger revision, and protects native source facts  992ms
+   ✓ native Finance reports, exact independent handoffs and ledger closure > serializes competing exact reviewer decisions so only one terminal decision and at most one payment is accepted  821ms
+   ✓ native Finance reports, exact independent handoffs and ledger closure > retains narrow original assisted-sender withdrawal after operational access ends, without exposing the private invoice  1217ms
+   ✓ native Finance reports, exact independent handoffs and ledger closure > does not turn a resource-limited fee exception into native invoice recording or reviewer eligibility  774ms
+   ✓ native Finance reports, exact independent handoffs and ledger closure > preserves legacy guardian command hashes while preventing duplicate mixed native and legacy pending reviews  844ms
+ ✓ test/fee-charge-batches.integration.test.ts (13 tests | 1 skipped) 40144ms
+   ✓ reviewed multi-person and current-group charge collections > retains recurring structure runs and advances month-end collection dates once  1070ms
+   ✓ reviewed multi-person and current-group charge collections > deduplicates canonical overlaps but never same-name people, and posts independent immutable invoices with one exact collection  810ms
+   ✓ reviewed multi-person and current-group charge collections > records an ordinary confirmed refund after correcting a paid charge, with exact replay and no over-refund  883ms
+   ✓ reviewed multi-person and current-group charge collections > returns an accepted collection after a country change and refuses new INR invoices atomically  570ms
+   ✓ reviewed multi-person and current-group charge collections > retains accepted exact IDs after a roster change, but rejects changed payload and stale new review without effects  627ms
+   ✓ reviewed multi-person and current-group charge collections > identifies collections by exact manifest IDs, keeps similarly named charges distinct and reads current corrected and cancelled totals  1134ms
+   ✓ reviewed multi-person and current-group charge collections > rolls back every invoice, native event, manifest, audit and command when the journal or accepted outcome fails  864ms
+   ✓ reviewed multi-person and current-group charge collections > serializes concurrent exact batches and conflicting references without partial duplicate invoices  655ms
+   ✓ reviewed multi-person and current-group charge collections > selects direct current participation, class, learning and organization membership using the same campus date  676ms
+   ✓ reviewed multi-person and current-group charge collections > supports minimal Finance-only selection without SIS and denies organization, foreign-campus and resource-only access  800ms
+   ✓ reviewed multi-person and current-group charge collections > enforces 500 unique people and 20 groups without truncating or silently chunking the selected audience  31450ms
+   ✓ reviewed multi-person and current-group charge collections > keeps individual batch invoices compatible with current native payment reports, independent verification and the legacy ledger  603ms
+[Nest] 63096  - 12/21/2026, 4:18:57 AM    WARN [PaymentEmailService] Payment email acceptance unconfirmed; receipt remains available in the app.
+ ✓ test/razorpay.integration.test.ts (11 tests) 1432ms
+ ✓ test/campus-event-finance-ledger.integration.test.ts (6 tests) 175ms
+
+ Test Files  8 passed (8)
+      Tests  62 passed | 6 skipped (68)
+   Start at  04:17:20
+   Duration  96.93s (transform 1.63s, setup 0ms, collect 14.42s, tests 80.07s, environment 1ms, prepare 750ms)
+

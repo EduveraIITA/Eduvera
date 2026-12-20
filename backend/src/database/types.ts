@@ -1013,6 +1013,12 @@ export interface FeeNativeReviewRequestTable {
   idempotency_key: string | null; request_hash: string | null; import_provenance: Json | null;
   correction_watermark: ColumnType<FeeCorrectionWatermark | null, FeeCorrectionWatermark | null | undefined, never>; created_at: Timestamp;
 }
+export interface FeeChargeSeriesTable {
+  id:string; school_id:string; name:string; reference_prefix:string; description:string; amount_paise:number; selection:Json;
+  cadence:"monthly"|"quarterly"|"annual"; anchor_day:number; next_due_on:DateOnly; ends_on:DateOnly|null;
+  status:"active"|"paused"|"complete"; revision:number; created_by:string; updated_by:string; created_at:Timestamp; updated_at:Timestamp;
+}
+export interface FeeChargeSeriesRunTable {school_id:string;series_id:string;due_on:DateOnly;batch_id:string;created_at:Timestamp}
 export interface FeeChargeBatchTable { id: string; school_id: string; created_by: string; command_id: string; request_hash: string; audience_hash: string; audience_snapshot: Json; reference: string; description: string; amount_paise: number; due_on: DateOnly; person_count: number; total_amount_paise: number | string; created_at: Timestamp }
 export interface FeeChargeBatchItemTable { school_id: string; batch_id: string; ordinal: number; invoice_id: string; person_id: string; selected_person_revision: number; reference: string; name: string }
 export interface FeeInvoiceCorrectionTable { id: string; school_id: string; created_by: string; actor_person_id: string; actor_name: string; command_id: string; request_hash: string; snapshot_hash: string; reason: string; recording_error_attested: boolean; change: Json; invoice_count: number; selection: Json; result: Json; created_at: Timestamp }
@@ -1022,7 +1028,7 @@ export interface FeePaymentReferenceClaimTable { school_id: string; method: stri
 export interface FeePaymentTable { id: Generated<string>; school_id: string; invoice_id: string; amount_paise: number; method: "cash" | "bank_transfer" | "cheque" | "razorpay_test"; reference: string; idempotency_key: string; recorded_by: string; created_at: Timestamp }
 export interface CampusEventParticipantWithdrawalTable { id: Generated<string>; school_id: string; event_id: string; student_id: string; reason: string; idempotency_key: string; request_hash: string; withdrawn_by: string; withdrawn_at: Timestamp }
 export interface FeeInvoiceCreditTable { id: Generated<string>; school_id: string; invoice_id: string; event_id: string; student_id: string; participant_withdrawal_id: string | null; amount_paise: number; source: "event_cancelled" | "participant_withdrawn"; reason: string; idempotency_key: string; request_hash: string; recorded_by: string; created_at: Timestamp }
-export interface FeeRefundTable { id: Generated<string>; school_id: string; invoice_id: string; credit_id: string; event_id: string; student_id: string; amount_paise: number; method: "cash" | "bank_transfer" | "cheque"; reference: string; reason: string; idempotency_key: string; request_hash: string; recorded_by: string; created_at: Timestamp }
+export interface FeeRefundTable { id: Generated<string>; school_id: string; invoice_id: string; credit_id: string | null; event_id: string | null; student_id: string | null; person_id: Generated<string | null>; amount_paise: number; method: "cash" | "bank_transfer" | "cheque"; reference: string; reason: string; idempotency_key: string; request_hash: string; recorded_by: string; created_at: Timestamp }
 export interface ChatConversationTable { id: Generated<string>; school_id: string; kind: Generated<"direct" | "group" | "announcement">; title: Generated<string>; context_student_id: string | null; group_type: Generated<"student_group" | "parent_group" | "activity" | "staff" | "child_support" | "announcement" | null>; posting_mode: Generated<"all" | "moderators">; created_by: string | null; last_message_at: NullableTimestamp; created_at: Timestamp; updated_at: Timestamp; class_section_id: Generated<string | null>; }
 export interface ChatParticipantTable { conversation_id: string; user_id: string; participant_role: Generated<"member" | "moderator">; joined_at: Timestamp; last_read_at: NullableTimestamp; is_muted: Generated<boolean>; is_active: Generated<boolean> }
 export interface ChatMessageTable { id: Generated<string>; conversation_id: string; sender_id: string; client_id: string | null; body: Generated<string>; message_type: Generated<"text" | "file" | "system">; reply_to_id: string | null; is_deleted: Generated<boolean>; created_at: Timestamp; updated_at: Timestamp }
@@ -1349,6 +1355,8 @@ export interface Database extends LearningAssignmentTables, TeachingSessionTable
   fee_invoices: FeeInvoiceTable;
   fee_native_review_requests: FeeNativeReviewRequestTable;
   fee_charge_batches: FeeChargeBatchTable;
+  fee_charge_series: FeeChargeSeriesTable;
+  fee_charge_series_runs: FeeChargeSeriesRunTable;
   fee_charge_batch_items: FeeChargeBatchItemTable;
   fee_invoice_corrections: FeeInvoiceCorrectionTable;
   fee_invoice_correction_items: FeeInvoiceCorrectionItemTable;

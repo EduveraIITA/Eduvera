@@ -9184,3 +9184,22 @@ message roles, announcement acknowledgement, and configured local channel
 availability. External email and push delivery were exercised through controlled
 provider integration tests; no customer or test-recipient message was sent
 externally. Final service verification remains part of Phase 8.
+
+### Implementation completeness phase 5 — Fees and Receipts
+
+The existing Finance ledger and DT Core command gateway own reviewed recurring
+structures, charge collections, confirmed counter receipts and ordinary refunds.
+The direct record rejects duplicate references, own-account recording, open
+payer-report verification and provider reconciliation. Existing payer access,
+installment decisions and sandbox gateway remain source-owned. The overdue
+filter uses canonical payment-plan projection before pagination. Exact authorized
+invoice and receipt PDF downloads were captured and inspected. An unentitled
+reader was denied with HTTP 404.
+
+Evidence in the [phase 5 folder](../artifacts/implementation-completeness/phase5/)
+includes 62 passing broader Finance integration cases, six conditional skips,
+additional passing direct-counter and overdue regression cases, and 2,491 mobile
+tests passing. The browser created a reviewed recurring collection and recorded
+a received payment, opened and downloaded the exact receipt and invoice PDFs.
+No external money movement was executed. Final deployment verification remains
+in Phase 8.

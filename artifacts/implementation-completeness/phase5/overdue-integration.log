@@ -1,0 +1,11 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/fee-ledger-pagination.integration.test.ts (2 tests | 1 skipped) 6180ms
+   ✓ bounded ledger reads with complete balances > filters all overdue balances before pagination without counting later charges  6178ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 1 skipped (2)
+   Start at  04:20:37
+   Duration  14.08s (transform 1.29s, setup 0ms, collect 7.19s, tests 6.18s, environment 0ms, prepare 409ms)
+

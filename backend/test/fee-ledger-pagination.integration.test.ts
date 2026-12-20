@@ -24,6 +24,19 @@ const db = new Kysely<Database>({ dialect: new PostgresDialect({ pool: new Pool(
 afterAll(() => db.destroy());
 
 describe.skipIf(!enabled)("bounded ledger reads with complete balances", () => {
+  it("filters all overdue balances before pagination without counting later charges", async()=>{
+    const f=await createFinanceArrangementsFixture(db),ledger=new FeeLedgerService(db,f.core,f.core,f.core,f.core),operations=new OperationsService(db,{} as never,undefined,undefined,ledger);
+    await sql`INSERT INTO fee_invoices(school_id,student_id,reference,description,amount_paise,due_on,created_by)
+      SELECT ${f.schoolId}::uuid,${f.learner.id}::uuid,${'OVERDUE-'+randomUUID()+'-'}||n::text,'Overdue filter regression',100,
+        (${f.day}::date+CASE WHEN n<=12 THEN -1 ELSE 1 END),${f.owner.id}::uuid FROM generate_series(1,14) n`.execute(db);
+    await f.run(async()=>{
+      const first=await operations.fees(f.owner,f.schoolId,f.learner.id,undefined,undefined,{filter:"overdue",search:"Overdue filter regression",limit:10});
+      expect(first.invoices).toHaveLength(10);expect(first.totals).toMatchObject({invoices:12,overdue:1200});
+      const second=await operations.fees(f.owner,f.schoolId,f.learner.id,undefined,undefined,{filter:"overdue",search:"Overdue filter regression",limit:10,cursor:first.pagination.next_cursor!});
+      expect(second.invoices).toHaveLength(2);expect(second.totals).toEqual(first.totals);
+      expect([...first.invoices,...second.invoices].every(row=>row.collection_overdue_paise===100)).toBe(true);
+    });
+  });
   it("pages without duplicating charges, retains server totals, and opens an invoice beyond page one exactly", async () => {
     const f = await createFinanceArrangementsFixture(db);
     const ledger = new FeeLedgerService(db, f.core, f.core, f.core, f.core);

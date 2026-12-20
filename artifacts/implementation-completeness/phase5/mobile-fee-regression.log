@@ -1,0 +1,18 @@
+✔ batch confirmation binds actor scope, exact audience, per-person amount and ordered invoice manifest (15.997208ms)
+✔ financial owner receipt rejects another source, handler, command and mismatched accepted result (0.233375ms)
+✔ correction quote preserves before/after amounts and exact selected original charges (0.245375ms)
+✔ manual receipt recovery retains the exact idempotent owner request and payment evidence (0.0985ms)
+✔ payment plan outcome binds exact invoice, request, decision and stream revision (0.176083ms)
+✔ authority adoption recovery requires an exact campus receipt and usable source snapshot (0.129875ms)
+✔ amounts use exact minor units and reject unsafe or over-limit values (0.242708ms)
+✔ retained guardian queue decisions prove their outcome and verified payment receipt (0.077042ms)
+✔ Finance delegation records only an exact reviewed document and recovers the matching source command (0.17825ms)
+✔ the Finance ledger keeps historical INR invoices and routes a restricted charge link back to them (134.993167ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1278.337959

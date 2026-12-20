@@ -43,7 +43,7 @@ test('the Finance ledger keeps historical INR invoices and routes a restricted c
     '../ui/Icon': { Icon: noOp },
     '../ui/BackNavigation': { ScreenBack: noOp, useCampusNavigation: () => ({ complete: noOp }) },
     '../ui/components': { Page: box, Notice: box, Row: box, Section: box, Empty: box, Loading: noOp, SearchField: noOp },
-    '../ui/DomainControls': { ChoiceMenu: noOp, ControlButton: button },
+    '../ui/DomainControls': { ChoiceMenu: noOp, ControlButton: button, SegmentedControl: noOp },
     '../auth/SessionProvider': { useSession: () => ({ user: { id: schoolId }, schoolId, scopeKey: schoolId, environment: { mode: 'live' } }) },
     '../../../packages/contracts/src/workspace-normalizer': {
       normalizeWorkspaceManifest: () => ({ areas: [{ key: 'fees', surfaces: [{ key: 'ledger' }] }] }),

@@ -1,9 +1,10 @@
 import { RequirePermission } from "../roles/permissions.js";
-import { Controller, Get, HttpCode, Inject, Param, Patch, Post, Query, Req, Optional } from "@nestjs/common";
+import { Controller, Get, HttpCode, Inject, Param, Patch, Post, Query, Req, Optional, NotFoundException, StreamableFile, Header } from "@nestjs/common";
 import { LiveAccountControl, Public, SkipCsrf } from "../common/decorators.js";
 import type { AuthenticatedRequest } from "../common/request.js";
 import { FeeReviewService } from "./fee-review.service.js";
 import { OperationsService } from "./operations.service.js";
+import { reportPdf } from "../common/tabular-report.js";
 import { FeeLedgerService } from "./fee-ledger.service.js";
 
 @Controller("api/v1")
@@ -12,6 +13,38 @@ export class OperationsController {
 
   @Get("schools/:schoolId/fees/workspace/")
   feeWorkspace(@Req() req: AuthenticatedRequest, @Param("schoolId") school: string, @Query("student_id") student?: string, @Query("person_id") person?: string, @Query("invoice_id") invoice?: string, @Query() query: Record<string, string> = {}) { return this.feeReviews.workspace(req.authUser, school, student, person, invoice, query); }
+  @Get("schools/:schoolId/fees/documents/:kind/:id/")
+  @Header("Cache-Control", "private, no-store")
+  async feeDocument(@Req() req: AuthenticatedRequest, @Param("schoolId") school: string,
+    @Param("kind") kind: string, @Param("id") id: string, @Query("student_id") student?: string, @Query("person_id") person?: string) {
+    if (kind !== "invoice" && kind !== "receipt") throw new NotFoundException("This fee document is unavailable.");
+    const ledger = await this.operations.fees(req.authUser, school, student, person, kind === "invoice" ? id : undefined, kind === "receipt" ? {receipt_id:id} : {});
+    const invoice = ledger.invoices.find(item => item.id === (kind === "invoice" ? id : ledger.payments.find(payment => payment.id === id)?.invoice_id));
+    if (!invoice) throw new NotFoundException("This fee document is unavailable.");
+    const money = (value: unknown) => typeof value === "number" ? new Intl.NumberFormat("en-IN",{style:"currency",currency:"INR"}).format(value/100) : "Unavailable";
+    const payment = kind === "receipt" ? ledger.payments.find(item => item.id === id) : undefined;
+    const schoolName = await this.operations.feeDocumentSchoolName(req.authUser,school);
+    const rows = [["Person", invoice.beneficiary.name], ["Invoice", invoice.reference], ["Charge", invoice.effective_description ?? invoice.description],
+      ...(payment ? [["Receipt reference",String(payment.reference)],["Payment method",String(payment.method).replaceAll("_"," ")],
+        ["Recorded amount",money(payment.amount_paise)],["Recorded on",new Intl.DateTimeFormat("en-IN",{timeZone:ledger.timezone,dateStyle:"medium"}).format(new Date(String(payment.created_at)))],
+        ["Receipt status",payment.status === "active" ? "Verified" : String(payment.status)]] :
+        [["Due",invoice.collection_due_on ?? invoice.effective_due_on],["Recorded charge",money(invoice.effective_amount_paise)],
+        ["After credits",money(invoice.adjusted_amount_paise)],["Verified payments",money(invoice.paid_paise)],["Outstanding",money(invoice.balance_paise)],
+        ["Refund due",money(invoice.refund_due_paise)],["Charge status",invoice.charge_state]] )];
+    const pdf=await reportPdf({title:kind==="receipt"?"Payment receipt":"Fee invoice",subtitle:schoolName,
+      columns:[{label:"Details",width:30},{label:"Recorded value",width:70}],rows,...(kind==="receipt"&&payment?.status!=="active"?{note:"This historical receipt has been corrected."}:{})});
+    return new StreamableFile(pdf,{type:"application/pdf",disposition:`attachment; filename="fee-${kind}-${id}.pdf"`});
+  }
+  @Post("schools/:schoolId/fees/invoices/:id/counter-payment/")
+  counterPayment(@Req() req:AuthenticatedRequest,@Param("schoolId") school:string,@Param("id") id:string) {
+    return this.feeLedger!.recordCounterPayment(req.authUser,school,id,req.body);
+  }
+
+  @Post("schools/:schoolId/fees/invoices/:id/refunds/")
+  feeRefund(@Req() req:AuthenticatedRequest,@Param("schoolId") school:string,@Param("id") id:string) {
+    return this.feeLedger!.recordRefund(req.authUser,school,id,req.body);
+  }
+
   @Get("schools/:schoolId/fees/accounts/")
   feeAccounts(@Req() req: AuthenticatedRequest, @Param("schoolId") school: string) { return this.feeLedger!.accounts(req.authUser, school); }
   @Get("schools/:schoolId/fees/invoices/:id/confirmation/")

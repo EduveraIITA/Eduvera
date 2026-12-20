@@ -1,0 +1,5 @@
+
+> thatcampus-node-backend@1.0.0 db:migrate
+> node --env-file-if-exists=.env --import tsx src/database/migrate.ts
+
+Applied 389_general_fee_refunds.sql

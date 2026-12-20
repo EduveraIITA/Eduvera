@@ -1,0 +1,27 @@
+{
+  "checks": [
+    {
+      "name": "fee-structures",
+      "text": "Fees\n2\nFee structures\nFee structures\nSet a recurring charge for a current group or people. Review its audience before each collection is recorded.\nCreate fee structure\nMonthly tuition practice\n₹180.00 per person · monthly · Next 2026-12-20\nReady to issue\nToday\n2\nWork\nAreas\nMore"
+    },
+    {
+      "name": "fee-structure-detail",
+      "text": "Fees\n2\nFee structures\nMonthly tuition practice\nCharge per person\n₹180.00\nFrequency\nmonthly\nNext due date\n2026-12-20\nStatus\nactive\nReview next charge collection\nEdit structure\nPause structure\nNo collections recorded yet\nAll fee structures\nToday\n2\nWork\nAreas\nMore"
+    },
+    {
+      "name": "fee-collection-review",
+      "text": "Fees\n2\nFee structures\nReview charges\nSelect current campus people or groups. Overlapping membership is counted once. Recording creates one charge per person and does not record payment.\nMonthly tuition practice\n1 people · ₹180.00 each\nTotal ₹180.00 · Due 2026-12-20\nReviewed people and references (1)\nRecord 1 reviewed charges\nEdit charge and audience\nToday\n2\nWork\nAreas\nMore"
+    },
+    {
+      "name": "invoice",
+      "text": "Account\n2\nInvoice\nSana · REVIEW-1797806881504-2026-12-20/001\nMonthly tuition practice\nOutstanding\n₹180.00\nDue 2026-12-20\nOriginal charge\n₹180.00\nAfter credits\n₹180.00\nVerified payments\n₹0.00\nRefund due\n₹0.00\nDownload invoice PDF\nCorrect recorded charge\nPayment plans and account access\nPayment reports & fee questions\nNo payment reports or fee questions\nVerified receipts\nNo verified receipts on this page\nToday\n2\nWork\nAreas\nMore"
+    },
+    {
+      "name": "overdue",
+      "text": "Fees\n2\nFee ledger\nRecord charge for people or groups\nAll invoices\nOverdue\nOverdue\n₹0.00\nOutstanding\n₹0.00\nVerified receipts\n₹0.00\nRefunds due\n₹0.00\nInvoices\nNo invoices in this view\nPayment reports & fee questions\nNo payment reports or fee questions\nToday\n2\nWork\nAreas\nMore"
+    }
+  ],
+  "errors": [],
+  "invoice": "408610f7-dea7-5450-bf18-e3d25d7cd2c1",
+  "status": "passed"
+}

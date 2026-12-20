@@ -1,0 +1,15 @@
+{
+  "checks": [
+    {
+      "name": "counter-payment",
+      "text": "Account\n2\nInvoice\nSana · REVIEW-1797806881504-2026-12-20/001\nMonthly tuition practice\nOutstanding\n₹180.00\nDue 2026-12-20\nOriginal charge\n₹180.00\nAfter credits\n₹180.00\nVerified payments\n₹0.00\nRefund due\n₹0.00\nDownload invoice PDF\nRecord received payment\nUse for cash or cleared funds already received by Finance. A reported or online payment must finish its existing verification.\nAmount received (INR)\nReceipt or bank reference\nI verified the funds were received and cleared\nReview receipt\nCorrect recorded charge\nPayment plans and account access\nPayment reports & fee questions\nNo payment reports or fee questions\nVerified receipts\nNo verified receipts on this page\nToday\n2\nWork\nAreas\nMore"
+    },
+    {
+      "name": "verified-receipt",
+      "text": "Account\n2\nPayment receipt\nVerified receipt\nCOUNTER-1797807186446\n₹50.00\nbank transfer · 21/12/2026, 4:23:07 AM\nDownload receipt PDF\nCorrect recorded receipt\nToday\n2\nWork\nAreas\nMore"
+    }
+  ],
+  "errors": [],
+  "unentitled_receipt_status": 404,
+  "status": "passed"
+}
