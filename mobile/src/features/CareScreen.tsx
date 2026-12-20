@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
 import { assertWorkspaceManifestContext, normalizeWorkspaceManifest } from '../../../packages/contracts/src/workspace-normalizer';
 import { useSession } from '../auth/SessionProvider';
-import { careCurrentInstant, careHref, careLabel, careRoot, careRoute, parseCareWorkspace } from '../lib/care-native';
+import { careCurrentInstant, careHref, careKindLabel, careLabel, careRoot, careRoute, parseCareWorkspace } from '../lib/care-native';
 import { useCareJournal, useCareRead } from '../lib/use-care-native';
 import { nativeCalendarDay } from '../lib/native-calendar';
 import { useApi } from '../lib/query';
@@ -37,10 +37,10 @@ function CareWorkspaceScope({ href, onNavigate, schoolId, scopeKey, campusName, 
   const now = () => careCurrentInstant(session.environment.mode, virtualNow);
   let today = ''; try { today = nativeCalendarDay(now(), timeZone); } catch { /* A missing clock blocks time-bearing commands. */ }
   const refreshWorkspace = async () => { const assertCurrent = controller.capture(), data = await workspace.refresh(); assertCurrent(); await cache.invalidateQueries({ queryKey: ['campus', scopeKey, '/api/v1/workspace'] }); assertCurrent(); return data; };
-  const title = route.creating ? 'Record a concern' : route.caseId ? 'Concern details' : 'Student care';
+  const title = route.creating ? 'Record a concern' : route.caseId ? 'Concern details' : workspace.value?.supports_learner_wellbeing ? 'Learner care' : 'Student care';
   const listHref = careHref(href, { section: 'cases' });
   const data = workspace.value ?? workspace.data, available = capabilityAvailable && !!workspace.value && !workspace.isError;
-  const hasIntakeRoute = !!data && (data.routes.primary > 0 || data.routes.alternate > 0);
+  const hasIntakeRoute = !!data && (data.routes.primary > 0 || data.routes.alternate > 0 || data.supports_learner_wellbeing && ((data.adult_routes?.primary ?? 0) > 0 || (data.adult_routes?.alternate ?? 0) > 0));
   const shared = data ? { schoolId, scopeKey, href, controller, workspace: data, available, refreshWorkspace, onNavigate, onSavedNavigate: setSavedHref, now, today } satisfies CarePaneProps : null;
   const confirmed = async () => { await refreshWorkspace(); };
   const selectSection = (section: string) => {
@@ -69,7 +69,7 @@ function CareWorkspaceScope({ href, onNavigate, schoolId, scopeKey, campusName, 
             <Notice tone="warning" message="No care recipient is configured. Use the institution’s approved reporting route." />
             {data.can_manage_team ? <ControlButton title="Set up a care recipient" disabled={controller.busy} onPress={() => selectSection('team')} /> : null}
           </> : null}
-          <InfoDisclosure title="Reporting routes"><Facts items={[{ label: 'Primary route', value: `${data.routes.primary} available` }, { label: 'Alternate route', value: `${data.routes.alternate} available` }]} /></InfoDisclosure>
+          <InfoDisclosure title="Reporting routes"><Facts items={[{ label: data.supports_learner_wellbeing ? 'Child safeguarding · primary' : 'Primary route', value: `${data.routes.primary} available` }, { label: data.supports_learner_wellbeing ? 'Child safeguarding · alternate' : 'Alternate route', value: `${data.routes.alternate} available` }, ...(data.supports_learner_wellbeing ? [{ label: 'Adult learner wellbeing · primary', value: `${data.adult_routes?.primary ?? 0} available` }, { label: 'Adult learner wellbeing · alternate', value: `${data.adult_routes?.alternate ?? 0} available` }] : [])]} /></InfoDisclosure>
           <CareQueue {...shared} />
         </> : <CareUnavailable error={workspace.error} retry={() => void workspace.refresh().catch(() => {})} pending={!!controller.references.length} />}
     </> : null}
@@ -78,5 +78,5 @@ function CareWorkspaceScope({ href, onNavigate, schoolId, scopeKey, campusName, 
 }
 function CareQueue({ href, workspace, onNavigate }: CarePaneProps) {
   const route = careRoute(href)!, pages = Math.max(1, Math.ceil(workspace.cases.length / 20)), page = Math.min(pages, route.page);
-  return <Section title="Assigned cases">{workspace.cases.length ? <ListGroup inset>{workspace.cases.slice((page - 1) * 20, page * 20).map((item, index) => <Row key={item.id} variant="plain" separator={index > 0} title={item.subject_name || 'Child not selected'} detail={`${careLabel(item.concern_category)} · ${careLabel(item.urgency)}\nOwner: ${item.owner_name || 'Name unavailable'}\n${careLabel(item.reporting_state)}`} status={careLabel(item.status)} icon="security" onPress={() => onNavigate(careHref(href, { section: 'cases', caseId: item.id }))} />)}</ListGroup> : <Empty title="No assigned cases" message="Only cases assigned to you appear here." />}{pages > 1 ? <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}><ControlButton title="Previous" disabled={page <= 1} onPress={() => onNavigate(careHref(href, { page: page - 1 }))} /><CareText>Page {page} of {pages}</CareText><ControlButton title="Next" disabled={page >= pages} onPress={() => onNavigate(careHref(href, { page: page + 1 }))} /></View> : null}</Section>;
+  return <Section title="Assigned cases">{workspace.cases.length ? <ListGroup inset>{workspace.cases.slice((page - 1) * 20, page * 20).map((item, index) => <Row key={item.id} variant="plain" separator={index > 0} title={item.subject_name || 'Child not selected'} detail={`${item.care_kind === 'learner_wellbeing' ? careKindLabel(item.care_kind) + ' · ' : ''}${careLabel(item.concern_category)} · ${careLabel(item.urgency)}\nOwner: ${item.owner_name || 'Name unavailable'}\n${careLabel(item.reporting_state)}`} status={careLabel(item.status)} icon="security" onPress={() => onNavigate(careHref(href, { section: 'cases', caseId: item.id }))} />)}</ListGroup> : <Empty title="No assigned cases" message="Only cases assigned to you appear here." />}{pages > 1 ? <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}><ControlButton title="Previous" disabled={page <= 1} onPress={() => onNavigate(careHref(href, { page: page - 1 }))} /><CareText>Page {page} of {pages}</CareText><ControlButton title="Next" disabled={page >= pages} onPress={() => onNavigate(careHref(href, { page: page + 1 }))} /></View> : null}</Section>;
 }

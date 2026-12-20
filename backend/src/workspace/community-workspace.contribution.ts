@@ -29,6 +29,7 @@ function dateLabel(day: string) {
 
 function noticeHref(item: NoticeWorkspaceSource) {
   const href = `/areas/messages/updates/${encodeURIComponent(item.notice_id)}`;
+  if (item.recipient_role === "person" && item.person_id) return `${href}?${new URLSearchParams({ scope: "self", person_id: item.person_id }).toString()}`;
   if (item.kind === "follow_up") return `${href}?focus=attention`;
   if ((item.recipient_role === "guardian" || item.recipient_role === "student") && item.student_id) {
     return `${href}?${new URLSearchParams({ scope: item.recipient_role === "guardian" ? "dependent" : "self", student_id: item.student_id }).toString()}`;
@@ -170,7 +171,15 @@ export class CommunityWorkspaceContribution {
         href: `/more/policies?${new URLSearchParams({policy:policy.id,policy_revision:String(policy.revision)}).toString()}`,
         action_label: "View policy", source_label: "Policies", tone: "success" });
     }
-    return { work,now,next,completed, ...(limitations.length ? { limitations } : {}), ...(noticeSources.direct_updates ? { surfaces: [{ area: "messages", capability: "notices.received",
-      scopes: [{ kind: "self" }], surface: { key: "updates", label: "Updates", description: "Updates addressed to you and any required responses", href: "/areas/messages/updates" } }] } : {}) };
+    const surfaces: Array<NonNullable<WorkspaceDomainContribution["surfaces"]>[number]> = [];
+    if (noticeSources.direct_updates) surfaces.push({ area: "messages", capability: "notices.received",
+      scopes: [{ kind: "self" }], surface: { key: "updates", label: "Updates", description: "Updates addressed to you and any required responses", href: "/areas/messages/updates" } });
+    if (noticeSources.person_update_id) {
+      const personId = noticeSources.person_update_id;
+      surfaces.push({ area: "messages", capability: "notices.received",
+        scopes: [{ kind: "self" }], surface: { key: `updates:person:${personId}`, label: "My updates",
+          description: "Announcements for you and required responses", href: `/areas/messages/updates?${new URLSearchParams({ scope: "self", person_id: personId }).toString()}` } });
+    }
+    return { work,now,next,completed, ...(limitations.length ? { limitations } : {}), ...(surfaces.length ? { surfaces } : {}) };
   }
 }

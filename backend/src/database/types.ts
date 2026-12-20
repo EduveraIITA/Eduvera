@@ -743,7 +743,7 @@ export interface InstitutionPolicyVersionTable {
 }
 export interface InstitutionPolicyAcknowledgementTable {
   id: Generated<string>; school_id: string; policy_version_id: string; user_id: string;
-  membership_role: "admin" | "staff" | "guardian" | "student";
+  membership_role: "admin" | "staff" | "guardian" | "student" | "member";
   acknowledgement_text: string; acknowledged_at: Timestamp;
 }
 export interface InstitutionGovernanceAuditTable {
@@ -810,6 +810,7 @@ export interface InstitutionDecisionMatterRuleTable {
   revision: Generated<number>; created_at: Timestamp; updated_at: Timestamp;
 }
 export interface RestrictedCareRoleAssignmentTable {
+  care_kind: Generated<"child_safeguarding" | "learner_wellbeing">;
   id: Generated<string>; school_id: string; user_id: string;
   role_kind: "designated_lead" | "deputy_lead" | "institution_head" | "counsellor" | "external_liaison";
   route_kind: "primary" | "alternate"; valid_from: DateOnly; valid_until: DateOnly | null;
@@ -818,6 +819,7 @@ export interface RestrictedCareRoleAssignmentTable {
   created_at: Timestamp; updated_at: Timestamp;
 }
 export interface RestrictedCareCaseTable {
+  care_kind: Generated<"child_safeguarding" | "learner_wellbeing">; learner_person_id: Generated<string | null>;
   id: Generated<string>; school_id: string; student_id: string | null; reported_by: string; owner_user_id: string;
   intake_route: "primary" | "alternate";
   source_kind: "staff_observation" | "child_disclosure" | "guardian_report" | "student_report" | "anonymous" | "other";
@@ -1069,8 +1071,8 @@ export interface GradingReportAssessmentSourceTable { learner_id: Generated<stri
 export interface GradingReportAuditTable { id: Generated<number>; school_id: string; scheme_id: string|null; batch_id: string|null; actor_id: string; action: string; from_status: string|null; to_status: string|null; metadata: Json; created_at: Timestamp }
 export interface SchoolNoticeRecipientTable {
   id: Generated<string>; school_id: string; notice_id: string; recipient_key: string;
-  recipient_role: "guardian"|"staff"|"admin"|"student"; user_id: string|null; guardian_id: string|null;
-  student_id: string|null; recipient_name: string; contact_phone: Generated<string>;
+  recipient_role: "guardian"|"staff"|"admin"|"student"|"person"; user_id: string|null; guardian_id: string|null;
+  student_id: string|null; person_id: Generated<string|null>; recipient_name: string; contact_phone: Generated<string>;
   contact_email: Generated<string>; opened_at: NullableTimestamp; responded_at: NullableTimestamp;
   response_value: string|null; response_note: Generated<string>;
   response_channel: "app"|"sms"|"paper"|"phone"|"in_person"|null;

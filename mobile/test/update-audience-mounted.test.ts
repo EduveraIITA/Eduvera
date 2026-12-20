@@ -42,7 +42,7 @@ test('audience search preserves focus and selection while priority uses semantic
   const Form = mountedForm();
   const initial = { title: '', body: '', response_mode: 'information', priority: 'normal', response_options: [], due_at: null, audiences: [{ kind: 'class_guardians', class_section_id: 'a' }], revision: 1 };
   try {
-    await act(async () => root.render(React.createElement(Form, { href: '/areas/messages/updates/new', onNavigate: () => {}, context: {}, schoolId: 'synthetic', references: { audience_kinds: ['class_guardians'], classes: [{ id: 'a', name: 'A class' }, { id: 'b', name: 'Syn class' }] }, initial })));
+    await act(async () => root.render(React.createElement(Form, { href: '/areas/messages/updates/new', onNavigate: () => {}, context: {}, schoolId: 'synthetic', references: { audience_kinds: ['class_guardians', 'offering_learners', 'school_offering_learners'], classes: [{ id: 'a', name: 'A class' }, { id: 'b', name: 'Syn class' }], offerings: [{ id: 'course-1', name: 'Electrical engineering' }, { id: 'course-2', name: 'Mechanical engineering' }] }, initial })));
     const input = dom.window.document.querySelector('input[aria-label="Find a class"]') as HTMLInputElement;
     assert.ok(input); input.focus();
     for (const value of ['S', 'Sy', 'Syn']) {
@@ -53,6 +53,16 @@ test('audience search preserves focus and selection while priority uses semantic
     const selected = dom.window.document.querySelector('button[aria-label="A class guardians"]');
     assert.equal(selected?.getAttribute('aria-checked'), 'true');
     assert.match(dom.window.document.body.textContent ?? '', /Selected outside this view/);
+    const course = dom.window.document.querySelector('input[aria-label="Find a course"]') as HTMLInputElement;
+    assert.ok(course);
+    const firstCourse = dom.window.document.querySelector('button[aria-label="Electrical engineering learners"]') as HTMLButtonElement;
+    await act(async () => firstCourse.click());
+    const secondCourse = dom.window.document.querySelector('button[aria-label="Mechanical engineering learners"]') as HTMLButtonElement;
+    await act(async () => secondCourse.click());
+    assert.equal(firstCourse.getAttribute('aria-checked'), 'true');
+    assert.equal(secondCourse.getAttribute('aria-checked'), 'true');
+    const allCourses = dom.window.document.querySelector('button[aria-label="All course learners"]') as HTMLButtonElement;
+    assert.ok(allCourses);
     const normal = dom.window.document.querySelector('button[aria-label="Normal"]') as HTMLButtonElement;
     const high = dom.window.document.querySelector('button[aria-label="High"]') as HTMLButtonElement;
     const urgent = dom.window.document.querySelector('button[aria-label="Urgent"]') as HTMLButtonElement;

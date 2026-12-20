@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Post, Query, Req } from "@nestjs/common";
+import { Body, Controller, Get, Header, HttpCode, Param, Post, Query, Req } from "@nestjs/common";
 import type { AuthenticatedRequest } from "../common/request.js";
 import { RestrictedCareService } from "./restricted-care.service.js";
 
@@ -9,6 +9,12 @@ export class RestrictedCareController {
   @Get("workspace/")
   workspace(@Req() req: AuthenticatedRequest, @Param("schoolId") schoolId: string) {
     return this.care.workspace(req.authUser, schoolId);
+  }
+
+  // Read-only lookup. A request body keeps private search terms and learner IDs out of URLs.
+  @Post("learners/") @HttpCode(200) @Header("Cache-Control", "private, no-store")
+  learnerOptions(@Req() req: AuthenticatedRequest, @Param("schoolId") schoolId: string, @Body() body: unknown) {
+    return this.care.searchLearners(req.authUser, schoolId, body);
   }
 
   @Get("commands/:commandId/confirmation/")

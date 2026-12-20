@@ -104,7 +104,8 @@ function updateHref(scope:AgentScope, id?:string) {
   return `/areas/messages/updates?${values.toString()}`;
 }
 const updateReferences=z.object({school_id:uuid,classes:z.array(z.object({id:uuid,name:z.string()})),
-  audience_kinds:z.array(z.enum(['school_staff','school_guardians','class_guardians','school_learners','class_learners']))});
+  offerings:z.array(z.object({id:uuid,name:z.string()})).optional(),
+  audience_kinds:z.array(z.enum(['school_staff','school_guardians','class_guardians','school_learners','class_learners','school_offering_learners','offering_learners']))});
 const draftFields=z.strictObject({ title:createNoticeSchema.shape.title,body:createNoticeSchema.shape.body,
   response_mode:createNoticeSchema.shape.response_mode,response_options:createNoticeSchema.shape.response_options,
   priority:createNoticeSchema.shape.priority,due_at:createNoticeSchema.shape.due_at,audiences:createNoticeSchema.shape.audiences });
@@ -137,6 +138,12 @@ function audienceNames(audiences:z.infer<typeof draftFields>['audiences'], sourc
     if (audience.kind==='school_staff') return 'School staff';
     if (audience.kind==='school_guardians') return 'School guardians';
     if (audience.kind==='school_learners') return 'School learners';
+    if (audience.kind==='school_offering_learners') return 'All course learners';
+    if (audience.kind==='offering_learners') {
+      const course=source.offerings?.find(row=>row.id===audience.offering_id);
+      if (!course) throw new ForbiddenException('Choose an authorized course audience.');
+      return `${course.name} learners`;
+    }
     const group=source.classes.find(row=>row.id===audience.class_section_id);
     if (!group) throw new ForbiddenException('Choose an authorized class audience.');
     return `${group.name} ${audience.kind === 'class_learners' ? 'learners' : 'guardians'}`;

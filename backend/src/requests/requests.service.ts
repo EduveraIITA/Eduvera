@@ -661,11 +661,8 @@ export class RequestsService {
       batches.push(oversight);
     }
 
-    // Neutral app membership is not a publishable policy audience. The
-    // owning query still verifies current memberships for participating roles.
-    if (context.membership_roles.some(role => role !== "member")) {
-      batches.push(await this.policyAcknowledgementItems(user,context.school_id));
-    }
+    // The policy query verifies explicitly published audiences against current membership.
+    batches.push(await this.policyAcknowledgementItems(user,context.school_id));
     if (context.membership_roles.some(role => role === "staff" || role === "admin")) {
       batches.push(await this.restrictedCareItems(user, context.school_id));
     }

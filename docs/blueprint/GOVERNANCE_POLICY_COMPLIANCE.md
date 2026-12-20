@@ -12,10 +12,16 @@ workflows are not destabilised. New governance capabilities use institution-neut
 an explicit institution regulatory profile. Product capability packs determine which workflows
 and policy families are applicable.
 
-The first enabled pack is `india_school_core`. Future packs may add Indian higher-education,
-university-affiliated college, skill/vocational and coaching-centre requirements. A future pack
-must add its own applicability evidence and acceptance tests; it must not silently reuse school
-rules.
+The enabled packs include `india_school_core` and `india_college_core`.
+Migration 382 adds thirteen higher-education policy suggestions covering learner grievances,
+anti-ragging, sexual harassment prevention, admission and progression, assessment integrity,
+attendance, fees and refunds, accessibility, privacy, staff conduct, laboratory and emergency
+safety, residential mobility and communications. An institution must review the current
+applicability, evidence, text and publication audience before adoption. References include the
+[UGC student regulations](https://www.ugc.gov.in/regulations/UGC_Regulations_Student_Centric),
+[grievance regulations](https://www.ugc.gov.in/pdfnews/4675881_Regulation.pdf) and the
+[MeitY data protection framework](https://www.meity.gov.in/data-protection-framework).
+Other jurisdiction and sector packs require their own reviewed source and workflow evidence.
 
 Governance authority is now a separate first-class layer. The detailed, superseding architecture is
 [Institute governance, authority and mobile operations](INSTITUTE_GOVERNANCE_AUTHORITY_ARCHITECTURE.md).
@@ -185,7 +191,9 @@ guidance, NCPCR guidance and conditional CBSE affiliation requirements.
   legal conclusion, risk diagnosis or AI processing of restricted-care content.
 - No uploaded documents or object storage in G1-G3.
 - No automated legal-text generation or autonomous applicability decision.
-- No college/coaching policy pack is enabled until its source and workflow review is complete.
+- The Indian college pack supplies reviewable suggestions. Other packs require their own
+  source and workflow review. A current campus-member audience is explicit; assigned-work
+  guest invitations do not confer policy access, notifications or acknowledgement authority.
 
 ## Verification record — 4 October 2026
 

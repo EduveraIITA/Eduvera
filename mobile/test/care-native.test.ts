@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { careActionBody, careAttentionProof, careAvailableActions, careCurrentInstant, careHref, careIntakeBody, careRecoveryBody, careRoleAcknowledgement, careRoot, careRoute, careTeamBody, newCareIntake, parseCareDetail, parseCareOrphans, parseCareWorkspace } from '../src/lib/care-native';
+import { careActionBody, careAttentionProof, careAvailableActions, careCurrentInstant, careHref, careIntakeBody, careLearnersRequest, careRecoveryBody, careRoleAcknowledgement, careRoot, careRoute, careTeamBody, newCareIntake, parseCareDetail, parseCareLearners, parseCareOrphans, parseCareWorkspace } from '../src/lib/care-native';
 const campus = '11111111-1111-4111-8111-111111111111', actor = '22222222-2222-4222-8222-222222222222', caseId = '33333333-3333-4333-8333-333333333333', other = '44444444-4444-4444-8444-444444444444', student = '55555555-5555-4555-8555-555555555555', entry = '66666666-6666-4666-8666-666666666666', command = '77777777-7777-4777-8777-777777777777';
 const at = '2026-10-29T12:00:00.000Z';
 const summary = { id: caseId, student_id: student, owner_user_id: actor, intake_route: 'alternate', urgency: 'priority', concern_category: 'emotional_wellbeing', safety_state: 'unknown', status: 'active', reporting_state: 'assessment_required', opened_at: at, last_activity_at: at, revision: 3, assignment_role: 'owner', access_level: 'full', subject_name: 'Fictional learner', owner_name: 'Fictional care lead' };
@@ -101,4 +101,28 @@ test('care attention acknowledges only the exact visible case and revision, neve
   const detail = parseCareDetail(detailWire(), caseId, campus, actor), href = `/areas/care/concerns?section=cases&case=${caseId}&case_revision=3&attention_notification_id=${entry}`;
   assert.equal(careAttentionProof(href, detail)?.notificationId, entry); assert.equal(careAttentionProof(href, { ...detail, case: { ...detail.case, revision: 4 } }), null); assert.equal(careAttentionProof(href, null), null);
   assert.equal(careAttentionProof(href + `&case=${other}`, detail), null);
+});
+
+test('adult wellbeing requires an explicitly configured route and an exact verified canonical learner', () => {
+  const adult = parseCareWorkspace({ ...workspace, supports_learner_wellbeing: true, adult_routes: { primary: 1, alternate: 0 } });
+  const learner = parseCareLearners({ learners: [{ id: other, name: 'Synthetic learner', offering_name: 'Engineering course' }], page: 1, has_more: false }).learners;
+  const input = { ...newCareIntake('learner_wellbeing'), learner_person_id: other, details: 'Synthetic confidential adult wellbeing intake.' };
+  const body = careIntakeBody(input, adult, command, learner);
+  assert.equal(body.learner_person_id, other); assert.equal(body.student_id, null); assert.equal(body.care_kind, 'learner_wellbeing');
+  assert.throws(() => careIntakeBody(input, adult, command));
+  assert.throws(() => careIntakeBody({ ...input, student_id: student }, adult, command, learner));
+  assert.throws(() => careIntakeBody({ ...input, source_kind: 'child_disclosure' }, adult, command, learner));
+  assert.throws(() => careIntakeBody({ ...input, intake_route: 'alternate' }, adult, command, learner));
+  assert.throws(() => careIntakeBody(input, parseCareWorkspace(workspace), command, learner));
+  assert.equal(careTeamBody(adult, other, 'counsellor', 'primary', '2026-10-29', 'learner_wellbeing').care_kind, 'learner_wellbeing');
+  assert.throws(() => careTeamBody(parseCareWorkspace(workspace), other, 'counsellor', 'primary', '2026-10-29', 'learner_wellbeing'));
+  const lookup = careLearnersRequest(campus, '', 1, other);
+  assert.equal(lookup.path, `${careRoot(campus)}/learners/`); assert.equal(JSON.parse(lookup.body).person_id, other); assert.equal(lookup.path.includes(other), false);
+  assert.throws(() => parseCareLearners({ learners: [...learner, ...learner], page: 1, has_more: false }));
+  assert.throws(() => parseCareLearners({ learners: [{ id: '../other', name: 'Wrong', offering_name: 'Wrong' }], page: 1, has_more: false }));
+  const wire = detailWire();
+  const parsed = parseCareDetail({ ...wire, case: { ...wire.case, student_id: null, learner_person_id: other, care_kind: 'learner_wellbeing' } }, caseId, campus, actor);
+  assert.equal(parsed.case.learner_person_id, other);
+  assert.throws(() => careActionBody(parsed, 'external_report', { note: 'Synthetic reference', owner: '', authority: 'sjpu', reportedAt: at, revision: 3 }, at, command));
+  assert.throws(() => parseCareDetail({ ...wire, case: { ...wire.case, learner_person_id: other, care_kind: 'learner_wellbeing' } }, caseId, campus, actor));
 });

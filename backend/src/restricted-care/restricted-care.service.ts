@@ -25,7 +25,10 @@ const uuid = z.string().uuid();
 const date = z.iso.date();
 const dateTime = z.iso.datetime({ offset: true });
 const expectedRevision = z.number().int().positive();
+const careKind = z.enum(["child_safeguarding", "learner_wellbeing"]);
+type CareKind = z.infer<typeof careKind>;
 const teamAssignmentInput = z.object({
+  care_kind: careKind.optional(),
   user_id: uuid,
   role_kind: z.enum(["designated_lead", "deputy_lead", "institution_head", "counsellor", "external_liaison"]),
   route_kind: z.enum(["primary", "alternate"]),
@@ -40,6 +43,8 @@ const revokeInput = z.object({ expected_revision: expectedRevision, reason: z.st
 const caseInput = z.object({
   command_id: uuid,
   student_id: uuid.nullable(),
+  care_kind: careKind.optional(),
+  learner_person_id: uuid.nullable().optional(),
   intake_route: z.enum(["primary", "alternate"]),
   source_kind: z.enum(["staff_observation", "child_disclosure", "guardian_report", "student_report", "anonymous", "other"]),
   urgency: z.enum(["urgent", "priority", "routine"]),
@@ -49,6 +54,9 @@ const caseInput = z.object({
   observed_at: dateTime.nullable(),
   details: z.string().trim().min(20).max(6000),
 }).superRefine((value, context) => {
+  if (value.care_kind === "learner_wellbeing" ? value.student_id !== null || value.source_kind === "child_disclosure" || value.concern_category === "neglect" : Boolean(value.learner_person_id)) {
+    context.addIssue({ code: "custom", path: ["care_kind"], message: "Choose the matching learner wellbeing or child safeguarding purpose and subject." });
+  }
   if (value.ordinary_handler_involved && value.intake_route !== "alternate") {
     context.addIssue({ code: "custom", path: ["intake_route"], message: "Use the alternate route when the ordinary handler may be involved." });
   }
@@ -81,7 +89,7 @@ export class RestrictedCareService {
 
   private async admin(user: AuthUser, schoolId: string, db: Db = this.db) {
     if (await this.membership(user, schoolId, db) !== "admin") {
-      throw new ForbiddenException("Institution administrator access is required to configure safeguarding roles.");
+      throw new ForbiddenException("Institution administrator access is required to configure protected care roles.");
     }
   }
 
@@ -153,26 +161,26 @@ export class RestrictedCareService {
       LIMIT 1 ${lock ? sql`FOR SHARE OF assignment,member,account` : sql``}`.execute(db)).rows[0] ?? null;
   }
 
-  private async eligibleHandler(db: Db, schoolId: string, userId: string, care: { intake_route: string; ordinary_handler_involved: boolean; reported_by: string }, lock = false) {
+  private async eligibleHandler(db: Db, schoolId: string, userId: string, care: { care_kind: CareKind; intake_route: string; ordinary_handler_involved: boolean; reported_by: string }, lock = false) {
     if (care.ordinary_handler_involved && care.reported_by === userId) return null;
     return (await sql<{ id: string }>`SELECT assignment.id FROM restricted_care_role_assignments assignment
       JOIN school_memberships member ON member.school_id=assignment.school_id AND member.user_id=assignment.user_id
         AND member.is_active AND member.role IN ('admin','staff')
       JOIN users account ON account.id=member.user_id AND account.is_active JOIN schools campus ON campus.id=assignment.school_id
-      WHERE assignment.school_id=${schoolId}::uuid AND assignment.user_id=${userId}::uuid AND assignment.route_kind=${care.intake_route}
+      WHERE assignment.school_id=${schoolId}::uuid AND assignment.user_id=${userId}::uuid AND assignment.care_kind=${care.care_kind} AND assignment.route_kind=${care.intake_route}
         AND assignment.status='active' AND assignment.valid_from<=(${executionNow()}::timestamptz AT TIME ZONE campus.timezone)::date
         AND campus_model_account_person_is_active(${schoolId}::uuid,assignment.user_id,NULL,${executionNow()}::timestamptz)
         AND (assignment.valid_until IS NULL OR assignment.valid_until>=(${executionNow()}::timestamptz AT TIME ZONE campus.timezone)::date)
       ORDER BY assignment.id LIMIT 1 ${lock ? sql`FOR SHARE OF assignment,member,account` : sql``}`.execute(db)).rows[0] ?? null;
   }
 
-  private async handlerOptions(db: Db, schoolId: string, care: { intake_route: string; ordinary_handler_involved: boolean; reported_by: string; owner_user_id: string }) {
+  private async handlerOptions(db: Db, schoolId: string, care: { care_kind: CareKind; intake_route: string; ordinary_handler_involved: boolean; reported_by: string; owner_user_id: string }) {
     return (await sql<{ id: string; name: string; role_kind: string }>`SELECT DISTINCT ON (assignment.user_id) assignment.user_id AS id,
-        ${accountDisplayName('account','Safeguarding team member')} AS name,assignment.role_kind
+        ${accountDisplayName('account','Care team member')} AS name,assignment.role_kind
       FROM restricted_care_role_assignments assignment JOIN users account ON account.id=assignment.user_id AND account.is_active
       JOIN school_memberships member ON member.school_id=assignment.school_id AND member.user_id=assignment.user_id AND member.is_active AND member.role IN ('admin','staff')
       JOIN schools campus ON campus.id=assignment.school_id
-      WHERE assignment.school_id=${schoolId}::uuid AND assignment.route_kind=${care.intake_route} AND assignment.status='active'
+      WHERE assignment.school_id=${schoolId}::uuid AND assignment.care_kind=${care.care_kind} AND assignment.route_kind=${care.intake_route} AND assignment.status='active'
         AND campus_model_account_person_is_active(${schoolId}::uuid,assignment.user_id,NULL,${executionNow()}::timestamptz)
         AND assignment.user_id<>${care.owner_user_id}::uuid
         AND (NOT ${care.ordinary_handler_involved}::boolean OR assignment.user_id<>${care.reported_by}::uuid)
@@ -226,22 +234,82 @@ export class RestrictedCareService {
     }
   }
 
+  private async supportsLearnerWellbeing(schoolId: string, db: Db) {
+    const profile = await db.selectFrom("institution_regulatory_profiles").select("institution_kind")
+      .where("school_id", "=", schoolId).forShare().executeTakeFirst();
+    return profile?.institution_kind === "college";
+  }
+
+  /** An exact, current canonical learner may be selected by an administrator,
+   * a current teacher in that same offering, or a configured adult-care recipient.
+   * None of these directory rights grant access to an existing protected case. */
+  private learnerScope(user: AuthUser, schoolId: string, role: StaffRole) {
+    const at = executionNow();
+    return sql`FROM school_people person JOIN schools campus ON campus.id=person.school_id
+      JOIN learning_offering_enrollments enrollment ON enrollment.school_id=person.school_id AND enrollment.person_id=person.id
+      JOIN learning_offerings offering ON offering.school_id=enrollment.school_id AND offering.id=enrollment.offering_id AND offering.state='active'
+      WHERE person.school_id=${schoolId}::uuid AND person.retired_at IS NULL
+        AND enrollment.starts_on<=(${at}::timestamptz AT TIME ZONE campus.timezone)::date
+        AND (enrollment.ends_on IS NULL OR enrollment.ends_on>(${at}::timestamptz AT TIME ZONE campus.timezone)::date)
+        AND NOT EXISTS (SELECT 1 FROM students child WHERE child.school_id=person.school_id AND child.person_id=person.id
+          AND child.date_of_birth IS NOT NULL AND child.date_of_birth>(${at}::timestamptz AT TIME ZONE campus.timezone)::date - interval '18 years')
+        AND (${role}='admin'
+          OR learning_offering_person_can_teach(person.school_id,offering.id,${user.id}::uuid,NULL,'publish',${at}::timestamptz)
+          OR learning_offering_person_can_teach(person.school_id,offering.id,${user.id}::uuid,NULL,'review',${at}::timestamptz)
+          OR EXISTS (SELECT 1 FROM restricted_care_role_assignments assignment
+            WHERE assignment.school_id=person.school_id AND assignment.user_id=${user.id}::uuid
+              AND assignment.care_kind='learner_wellbeing' AND assignment.status='active'
+              AND assignment.valid_from<=(${at}::timestamptz AT TIME ZONE campus.timezone)::date
+              AND (assignment.valid_until IS NULL OR assignment.valid_until>=(${at}::timestamptz AT TIME ZONE campus.timezone)::date)))`;
+  }
+
+  async searchLearners(user: AuthUser, schoolId: string, body: unknown) {
+    const input = z.object({ search: z.string().trim().max(150).default(""), page: z.number().int().min(1).max(100_000).default(1), person_id: uuid.optional() }).parse(body);
+    return this.learnerOptions(user, schoolId, input.search, input.page, input.person_id);
+  }
+
+  async learnerOptions(user: AuthUser, schoolId: string, rawSearch: unknown = "", rawPage: unknown = 1, rawPersonId?: unknown) {
+    const role = await this.membership(user, schoolId);
+    if (!await this.supportsLearnerWellbeing(schoolId, this.db)) throw new ForbiddenException("Adult learner wellbeing is available for configured colleges.");
+    const search = z.string().trim().max(150).parse(rawSearch);
+    const page = z.coerce.number().int().min(1).max(100_000).parse(rawPage);
+    const personId = rawPersonId === undefined ? null : uuid.parse(rawPersonId);
+    const pageSize = 40;
+    const candidates = (await sql<{ id: string; name: string; offering_name: string }>`
+      SELECT * FROM (
+        SELECT DISTINCT ON (person.id) person.id, trim(concat_ws(' ',person.first_name,person.last_name)) AS name, offering.name AS offering_name
+        ${this.learnerScope(user, schoolId, role)}
+          AND (${personId}::uuid IS NULL OR person.id=${personId}::uuid)
+          AND strpos(lower(concat_ws(' ',person.first_name,person.last_name)), lower(${search}))>0
+        ORDER BY person.id, offering.name, offering.id
+      ) eligible ORDER BY lower(name),id LIMIT ${pageSize + 1} OFFSET ${(page - 1) * pageSize}`.execute(this.db)).rows;
+    return { learners: candidates.slice(0, pageSize), page, has_more: candidates.length > pageSize };
+  }
+
+  private async eligibleLearner(user: AuthUser, schoolId: string, personId: string, role: StaffRole, db: Db) {
+    const person = (await sql<{ id: string }>`SELECT person.id ${this.learnerScope(user, schoolId, role)}
+      AND person.id=${personId}::uuid LIMIT 1 FOR SHARE OF person,enrollment,offering`.execute(db)).rows[0];
+    if (!person) throw new ForbiddenException("Select a currently authorized learner, or leave the person unselected and record the concern inside the protected intake note.");
+  }
+
   async workspace(user: AuthUser, schoolId: string) {
     const role = await this.membership(user, schoolId);
-    const cases = await sql<Record<string, unknown>>`SELECT care.id,care.student_id,care.owner_user_id,care.intake_route,
+    const supportsLearnerWellbeing = await this.supportsLearnerWellbeing(schoolId, this.db);
+    const cases = await sql<Record<string, unknown>>`SELECT care.id,care.student_id,care.learner_person_id,care.care_kind,care.owner_user_id,care.intake_route,
         care.urgency,care.concern_category,care.safety_state,care.status,care.reporting_state,care.opened_at,
         care.last_activity_at,care.revision,assignment.assignment_role,assignment.access_level,
-        COALESCE(NULLIF(trim(concat_ws(' ',person.first_name,person.last_name)),''),NULLIF(trim(concat_ws(' ',student_user.first_name,student_user.last_name)),''),'Child not selected') AS subject_name,
+        COALESCE(NULLIF(trim(concat_ws(' ',learner.first_name,learner.last_name)),''),NULLIF(trim(concat_ws(' ',person.first_name,person.last_name)),''),NULLIF(trim(concat_ws(' ',student_user.first_name,student_user.last_name)),''),CASE WHEN care.care_kind='learner_wellbeing' THEN 'Learner not selected' ELSE 'Child not selected' END) AS subject_name,
         ${accountDisplayName('owner','Case owner')} AS owner_name
       FROM restricted_care_case_assignments assignment
       JOIN restricted_care_cases care ON care.id=assignment.case_id AND care.school_id=assignment.school_id
       LEFT JOIN students student ON student.id=care.student_id
       LEFT JOIN school_people person ON person.id=student.person_id
+      LEFT JOIN school_people learner ON learner.school_id=care.school_id AND learner.id=care.learner_person_id
       LEFT JOIN users student_user ON student_user.id=student.user_id
       JOIN users owner ON owner.id=care.owner_user_id
       WHERE assignment.school_id=${schoolId}::uuid AND assignment.user_id=${user.id}::uuid AND assignment.revoked_at IS NULL
       ORDER BY CASE care.urgency WHEN 'urgent' THEN 1 WHEN 'priority' THEN 2 ELSE 3 END,care.last_activity_at DESC`.execute(this.db);
-    const routeStatus = await sql<{ route_kind: "primary" | "alternate"; available: number }>`SELECT route_kind,count(DISTINCT role_assignment.user_id)::int AS available
+    const routeStatus = await sql<{ care_kind: CareKind; route_kind: "primary" | "alternate"; available: number }>`SELECT care_kind,route_kind,count(DISTINCT role_assignment.user_id)::int AS available
       FROM restricted_care_role_assignments role_assignment
       JOIN school_memberships membership ON membership.school_id=role_assignment.school_id AND membership.user_id=role_assignment.user_id
         AND membership.is_active AND membership.role IN ('admin','staff')
@@ -250,7 +318,7 @@ export class RestrictedCareService {
         AND campus_model_account_person_is_active(${schoolId}::uuid,role_assignment.user_id,NULL,${executionNow()}::timestamptz)
         AND role_assignment.valid_from<=(${executionNow()}::timestamptz AT TIME ZONE campus.timezone)::date
         AND (role_assignment.valid_until IS NULL OR role_assignment.valid_until>=(${executionNow()}::timestamptz AT TIME ZONE campus.timezone)::date)
-      GROUP BY route_kind`.execute(this.db);
+      GROUP BY care_kind,route_kind`.execute(this.db);
     const eligibleStudents = role === "admin"
       ? await sql<Record<string, unknown>>`SELECT student.id,student.admission_number,
           COALESCE(NULLIF(trim(concat_ws(' ',person.first_name,person.last_name)),''),trim(concat_ws(' ',student_user.first_name,student_user.last_name))) AS name
@@ -279,13 +347,14 @@ export class RestrictedCareService {
       WHERE membership.school_id=${schoolId}::uuid AND membership.is_active AND membership.role IN ('admin','staff')
         AND campus_model_account_person_is_active(${schoolId}::uuid,membership.user_id,NULL,${executionNow()}::timestamptz)
       ORDER BY name`.execute(this.db) : { rows: [] };
+    const routes = (kind: CareKind) => ({
+      primary: Number(routeStatus.rows.find(item => item.care_kind === kind && item.route_kind === "primary")?.available ?? 0),
+      alternate: Number(routeStatus.rows.find(item => item.care_kind === kind && item.route_kind === "alternate")?.available ?? 0),
+    });
     return {
       can_manage_team: role === "admin", cases: cases.rows, team: team.rows, candidates: candidates.rows,
       eligible_students: eligibleStudents.rows,
-      routes: {
-        primary: Number(routeStatus.rows.find((item) => item.route_kind === "primary")?.available ?? 0),
-        alternate: Number(routeStatus.rows.find((item) => item.route_kind === "alternate")?.available ?? 0),
-      },
+      routes: routes("child_safeguarding"), supports_learner_wellbeing: supportsLearnerWellbeing, adult_routes: routes("learner_wellbeing"),
       legal_notice: "This workspace records restricted operational evidence. It does not determine whether reporting is legally required and must not delay immediate external help.",
     };
   }
@@ -351,16 +420,16 @@ export class RestrictedCareService {
   async orphanedCases(user: AuthUser, schoolId: string, requestedPage: unknown = 1) {
     await this.admin(user, schoolId);
     const page = z.coerce.number().int().min(1).max(100_000).parse(requestedPage);
-    type RecoveryRow = Pick<Selectable<RestrictedCareCaseTable>, "id" | "owner_user_id" | "intake_route" | "revision" | "ordinary_handler_involved" | "reported_by"> & { owner_name: string };
+    type RecoveryRow = Pick<Selectable<RestrictedCareCaseTable>, "id" | "owner_user_id" | "care_kind" | "intake_route" | "revision" | "ordinary_handler_involved" | "reported_by"> & { owner_name: string };
     const rows = (await sql<{ total: number; cases: RecoveryRow[] }>`WITH orphaned AS (
-      SELECT care.id,care.owner_user_id,care.intake_route,care.revision,care.ordinary_handler_involved,care.reported_by,${accountDisplayName('owner','Case owner')} AS owner_name
+      SELECT care.id,care.owner_user_id,care.care_kind,care.intake_route,care.revision,care.ordinary_handler_involved,care.reported_by,${accountDisplayName('owner','Case owner')} AS owner_name
       FROM restricted_care_cases care JOIN users owner ON owner.id=care.owner_user_id
       WHERE care.school_id=${schoolId}::uuid AND care.status<>'closed' AND ${this.orphanedOwnerPredicate(schoolId)}
     ), paged AS (SELECT * FROM orphaned ORDER BY id LIMIT 10 OFFSET ${(page - 1) * 10})
     SELECT (SELECT count(*)::int FROM orphaned) AS total,COALESCE(jsonb_agg(paged ORDER BY paged.id),'[]'::jsonb) AS cases FROM paged`.execute(this.db)).rows[0]!;
     const result = [];
     for (const care of rows.cases) {
-      result.push({ id: care.id, revision: care.revision, intake_route: care.intake_route,
+      result.push({ id: care.id, revision: care.revision, ...(care.care_kind === "learner_wellbeing" ? { care_kind: care.care_kind } : {}), intake_route: care.intake_route,
         owner_name: care.owner_name, candidates: await this.handlerOptions(this.db, schoolId, care) });
     }
     return { cases: result, page, total: rows.total, pages: Math.max(1, Math.ceil(rows.total / 10)) };
@@ -370,6 +439,8 @@ export class RestrictedCareService {
     return this.db.transaction().execute(async (trx) => {
       await this.admin(user, schoolId, trx);
       const input = teamAssignmentInput.parse(body);
+      const kind = input.care_kind ?? "child_safeguarding";
+      if (kind === "learner_wellbeing" && !await this.supportsLearnerWellbeing(schoolId, trx)) throw new ForbiddenException("Configure a college profile before assigning adult learner wellbeing recipients.");
       const member = await trx.selectFrom("school_memberships").select("id").where("school_id", "=", schoolId)
         .where("user_id", "=", input.user_id).where("is_active", "=", true).where("role", "in", ["admin", "staff"]).executeTakeFirst();
       if (!member) throw new BadRequestException("The selected person must have an active staff membership.");
@@ -377,10 +448,10 @@ export class RestrictedCareService {
       if (!(await sql<{ active: boolean }>`SELECT campus_model_account_person_is_active(${schoolId}::uuid,${input.user_id}::uuid,NULL,${executionNow()}::timestamptz) AS active`.execute(trx)).rows[0]?.active) throw new BadRequestException("Choose a staff member with current canonical campus app access.");
       const existing = await trx.selectFrom("restricted_care_role_assignments").select("id")
         .where("school_id", "=", schoolId).where("user_id", "=", input.user_id).where("role_kind", "=", input.role_kind)
-        .where("route_kind", "=", input.route_kind).where("status", "=", "active").executeTakeFirst();
+        .where("route_kind", "=", input.route_kind).where("care_kind", "=", kind).where("status", "=", "active").executeTakeFirst();
       if (existing) throw new ConflictException("This active safeguarding role assignment already exists.");
       const assignment = await trx.insertInto("restricted_care_role_assignments").values({
-        school_id: schoolId, user_id: input.user_id, role_kind: input.role_kind, route_kind: input.route_kind,
+        school_id: schoolId, user_id: input.user_id, role_kind: input.role_kind, route_kind: input.route_kind, care_kind: kind,
         valid_from: input.valid_from, valid_until: input.valid_until, created_by: user.id, revoked_by: null,
       }).returningAll().executeTakeFirstOrThrow();
       await this.audit(trx, user, schoolId, null, "restricted_care.role.assigned", { assignment_id: assignment.id, role_kind: assignment.role_kind, route_kind: assignment.route_kind, revision: assignment.revision });
@@ -409,14 +480,17 @@ export class RestrictedCareService {
     return this.db.transaction().execute(async (trx) => {
       const role = await this.membership(user, schoolId, trx);
       const input = caseInput.parse(body);
+      const kind = input.care_kind ?? "child_safeguarding";
       const command = await this.model.prepare(trx, user, { id: input.command_id, school_id: schoolId, revision: 0 }, "intake", input, { staff_user_id: user.id });
       if (command.replay) return this.nativeReceipt(trx, user, schoolId, command.receipt_id);
       if (input.student_id) await this.eligibleStudent(user, schoolId, input.student_id, role, trx);
+      if (kind === "learner_wellbeing" && !await this.supportsLearnerWellbeing(schoolId, trx)) throw new ForbiddenException("Adult learner wellbeing is available for configured colleges.");
+      if (input.learner_person_id) await this.eligibleLearner(user, schoolId, input.learner_person_id, role, trx);
       const ownerResult = await sql<{ user_id: string }>`SELECT role_assignment.user_id FROM restricted_care_role_assignments role_assignment
         JOIN school_memberships membership ON membership.school_id=role_assignment.school_id AND membership.user_id=role_assignment.user_id
           AND membership.is_active AND membership.role IN ('admin','staff')
         JOIN users account ON account.id=membership.user_id AND account.is_active JOIN schools campus ON campus.id=role_assignment.school_id
-        WHERE role_assignment.school_id=${schoolId}::uuid AND role_assignment.route_kind=${input.intake_route}
+        WHERE role_assignment.school_id=${schoolId}::uuid AND role_assignment.care_kind=${kind} AND role_assignment.route_kind=${input.intake_route}
           AND role_assignment.status='active' AND role_assignment.valid_from<=(${executionNow()}::timestamptz AT TIME ZONE campus.timezone)::date
           AND campus_model_account_person_is_active(${schoolId}::uuid,role_assignment.user_id,NULL,${executionNow()}::timestamptz)
           AND (role_assignment.valid_until IS NULL OR role_assignment.valid_until>=(${executionNow()}::timestamptz AT TIME ZONE campus.timezone)::date)
@@ -429,7 +503,7 @@ export class RestrictedCareService {
       const entryId = randomUUID();
       const protectedNote = this.encrypt(input.details, `${schoolId}:${caseId}:${entryId}:intake_note`);
       const careCase = await trx.insertInto("restricted_care_cases").values({
-        id: caseId, school_id: schoolId, student_id: input.student_id, reported_by: user.id, owner_user_id: ownerId,
+        id: caseId, school_id: schoolId, student_id: input.student_id, care_kind: kind, learner_person_id: input.learner_person_id ?? null, reported_by: user.id, owner_user_id: ownerId,
         intake_route: input.intake_route, source_kind: input.source_kind, urgency: input.urgency,
         concern_category: input.concern_category, safety_state: input.safety_state,
         ordinary_handler_involved: input.ordinary_handler_involved, observed_at: input.observed_at ? new Date(input.observed_at) : null,
@@ -455,11 +529,12 @@ export class RestrictedCareService {
   async caseDetail(user: AuthUser, schoolId: string, caseId: string) {
     const access = await this.caseAccess(user, schoolId, caseId);
     const careCase = await sql<Record<string, unknown>>`SELECT care.*,
-        COALESCE(NULLIF(trim(concat_ws(' ',person.first_name,person.last_name)),''),NULLIF(trim(concat_ws(' ',student_user.first_name,student_user.last_name)),''),'Child not selected') AS subject_name,
+        COALESCE(NULLIF(trim(concat_ws(' ',learner.first_name,learner.last_name)),''),NULLIF(trim(concat_ws(' ',person.first_name,person.last_name)),''),NULLIF(trim(concat_ws(' ',student_user.first_name,student_user.last_name)),''),CASE WHEN care.care_kind='learner_wellbeing' THEN 'Learner not selected' ELSE 'Child not selected' END) AS subject_name,
         student.admission_number,${accountDisplayName('owner','Case owner')} AS owner_name,
         ${accountDisplayName('reporter','Reporting team member')} AS reporter_name
       FROM restricted_care_cases care LEFT JOIN students student ON student.id=care.student_id
       LEFT JOIN school_people person ON person.id=student.person_id LEFT JOIN users student_user ON student_user.id=student.user_id
+      LEFT JOIN school_people learner ON learner.school_id=care.school_id AND learner.id=care.learner_person_id
       JOIN users owner ON owner.id=care.owner_user_id JOIN users reporter ON reporter.id=care.reported_by
       WHERE care.school_id=${schoolId}::uuid AND care.id=${caseId}::uuid`.execute(this.db);
     const item = careCase.rows[0];
@@ -564,6 +639,9 @@ export class RestrictedCareService {
       }
       if (input.action === "external_report") {
         if (!(["owner", "reviewer"] as string[]).includes(access.assignment_role)) throw new ForbiddenException("Only the owner or assigned reviewer can record external reporting evidence.");
+        if (careCase.care_kind === "learner_wellbeing" && !["local_police", "other"].includes(input.authority_type)) {
+          throw new BadRequestException("Choose the actual adult wellbeing reporting or referral authority.");
+        }
         if (new Date(input.reported_at) > executionNow()) throw new BadRequestException("Reported at cannot be later than the current campus time.");
         const reportId = randomUUID(); const encrypted = this.encrypt(input.reference, `${schoolId}:${caseId}:${reportId}:external_report`);
         await trx.insertInto("restricted_care_external_reports").values({ id: reportId, school_id: schoolId, case_id: caseId, authority_type: input.authority_type, reported_at: new Date(input.reported_at), reference_ciphertext: encrypted.ciphertext, reference_iv: encrypted.iv, reference_tag: encrypted.tag, recorded_by: user.id, created_at: executionNow() }).execute();

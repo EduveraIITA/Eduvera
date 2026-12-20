@@ -20,10 +20,10 @@ import type {
 } from "./decision-authority.port.js";
 
 type Db = Kysely<Database> | Transaction<Database>;
-type MemberRole = "admin" | "staff" | "guardian" | "student";
+type MemberRole = "admin" | "staff" | "guardian" | "student" | "member";
 const uuid = z.string().uuid();
 const date = z.iso.date();
-const roles = z.array(z.enum(["admin", "staff", "guardian", "student"])).min(1).transform((items) => [...new Set(items)]);
+const roles = z.array(z.enum(["admin", "staff", "guardian", "student", "member"])).min(1).transform((items) => [...new Set(items)]);
 const profileInput = z.object({
   institution_kind: z.enum(["school", "college", "coaching", "hybrid"]),
   country_code: z.string().trim().regex(/^[a-z]{2}$/i).transform((value) => value.toUpperCase()),
@@ -474,7 +474,7 @@ export class GovernanceService implements GovernanceDecisionAuthorityPort {
       const school = await trx.selectFrom("schools").select(["onboarding_model", "verification_status"])
         .where("id", "=", schoolId).executeTakeFirstOrThrow();
       const existing = await trx.selectFrom("institution_authority_sources").select("id")
-        .where("school_id", "=", schoolId).where("code", "!=", "staff_leave_delegation").executeTakeFirst();
+        .where("school_id", "=", schoolId).where("code", "not in", ["staff_leave_delegation", "fee_payment_plan_delegation"]).executeTakeFirst();
       if (existing) throw new ConflictException("Authority setup already exists. Review the current records instead of preparing a second foundation.");
 
       const actorIdentity = input.lead_is_current_user
@@ -734,10 +734,11 @@ export class GovernanceService implements GovernanceDecisionAuthorityPort {
       const published = await trx.updateTable("institution_policy_versions").set({ status: "published", reviewed_by: user.id, reviewed_at: executionNow(), review_note: input.note, review_separation_met: separated, review_override_reason: separated ? "" : input.override_reason, published_at: executionNow(), effective_on: current.effective_on ?? executionNow().toISOString().slice(0, 10) })
         .where("id", "=", versionId).where("revision", "=", input.expected_revision).returningAll().executeTakeFirst();
       if (!published) throw new ConflictException("The review changed. Reload and try again.");
-      const audience = await trx.selectFrom("school_memberships").select("user_id").where("school_id", "=", schoolId).where("is_active", "=", true).where("role", "in", published.audience_roles as MemberRole[]).execute();
+      const audience = await trx.selectFrom("school_memberships").select("user_id").where("school_id", "=", schoolId).where("is_active", "=", true).where("role", "in", published.audience_roles as MemberRole[]).where(sql<boolean>`(role<>'member' OR access_scope='campus')`).execute();
       await this.audit(trx, user, schoolId, "governance.policy.published", "policy_version", versionId, { family_code: current.code, version: published.version, revision: published.revision, review_separation_met: separated });
       await this.enqueue(trx, schoolId, "governance.policy.published", versionId, published.revision, audience.map((item) => item.user_id), {
         kind: "general", title: "New institution policy", body: published.title,
+        link: `/more/policies?policy=${versionId}&policy_revision=${published.revision}`,
         parent_link: `/more/policies?policy=${versionId}&policy_revision=${published.revision}`,
         staff_link: `/more/policies?policy=${versionId}&policy_revision=${published.revision}`,
         attention_eligible: true, attention_module: "policies", attention_source_kind: "policy_publication",
@@ -771,13 +772,15 @@ export class GovernanceService implements GovernanceDecisionAuthorityPort {
 
   async acknowledge(user: AuthUser, schoolId: string, versionId: string, body: unknown) {
     return this.db.transaction().execute(async (trx) => {
-      const memberRoles = await this.memberships(user, schoolId, trx);
+      await this.memberships(user, schoolId, trx);
       const input = acknowledgementInput.parse(body); uuid.parse(versionId);
       const version = await trx.selectFrom("institution_policy_versions").selectAll().where("school_id", "=", schoolId).where("id", "=", versionId).where("status", "=", "published").executeTakeFirst();
       if (!version) throw new NotFoundException("Published policy version was not found.");
-      // App membership is not an alias for an existing policy audience. Keep
-      // acknowledgement within the explicitly published, supported audiences.
-      const membershipRole = memberRoles.find((role): role is MemberRole => role !== "member" && version.audience_roles.includes(role));
+      // Acknowledge only the explicitly published current membership audience.
+      const membershipRole = (await trx.selectFrom("school_memberships").select("role")
+        .where("school_id", "=", schoolId).where("user_id", "=", user.id).where("is_active", "=", true)
+        .where("role", "in", version.audience_roles as MemberRole[])
+        .where(sql<boolean>`(role<>'member' OR access_scope='campus')`).forShare().executeTakeFirst())?.role;
       if (!membershipRole) throw new ForbiddenException("This policy is not published to your membership audience.");
       const inserted = await trx.insertInto("institution_policy_acknowledgements").values({ school_id: schoolId, policy_version_id: versionId, user_id: user.id, membership_role: membershipRole, acknowledgement_text: input.acknowledgement_text })
         .onConflict((conflict) => conflict.columns(["policy_version_id", "user_id"]).doNothing()).returningAll().executeTakeFirst();

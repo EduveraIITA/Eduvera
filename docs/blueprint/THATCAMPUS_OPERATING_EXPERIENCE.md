@@ -985,16 +985,24 @@ accepted evidence.
 ### 13.9 Notice requiring a recipient response
 
 1. Authorized staff publish a notice to an immutable eligible audience. A class
-   audience can address learners or guardians separately; institution-wide
+   audience can address learners or guardians separately. Native learning
+   offerings address their current canonical person enrolments, with an
+   institution-wide course audience available to administrators. Faculty can
+   publish to their own offering with current publication-capable teaching
+   appointment and institution communication authority. Institution-wide
    audiences require institution-wide authority. Learners never inherit notices
    addressed to their guardians. Each learner recipient has its own retained
-   student identity and app-account binding, response and delivery history.
+   identity and app-account binding, response and delivery history. A native
+   course receipt retains the canonical person ID, deduplicates overlapping
+   course selections and uses the exact reviewed audience at publication.
 2. Delivery, opening, acknowledgement and a requested choice remain separate.
 3. Learners and guardians receive an Update when reading is sufficient, or a
    Request when an explicit acknowledgement/choice is genuinely required.
    Personal learner access, notifications and response replay require the same
-   current learner and active membership; a guardian relationship alone gives
-   no access to a learner-addressed notice.
+   current learner and active membership. Native course recipients use their
+   own current canonical account endpoint and receipt. A guardian relationship
+   alone gives no access to a learner-addressed notice. Current native learners
+   can open My updates before a first notice arrives.
 4. The staff workspace shows only failed, overdue or required unresolved responses as
    attention; normal delivered/read recipients stay quiet.
 5. Correcting the notice creates a new revision and clearly identifies which audience

@@ -7,12 +7,14 @@ export const noticePrioritySchema = z.enum(["urgent", "high", "normal"]);
 export const noticeChannelSchema = z.enum(["app", "sms", "paper", "phone", "in_person"]);
 
 const audienceSchema = z.object({
-  kind: z.enum(["school_staff", "school_guardians", "class_guardians", "school_learners", "class_learners"]),
+  kind: z.enum(["school_staff", "school_guardians", "class_guardians", "school_learners", "class_learners", "school_offering_learners", "offering_learners"]),
   class_section_id: z.string().uuid().nullable().optional(),
+  offering_id: z.string().uuid().nullable().optional(),
 }).strict().superRefine((audience, context) => {
   const hasClass = Boolean(audience.class_section_id);
-  if (audience.kind.startsWith("class_") !== hasClass) {
-    context.addIssue({ code: "custom", message: "Choose a class for a class audience." });
+  const hasOffering = Boolean(audience.offering_id);
+  if (audience.kind === "offering_learners" !== hasOffering || audience.kind.startsWith("class_") !== hasClass) {
+    context.addIssue({ code: "custom", message: "Choose the class or course for the selected audience." });
   }
 });
 
@@ -52,7 +54,7 @@ function validateContent(
       context.addIssue({ code: "custom", path: ["response_options"], message: "Provide at least two choices." });
     }
   }
-  const identities = input.audiences.map((audience) => `${audience.kind}:${audience.class_section_id ?? "school"}`);
+  const identities = input.audiences.map((audience) => `${audience.kind}:${audience.class_section_id ?? audience.offering_id ?? "school"}`);
   if (new Set(identities).size !== identities.length) {
     context.addIssue({ code: "custom", path: ["audiences"], message: "Each audience can be selected once." });
   }
@@ -90,6 +92,7 @@ export const respondNoticeSchema = z.object({
   response_note: z.string().trim().max(1000).default(""),
   idempotency_key: z.string().uuid(),
   student_id: z.string().uuid().optional(),
+  person_id: z.string().uuid().optional(),
   scope: noticeWorkspaceScopeSchema.optional(),
 }).strict();
 

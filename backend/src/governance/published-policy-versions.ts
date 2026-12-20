@@ -2,7 +2,7 @@ import { sql, type Kysely, type Transaction } from "kysely";
 import type { Database } from "../database/types.js";
 
 type Db = Kysely<Database> | Transaction<Database>;
-type PolicyAudience = "admin" | "staff" | "guardian" | "student";
+type PolicyAudience = "admin" | "staff" | "guardian" | "student" | "member";
 
 /** The library and personal Work projections share the current publication and audience rules. */
 export function publishedPolicyVersions(db: Db, schoolId: string, userId: string, audience?: PolicyAudience) {
@@ -16,6 +16,7 @@ export function publishedPolicyVersions(db: Db, schoolId: string, userId: string
       SELECT 1 FROM school_memberships membership JOIN users account ON account.id=membership.user_id AND account.is_active
       WHERE membership.school_id=version.school_id AND membership.user_id=${userId}::uuid AND membership.is_active
         AND membership.role=ANY(version.audience_roles)
+        AND (membership.role<>'member' OR membership.access_scope='campus')
         ${audience ? sql`AND membership.role=${audience}` : sql``}
     )`);
 }

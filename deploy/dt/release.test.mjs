@@ -256,18 +256,18 @@ test('one maintained workflow verifies only active applications, uses pinned OID
   await assert.rejects(access(new URL('../../.github/workflows/digital-twin.yml', import.meta.url)), /ENOENT/u);
 });
 
-test('the owned PostgreSQL gate requires all 62 files, explicit temporary HTTP build and bounded existing database targets', async () => {
+test('the owned PostgreSQL gate requires all 66 files, explicit temporary HTTP build and bounded existing database targets', async () => {
   const require = createRequire(new URL('../../mobile/package.json', import.meta.url)), yaml = require('js-yaml');
   const workflow = yaml.load(await readFile(new URL('../../.github/workflows/digital-twin-deploy.yml', import.meta.url), 'utf8'));
   const step = workflow.jobs.verify.steps.find(row => row.name === 'Native identity, role revocation and real isolated-world regressions');
   const declaration = step.run.match(/const files = (\[[\s\S]*?\])\.map\(name => `test\/\$\{name\}\.integration\.test\.ts`\);/u);
   assert.ok(declaration, 'Regression inventory must remain explicit');
   const names = Array.from(runInNewContext(declaration[1]));
-  assert.equal(names.length, 62); assert.equal(new Set(names).size, 62);
+  assert.equal(names.length, 66); assert.equal(new Set(names).size, 66);
   for (const name of ['agent-campus-date-publication', 'agent-accommodation-offer', 'learning-assignment-assistant', 'agent-diary-note', 'agent-channel-source-privacy', 'class-practice',
     'activity-attendance-roles', 'agent-attendance-parity', 'agent-dining-draft', 'agent-facilities-acceptance', 'agent-visit-planning', 'agent-principal-overview', 'facilities-source-bound-report',
     'progressive-workspace-creation']) assert.ok(names.includes(name), name);
-  for (const name of ['native-auth-session', 'academic-catalogue-recovery', 'academic-catalogue-recovery-http', 'learning-assignment-handover', 'learning-assignment-handover-worlds', 'domain-message-supersession', 'learning-assignments', 'learning-assignment-files-worlds', 'exam-schedule-amendments', 'exam-operations', 'simulation-branch-concurrency', 'floor-plan-onboarding-lifecycle', 'agent-chat-runtime', 'agent-dispatch-cancellation', 'agent-structured-input', 'agent-resource-loan-question', 'account-mail-delivery', 'account-mail-http', 'invitation-queue', 'native-google-locks', 'learning-elective-change', 'learning-elective-change-worlds', 'academic-offering-cycle', 'academic-offering-worlds', 'academic-offering-http', 'assessments', 'academic-reports', 'academic-history-integrity', 'grading-policy-worlds', 'assessment-evidence-integrity', 'assessment-result-worlds', 'assessment-correction-worlds'])
+  for (const name of ['native-auth-session', 'academic-catalogue-recovery', 'academic-catalogue-recovery-http', 'learning-assignment-handover', 'learning-assignment-handover-worlds', 'domain-message-supersession', 'learning-assignments', 'learning-assignment-files-worlds', 'exam-schedule-amendments', 'exam-operations', 'simulation-branch-concurrency', 'floor-plan-onboarding-lifecycle', 'agent-chat-runtime', 'agent-dispatch-cancellation', 'agent-structured-input', 'agent-resource-loan-question', 'account-mail-delivery', 'account-mail-http', 'invitation-queue', 'native-google-locks', 'learning-elective-change', 'learning-elective-change-worlds', 'academic-offering-cycle', 'academic-offering-worlds', 'academic-offering-http', 'assessments', 'academic-reports', 'academic-history-integrity', 'grading-policy-worlds', 'assessment-evidence-integrity', 'assessment-result-worlds', 'assessment-correction-worlds', 'college-governance-finance', 'notices-canonical-learning-http', 'notices-learner-http', 'restricted-care-learner-wellbeing'])
     assert.ok(names.includes(name), name);
   for (const name of names) await access(new URL(`../../backend/test/${name}.integration.test.ts`, import.meta.url));
   for (const name of ['NOTIFICATION_PREFERENCES_WORLD_TARGET', 'SIMULATION_ROSTER_TEST_TARGET_URL', 'FLOOR_PLAN_ONBOARDING_SIMULATION_TEST_TARGET_URL', 'LEARNING_ASSIGNMENTS_SIMULATION_TEST_TARGET_URL', 'ASSESSMENTS_SIMULATION_TEST_TARGET_URL', 'ACADEMIC_CATALOGUE_SIMULATION_TEST_TARGET_URL', 'ACADEMIC_OFFERING_SIMULATION_TEST_TARGET_URL', 'ACADEMIC_HISTORY_SIMULATION_TEST_TARGET_URL', 'GRADING_POLICY_SIMULATION_TEST_TARGET_URL', 'ASSESSMENT_EVIDENCE_SIMULATION_TEST_TARGET_URL', 'SIMULATION_MARKS_TEST_TARGET_URL', 'SIMULATION_CORRECTION_TEST_TARGET_URL'])
@@ -279,7 +279,7 @@ test('the owned PostgreSQL gate requires all 62 files, explicit temporary HTTP b
   assert.equal(step.env.SIMULATION_COLD_COW_EXPECT_DATABASE,'thatcampus_dt_test');
   assert.equal(step.env.NATIVE_GOOGLE_LOCKS_TEST_ISOLATED,'true');
   assert.equal(step.env.NATIVE_GOOGLE_LOCKS_EXPECT_DATABASE,'thatcampus_dt_test');
-  for (const name of ['ACADEMIC_CATALOGUE_HTTP_COMPILED_ROOT','ACCOUNT_MAIL_HTTP_COMPILED_ROOT','ACADEMIC_OFFERING_HTTP_COMPILED_ROOT']) assert.ok(step.run.includes(name+": join(directory, 'dist')"),name);
+  for (const name of ['ACADEMIC_CATALOGUE_HTTP_COMPILED_ROOT','ACCOUNT_MAIL_HTTP_COMPILED_ROOT','ACADEMIC_OFFERING_HTTP_COMPILED_ROOT','ISOLATED_APP_HTTP_COMPILED_ROOT']) assert.ok(step.run.includes(name+": join(directory, 'dist')"),name);
   assert.match(step.run, /VISIT_ONBOARDING_HTTP_COMPILED_ROOT: join\(directory, 'dist'\)/u);
   assert.match(step.run, /await cp\(resolve\('dist'\), join\(directory, 'dist'\), \{ recursive: true \}\)/u);
   assert.equal(workflow.jobs.verify['timeout-minutes'], 45); assert.equal(workflow.jobs.deploy['timeout-minutes'], 60);

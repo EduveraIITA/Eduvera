@@ -12,6 +12,16 @@ about a child or minor. It is capability-based so the same boundary can be enabl
 college, coaching institution or hybrid whenever minors are enrolled. It is not automatically
 enabled as an adult learner conduct, counselling or grievance system.
 
+Owner-directed college extension (20 December 2026): the restricted care owner also accepts
+an explicit `learner_wellbeing` purpose for concerns about confirmed adult learners in a
+configured college. `child_safeguarding` remains the purpose of all existing cases and team
+assignments. Staff select the purpose and use the child safeguarding route for a known minor
+or uncertain age; programme participation alone does not establish adulthood. Adult wellbeing
+supports confidential consultations, safety actions, follow-up, recorded outcomes and human
+review of appropriate external reporting or referral. It does not implement the statutory
+student-grievance or sexual harassment committee process. A college configures separate dated
+primary and alternate wellbeing recipients rather than reusing its child safeguarding routes.
+
 The implementation follows the blueprint's restricted-care boundary: assigned referrals,
 explicit ownership, an urgent external-contact path, recorded actions and outcomes, and no broad
 feed of allegations. Institution leaders validate their reporting and emergency procedures
@@ -24,6 +34,14 @@ the authority contacted.
 - Any active staff member may record a concern, but staff can select only a currently assigned
   student. An unknown/unlisted child can be recorded without selecting a student; identifying
   details then remain inside the encrypted note.
+- An adult learner subject is an exact canonical campus person in a current, active learning
+  offering enrollment. Staff can select a learner from their own current teaching offering,
+  or an administrator or explicitly assigned adult wellbeing team member can search current
+  college learners. The memory-only paginated search uses a private request body to keep
+  learner names and IDs out of request URLs. Confirmed legacy minor identities and retired people are excluded from
+  adult selection. The server rechecks the exact subject at intake, keeps `student_id` empty,
+  and never creates a school student or gives the subject an app account or access to a case.
+  An unlinked intake remains available when identification is unknown or outside scope.
 - Administrators configure dated `primary` and `alternate` care-team assignments for an active
   staff member. Role labels are designated lead, deputy lead, institution head, counsellor and
   external liaison. These labels route intake; they do not confer unrestricted case access.
@@ -31,7 +49,8 @@ the authority contacted.
   When no recipient is configured, the case queue directs administrators to Care team and
   keeps the external reporting guidance available. Route counts count each eligible account
   once, even if it holds multiple roles. Intake checks the selected route again
-  before submitting, and the server decides eligibility at dispatch. The alternate route
+  before submitting, and the server decides eligibility at dispatch. Counts, ownership routing,
+  handover and orphan recovery match the immutable care purpose as well as the route. The alternate route
   continues to exclude the reporter when the ordinary handler may be involved.
 - Opening a case creates an intake-only reporter assignment and a full owner assignment. Only
   explicit active assignments can read case content. A principal or administrator cannot browse
@@ -53,7 +72,9 @@ contact, case note, outcome and handover; handlers can also reassign the owner w
 Every command checks the expected revision. Closure fails if the reporting assessment is still
 open or a required external report has not been recorded. The software never calculates whether
 a report is legally required: an authorised human records that assessment and the external report
-evidence. The person recording an external report selects the authority actually contacted.
+evidence. The person recording an external report selects the authority actually contacted. Adult wellbeing
+uses the local police or other actual external authority/referral option and excludes the
+child-specific reporting authorities. All existing state and revision checks apply.
 The protected intake page directs people in immediate danger to the emergency services
 that serve the incident location. This page has no verified incident location or dispatch
 number, so it provides no dial action. People should follow the approved emergency
@@ -70,10 +91,23 @@ procedure without waiting for the application.
   workspace. They do not copy protected narrative or authority references.
 - All six restricted-care tables are institution-scoped, have PostgreSQL RLS enabled, expose no
   PUBLIC/anon/authenticated grants and share the direct application owner. Cross-institution
-  relationship triggers reject invalid links.
+  relationship triggers reject invalid links. The same-institution canonical learner foreign
+  key and mutually exclusive subject kinds prevent mixed or cross-institution identities;
+  retained care purpose and canonical learner subject are immutable. The learner subject is
+  projected only inside explicitly assigned protected case views.
 - Case closure preserves evidence. There is intentionally no delete command in this slice.
 
 ## Acceptance evidence
+
+### College learner wellbeing — 20 December 2026
+
+Disposable loopback PostgreSQL migration and `restricted-care-learner-wellbeing.integration.test.ts`
+passed with canonical offering enrollment, separate adult recipient configuration, current
+teacher lookup, exact intake retry, unauthorized subject and case access refusal, confidential
+handover, closure assessment, and neutral outbox/Core projection. The existing continuity
+suite passed six tests; the Simulation-only test was skipped. The focused universal-client
+care-native/command tests passed 32 tests. Compiled-server and authenticated visual checks
+are owned by the combined-release acceptance rather than this source-level test evidence.
 
 ### Exact intake and continuity — 27 October
 
@@ -146,8 +180,10 @@ frontend type-check/lint, and backend production compilation.
 - Interviews, investigation plans, medical/psychological diagnosis, credibility scoring or risk AI.
 - Evidence/document upload, retention disposition, legal hold, redaction/export or subject-access
   handling. These require the privacy and object-storage gates before production use.
-- Adult learner welfare, POSH or grievance case management. Those require separate applicability,
-  confidentiality and escalation contracts even if they later reuse the restricted-data platform.
+- Statutory student grievance adjudication, POSH case management, adult learner self-service
+  intake or subject-access workflows. These require their own applicability, confidentiality
+  and escalation contracts. The bounded staff-recorded college wellbeing route described above
+  is within the existing protected owner.
 
 ## Required operational review before release
 

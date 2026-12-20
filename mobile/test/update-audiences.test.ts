@@ -20,3 +20,12 @@ test('the audience limit prevents additions without preventing removal', () => {
   assert.equal(removed.length, 9);
   assert.equal(toggleUpdateAudience(removed, classAudience('class-extra')).length, 10);
 });
+
+test('course audiences preserve their own identities and hidden selections', () => {
+  const first: NoticeAudience = { kind: 'offering_learners', offering_id: 'course-a' };
+  const second: NoticeAudience = { kind: 'offering_learners', offering_id: 'course-b' };
+  const selected = toggleUpdateAudience([first], second);
+  assert.deepEqual(selected, [first, second]);
+  assert.deepEqual(hiddenUpdateAudiences(selected, ['offering_learners'], [], ['course-b']), [first]);
+  assert.deepEqual(toggleUpdateAudience(selected, first), [second]);
+});
