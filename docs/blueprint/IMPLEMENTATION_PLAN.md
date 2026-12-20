@@ -259,7 +259,9 @@ Finance checks completed institution country before admitting new INR
 charges, paid events or optional RSVP invoices. Older institutions without
 a verified setup choice retain their INR ledger workflow. Sandbox checkout
 requires confirmed India for a new order. Existing INR records and exact
-command recovery retain their access checks. Fees remains paused in beta.
+command recovery retain their access checks. Authorized operational Fees and
+fee-review Work routes are visible in beta; the Finance Insights destination
+and fee onboarding starter remain paused.
 Governance asks an administrator to confirm the regulatory jurisdiction and
 recalculates carried policy packs. The same eligibility check protects the
 register and policy authoring, submission and publication. A scope change
