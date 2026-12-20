@@ -1,0 +1,35 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ❯ test/college-governance-finance.integration.test.ts (2 tests | 1 failed) 44065ms
+   ✓ College governance and adult fee access > records then independently verifies the original delegation before holder adoption and private self-payer access  41252ms
+   × College governance and adult fee access > seeds college-specific sourced suggestions, requires independent publication and acknowledges only exact member audiences 2811ms
+     → Assigned-work membership needs its exact accepted source invitation.
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/college-governance-finance.integration.test.ts > College governance and adult fee access > seeds college-specific sourced suggestions, requires independent publication and acknowledges only exact member audiences
+error: Assigned-work membership needs its exact accepted source invitation.
+ ❯ node_modules/pg/lib/client.js:694:17
+ ❯ PostgresConnection.executeQuery node_modules/kysely/dist/esm/dialect/postgres/postgres-driver.js:90:49
+ ❯ node_modules/kysely/dist/esm/query-executor/query-executor-base.js:35:28
+ ❯ DefaultConnectionProvider.provideConnection node_modules/kysely/dist/esm/driver/default-connection-provider.js:10:20
+ ❯ DefaultQueryExecutor.executeQuery node_modules/kysely/dist/esm/query-executor/query-executor-base.js:34:16
+ ❯ InsertQueryBuilder.execute node_modules/kysely/dist/esm/query-builder/insert-query-builder.js:1106:24
+ ❯ test/college-governance-finance.integration.test.ts:99:5
+
+ ❯ PostgresConnection.executeQuery node_modules/kysely/dist/esm/dialect/postgres/postgres-driver.js:102:41
+ ❯ node_modules/kysely/dist/esm/query-executor/query-executor-base.js:35:28
+ ❯ DefaultConnectionProvider.provideConnection node_modules/kysely/dist/esm/driver/default-connection-provider.js:10:20
+ ❯ DefaultQueryExecutor.executeQuery node_modules/kysely/dist/esm/query-executor/query-executor-base.js:34:16
+ ❯ InsertQueryBuilder.execute node_modules/kysely/dist/esm/query-builder/insert-query-builder.js:1106:24
+ ❯ test/college-governance-finance.integration.test.ts:99:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+   Start at  15:24:25
+   Duration  46.24s (transform 1.17s, setup 0ms, collect 2.02s, tests 44.06s, environment 0ms, prepare 35ms)
+

@@ -1,0 +1,17 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/notice-current-scope-authorization.migration.test.ts (3 tests) 1ms
+ ✓ test/notices.integration.test.ts (7 tests) 6150ms
+   ✓ School notices and response tracking > publishes an immutable family audience and keeps delivery separate from response  1101ms
+   ✓ School notices and response tracking > revokes authored-notice management everywhere when the class communication assignment ends  1193ms
+   ✓ School notices and response tracking > records non-app delivery and assisted responses with actor and observed time  306ms
+   ✓ School notices and response tracking > keeps expired responses out of Requests while exposing the overdue notice exception  446ms
+   ✓ School notices and response tracking > raises a new revision-aware cancellation signal and reconciles only the exact bell  361ms
+   ✓ School notices and response tracking > does not leak message content into realtime envelopes and rejects stale writes  512ms
+
+ Test Files  2 passed (2)
+      Tests  10 passed (10)
+   Start at  15:23:24
+   Duration  7.63s (transform 560ms, setup 0ms, collect 1.12s, tests 6.15s, environment 0ms, prepare 90ms)
+

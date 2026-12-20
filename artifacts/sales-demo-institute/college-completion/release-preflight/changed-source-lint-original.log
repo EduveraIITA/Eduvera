@@ -1,0 +1,10 @@
+
+/Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/today-campus-customer.ruefVQ/backend/src/workspace/community-workspace.contribution.ts
+   32:77   error  Invalid type "URLSearchParams" of template literal expression  @typescript-eslint/restrict-template-expressions
+  181:105  error  Invalid type "URLSearchParams" of template literal expression  @typescript-eslint/restrict-template-expressions
+
+/Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/today-campus-customer.ruefVQ/backend/test/activity-occurrence-source.test.ts
+  95:75  error  Async arrow function has no 'await' expression  @typescript-eslint/require-await
+
+✖ 3 problems (3 errors, 0 warnings)
+

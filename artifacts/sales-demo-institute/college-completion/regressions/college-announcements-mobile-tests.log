@@ -1,0 +1,18 @@
+✔ audience search preserves focus and selection while priority uses semantic colors (543.422042ms)
+✔ selected audiences outside the visible authorized page remain removable (0.643084ms)
+✔ the audience limit prevents additions without preventing removal (0.090834ms)
+✔ course audiences preserve their own identities and hidden selections (0.062709ms)
+✔ cancellation binds the notice, revision and terminal cancellation receipt (0.474541ms)
+✔ delivery requires the exact recipient, attempt receipt and recorded status (0.087583ms)
+✔ assisted responses require an advancing exact recipient revision and exact choice (0.50625ms)
+✔ retained authoring rejects another campus, endpoint or missing command key (0.085125ms)
+✔ contact evidence uses the selected campus clock and cannot predate publication (0.878709ms)
+✔ follow-up retains failed deliveries even after a response, and prioritizes overdue responses (0.0875ms)
+ℹ tests 10
+ℹ suites 0
+ℹ pass 10
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 893.3515
