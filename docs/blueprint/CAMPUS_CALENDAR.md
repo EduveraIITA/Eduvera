@@ -20,7 +20,7 @@ important dates; it is not a generic writer for other domains or another planner
 
 ## Research and interaction decision
 
-The owner's repeated screenshots show routine duties/classes duplicated in Calendar
+The owner's earlier screenshots show routine duties/classes duplicated in Calendar
 and confusing date/view controls. They are direct evidence for separating purpose
 and using the existing shared control, not grounds to redesign the entire shell.
 
@@ -73,9 +73,14 @@ required to read existing published facts.
 | Campus events | Published, completed and cancelled events | Independent Events manifest contribution plus owning API; campus-timezone ISO overlap range; bounded cursor pagination; partial coverage labelled |
 | Assessments | Owner-returned dated assessment entries | Independent Assessments contribution; exact learner/family relationship retained; no invented duration; existing API omits cancelled assessments and selects by start date, not overnight overlap |
 | Service changes | Explicit dated Dining exceptions, cancellation and pause | Availability contribution and existing date-range API; bounded pagination; routine meal hours and menus excluded |
+| Scheduled sessions (optional) | Published effective teaching periods and activity occurrences | Authorized Calendar Connections session range of at most 35 days, exact institution and role scope; direct Timetable destination and existing ICS export |
 
-Routine classes, duties, attendance observations, private leave explanations and
-unpublished event drafts are deliberately excluded. Source unavailable does not
+The December implementation-completeness review explicitly adds a selectable published
+session layer. It is enabled in day and week views and can be enabled in month or list views.
+Sessions are read from existing effective teaching periods and published activity occurrences,
+with the exact principal, teacher, learner or guardian access. Timed and recurring activities
+are created through the existing activity planner; Calendar does not create a second session.
+Attendance observations, private leave explanations and unpublished event drafts are excluded. Source unavailable does not
 mean no dates. A repair estimate is not an authoritative building-closure notice.
 
 The full important-dates goal still needs these **owning-domain feeds**, not

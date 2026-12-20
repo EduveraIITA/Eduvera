@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useSession } from '../../auth/SessionProvider';
-import { apiFetch, captureApiContext } from '../../lib/api';
+import { apiFetch, captureApiContext, downloadCampusFile } from '../../lib/api';
 import { prepareMarksheetPrint } from '../../lib/marksheet-print';
 import { loadPublishedMarksheet, loadPublishedTranscript, type PublishedSelection, type PublishedLearnerTarget } from '../../lib/published-marksheet';
 import { useScreenExitGuard } from '../../ui/BackNavigation';
@@ -10,11 +10,12 @@ import { ControlButton } from '../../ui/DomainControls';
 
 export type PrintRequest = { schoolId: string; schoolName: string; worldLabel: string; assertCurrent(): void; read: typeof apiFetch };
 
-export function PublishedPrintControls({ schoolId, load, disabled = false, labels = ['Print marksheet', 'Save PDF'] }: {
+export function PublishedPrintControls({ schoolId, load, disabled = false, labels = ['Print marksheet', 'Save PDF'], pdfPath }: {
   schoolId: string;
   load(request: PrintRequest): Promise<string>;
   disabled?: boolean;
   labels?: readonly [print: string, save: string];
+  pdfPath?: string;
 }) {
   const { schoolId: selectedSchool, environment, memberships } = useSession();
   const [busy, setBusy] = useState(false), [error, setError] = useState('');
@@ -29,8 +30,13 @@ export function PublishedPrintControls({ schoolId, load, disabled = false, label
       setError('');
       const context = captureApiContext();
       context.assertCurrent();
-      target = prepareMarksheetPrint(savePdf);
       setBusy(true);
+      if (savePdf && pdfPath) {
+        await downloadCampusFile(pdfPath,'thatcampus-academic-record.pdf');
+        context.assertCurrent();
+        return;
+      }
+      target = prepareMarksheetPrint(savePdf);
       const html = await load({
         schoolId,
         schoolName: memberships.find(item => item.school_id === schoolId)?.school_name ?? 'Campus',
@@ -54,7 +60,10 @@ export function PublishedPrintControls({ schoolId, load, disabled = false, label
 export function PrintMarksheetControls(props: PublishedLearnerTarget & { schoolId: string; selection: PublishedSelection }) {
   const { schoolId, selection } = props;
   const learner = props.personId !== undefined ? { personId: props.personId } : { studentId: props.studentId };
-  return <PublishedPrintControls schoolId={schoolId} load={request => loadPublishedMarksheet({ ...request, ...learner, selection })} />;
+  const pdfPath = selection.kind === 'report' ? `/api/v1/schools/${encodeURIComponent(schoolId)}/academic-reports/learner.pdf?${new URLSearchParams({
+    kind:'report',batch_id:selection.batchId,...(learner.personId ? {person_id:learner.personId} : {student_id:learner.studentId!}),
+  })}` : undefined;
+  return <PublishedPrintControls schoolId={schoolId} pdfPath={pdfPath} load={request => loadPublishedMarksheet({ ...request, ...learner, selection })} />;
 }
 
 export function PrintTranscriptControls(props: PublishedLearnerTarget & { schoolId: string }) {

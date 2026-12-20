@@ -2667,6 +2667,48 @@ export class SchoolService {
     };
   }
 
+  async classAttendanceReport(user: AuthUser, classSectionId: string, from: string, to: string) {
+    z.uuid().parse(classSectionId); z.iso.date().parse(from); z.iso.date().parse(to);
+    const days = (Date.parse(to) - Date.parse(from)) / 86_400_000;
+    if (days < 0 || days > 366) throw new BadRequestException("Choose an attendance range of up to one year.");
+    const screen = await this.teacherAttendanceScreen(user, classSectionId, to);
+    const schoolId = screen.class.school_id;
+    if (user.active_school_id && user.active_school_id !== schoolId) throw new ForbiddenException("Choose the institution before viewing attendance.");
+    const membership = await this.requireSchoolRole(user, ["staff", "admin"], schoolId);
+    const rows = await sql<{ student_id: string; name: string; admission_number: string; total: number; present: number; absent: number;
+      late: number; excused: number; half_day: number }>`
+      SELECT student.id AS student_id,trim(concat_ws(' ',person.first_name,person.last_name)) AS name,student.admission_number,
+        count(*) FILTER(WHERE record.status<>'excused')::int AS total,
+        count(*) FILTER(WHERE record.status='present')::int AS present,
+        count(*) FILTER(WHERE record.status='absent')::int AS absent,
+        count(*) FILTER(WHERE record.status='late')::int AS late,
+        count(*) FILTER(WHERE record.status='excused')::int AS excused,
+        count(*) FILTER(WHERE record.status='half_day')::int AS half_day
+      FROM attendance_records record JOIN students student ON student.id=record.student_id AND student.school_id=${schoolId}::uuid
+      JOIN school_people person ON person.id=student.person_id AND person.school_id=student.school_id
+      WHERE record.class_section_id=${classSectionId}::uuid AND record.date BETWEEN ${from}::date AND ${to}::date
+        AND (${membership.role === "admin"} OR staff_has_class_permission(${schoolId}::uuid,${user.id}::uuid,'attendance.view',${classSectionId}::uuid,record.date)
+          OR EXISTS(SELECT 1 FROM effective_school_schedule(${schoolId}::uuid,record.date) schedule
+            WHERE schedule.class_section_id=${classSectionId}::uuid AND schedule.teacher_user_id=${user.id}::uuid
+              AND NOT schedule.cancelled AND schedule.coverage_status='accepted'))
+      GROUP BY student.id,person.first_name,person.last_name,student.admission_number
+      ORDER BY lower(person.first_name),lower(person.last_name),student.id`.execute(this.db);
+    const byStudent = new Map(rows.rows.map(row => [row.student_id, row]));
+    for (const learner of screen.roster) if (!byStudent.has(learner.id)) byStudent.set(learner.id, {
+      student_id: learner.id, name: learner.name, admission_number: learner.admission_number, total: 0, present: 0,
+      absent: 0, late: 0, excused: 0, half_day: 0,
+    });
+    const percentage = (row: { total: number; present: number; late: number; half_day: number }) =>
+      row.total ? Math.round((row.present + row.late + row.half_day * 0.5) * 10_000 / row.total) / 100 : null;
+    const learners = [...byStudent.values()].map(row => ({ ...row, percentage: percentage(row) }));
+    const totals = learners.reduce((sum, row) => ({
+      total: sum.total + row.total, present: sum.present + row.present, absent: sum.absent + row.absent,
+      late: sum.late + row.late, excused: sum.excused + row.excused, half_day: sum.half_day + row.half_day,
+    }), { total: 0, present: 0, absent: 0, late: 0, excused: 0, half_day: 0 });
+    return { school_id: schoolId, class_section_id: classSectionId, class_name: screen.class.name, from, to,
+      summary: { ...totals, percentage: percentage(totals) }, learners };
+  }
+
   async refreshSubjectAttendance(db: Db, studentIds: string[]): Promise<void> {
     if (!studentIds.length) return;
     await sql`

@@ -24,7 +24,7 @@ export type AssessmentPlanDraft = { cycle: string; classId: string; subject: str
 export type AssessmentCycleDraft = { term: string; name: string; code: string; label: string; start: string; end: string; grading_window?: AcademicGradingWindow | undefined };
 export type AssessmentArrangementsDraft = Pick<AssessmentPlanDraft,'scheduled'|'duration'|'space'|'invigilators'>;
 export function assessmentPlanningCycles(workspace: AssessmentWorkspace) {
-  return workspace.cycles.filter(cycle => cycle.period_kind === undefined || cycle.period_kind === 'teaching');
+  return workspace.cycles.filter(cycle => cycle.status !== 'archived' && cycle.status !== 'completed' && (cycle.period_kind === undefined || cycle.period_kind === 'teaching'));
 }
 
 export function assessmentAuthoringChoices(workspace: AssessmentWorkspace, cycleId: string, classId: string) {

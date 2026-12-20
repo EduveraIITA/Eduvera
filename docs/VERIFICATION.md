@@ -7,6 +7,565 @@ cleanup itself did not run product tests, change data, deploy code or certify a
 device. Use the [contract map](blueprint/README.md) for the owning requirements and
 the [implementation plan](blueprint/IMPLEMENTATION_PLAN.md) for current priorities.
 
+## Today and Work capability verification
+
+19 December 2026. This is the audit and acceptance evidence for the
+[personal campus briefing and operational work contract](blueprint/THATCAMPUS_OPERATING_EXPERIENCE.md#5-today).
+Today uses real connected activity and dates in the selected campus clock, plus a
+small exact subset of current Work priorities. Work contains the full currently
+eligible action queue, waiting and actual recent outcomes with source links and
+filters. Areas expose authorized capabilities; More exposes setup and account tools.
+
+### Capability audit
+
+| Capability | Existing source and stabilization | Verified scope |
+| --- | --- | --- |
+| Timetable, Daily Plan and teaching | Exact teacher/learner/dependent effective schedule; eight civil days, no duplicate weekly periods or five-record truncation; authorized institution timetable overview | Multi-day 18-period fixture, current class, campus and department appointments, closures, revocation, no new register |
+| Activities and attendance | Read-only current activities, participant and guardian linkage; existing daily/session register duties; exact recording and independent review work | Published, cancelled, overnight, pending and finalized activity states; source review handoff, campus deadlines |
+| Assignments, academic offerings and electives | Existing exact learner submission, revision, reviewer and waiting queues; approved elective and finance-review handoffs | Ordinary HTTP assignment lifecycle and exact Work disappearance; privacy and no duplicate source action |
+| Assessments and exams | Native owning assessment calendar, marking, moderation, publish, exam readiness and sitting; retained invigilation offers | Assigned examiner, independent moderation, school publication, published family calendar, authorized campus routes |
+| Academic reports and feedback | Owner batch review, independent publication, incomplete evidence, remarks and generator waiting; exact teaching feedback response | Owner transitions and retired work; student and guardian current eligibility and deadline |
+| Events, Calendar and announcements | Exact live invitation/consent/duty Work; published event/session, important date and closures agenda; actual addressed notice responses including staff without publishing rights; unread informational context | Exact recipient and family relationship, follow-up, expiry, cancellation and scope; ordinary UI acknowledgement recorded |
+| Resources and borrowing | Existing question/reply; actual outstanding borrower return and named custodian waiting | Partial/full return, multiple campus and exact owner checks; separate borrower and custodian UI detail/form |
+| Repairs and facilities | Existing native acceptance, progress, check, waiting and verified closure | Preserved exact owner actions/urgency and verified completion; no duplicate legacy projection |
+| Dining and accommodation | Existing source-owned issue, service, offer, move, return and review; full dining horizon and dated stay transitions | No cap, exact availability and civil time, actual move context, room campus, residents and coordinators |
+| In & Out, visits and transport | Existing gate approvals/visit questions; new confirmed visitor/manager schedules, exact family movement, collector duties, departure plan exceptions, pickup/return, waiting and reconciliations | Registered and shared access, revoke, role privacy, exact campus where recorded, no invented location |
+| Student care and staff operations | Existing assigned case Work, leave review and coverage offers; opaque authorized care recovery and own approved leave context | Non-owner exclusion, protected care count, actual leave and scope |
+| Governance and fees | Existing exact policy acknowledgement, regulatory review, private native payment/arrangement review and waiting; completed policy response | Current policy/profile authority and family finance isolation, actual acknowledgement and resolution |
+| People, organization, campus setup, catalogue, virtual campus, insights, files, account and settings | Authorized domain navigation remains available; only existing source-owned unresolved obligations contribute to Work | No synthetic tasks for static configuration, browsing, or analytics; no new source simulation or Assistant capability |
+
+Current native work owns actionable records and does not mutate state during a
+workspace GET. Unlocated institutional facts stay institution-wide rather than being
+assigned an invented branch. Where Core reaches its 500-row operating-day source
+limit the workspace indicates incomplete coverage. Completed currently presents
+recent recorded repair verification and notice/policy acknowledgement outcome
+sources; detailed histories of other domain actions remain in their owning screens.
+Fees, Assistant and Simulation preserve current availability restrictions; this work
+adds no features to the paused capabilities.
+
+### Fresh acceptance evidence
+
+- [Before screenshots](../artifacts/today-work-coverage/before/contact-sheet.png) and
+  [baseline receipts](../artifacts/today-work-coverage/before/baseline.json) are from
+  the prior hosted **synthetic** coaching fixture, with read-only sessions.
+- [After mobile](../artifacts/today-work-coverage/after/contact-sheet-mobile.png) and
+  [after desktop](../artifacts/today-work-coverage/after/contact-sheet-desktop.png)
+  show the compiled current app on an isolated local restored synthetic database.
+  The eight accounts cover director, teacher, student, guardian, administration,
+  operations, reception and counselling at 393×852 and 1280×800. Each authenticated
+  manifest retained the exact actor/institution, priority identities, full eligible
+  schedule and complete coverage without unexpected origins, runtime/API errors or
+  horizontal overflow. The [real browser receipt](../artifacts/today-work-coverage/after/after.json)
+  records the checks and actual UI acknowledgement, which removed the exact item from
+  Work and appeared as Completed. [Rendered control verification](../artifacts/today-work-coverage/after/controls-verified.json)
+  exercised search, Area, priority, due/added date, Waiting and agenda expansion.
+  [Borrower and custodian detail checks](../artifacts/today-work-coverage/after/return-actions-verified.json)
+  verify role-specific actions without recording a physical return.
+- [Core composition](../artifacts/today-work-coverage/core-projection-tests.log)
+  passed 85 tests; [dining projection](../artifacts/today-work-coverage/dining-projection-tests.log)
+  passed four distinct tests plus the rerun manifest suite. [Academic owners](../artifacts/today-work-coverage/academic-owner-tests.log)
+  passed 57 (1 conditional Simulation skip). [Operations owners](../artifacts/today-work-coverage/operations-owner-tests.log)
+  passed 86 (3 conditional Simulation skips), with [two extra focused checks](../artifacts/today-work-coverage/operations-final-focused.log)
+  including a registered visit. [Community owners](../artifacts/today-work-coverage/community-owner-tests.log)
+  passed 12, and [mapping checks](../artifacts/today-work-coverage/community-mapping-tests.log)
+  passed 5. [Authenticated HTTP](../artifacts/today-work-coverage/authenticated-http-tests.log)
+  passed 32 across six suites; the conditional policy world check stays skipped.
+  [Private assignment and finance handoffs](../artifacts/today-work-coverage/handoff-http-first-run.log)
+  passed five more tests. A stale independent reviewer harness initially refused
+  startup on an unreviewed lifecycle hook; migrating the test to the existing
+  common isolated AppModule harness retained the guard and [passed the actual
+  review handoff](../artifacts/today-work-coverage/activity-review-http-tests.log).
+- [Mobile tests](../artifacts/today-work-coverage/mobile-tests.log) passed 2,443,
+  [shared context and parser tests](../artifacts/today-work-coverage/mobile-focused-tests.log)
+  passed 18 (included in the total). Backend and mobile typechecks, the reviewed
+  conformance gate, backend build and [web export](../artifacts/today-work-coverage/web-build.log)
+  passed. The existing isolated local preview on `http://localhost:8082` was refreshed
+  and returned HTTP 200; the unauthenticated workspace endpoint returned its expected 401.
+  [Authenticated preview health](../artifacts/today-work-coverage/preview-health.json)
+  verified the current manifest and exact priority schema on port 8082.
+- The candidate branch based on the deployed customer source also passed
+  [2,436 mobile tests](../artifacts/today-work-coverage/branch-mobile-tests.log),
+  both typechecks and the [reviewed backend build gate](../artifacts/today-work-coverage/branch-build.log).
+  The local sales-enabled source includes seven additional mobile tests.
+
+The browser role matrix uses fictional coaching data, additional owner fixtures
+exercise school/class and institution-wide roles with campus, family and privacy
+boundaries. Hardware iOS/Android and synthetic school/university full role tours
+are separate acceptance activities. The isolated acceptance run wrote only to disposable test data.
+
+### Dedicated sales demonstration release
+
+The earlier Aaroh Learning Centre workspace release served revision
+`thatcampus-sales-demo-workspace-c448e30b42fc` (source `c448e30b42fc8cec9fafe9600360cad317a9814a`)
+with 100% traffic and ready database/events. The [build](../artifacts/today-work-coverage/sales-demo-build.json),
+[candidate](../artifacts/today-work-coverage/sales-demo-candidate.json) and
+[final traffic verification](../artifacts/today-work-coverage/sales-demo-final-verification.json)
+retain the immutable release and dedicated runtime identity. The existing sales data
+was preserved, and all eight actual account browser sessions were read-only apart from
+normal login/logout. The public Sales demo entry is functional. Each account's exact
+pending announcement source was available in Work, the daily agenda reflected the
+existing connected activities, and both viewport sizes rendered without page or API
+errors, overflow or unexpected origins. The director's existing faculty huddle,
+faculty interview, mock-test review, learner progress and assignment-review work
+remained visible. See the [actual live role matrix](../artifacts/today-work-coverage/live-final/summary.md),
+[live mobile Today](../artifacts/today-work-coverage/live-final/contact-sheet-today-mobile.png),
+[live mobile Work](../artifacts/today-work-coverage/live-final/contact-sheet-work-mobile.png)
+and [full public receipt](../artifacts/today-work-coverage/live-final/receipt.json).
+The tagged candidate's existing fixed browser origin check was retained; native
+candidate role checks passed and the ordinary public-origin browser acceptance
+passed after promotion. The customer app2 deployment was outside this release.
+
+The dedicated source also passed [2,443 mobile tests](../artifacts/today-work-coverage/sales-mobile-tests.log),
+both typechecks, [backend build](../artifacts/today-work-coverage/sales-build.log),
+[iOS bundle export](../artifacts/today-work-coverage/sales-ios-export.log) and
+[Android bundle export](../artifacts/today-work-coverage/sales-android-export.log).
+Native hardware installation and device testing remain separate acceptance checks.
+
+
+## Published virtual campus viewer experience
+
+The owner reported that tapping a map item opened a shallow panel with the
+useful actions hidden beneath general map tools. The [pre-change school audit](../artifacts/virtual-campus-viewer-revamp/baseline/receipt.json)
+records twelve rendered mobile/desktop views, including cropped initial campus,
+incorrect lab title and floor content below the dock. [Actual marker taps](../artifacts/virtual-campus-viewer-revamp/baseline-markers/receipt.json)
+reproduced the general tools panel on selection from the campus map. The user's
+coaching screenshot established the same observed hierarchy problem.
+
+The published workspace now fits the whole campus on first entry. Focused map
+navigation gives its space to the drawing and retains shared Back. The mobile
+sheet opens at a useful resting height with a named selection, status and
+visible next actions before scroll. It supports tap or drag expansion and collapse;
+the desktop inspector is independent of the canvas. Marker records are distinct
+from the layer picker, exact room and resource titles replace the previous
+building title, floor choice uses a compact picker, and authorized actions remain
+bound to their original domain owners. Current equipment status, pending source
+loads and unavailable evidence have distinct states. The selection bubble avoids
+activity badges, and wheel zoom is scoped to the dedicated map, preserving the
+Today preview's ordinary scroll behavior. The owning interaction contract is
+[CAMPUS_VISUAL_SCENES](blueprint/CAMPUS_VISUAL_SCENES.md).
+
+- [Exact final visual walkthrough](../artifacts/virtual-campus-viewer-revamp/final-exact/receipt.json)
+  has 21 screenshots and 19 checks on 393×852 phones and 1280×800 desktop.
+  [Mobile building](../artifacts/virtual-campus-viewer-revamp/final-exact/mobile-building.png),
+  [compact floor picker](../artifacts/virtual-campus-viewer-revamp/final-exact/mobile-floor-picker.png),
+  [room](../artifacts/virtual-campus-viewer-revamp/final-exact/mobile-room.png)
+  and [equipment](../artifacts/virtual-campus-viewer-revamp/final-exact/mobile-resource.png)
+  show the exact entity and first-view actions. The equipment report handoff
+  opens the existing Facilities composer with exact holding and place; no report
+  was submitted. Actual desktop wheel zoom and panel scroll isolation passed.
+- [Actual canvas interactions](../artifacts/virtual-campus-viewer-revamp/final-map-taps/receipt.json)
+  captured 12 screens and 13 checks including mobile touch grabber resizing,
+  direct building and marker taps, and switching between selected records and
+  general tools. [Mobile marker](../artifacts/virtual-campus-viewer-revamp/final-map-taps/mobile-marker.png)
+  and [desktop marker](../artifacts/virtual-campus-viewer-revamp/final-map-taps/desktop-marker.png)
+  show exact visible records and the source-owned action without hiding the
+  selected activity badge. The [scoped member receipt](../artifacts/virtual-campus-viewer-revamp/final-member/receipt.json)
+  records three screens and four checks excluding manager summaries and admin
+  controls. Across the three final receipts, no API, page, unexpected network or
+  business mutation errors occurred. All school proof used a disposable restored
+  fictional school; the [cleanup receipt](../artifacts/virtual-campus-viewer-revamp/isolated-school-cleanup-receipt.json)
+  verifies its exact retirement without touching 8082 or 8001. Earlier diagnostic
+  attempts with cold Metro or pending layer state are recorded separately; final
+  proof waited for the real exact publication and 127 assets/four open manager
+  issues. The final source is bound by [source hashes](../artifacts/virtual-campus-viewer-revamp/final-exact/source-hashes.json).
+- The [sealed mobile regression](../artifacts/virtual-campus-viewer-revamp/sealed-mobile-regression.log)
+  passed 2,477 tests. [Typecheck](../artifacts/virtual-campus-viewer-revamp/sealed-mobile-typecheck.log),
+  [iOS export](../artifacts/virtual-campus-viewer-revamp/sealed-ios-export.log)
+  and [conformance lock](../artifacts/virtual-campus-viewer-revamp/sealed-conformance.log)
+  passed. The [8082 authenticated final preview](../artifacts/virtual-campus-viewer-revamp/feedback-preview-final/receipt.json)
+  verifies the lazy map bundle, actual selected building actions and compact
+  floor picker on the retained synthetic feedback database. The product has no
+  new business write path in this refinement.
+- [Published sales verification](../artifacts/virtual-campus-viewer-revamp/sales-release/final-deployment-receipt.json)
+  confirms revision `thatcampus-sales-demo-viewer-864ed600ba32`, serving all
+  traffic on source `864ed600ba327c850ab75e167e6067f8f3b24e7f`. The candidate
+  passed 32 native HTTP checks and seven public HTTP checks. The hosted
+  browser walkthrough captured 46 screenshots and passed 45 checks across
+  393×852 mobile and 1280×800 desktop, including the school and the original
+  [Aaroh coaching report](../artifacts/virtual-campus-viewer-revamp/sales-release/coaching/receipt.json).
+  The [coaching marker](../artifacts/virtual-campus-viewer-revamp/sales-release/coaching/mobile-marker.png)
+  opens the exact six issues and seven updates, and the two-floor picker,
+  room details and equipment report handoff work. All final browser sessions
+  passed with zero API or page errors, unexpected network origins or business
+  mutations. Existing source permissions and the no-route state were confirmed.
+- [Signed iPhone build 53](../artifacts/virtual-campus-viewer-revamp/iphone-build53/compiled-receipt.json)
+  and [installation proof](../artifacts/virtual-campus-viewer-revamp/iphone-build53/install-receipt.json)
+  confirm `app.thatcampus.mobile` 0.1.0 build 53 on the paired iPhone 15,
+  upgraded from 52 in place without uninstalling or resetting app data. Exact
+  installed-build readback and CoreDevice process launch succeeded. The
+  rendered walkthrough was performed in phone-sized and desktop browsers.
+  Physical-device navigation beyond the observed launch was not exercised.
+- [Customer release verification](../artifacts/virtual-campus-viewer-revamp/customer-release/ci-verification-receipt.json)
+  passed standard workflow 50470839791 from source
+  `d73ff19debf3a6c2cfedc5dc2ca7d96cdcc36e75`: 626 backend tests, 37 additional
+  backend tests, 363 real PostgreSQL tests with none skipped, 2,464 universal
+  application tests on the customer branch and 45 release guards. Strict
+  conformance, type/build checks and web export passed. The [deployment receipt](../artifacts/virtual-campus-viewer-revamp/customer-release/release.json)
+  confirms the immutable candidate promotion and native/web release smoke.
+  The [public readiness receipt](../artifacts/virtual-campus-viewer-revamp/customer-release/public-readiness-receipt.json)
+  independently confirms the same release at app2, healthy database and events,
+  working login and anonymous workspace refusal. No customer business records
+  were changed by these checks.
+
+## Today live campus and staff leave verification
+
+The owner requested a scroll-revealed live campus on Today and correction of the
+school fixture's remaining leave/visual findings. [Before screenshots](../artifacts/today-campus-live/audit/)
+were captured in the published school account on 19 December. The bare published
+map had separate activity controls and an admin evidence view with 20 unlocated
+records. The facility role audit found four open school repairs, but the principal
+was unable to read the private participant cases. These are different source scopes.
+
+Today starts with the date and time, with the campus tucked above the normal
+scroll range. Pulling down or selecting the map icon reveals a full-bleed campus
+window containing its markers and icon controls. Scrolling back into the briefing
+hides it. There is no separate Today heading or map header, legend or detail panel.
+The drawing, operations fetches and renderer are deferred until reveal. Preview
+gestures allow parent scrolling, and exact publication/campus/world access is confirmed.
+The full viewer's default combined live activity uses reviewed place ancestry,
+exact source links, authorized anonymous manager issue totals, and known current
+planned load against room capacity. Private repair case details remain restricted.
+When a source cannot load its status is explicit; no planned activity is presented
+as physical presence or an unknown metric as zero. Campus KPIs retain their actual
+scope, availability and source. The current school has four manager-visible open
+issues, one urgent and one awaiting verification, with two upcoming leadership
+activities in the same map view. Red and amber marker counts show actual issue
+counts, while selected source groups retain the complete record count.
+
+- [Isolated browser receipt](../artifacts/today-campus-live/local/receipt.json)
+  verifies owner, teacher, operations, guardian and student in a restored fictional
+  school with 21 captured rendered views. The owner never loaded the published
+  drawing or operations while hidden. The test uses actual touch swipes and desktop
+  mouse wheel, then the accessible button and full viewer. No unexpected destination,
+  business mutation, API/JS error or horizontal overflow was observed.
+  [Mobile overview](../artifacts/today-campus-live/local/owner-today-live-mobile.png),
+  [dark student map](../artifacts/today-campus-live/local/student-today-live-mobile.png)
+  and [desktop overview](../artifacts/today-campus-live/local/owner-today-live-desktop.png)
+  document the initial combined live marker presentation. The final count refinement
+  also distinguishes an issue count from planned records in a mixed group.
+- The first headerless map-only refinement has a separate [rendered browser receipt](../artifacts/today-campus-live/refined-local/receipt.json),
+  based on ten current mobile/desktop views. The [mobile view](../artifacts/today-campus-live/refined-local/owner-map-only-mobile.png),
+  [desktop view](../artifacts/today-campus-live/refined-local/owner-map-only-desktop.png)
+  and [guardian dark view](../artifacts/today-campus-live/refined-local/parent-map-only-mobile.png)
+  show the actual full-width map followed by the date and time. Touch and wheel
+  reveal/hide, explicit controls, zero hidden publication/operation fetches and
+  guardian exclusion of the manager issue layer passed. An independent
+  [marker tap receipt](../artifacts/today-campus-live/refined-local/marker-tap-receipt.json)
+  verifies selection of the exact authorized record group and removal of that
+  selection by All layer records. No horizontal overflow or unexpected browser,
+  API, network or business mutation errors were recorded.
+  The headerless [mobile regression](../artifacts/today-campus-live/checks/refined-mobile-test.log)
+  passed 2,469 tests with [typecheck](../artifacts/today-campus-live/checks/refined-mobile-typecheck.log),
+  [iOS export](../artifacts/today-campus-live/checks/refined-ios-export.log) and
+  [Android export](../artifacts/today-campus-live/checks/refined-android-export.log)
+  passing. These screenshots retain the earlier 300/370-point window and illustrative surroundings; the compact preview is verified separately.
+- The earlier compact cutout preview fits the authored campus elements and markers in a
+  210-point mobile and 240-point desktop window, suppressing the illustrative
+  exterior landscape and using the theme's neutral row background. Actual mapped
+  trees and facilities remain on the drawing. The full viewer retains its existing
+  presentation. [Final browser receipt](../artifacts/today-campus-live/lean-local-visible/receipt.json),
+  [mobile](../artifacts/today-campus-live/lean-local-visible/owner-map-only-mobile.png),
+  [desktop](../artifacts/today-campus-live/lean-local-visible/owner-map-only-desktop.png)
+  and [dark guardian](../artifacts/today-campus-live/lean-local-visible/parent-map-only-mobile.png)
+  verify its eight rendered screens. A separate [marker tap](../artifacts/today-campus-live/lean-local-final/marker-tap-receipt.json)
+  opens the exact authorized building group. Actual touch [reveal](../artifacts/today-campus-live/lean-local-final-2/owner-swipe-reveal-mobile.png)
+  and [hide](../artifacts/today-campus-live/lean-local-final-2/owner-swipe-hide-mobile.png)
+  are retained from a gesture run whose follow-on automated click failed because
+  the date row was scrolled offscreen. The first run used a stale browser bundle;
+  the next had an insufficient hide gesture. These are historical failures; the
+  final explicit-control run and separate gesture screenshots verify the compact
+  layout with no unexpected business mutations. This cutout presentation was
+  superseded at the owner’s request; the following immersive preview restores the
+  surrounding landscape with a tight campus camera. The earlier
+  [mobile regression](../artifacts/today-campus-live/checks/lean-mobile-test.log)
+  passed 2,469 tests, and both [iOS](../artifacts/today-campus-live/checks/lean-ios-export.log)
+  and [Android](../artifacts/today-campus-live/checks/lean-android-export.log) exports passed.
+- The owner subsequently clarified that the landscape should remain immersive and
+  only the camera should fit the campus. The earlier cutout was published to the
+  dedicated sales service ([superseded release receipt](../artifacts/campus-presentation-fix/lean-sales-final-deployment-receipt.json)).
+  The corrected compact map retains landscape context with smaller naturally
+  clustered trees, clearings and a gentler river. Its fixed camera uses only the
+  actual rendered asset bounds. [Geometry evidence](../artifacts/today-campus-live/immersive-frame-receipt.json)
+  verifies identical authored geometry with and without decorative surroundings,
+  with the campus occupying 186 of 210 mobile points and 214 of 240 desktop
+  points. [Final local browser receipt](../artifacts/today-campus-live/immersive-local-final/receipt.json)
+  covers eight views with no API/browser/egress errors or unexpected business
+  mutations and zero hidden operation/publication reads. The [mobile](../artifacts/today-campus-live/immersive-local-final/owner-map-only-mobile.png),
+  [desktop](../artifacts/today-campus-live/immersive-local-final/owner-map-only-desktop.png)
+  and [dark guardian](../artifacts/today-campus-live/immersive-local-final/parent-map-only-mobile.png)
+  screenshots document the corrected presentation. The [focused rendering tests](../artifacts/today-campus-live/checks/immersive-surroundings-tests.log)
+  passed 15 cases including deterministic landscaping, canopy clearance, physical
+  size limits across different campus scales and preservation of authored geometry.
+  [Full mobile regression](../artifacts/today-campus-live/checks/immersive-mobile-test.log)
+  passed 2,469 tests and [typecheck](../artifacts/today-campus-live/checks/immersive-mobile-typecheck.log) passed.
+- The corrected immersive layout was published to the dedicated sales service on
+  exact release `2ab27646b2011acdfafab9f4eff95429d57581db`. The
+  [immutable rollout receipt](../artifacts/campus-presentation-fix/immersive-sales-final-deployment-receipt.json)
+  records 25 candidate checks, seven public smoke checks, the role-scoped actual
+  owner and guardian browser maps, and 11 rendered screenshots including the
+  [public marker tap](../artifacts/today-campus-live/immersive-public/marker-tap-receipt.json).
+  [Published mobile](../artifacts/today-campus-live/immersive-public/owner-map-only-mobile.png)
+  and [desktop](../artifacts/today-campus-live/immersive-public/owner-map-only-desktop.png)
+  visibly retain the surrounding landscape and compact authored-campus framing.
+  An additional [published gesture receipt](../artifacts/today-campus-live/immersive-public-gestures/receipt.json)
+  passed the actual mobile touch reveal and hide, explicit map control after
+  returning to the date row, desktop wheel reveal and the full viewer.
+  The same verified candidate preserved the confirmed principal leave authority,
+  approved leave and pending teacher request. No hosted business mutations or
+  schema migrations were run in the dedicated rollout. Both final
+  [iOS](../artifacts/today-campus-live/checks/immersive-ios-export.log) and
+  [Android](../artifacts/today-campus-live/checks/immersive-android-export.log)
+  exports passed. An independent [8082 authenticated browser receipt](../artifacts/today-campus-live/feedback-immersive-final-api-auth/receipt.json)
+  confirms the final lazy canvas module loaded, a 393×210 rendered preview and
+  zero API/browser errors against the retained isolated feedback database.
+  [School preview cleanup](../artifacts/today-campus-live/immersive-public/school-isolated-preview-cleanup-receipt.json)
+  records retirement of the exact disposable school database and no changes to
+  the feedback or local development service processes.
+- The first complete customer verification attempt ran all 363 PostgreSQL cases;
+  [362 passed and one failed](../artifacts/today-campus-immersive/customer-regression-failure-receipt.json).
+  The elective change fixture previously relied on reading the workspace to create
+  a future attendance register. The new passive projection intentionally does not
+  write records. The corrected integration test asserts that both discovery and
+  first-mark preview leave the register absent; the ordinary authorized first-mark
+  command creates the exact roster and invalidates the old Finance approval. The
+  final enrollment, independent history and idempotency assertions are retained.
+  [Baseline failure reproduced](../artifacts/today-campus-immersive/elective-regression-before.log)
+  and [all six corrected isolated tests passed](../artifacts/today-campus-immersive/elective-regression-after.log).
+  This is a test-fixture correction; no production business behavior was changed.
+- The final customer release `c6058f6956826c7288a45d7b01d3fdfaf071f049`
+  passed the complete [GitHub verification and deployment](../artifacts/today-campus-live/customer-deployment/ci-verification-receipt.json)
+  in run 50464014652: 626 fast backend tests, 37 additional backend tests,
+  363/363 actual PostgreSQL cases with zero skipped/todo, 2,457 mobile tests on
+  the customer branch, 45 release-guard tests and the web export. The 2,469
+  mobile cases in the separate sales-compatible local source were verified above.
+  The [guarded deployment receipt](../artifacts/today-campus-live/customer-deployment/release.json)
+  records the exact immutable image, migration execution and successful
+  before/after/public candidate smoke checks. [Independent public verification](../artifacts/today-campus-live/customer-deployment/public-readiness-receipt.json)
+  confirms the exact released SHA, database/event readiness, login and anonymous
+  workspace denial on app2. Earlier customer CI runs cancelled before promotion
+  for revised visual directions remain superseded. The subsequent [iPhone build 52 receipt](../artifacts/today-campus-live/checks/iphone52-install-receipt.json)
+  confirms the signed Release build, in-place upgrade from 51, exact installed
+  build readback and successful launch on the physical iPhone 15. The device
+  was not used for further workflow or gesture acceptance in this install.
+- [Rendered map correction](../artifacts/campus-presentation-fix/published-map-receipt.json)
+  verifies distinct classroom names at mobile and desktop fit and preservation of
+  the exact step-free room destination while changing floors. The
+  [reviewed first-floor screenshot](../artifacts/campus-presentation-fix/campus-desktop-step-free-first-floor.png)
+  shows the highlighted route without the erroneous generic ancestor warning.
+- [Scoped managed issue receipt](../artifacts/campus-presentation-fix/managed-issue-visibility-receipt.json)
+  verifies the principal's four anonymous open reports, four exact operations
+  participant reports with no duplicates, one student-authorized own report and
+  no guardian manager summary. [Backend projection and PostgreSQL tests](../artifacts/campus-presentation-fix/live-marker-backend-tests.log)
+  passed 9 cases, including mandatory base authorization, independent partial
+  layers, site scope, privacy and exact location. The
+  [published map HTTP and activity integration suite](../artifacts/today-campus-live/checks/campus-http-and-view-tests.log)
+  passed all five cases after binding both application and migration URLs to a
+  correctly named isolated database.
+- A new bounded Governance-owned internal staff leave delegation is proposed by
+  a campus-wide administrator, reviewed by an independent administrator against
+  exact source/office/staff revisions, and only then activates the named authority.
+  The exact approver enables the existing Request delivery route. Existing leave
+  policy, decision, cover, source authorization and idempotency remain authoritative.
+  [Leave integration](../artifacts/sales-demo-school/leave-authority-integration.log)
+  passed nine cases with one pre-existing simulation-target-dependent skip.
+  [Local school rehearsal](../artifacts/today-campus-live/checks/local-staff-leave-receipt.json)
+  used the actual school owner, deputy and teacher and ordinary endpoints, 40
+  checks, exact replay, one approved future leave and one submitted pending leave.
+  [Setup screen](../artifacts/campus-presentation-fix/staff-leave-approval-setup.png)
+  and [document form](../artifacts/campus-presentation-fix/staff-leave-approval-draft.png)
+  were rendered at 393×852. The [hosted staff leave receipt](../artifacts/sales-demo-school/hosted-staff-leave-receipt.json)
+  records 40 API checks and six exact replays on the dedicated fictional school,
+  including independent delegation approval, a teacher request approved for 22
+  December and a pending request for 24 December.
+- [Full mobile regression](../artifacts/campus-presentation-fix/full-mobile-regression-final.log)
+  passed 2,468 tests; [mobile typecheck](../artifacts/campus-presentation-fix/full-mobile-typecheck-final.log),
+  [backend build](../artifacts/today-campus-live/checks/backend-build.log),
+  and [conformance lock](../artifacts/today-campus-live/checks/conformance.log)
+  passed. [8082 refresh](../artifacts/campus-presentation-fix/feedback-preview-refresh-receipt.json)
+  preserves the existing isolated feedback test database, with page/config 200,
+  sales PIN disabled and unauthenticated workspace 401. The school-only acceptance
+  preview is separately isolated. The [final authenticated 8082 check](../artifacts/today-campus-live/checks/feedback-preview-readiness.json)
+  passed sign-in, campus directory and workspace reads against the same isolated
+  feedback store. Its event worker remains intentionally disabled to preserve
+  existing tester data, so the event readiness endpoint returns 503.
+
+The final review also corrected 19 release lint findings in the existing
+Today/Work code and new projection mocks. [Final lint gate](../artifacts/today-campus-live/checks/customer-lint-final.log)
+accepted only 34 unchanged baseline errors, with zero new errors or warnings.
+[Fast backend tests](../artifacts/today-campus-live/checks/backend-fast-tests.log)
+passed 626 cases. [iOS export](../artifacts/today-campus-live/checks/ios-export.log)
+and [Android export](../artifacts/today-campus-live/checks/android-export.log)
+passed for the sales-compatible shared sources. No physical device installation
+or gesture hardware acceptance was performed in this release.
+
+During the first local HTTP test setup, the ordinary migrator inherited the local
+`.env` migration URL while only the application URL was overridden. It applied
+92 existing migrations (290–381) to local `thatcampus_live`. The
+[incident receipt](../artifacts/today-campus-live/checks/local-migration-incident.json)
+records the exact target, timestamps and unchanged hosted target boundary. Business
+record equivalence of that local database is unverified; no rollback was attempted.
+The local 8001 and public customer readiness reads returned 200. The migration
+entry now enforces matching disposable URLs whenever either environment denotes
+`test`, even without the explicit isolated flag. All
+[five migration policy tests](../artifacts/today-campus-live/checks/migration-guard-tests.log)
+passed. The first failed test run is retained as historical evidence; the correctly
+bound fresh test run passed. No additional Simulation expansion is claimed.
+
+## Sales demonstration fixture: Meridian Institute of Engineering & Technology
+
+The 20 December 2026 fictional engineering institution has three active campuses:
+Coimbatore (Tamil Nadu), Srinagar (Jammu and Kashmir), and Lucknow (Uttar Pradesh).
+Each campus has 360 adult learners, twelve intake groups, and its own academic
+calendar. The 1,080 learners are enrolled as canonical people in three four-year
+B.Tech programmes (Computer Science and Engineering, Electronics and Communication
+Engineering, Mechanical Engineering). There are 76 active staff and 41 verified
+accounts, including 17 designated sales chooser roles and 24 additional teaching
+accounts. The 2026–27 odd semester uses a realistic 18-credit weekly structure
+with four theory courses and one practical per intake. This is fictional
+showcase data. The educational structure draws on the [AICTE model curriculum](https://aicte-qa.aicte-india.org/sites/default/files/Final_Mechanical%20Engg.pdf#page=17),
+[Anna University academic regulation](https://www.annauniv.edu/pdf/B.E%20-%20B.Tech%20Academic%20Regulations%202023%20%28Revision%201%2C%202024%29.pdf#page=7)
+and [NIT Srinagar UG manual](https://www.filetrack.nitsri.ac.in/uploaded_files/UG_MANUAL.pdf#page=15).
+It carries no claim of actual affiliation, accreditation or regulatory compliance.
+See the [foundation receipt](../artifacts/sales-demo-institute/foundation-receipt.json).
+No legacy school class or student identity was created for an adult college learner.
+
+### Connected academic and operational records
+
+- [Academic](../artifacts/sales-demo-institute/academics-receipt.json),
+  [attendance](../artifacts/sales-demo-institute/attendance-receipt.json),
+  [results](../artifacts/sales-demo-institute/results-receipt.json),
+  [assignment](../artifacts/sales-demo-institute/assignments-receipt.json) and
+  [assessment work](../artifacts/sales-demo-institute/assessment-work-receipt.json)
+  receipts verify 60 catalogue subjects, 180 published course offerings, 5,400
+  course enrollments, 648 weekly sessions (720 contact hours), 186 attendance
+  registers with 5,580 marks, 180 published continuous assessments, 36 SGPA report
+  batches covering all 1,080 learners, and 186 published assignments. Six attendance
+  registers await review. Each campus has an independently accepted exam sitting
+  for 30 candidates and a formative assessment with marking in progress. The
+  bounded attendance history covers sampled December teaching dates.
+- [Operations](../artifacts/sales-demo-institute/operations-receipt.json) and
+  [agenda](../artifacts/sales-demo-institute/agenda-receipt.json) receipts verify
+  31 resource types, 770 holdings representing 10,292 units, twelve loans in
+  different states, fifteen repair cases across five lifecycle stages, nine
+  visits, 36 four-bed hostel rooms, 90 stay records, daily and weekly dining,
+  campus activities, four calendar dates, three staff notices and independently
+  reviewed staff leave with approved and pending examples. Two restricted-care
+  intakes are visible only to their authorized counsellor.
+- The [finance receipt](../artifacts/sales-demo-institute/finance-receipt.json)
+  verifies 1,134 synthetic INR invoices and 45 independently reviewed offline
+  payments, with paid, partial and outstanding examples. Online collection is
+  disabled. Adult learner self-payer access remains gated by a verified adopted
+  fee authority. The current institution profile exposes no such eligible
+  decision route, so the three learners correctly receive a refusal. The
+  college's policy pack has no applicable published policy families, the legacy
+  notice learner audience requires school enrollment, and protected care supports
+  school-student or unlinked intake. These were the product coverage gaps at
+  initial fixture publication. The [college workflow follow-up](#college-role-workflow-completion)
+  records the later implementation and acceptance of these four capabilities.
+- Three [published virtual campuses](../artifacts/sales-demo-institute/layout-receipt.json)
+  retain 177 canonical places, 497 exactly mapped individual holdings, 201 walking
+  paths, 39 vertical connectors and 4,471 editable elements. The environments use
+  campus-specific site arrangements, materials, trees, sports grounds, landscaped
+  walkways, interiors and actual authorized operational markers. See rendered
+  [Coimbatore](../artifacts/sales-demo-institute/local-final/TN-desktop-campus.png),
+  [Srinagar](../artifacts/sales-demo-institute/local-final/JK-desktop-campus.png)
+  and [Lucknow](../artifacts/sales-demo-institute/local-final/UP-desktop-campus.png),
+  and a [laboratory room](../artifacts/sales-demo-institute/local-final/TN-laboratory-room.png).
+
+### Local verification and release preparation
+
+The [initial concurrent read proof](../artifacts/sales-demo-institute/local-concurrency-before-fix/browser-receipt.json)
+found PostgreSQL deadlocks during overlapping timetable occurrence materialization.
+The scheduling service now acquires the existing institution schedule lock before
+retaining occurrences and projections. Its source-scoping tests passed (4/4),
+and the real PostgreSQL unified planning suite passed (23/23), with the
+[backend build and conformance check](../artifacts/sales-demo-institute/backend-checks/backend-build.log)
+passing. This changes no product permissions, roster logic or simulation feature.
+
+The [post-fix native receipt](../artifacts/sales-demo-institute/local-final/native-receipt.json)
+records 41/41 account passes and 208 requests, including simultaneous personal and
+operational map calls, exact student result/loan/stay access, staff role-specific
+work and denied cross-tenant/unrelated learner access. The
+[post-fix browser receipt](../artifacts/sales-demo-institute/local-final/browser-receipt.json)
+records 41 rendered screens, 22 checks, zero unexpected API errors or origins, no
+unauthorized mutations and zero horizontal overflow. The ordinary worker
+[settled 10,148 events](../artifacts/sales-demo-institute/ordinary-worker-receipt.json)
+with no pending events, dead letters or active seed sessions. The locally sealed
+snapshot remains private; its digest is recorded in the
+[snapshot receipt](../artifacts/sales-demo-institute/settled-snapshot.json).
+The [atomic transfer rehearsal](../artifacts/sales-demo-institute/append-rehearsal-receipt.json)
+verified 423,596 donor rows across 186 tables and preserved hashes of all 450
+existing destination tables. Only destination-global allocation identifiers and
+reserved delivery cursors are transported into fresh, disjoint ranges; inverse
+hashes recover the original donor content and exact retained references. The
+[retained scope checks](../artifacts/sales-demo-institute/retained-scope-proof.json)
+verify the original member-invitation, course, fee, accommodation, custody,
+repair and published-asset links. The rehearsal preserved all 10,148 event-source
+verdicts and 2,234 recipient verdicts. Twenty historical recipient verdicts were
+no longer current in both snapshots and remained refused. A pre-statistics merged
+read exceeded the local API timeout; after ordinary database statistics refresh,
+the [merged runtime checks](../artifacts/sales-demo-institute/merged-receipt.json)
+passed the exact coaching owner, school owner, engineering owner and all three
+engineering student identities with their own result and map reads. The [hosted transfer](../artifacts/sales-demo-institute/hosted-append-receipt.json)
+committed the exact 423,596 rows with the same 450-table preservation and native
+verdict hashes, including the destination's runtime timezone. Its first attempt
+rolled back on a recipient-verification statement timeout. Updating bulk-load
+planner statistics and evaluating the same full recipient set by source module
+produced the successful transfer. No business data from either existing demo
+changed during the append.
+
+The [initial zero-traffic candidate](../artifacts/sales-demo-institute/initial-candidate/native-receipt.json)
+passed director, administrator and faculty checks and the two retained demo
+owners, but concurrent student map reads timed out. This exposed repeated
+per-occurrence roster expansion. The scheduling owner now retrieves captured
+rosters in bounded batches with exact effective dates, including empty captured
+rosters. The map reads published expectations and rechecks each exact retained
+teaching session against the same owning authority, materializing only that
+session's own plan when required. [Unit tests](../artifacts/sales-demo-institute/backend-checks/batched-roster-and-personal-map-unit.log)
+passed 23/23 and [real PostgreSQL tests](../artifacts/sales-demo-institute/backend-checks/performance-owning-domain-integration.log)
+passed 29/29. The [merged performance check](../artifacts/sales-demo-institute/merged-performance-receipt.json)
+measured the director's three maps together in 843 ms and each student's concurrent
+map endpoints in 383–392 ms on local data. The post-fix [full native regression](../artifacts/sales-demo-institute/local-perf/native-receipt.json)
+passed all 41 accounts, with a maximum measured request of 2.169 s while the
+browser was active. The [post-performance browser walkthrough](../artifacts/sales-demo-institute/local-perf/browser-receipt.json)
+passed all 41 screens and 22 checks against the merged fixture, with no
+unexpected API errors, origins, mutations or overflow.
+
+### Published engineering sales demo
+
+The final [cloud build](../artifacts/sales-demo-institute/deployment/build.json)
+passed and the [zero-traffic candidate](../artifacts/sales-demo-institute/deployment/candidate-config.json)
+verified the exact three-slot catalogue, retaining the existing PIN secret and
+runtime configuration. The [candidate native run](../artifacts/sales-demo-institute/candidate/native-receipt.json)
+passed all 17 engineering PIN account choices and the two retained demo owners.
+The first fast account tour correctly reached the shared ten-per-minute selection
+limit; its [429 receipt](../artifacts/sales-demo-institute/candidate-rate-limited/native-receipt.json)
+and [paced remainder](../artifacts/sales-demo-institute/candidate-remainder/native-receipt.json)
+are retained separately. No rate or permission limit was changed. The final
+candidate's maximum assessed request was 4.727 seconds.
+
+[Production sales promotion](../artifacts/sales-demo-institute/deployment/promotion.json)
+put `thatcampus-sales-demo-institute-bd09346f08a7` at 100% traffic, immutable release
+`bd09346f08a7fe47476c11dd52bb1dd0bcf24a22`, with the temporary candidate tag removed.
+[Public health](../artifacts/sales-demo-institute/deployment/public-health.json)
+confirms the sales release and PIN config are ready and the customer service
+remains on its previous release. The [public native smoke](../artifacts/sales-demo-institute/hosted-native/native-receipt.json)
+verified the institute director, all three campus students, accounts officer,
+hostel warden and the two retained demo owners. Its maximum assessed request
+was 3.701 seconds. The [public browser walkthrough](../artifacts/sales-demo-institute/live/browser-receipt.json)
+passed 20 screens, 10 checks and 3 signed-out sessions, with zero unexpected API
+errors, origins, mutations or horizontal overflow. It exercised the three-demo
+PIN selector, the engineering account chooser, director workspace, all three
+published campus maps, a mapped laboratory and exact repair handoff, student
+results and faculty marking. See the live [chooser](../artifacts/sales-demo-institute/live/three-demo-chooser.png),
+[Coimbatore](../artifacts/sales-demo-institute/live/TN-desktop-campus.png),
+[Srinagar](../artifacts/sales-demo-institute/live/JK-desktop-campus.png),
+[Lucknow](../artifacts/sales-demo-institute/live/UP-desktop-campus.png) and
+[student progress](../artifacts/sales-demo-institute/live/TN-student-results.png).
+The ordinary iPhone build's dynamic sales catalogue consumes the new slot;
+no native installation or physical-device walkthrough was performed in this
+fixture cycle. See the follow-up for the four college workflow gaps.
+
 ## Input typography and administrator entry
 
 The 20 December native sign-in report showed excessive placeholder tracking and
@@ -185,382 +744,459 @@ confirms 100% traffic on the exact customer revision. The [anonymous browser rec
 confirms login and navigation to the separate sales PIN screen at 393×852 with no
 horizontal overflow, API errors, page errors, credentials entered or writes.
 Customer records were untouched during browser acceptance. The local and hosted
-browser checks exercise the shared mobile application; no physical iPhone build
-was installed or tested in this delivery.
+browser checks exercise the shared mobile application. The subsequent
+[iPhone build 54 installation receipt](../artifacts/sales-demo-institute/college-completion/iphone54/install-receipt.json)
+confirms a signed in-place update from build 53 with both hosted origins and
+the latest native college workflow UI. CoreDevice confirmed the installed build
+and successfully launched the app after the owner unlocked the device. No
+physical-device workflow tour was performed.
 
-## Published virtual campus viewer experience
+## Sales demonstration fixture: Nirvaan Grove School
 
-The owner reported that tapping a map item opened a shallow panel with the
-useful actions hidden beneath general map tools. The [pre-change school audit](../artifacts/virtual-campus-viewer-revamp/baseline/receipt.json)
-records twelve rendered mobile/desktop views, including cropped initial campus,
-incorrect lab title and floor content below the dock. [Actual marker taps](../artifacts/virtual-campus-viewer-revamp/baseline-markers/receipt.json)
-reproduced the general tools panel on selection from the campus map. The user's
-coaching screenshot established the same observed hierarchy problem.
+The 19 December 2026 fictional school is a Pune day school with ten sections in
+grades 6–10, 240 students, 240 linked guardians, 24 active staff, eight subjects
+and eight exact synthetic login accounts. The principal, vice principal, teacher,
+student, guardian, operations manager, reception and counsellor have distinct
+membership and authority. See the [foundation receipt](../artifacts/sales-demo-school/foundation-receipt.json)
+and [identity and role checks](../artifacts/sales-demo-school/role-verification.json).
+The existing coaching demo remained active at the school release. The
+[engineering fixture](#sales-demonstration-fixture-meridian-institute-of-engineering--technology)
+was subsequently provisioned. Actual school accreditation, regulation compliance,
+people and fees are fictional.
 
-The published workspace now fits the whole campus on first entry. Focused map
-navigation gives its space to the drawing and retains shared Back. The mobile
-sheet opens at a useful resting height with a named selection, status and
-visible next actions before scroll. It supports tap or drag expansion and collapse;
-the desktop inspector is independent of the canvas. Marker records are distinct
-from the layer picker, exact room and resource titles replace the previous
-building title, floor choice uses a compact picker, and authorized actions remain
-bound to their original domain owners. Current equipment status, pending source
-loads and unavailable evidence have distinct states. The selection bubble avoids
-activity badges, and wheel zoom is scoped to the dedicated map, preserving the
-Today preview's ordinary scroll behavior. The owning interaction contract is
-[CAMPUS_VISUAL_SCENES](blueprint/CAMPUS_VISUAL_SCENES.md).
+### Connected records and workflows
 
-- [Exact final visual walkthrough](../artifacts/virtual-campus-viewer-revamp/final-exact/receipt.json)
-  has 21 screenshots and 19 checks on 393×852 phones and 1280×800 desktop.
-  [Mobile building](../artifacts/virtual-campus-viewer-revamp/final-exact/mobile-building.png),
-  [compact floor picker](../artifacts/virtual-campus-viewer-revamp/final-exact/mobile-floor-picker.png),
-  [room](../artifacts/virtual-campus-viewer-revamp/final-exact/mobile-room.png)
-  and [equipment](../artifacts/virtual-campus-viewer-revamp/final-exact/mobile-resource.png)
-  show the exact entity and first-view actions. The equipment report handoff
-  opens the existing Facilities composer with exact holding and place; no report
-  was submitted. Actual desktop wheel zoom and panel scroll isolation passed.
-- [Actual canvas interactions](../artifacts/virtual-campus-viewer-revamp/final-map-taps/receipt.json)
-  captured 12 screens and 13 checks including mobile touch grabber resizing,
-  direct building and marker taps, and switching between selected records and
-  general tools. [Mobile marker](../artifacts/virtual-campus-viewer-revamp/final-map-taps/mobile-marker.png)
-  and [desktop marker](../artifacts/virtual-campus-viewer-revamp/final-map-taps/desktop-marker.png)
-  show exact visible records and the source-owned action without hiding the
-  selected activity badge. The [scoped member receipt](../artifacts/virtual-campus-viewer-revamp/final-member/receipt.json)
-  records three screens and four checks excluding manager summaries and admin
-  controls. Across the three final receipts, no API, page, unexpected network or
-  business mutation errors occurred. All school proof used a disposable restored
-  fictional school; the [cleanup receipt](../artifacts/virtual-campus-viewer-revamp/isolated-school-cleanup-receipt.json)
-  verifies its exact retirement without touching 8082 or 8001. Earlier diagnostic
-  attempts with cold Metro or pending layer state are recorded separately; final
-  proof waited for the real exact publication and 127 assets/four open manager
-  issues. The final source is bound by [source hashes](../artifacts/virtual-campus-viewer-revamp/final-exact/source-hashes.json).
-- The [sealed mobile regression](../artifacts/virtual-campus-viewer-revamp/sealed-mobile-regression.log)
-  passed 2,477 tests. [Typecheck](../artifacts/virtual-campus-viewer-revamp/sealed-mobile-typecheck.log),
-  [iOS export](../artifacts/virtual-campus-viewer-revamp/sealed-ios-export.log)
-  and [conformance lock](../artifacts/virtual-campus-viewer-revamp/sealed-conformance.log)
-  passed. The [8082 authenticated final preview](../artifacts/virtual-campus-viewer-revamp/feedback-preview-final/receipt.json)
-  verifies the lazy map bundle, actual selected building actions and compact
-  floor picker on the retained synthetic feedback database. The product has no
-  new business write path in this refinement.
-- [Published sales verification](../artifacts/virtual-campus-viewer-revamp/sales-release/final-deployment-receipt.json)
-  confirms revision `thatcampus-sales-demo-viewer-864ed600ba32`, serving all
-  traffic on source `864ed600ba327c850ab75e167e6067f8f3b24e7f`. The candidate
-  passed 32 native HTTP checks and seven public HTTP checks. The hosted
-  browser walkthrough captured 46 screenshots and passed 45 checks across
-  393×852 mobile and 1280×800 desktop, including the school and the original
-  [Aaroh coaching report](../artifacts/virtual-campus-viewer-revamp/sales-release/coaching/receipt.json).
-  The [coaching marker](../artifacts/virtual-campus-viewer-revamp/sales-release/coaching/mobile-marker.png)
-  opens the exact six issues and seven updates, and the two-floor picker,
-  room details and equipment report handoff work. All final browser sessions
-  passed with zero API or page errors, unexpected network origins or business
-  mutations. Existing source permissions and the no-route state were confirmed.
-- [Signed iPhone build 53](../artifacts/virtual-campus-viewer-revamp/iphone-build53/compiled-receipt.json)
-  and [installation proof](../artifacts/virtual-campus-viewer-revamp/iphone-build53/install-receipt.json)
-  confirm `app.thatcampus.mobile` 0.1.0 build 53 on the paired iPhone 15,
-  upgraded from 52 in place without uninstalling or resetting app data. Exact
-  installed-build readback and CoreDevice process launch succeeded. The
-  rendered walkthrough was performed in phone-sized and desktop browsers.
-  Physical-device navigation beyond the observed launch was not exercised.
-- [Customer release verification](../artifacts/virtual-campus-viewer-revamp/customer-release/ci-verification-receipt.json)
-  passed standard workflow 50470839791 from source
-  `d73ff19debf3a6c2cfedc5dc2ca7d96cdcc36e75`: 626 backend tests, 37 additional
-  backend tests, 363 real PostgreSQL tests with none skipped, 2,464 universal
-  application tests on the customer branch and 45 release guards. Strict
-  conformance, type/build checks and web export passed. The [deployment receipt](../artifacts/virtual-campus-viewer-revamp/customer-release/release.json)
-  confirms the immutable candidate promotion and native/web release smoke.
-  The [public readiness receipt](../artifacts/virtual-campus-viewer-revamp/customer-release/public-readiness-receipt.json)
-  independently confirms the same release at app2, healthy database and events,
-  working login and anonymous workspace refusal. No customer business records
-  were changed by these checks.
+- [Academic receipts](../artifacts/sales-demo-school/academics-receipt.json) and
+  [current attendance](../artifacts/sales-demo-school/current-attendance-receipt.json)
+  record ten recurring timetables with 340 weekly periods, 2,856 historical and
+  current attendance marks, 20 published assessments and 480 results, ten upcoming
+  tests, ten completed physical exams, 22 assignments, and 240 published report
+  cards. Attendance and assignment histories include realistic incomplete states.
+- [Operational records](../artifacts/sales-demo-school/operations-receipt.json)
+  include five repairs in different lifecycle stages, four resource loans, three
+  visits, 20 guardian pickup authorities and 40 departure plans, three student
+  leaves, four important dates, two events, four notices, two campus conversations,
+  two restricted care cases, two policies, a five-node organization and a weekly
+  cafeteria menu. This original fixture snapshot predated staff leave delegation.
+  The [hosted verification](#today-live-campus-and-staff-leave-verification) now
+  confirms its approved and pending leave workflow. Residential housing is
+  irrelevant to this day school.
+- [Finance receipt](../artifacts/sales-demo-school/finance-receipt.json) records
+  241 INR invoices (168 paid, 25 partly paid, 48 unpaid), synthetic offline
+  receipts and family-scoped reads. No payment provider is enabled.
+  [Agenda receipt](../artifacts/sales-demo-school/agenda-receipt.json) records
+  23 occurrences, including meetings, examination activity and daily school life.
+- [Published campus version 5](../artifacts/sales-demo-school/layout-receipt.json)
+  has 809 editable scene elements, all 36 canonical places, 24 mapped interiors,
+  127 exactly linked individually tracked assets and 160 holdings representing
+  1,511 units across 19 types. Campus buildings, floors, classrooms, labs, library,
+  administrative rooms, dining, sports grounds, landscape and walking routes
+  connect to the ordinary facility and inventory records. The 36 walking paths
+  and six connectors support directions from the gate to all other mapped places,
+  with a fictional lift and step-free route. This is a designed fictional layout.
+  [Version 5 scene](../artifacts/sales-demo-school/virtual-campus-layout.json),
+  [previous local screen tour](../artifacts/sales-demo-school/local/campus-browser-receipt.json)
+  and [local role screens](../artifacts/sales-demo-school/local/workspace-browser-receipt.json)
+  retain earlier visual evidence. The local layout screenshots predate version 5.
 
-## Today live campus and staff leave verification
+### Controlled provisioning and isolation
 
-The owner requested a scroll-revealed live campus on Today and correction of the
-school fixture's remaining leave/visual findings. [Before screenshots](../artifacts/today-campus-live/audit/)
-were captured in the published school account on 19 December. The bare published
-map had separate activity controls and an admin evidence view with 20 unlocated
-records. The facility role audit found four open school repairs, but the principal
-was unable to read the private participant cases. These are different source scopes.
+The fixture entry points in `backend/scripts/sales-demo-school/` use ordinary
+owning APIs and a strictly named disposable loopback sales-test database. The
+private state directory contains the supplied shared password, exact fixture
+identities and keys, external to source. The disposable compiled fixture clock
+creates dated history through current domain APIs. Run `run.ts foundation`,
+`run.ts academics`, `run.ts operations`, the finance, agenda and layout phases,
+`run.ts verify` and `settle.ts` using the isolated test environment. The final
+[ordinary worker receipt](../artifacts/sales-demo-school/ordinary-worker-receipt.json)
+records 5,954 published events, no pending/dead letters, 93 notifications and
+revocation of 97 fixture sessions. A private settled archive is identified by the
+[baseline hash receipt](../artifacts/sales-demo-school/settled-school-baseline-receipt.json).
 
-Today starts with the date and time, with the campus tucked above the normal
-scroll range. Pulling down or selecting the map icon reveals a full-bleed campus
-window containing its markers and icon controls. Scrolling back into the briefing
-hides it. There is no separate Today heading or map header, legend or detail panel.
-The drawing, operations fetches and renderer are deferred until reveal. Preview
-gestures allow parent scrolling, and exact publication/campus/world access is confirmed.
-The full viewer's default combined live activity uses reviewed place ancestry,
-exact source links, authorized anonymous manager issue totals, and known current
-planned load against room capacity. Private repair case details remain restricted.
-When a source cannot load its status is explicit; no planned activity is presented
-as physical presence or an unknown metric as zero. Campus KPIs retain their actual
-scope, availability and source. The current school has four manager-visible open
-issues, one urgent and one awaiting verification, with two upcoming leadership
-activities in the same map view. Red and amber marker counts show actual issue
-counts, while selected source groups retain the complete record count.
+The reviewed additive transfer rehearsed from a school-only donor against a
+copy of the separate coaching sales store, retaining exact source and target
+institution identities. The [final rehearsal](../artifacts/sales-demo-school/append-final-rehearsal-receipt.json)
+and [hosted transaction](../artifacts/sales-demo-school/hosted-append-receipt.json)
+record 202,194 transferred school rows across 184 tables, 450 existing target
+business table hashes unchanged, 24 shared registry identifiers resolved by exact
+contract contents, and 12 sequence advancements. Foreign keys and SQL row
+constraints remained active. Forty specific historical-replay/derived-write
+triggers were temporarily suspended inside the atomic snapshot transfer, then
+restored. Source checks retained all 5,954 published events, including donor
+Asia/Kolkata time and destination UTC. [Ordinary merged-runtime checks](../artifacts/sales-demo-school/append-utc-role-proof.json)
+passed all 16 school and coaching role logins, and the [UTC dining check](../artifacts/sales-demo-school/append-utc-dining-proof.json)
+verified the normal revision and idempotency behavior. The hosted transfer used
+only the existing approved fictional database on `thatcampus-sales-demo-db`.
 
-- [Isolated browser receipt](../artifacts/today-campus-live/local/receipt.json)
-  verifies owner, teacher, operations, guardian and student in a restored fictional
-  school with 21 captured rendered views. The owner never loaded the published
-  drawing or operations while hidden. The test uses actual touch swipes and desktop
-  mouse wheel, then the accessible button and full viewer. No unexpected destination,
-  business mutation, API/JS error or horizontal overflow was observed.
-  [Mobile overview](../artifacts/today-campus-live/local/owner-today-live-mobile.png),
-  [dark student map](../artifacts/today-campus-live/local/student-today-live-mobile.png)
-  and [desktop overview](../artifacts/today-campus-live/local/owner-today-live-desktop.png)
-  document the initial combined live marker presentation. The final count refinement
-  also distinguishes an issue count from planned records in a mixed group.
-- The first headerless map-only refinement has a separate [rendered browser receipt](../artifacts/today-campus-live/refined-local/receipt.json),
-  based on ten current mobile/desktop views. The [mobile view](../artifacts/today-campus-live/refined-local/owner-map-only-mobile.png),
-  [desktop view](../artifacts/today-campus-live/refined-local/owner-map-only-desktop.png)
-  and [guardian dark view](../artifacts/today-campus-live/refined-local/parent-map-only-mobile.png)
-  show the actual full-width map followed by the date and time. Touch and wheel
-  reveal/hide, explicit controls, zero hidden publication/operation fetches and
-  guardian exclusion of the manager issue layer passed. An independent
-  [marker tap receipt](../artifacts/today-campus-live/refined-local/marker-tap-receipt.json)
-  verifies selection of the exact authorized record group and removal of that
-  selection by All layer records. No horizontal overflow or unexpected browser,
-  API, network or business mutation errors were recorded.
-  The headerless [mobile regression](../artifacts/today-campus-live/checks/refined-mobile-test.log)
-  passed 2,469 tests with [typecheck](../artifacts/today-campus-live/checks/refined-mobile-typecheck.log),
-  [iOS export](../artifacts/today-campus-live/checks/refined-ios-export.log) and
-  [Android export](../artifacts/today-campus-live/checks/refined-android-export.log)
-  passing. These screenshots retain the earlier 300/370-point window and illustrative surroundings; the compact preview is verified separately.
-- The earlier compact cutout preview fits the authored campus elements and markers in a
-  210-point mobile and 240-point desktop window, suppressing the illustrative
-  exterior landscape and using the theme's neutral row background. Actual mapped
-  trees and facilities remain on the drawing. The full viewer retains its existing
-  presentation. [Final browser receipt](../artifacts/today-campus-live/lean-local-visible/receipt.json),
-  [mobile](../artifacts/today-campus-live/lean-local-visible/owner-map-only-mobile.png),
-  [desktop](../artifacts/today-campus-live/lean-local-visible/owner-map-only-desktop.png)
-  and [dark guardian](../artifacts/today-campus-live/lean-local-visible/parent-map-only-mobile.png)
-  verify its eight rendered screens. A separate [marker tap](../artifacts/today-campus-live/lean-local-final/marker-tap-receipt.json)
-  opens the exact authorized building group. Actual touch [reveal](../artifacts/today-campus-live/lean-local-final-2/owner-swipe-reveal-mobile.png)
-  and [hide](../artifacts/today-campus-live/lean-local-final-2/owner-swipe-hide-mobile.png)
-  are retained from a gesture run whose follow-on automated click failed because
-  the date row was scrolled offscreen. The first run used a stale browser bundle;
-  the next had an insufficient hide gesture. These are historical failures; the
-  final explicit-control run and separate gesture screenshots verify the compact
-  layout with no unexpected business mutations. The earlier
-  [mobile regression](../artifacts/today-campus-live/checks/lean-mobile-test.log)
-  passed 2,469 tests, and both [iOS](../artifacts/today-campus-live/checks/lean-ios-export.log)
-  and [Android](../artifacts/today-campus-live/checks/lean-android-export.log) exports passed.
-- The owner subsequently clarified that the landscape should remain immersive and
-  only the camera should fit the campus. The earlier cutout was published to the
-  dedicated sales service ([superseded release receipt](../artifacts/campus-presentation-fix/lean-sales-final-deployment-receipt.json)).
-  The corrected compact map retains landscape context with smaller naturally
-  clustered trees, clearings and a gentler river. Its fixed camera uses only the
-  actual rendered asset bounds. [Geometry evidence](../artifacts/today-campus-live/immersive-frame-receipt.json)
-  verifies identical authored geometry with and without decorative surroundings,
-  with the campus occupying 186 of 210 mobile points and 214 of 240 desktop
-  points. [Final local browser receipt](../artifacts/today-campus-live/immersive-local-final/receipt.json)
-  covers eight views with no API/browser/egress errors or unexpected business
-  mutations and zero hidden operation/publication reads. The [mobile](../artifacts/today-campus-live/immersive-local-final/owner-map-only-mobile.png),
-  [desktop](../artifacts/today-campus-live/immersive-local-final/owner-map-only-desktop.png)
-  and [dark guardian](../artifacts/today-campus-live/immersive-local-final/parent-map-only-mobile.png)
-  screenshots document the corrected presentation. The [focused rendering tests](../artifacts/today-campus-live/checks/immersive-surroundings-tests.log)
-  passed 15 cases including deterministic landscaping, canopy clearance, physical
-  size limits across different campus scales and preservation of authored geometry.
-  [Full mobile regression](../artifacts/today-campus-live/checks/immersive-mobile-test.log)
-  passed 2,469 tests and [typecheck](../artifacts/today-campus-live/checks/immersive-mobile-typecheck.log) passed.
-- The corrected immersive layout was published to the dedicated sales service on
-  exact release `2ab27646b2011acdfafab9f4eff95429d57581db`. The
-  [immutable rollout receipt](../artifacts/campus-presentation-fix/immersive-sales-final-deployment-receipt.json)
-  records 25 candidate checks, seven public smoke checks, the role-scoped actual
-  owner and guardian browser maps, and 11 rendered screenshots including the
-  [public marker tap](../artifacts/today-campus-live/immersive-public/marker-tap-receipt.json).
-  [Published mobile](../artifacts/today-campus-live/immersive-public/owner-map-only-mobile.png)
-  and [desktop](../artifacts/today-campus-live/immersive-public/owner-map-only-desktop.png)
-  visibly retain the surrounding landscape and compact authored-campus framing.
-  An additional [published gesture receipt](../artifacts/today-campus-live/immersive-public-gestures/receipt.json)
-  passed the actual mobile touch reveal and hide, explicit map control after
-  returning to the date row, desktop wheel reveal and the full viewer.
-  The same verified candidate preserved the confirmed principal leave authority,
-  approved leave and pending teacher request. No hosted business mutations or
-  schema migrations were run in the dedicated rollout. Both final
-  [iOS](../artifacts/today-campus-live/checks/immersive-ios-export.log) and
-  [Android](../artifacts/today-campus-live/checks/immersive-android-export.log)
-  exports passed. An independent [8082 authenticated browser receipt](../artifacts/today-campus-live/feedback-immersive-final-api-auth/receipt.json)
-  confirms the final lazy canvas module loaded, a 393×210 rendered preview and
-  zero API/browser errors against the retained isolated feedback database.
-  [School preview cleanup](../artifacts/today-campus-live/immersive-public/school-isolated-preview-cleanup-receipt.json)
-  records retirement of the exact disposable school database and no changes to
-  the feedback or local development service processes.
-- The first complete customer verification attempt ran all 363 PostgreSQL cases;
-  [362 passed and one failed](../artifacts/today-campus-immersive/customer-regression-failure-receipt.json).
-  The elective change fixture previously relied on reading the workspace to create
-  a future attendance register. The new passive projection intentionally does not
-  write records. The corrected integration test asserts that both discovery and
-  first-mark preview leave the register absent; the ordinary authorized first-mark
-  command creates the exact roster and invalidates the old Finance approval. The
-  final enrollment, independent history and idempotency assertions are retained.
-  [Baseline failure reproduced](../artifacts/today-campus-immersive/elective-regression-before.log)
-  and [all six corrected isolated tests passed](../artifacts/today-campus-immersive/elective-regression-after.log).
-  This is a test-fixture correction; no production business behavior was changed.
-- The final customer release `c6058f6956826c7288a45d7b01d3fdfaf071f049`
-  passed the complete [GitHub verification and deployment](../artifacts/today-campus-live/customer-deployment/ci-verification-receipt.json)
-  in run 50464014652: 626 fast backend tests, 37 additional backend tests,
-  363/363 actual PostgreSQL cases with zero skipped/todo, 2,457 mobile tests on
-  the customer branch, 45 release-guard tests and the web export. The 2,469
-  mobile cases in the separate sales-compatible local source were verified above.
-  The [guarded deployment receipt](../artifacts/today-campus-live/customer-deployment/release.json)
-  records the exact immutable image, migration execution and successful
-  before/after/public candidate smoke checks. [Independent public verification](../artifacts/today-campus-live/customer-deployment/public-readiness-receipt.json)
-  confirms the exact released SHA, database/event readiness, login and anonymous
-  workspace denial on app2. Earlier customer CI runs cancelled before promotion
-  for revised visual directions remain superseded. The subsequent [iPhone build 52 receipt](../artifacts/today-campus-live/checks/iphone52-install-receipt.json)
-  confirms the signed Release build, in-place upgrade from 51, exact installed
-  build readback and successful launch on the physical iPhone 15. The device
-  was not used for further workflow or gesture acceptance in this install.
-- [Rendered map correction](../artifacts/campus-presentation-fix/published-map-receipt.json)
-  verifies distinct classroom names at mobile and desktop fit and preservation of
-  the exact step-free room destination while changing floors. The
-  [reviewed first-floor screenshot](../artifacts/campus-presentation-fix/campus-desktop-step-free-first-floor.png)
-  shows the highlighted route without the erroneous generic ancestor warning.
-- [Scoped managed issue receipt](../artifacts/campus-presentation-fix/managed-issue-visibility-receipt.json)
-  verifies the principal's four anonymous open reports, four exact operations
-  participant reports with no duplicates, one student-authorized own report and
-  no guardian manager summary. [Backend projection and PostgreSQL tests](../artifacts/campus-presentation-fix/live-marker-backend-tests.log)
-  passed 9 cases, including mandatory base authorization, independent partial
-  layers, site scope, privacy and exact location. The
-  [published map HTTP and activity integration suite](../artifacts/today-campus-live/checks/campus-http-and-view-tests.log)
-  passed all five cases after binding both application and migration URLs to a
-  correctly named isolated database.
-- A new bounded Governance-owned internal staff leave delegation is proposed by
-  a campus-wide administrator, reviewed by an independent administrator against
-  exact source/office/staff revisions, and only then activates the named authority.
-  The exact approver enables the existing Request delivery route. Existing leave
-  policy, decision, cover, source authorization and idempotency remain authoritative.
-  [Leave integration](../artifacts/sales-demo-school/leave-authority-integration.log)
-  passed nine cases with one pre-existing simulation-target-dependent skip.
-  [Local school rehearsal](../artifacts/today-campus-live/checks/local-staff-leave-receipt.json)
-  used the actual school owner, deputy and teacher and ordinary endpoints, 40
-  checks, exact replay, one approved future leave and one submitted pending leave.
-  [Setup screen](../artifacts/campus-presentation-fix/staff-leave-approval-setup.png)
-  and [document form](../artifacts/campus-presentation-fix/staff-leave-approval-draft.png)
-  were rendered at 393×852. The [hosted staff leave receipt](../artifacts/sales-demo-school/hosted-staff-leave-receipt.json)
-  records 40 API checks and six exact replays on the dedicated fictional school,
-  including independent delegation approval, a teacher request approved for 22
-  December and a pending request for 24 December.
-- [Full mobile regression](../artifacts/campus-presentation-fix/full-mobile-regression-final.log)
-  passed 2,468 tests; [mobile typecheck](../artifacts/campus-presentation-fix/full-mobile-typecheck-final.log),
-  [backend build](../artifacts/today-campus-live/checks/backend-build.log),
-  and [conformance lock](../artifacts/today-campus-live/checks/conformance.log)
-  passed. [8082 refresh](../artifacts/campus-presentation-fix/feedback-preview-refresh-receipt.json)
-  preserves the existing isolated feedback test database, with page/config 200,
-  sales PIN disabled and unauthenticated workspace 401. The school-only acceptance
-  preview is separately isolated. The [final authenticated 8082 check](../artifacts/today-campus-live/checks/feedback-preview-readiness.json)
-  passed sign-in, campus directory and workspace reads against the same isolated
-  feedback store. Its event worker remains intentionally disabled to preserve
-  existing tester data, so the event readiness endpoint returns 503.
+### Release and acceptance
 
-The final review also corrected 19 release lint findings in the existing
-Today/Work code and new projection mocks. [Final lint gate](../artifacts/today-campus-live/checks/customer-lint-final.log)
-accepted only 34 unchanged baseline errors, with zero new errors or warnings.
-[Fast backend tests](../artifacts/today-campus-live/checks/backend-fast-tests.log)
-passed 626 cases. [iOS export](../artifacts/today-campus-live/checks/ios-export.log)
-and [Android export](../artifacts/today-campus-live/checks/android-export.log)
-passed for the sales-compatible shared sources. No physical device installation
-or gesture hardware acceptance was performed in this release.
+The [first hosted native receipt](../artifacts/sales-demo-school/hosted-native-initial-failure.json)
+exposed a principal Insights timeout and an incorrect assessment selection in
+the teacher probe. The first zero-traffic candidate encountered a connection
+exhaustion during revision overlap. The [connection receipt](../artifacts/sales-demo-school/dedicated-rollout-connection-receipt.json)
+records a dedicated runtime role limit change from 12 to 20 within the existing
+100-connection sales instance, with no customer or instance capacity change.
+The correct teacher assignment was subsequently verified. The [hosted write receipt](../artifacts/sales-demo-school/hosted-write-receipt.json)
+records a teacher repair report, an idempotent retry, operations acceptance and
+completion, and teacher verification/closure using ordinary roles and APIs.
 
-During the first local HTTP test setup, the ordinary migrator inherited the local
-`.env` migration URL while only the application URL was overridden. It applied
-92 existing migrations (290–381) to local `thatcampus_live`. The
-[incident receipt](../artifacts/today-campus-live/checks/local-migration-incident.json)
-records the exact target, timestamps and unchanged hosted target boundary. Business
-record equivalence of that local database is unverified; no rollback was attempted.
-The local 8001 and public customer readiness reads returned 200. The migration
-entry now enforces matching disposable URLs whenever either environment denotes
-`test`, even without the explicit isolated flag. All
-[five migration policy tests](../artifacts/today-campus-live/checks/migration-guard-tests.log)
-passed. The first failed test run is retained as historical evidence; the correctly
-bound fresh test run passed. No additional Simulation expansion is claimed.
+The generic Insights repository query now materializes the authorized window
+of attendance records once. [Exact equivalence](../artifacts/sales-demo-school/insights-attendance-equivalence.log)
+verified 2,880 observations with zero differences in either direction. The
+[before plan](../artifacts/sales-demo-school/insights-attendance-explain.log)
+and [after plan](../artifacts/sales-demo-school/insights-attendance-materialized-explain.log)
+measure 24.177 s and 0.367 s for the attendance SQL. The
+[merged service check](../artifacts/sales-demo-school/insights-service-after.log)
+measured 0.502 s for the complete school report. All
+[14 focused tests](../artifacts/sales-demo-school/insights-tests.log),
+[backend typecheck](../artifacts/sales-demo-school/insights-release-typecheck.log)
+and [conformance revision 692](../artifacts/sales-demo-school/insights-conformance-check.log)
+passed. The [Cloud Build receipt](../artifacts/sales-demo-school/insights-cloud-build-receipt.json)
+identifies source `36addae47396b0bab157b3b9c90d97f3a8b1371c` and immutable image.
+The [corrected candidate](../artifacts/sales-demo-school/corrected-candidate-native-receipt.json)
+passed actual owner and teacher native reads and successful exact PIN selection
+for both fictional institutions, and [web artifact smoke](../artifacts/sales-demo-school/corrected-candidate-smoke.json)
+passed before promotion. The [current dedicated deployment receipt](../artifacts/sales-demo-school/school-final-deployment-receipt.json)
+records 100% traffic on `thatcampus-sales-demo-school-36addae47396`, readiness,
+the two eight-account slots, and unchanged healthy customer release at app2.
+No schema migration was required. The [public native receipt](../artifacts/sales-demo-school/hosted-native-final-receipt.json)
+confirms all eight exact school role sessions and 38 domain reads, including
+expected cross-tenant and unrelated learner denials, with Insights in 1.292 s.
+The [local preview check](../artifacts/sales-demo-school/insights-preview-health.json)
+confirms port 8082 remains an isolated ordinary customer preview with PIN disabled.
+The previously installed iPhone build 51 already consumes the server-side slot
+catalogue. This release has no native-source changes or fresh hardware acceptance.
 
-## Today and Work capability verification
+The [public browser role receipt](../artifacts/sales-demo-school/live/workspace-browser-receipt.json)
+verified principal, teacher, parent and student via the PIN chooser on the actual
+production sales origin. The [current campus browser receipt](../artifacts/sales-demo-school/live/campus-browser-receipt.json)
+verified version 5, exact places and assets, all mapped floors, linked inventory,
+the repair entry and the step-free route from the gate to the computer lab.
+The 44 captured public mobile/desktop images include the [school account chooser](../artifacts/sales-demo-school/live/workspace-owner-school-accounts.png),
+[principal Today](../artifacts/sales-demo-school/live/workspace-owner-today-mobile.png),
+[campus overview](../artifacts/sales-demo-school/live/campus-desktop-fullscreen.png)
+and [step-free directions](../artifacts/sales-demo-school/live/campus-desktop-step-free-directions.png).
+The public sessions logged out successfully with no unexpected origin, mutation,
+API or JavaScript error, or horizontal overflow. At mobile floor-fit zoom the
+renderer still abbreviates some class labels. The directions panel displays a
+misleading generic parent-entrance message after changing to the first floor,
+even though the exact lab route remains highlighted. These visual findings are
+open UI polish items. The connected route and exact inventory links were verified. See the [visual audit](../artifacts/sales-demo-school/live/visual-audit.md).
 
-19 December 2026. This is the audit and acceptance evidence for the
-[personal campus briefing and operational work contract](blueprint/THATCAMPUS_OPERATING_EXPERIENCE.md#5-today).
-Today uses real connected activity and dates in the selected campus clock, plus a
-small exact subset of current Work priorities. Work contains the full currently
-eligible action queue, waiting and actual recent outcomes with source links and
-filters. Areas expose authorized capabilities; More exposes setup and account tools.
+## Sales demonstration fixture: Aaroh Learning Centre
 
-### Capability audit
+A separate, writable coaching-centre demo uses its own Cloud Run service, dedicated PostgreSQL instance, database, SQL roles and file bucket. No real institution or customer data is copied. The
+[fixture evidence](../artifacts/sales-demo-coaching/domain-counts.json) records one
+Nagpur campus with 16 connected places, 12 active staff, 120 students in five
+batches, 100 guardian relationships, eight verified accounts and 478 inventory
+units across 84 holdings. [Academic results](../artifacts/sales-demo-coaching/academic-results-receipt.json)
+and [operational commands](../artifacts/sales-demo-coaching/operations-receipt.json)
+retain the exact connected domain results, including 60 weekly periods, four
+weeks of 5,760 attendance marks, 120 published mock-test results and reports,
+eight assignments, four loans, five repairs, three visits, two events, four
+notices, two protected wellbeing cases and an organization of five nodes.
+The coaching regulatory profile is configured. The current reviewed policy
+catalogue has no applicable coaching-specific templates; no statutory
+recognition or school policy applicability is invented.
 
-| Capability | Existing source and stabilization | Verified scope |
-| --- | --- | --- |
-| Timetable, Daily Plan and teaching | Exact teacher/learner/dependent effective schedule; eight civil days, no duplicate weekly periods or five-record truncation; authorized institution timetable overview | Multi-day 18-period fixture, current class, campus and department appointments, closures, revocation, no new register |
-| Activities and attendance | Read-only current activities, participant and guardian linkage; existing daily/session register duties; exact recording and independent review work | Published, cancelled, overnight, pending and finalized activity states; source review handoff, campus deadlines |
-| Assignments, academic offerings and electives | Existing exact learner submission, revision, reviewer and waiting queues; approved elective and finance-review handoffs | Ordinary HTTP assignment lifecycle and exact Work disappearance; privacy and no duplicate source action |
-| Assessments and exams | Native owning assessment calendar, marking, moderation, publish, exam readiness and sitting; retained invigilation offers | Assigned examiner, independent moderation, school publication, published family calendar, authorized campus routes |
-| Academic reports and feedback | Owner batch review, independent publication, incomplete evidence, remarks and generator waiting; exact teaching feedback response | Owner transitions and retired work; student and guardian current eligibility and deadline |
-| Events, Calendar and announcements | Exact live invitation/consent/duty Work; published event/session, important date and closures agenda; actual addressed notice responses including staff without publishing rights; unread informational context | Exact recipient and family relationship, follow-up, expiry, cancellation and scope; ordinary UI acknowledgement recorded |
-| Resources and borrowing | Existing question/reply; actual outstanding borrower return and named custodian waiting | Partial/full return, multiple campus and exact owner checks; separate borrower and custodian UI detail/form |
-| Repairs and facilities | Existing native acceptance, progress, check, waiting and verified closure | Preserved exact owner actions/urgency and verified completion; no duplicate legacy projection |
-| Dining and accommodation | Existing source-owned issue, service, offer, move, return and review; full dining horizon and dated stay transitions | No cap, exact availability and civil time, actual move context, room campus, residents and coordinators |
-| In & Out, visits and transport | Existing gate approvals/visit questions; new confirmed visitor/manager schedules, exact family movement, collector duties, departure plan exceptions, pickup/return, waiting and reconciliations | Registered and shared access, revoke, role privacy, exact campus where recorded, no invented location |
-| Student care and staff operations | Existing assigned case Work, leave review and coverage offers; opaque authorized care recovery and own approved leave context | Non-owner exclusion, protected care count, actual leave and scope |
-| Governance and fees | Existing exact policy acknowledgement, regulatory review, private native payment/arrangement review and waiting; completed policy response | Current policy/profile authority and family finance isolation, actual acknowledgement and resolution |
-| People, organization, campus setup, catalogue, virtual campus, insights, files, account and settings | Authorized domain navigation remains available; only existing source-owned unresolved obligations contribute to Work | No synthetic tasks for static configuration, browsing, or analytics; no new source simulation or Assistant capability |
+The seed entry points in `backend/scripts/sales-demo-coaching/` use ordinary
+owning APIs in an exclusively named local test database. Set a dedicated
+loopback `DATABASE_URL` whose name matches `thatcampus_sales_demo_test_<digits>`,
+migrate using the same test URL, and use a disposable compiled `dist` directory
+under `thatcampus-visit-onboarding-build-*` in the temporary directory.
+`SALES_DEMO_STATE_DIR` holds separate private keys, the supplied shared
+password and receipt files. Run `run.ts foundation`, `run.ts academics`, and
+`run.ts operations` through `node --import tsx` from `backend/`. The
+`academic-results` phase resumes previously accepted assessment/report IDs
+without repeating historical attendance. Run `run.ts verify`, then `settle.ts`
+to exercise the ordinary event worker and revoke all fixture sessions before
+snapshot. The fixture-only historical clock is confined to the disposable
+seed process; deployed runtime uses current time. No credentials are in source.
 
-Current native work owns actionable records and does not mutate state during a
-workspace GET. Unlocated institutional facts stay institution-wide rather than being
-assigned an invented branch. Where Core reaches its 500-row operating-day source
-limit the workspace indicates incomplete coverage. Completed currently presents
-recent recorded repair verification and notice/policy acknowledgement outcome
-sources; detailed histories of other domain actions remain in their owning screens.
-Fees, Assistant and Simulation preserve current availability restrictions; this work
-adds no features to the paused capabilities.
+The first hosted candidate exposed outbox/broker contention when starting
+from 7,840 unprocessed historical events. Its [failed browser attempt](../artifacts/sales-demo-coaching/first-hosted-browser-receipt.json)
+is retained. Access was restricted while the ordinary isolated local event
+worker published all 7,840 events without dead letters and projected 60
+notifications. The [settled baseline](../artifacts/sales-demo-coaching/settled-baseline.json)
+retains its exact archive hash. The baseline archive and ACL SQL are private
+in `gs://eduera-511111-thatcampus-sales-demo-baselines/coaching-20261218/`;
+only the separate restore identity receives access. The restore job checks the
+archive hash and an empty, exact candidate database and runs one transaction
+with no retry. Never restore over a populated sales institution or any other
+application database. The initial demo runtime binding was rotated and the
+three old demo connections retired. The SQL runtime privilege probe confirmed
+zero accessible application objects or writable schemas in the existing DT,
+Simulation and ERP databases. The app2 serving SHA and readiness were checked
+throughout. The source fix for the visit picker preserves selected exact
+people beyond a 25-entry directory page, using bounded batches of the same
+identity port. Ten ordinary visit tests and one gated Simulation skip,
+backend typecheck, lint, conformance and the isolated demo image build passed.
 
-### Fresh acceptance evidence
+The second shared-server restore exceeded its 900-second job timeout. The
+[timeout receipt](../artifacts/sales-demo-coaching/cloud-restore-timeout.json)
+is retained. A hash-verified, 25-batch SQL translation of the identical settled
+archive was rehearsed locally, then committed in a single transaction on the
+shared instance. That candidate still demonstrated pooled-client acquisition
+failures in the owner workspace. An intermediate revision with targeted
+statistics and slower background timers also encountered the reviewed shared
+server's connection budget. Production readiness probes returned intermittent
+500s during the shared-server restore and load-test, followed by successful
+rechecks. No existing application release or business record was changed.
 
-- [Before screenshots](../artifacts/today-work-coverage/before/contact-sheet.png) and
-  [baseline receipts](../artifacts/today-work-coverage/before/baseline.json) are from
-  the prior hosted **synthetic** coaching fixture, with read-only sessions.
-- [After mobile](../artifacts/today-work-coverage/after/contact-sheet-mobile.png) and
-  [after desktop](../artifacts/today-work-coverage/after/contact-sheet-desktop.png)
-  show the compiled current app on an isolated local restored synthetic database.
-  The eight accounts cover director, teacher, student, guardian, administration,
-  operations, reception and counselling at 393×852 and 1280×800. Each authenticated
-  manifest retained the exact actor/institution, priority identities, full eligible
-  schedule and complete coverage without unexpected origins, runtime/API errors or
-  horizontal overflow. The [real browser receipt](../artifacts/today-work-coverage/after/after.json)
-  records the checks and actual UI acknowledgement, which removed the exact item from
-  Work and appeared as Completed. [Rendered control verification](../artifacts/today-work-coverage/after/controls-verified.json)
-  exercised search, Area, priority, due/added date, Waiting and agenda expansion.
-  [Borrower and custodian detail checks](../artifacts/today-work-coverage/after/return-actions-verified.json)
-  verify role-specific actions without recording a physical return.
-- [Core composition](../artifacts/today-work-coverage/core-projection-tests.log)
-  passed 85 tests; [dining projection](../artifacts/today-work-coverage/dining-projection-tests.log)
-  passed four distinct tests plus the rerun manifest suite. [Academic owners](../artifacts/today-work-coverage/academic-owner-tests.log)
-  passed 57 (1 conditional Simulation skip). [Operations owners](../artifacts/today-work-coverage/operations-owner-tests.log)
-  passed 86 (3 conditional Simulation skips), with [two extra focused checks](../artifacts/today-work-coverage/operations-final-focused.log)
-  including a registered visit. [Community owners](../artifacts/today-work-coverage/community-owner-tests.log)
-  passed 12, and [mapping checks](../artifacts/today-work-coverage/community-mapping-tests.log)
-  passed 5. [Authenticated HTTP](../artifacts/today-work-coverage/authenticated-http-tests.log)
-  passed 32 across six suites; the conditional policy world check stays skipped.
-  [Private assignment and finance handoffs](../artifacts/today-work-coverage/handoff-http-first-run.log)
-  passed five more tests. A stale independent reviewer harness initially refused
-  startup on an unreviewed lifecycle hook; migrating the test to the existing
-  common isolated AppModule harness retained the guard and [passed the actual
-  review handoff](../artifacts/today-work-coverage/activity-review-http-tests.log).
-- [Mobile tests](../artifacts/today-work-coverage/mobile-tests.log) passed 2,443,
-  [shared context and parser tests](../artifacts/today-work-coverage/mobile-focused-tests.log)
-  passed 18 (included in the total). Backend and mobile typechecks, the reviewed
-  conformance gate, backend build and [web export](../artifacts/today-work-coverage/web-build.log)
-  passed. The existing isolated local preview on `http://localhost:8082` was refreshed
-  and returned HTTP 200; the unauthenticated workspace endpoint returned its expected 401.
-  [Authenticated preview health](../artifacts/today-work-coverage/preview-health.json)
-  verified the current manifest and exact priority schema on port 8082.
-- The candidate branch based on the deployed customer source also passed
-  [2,436 mobile tests](../artifacts/today-work-coverage/branch-mobile-tests.log),
-  both typechecks and the [reviewed backend build gate](../artifacts/today-work-coverage/branch-build.log).
-  The local sales-enabled source includes seven additional mobile tests.
+With explicit owner approval, the sales demo moved to the independent zonal
+PostgreSQL 17 instance `thatcampus-sales-demo-db` in `asia-south1` (one dedicated
+vCPU, 3.75 GiB memory, SSD storage, 100 connections, daily backups). The old
+shared-server demo runtime login was disabled and its five remaining connections
+were terminated. The [dedicated restore receipt](../artifacts/sales-demo-coaching/dedicated-cloud-restore-receipt.json)
+records all 25 batches, exact archive hash, one transaction, source ACLs and
+zero pending events. The fallback `restore-batched.mjs` accepts a hash-verified
+plain INSERT dump (`pg_dump --inserts --rows-per-insert=250`) of a disposable
+local restore of the settled archive. Use the dedicated SQL proxy on loopback
+port 5448, an empty exact target and `SALES_DEMO_SQL_SHA256`; it refuses other
+databases and validates the retained fixture counts before commit. A full
+ANALYZE covered 455 tables. The
+[dedicated inventory](../artifacts/sales-demo-coaching/dedicated-hosted-inventory.json)
+matched every checked domain count, all 5,760 attendance states and the 478
+inventory units, with 7,840 published events, zero dead letters, 60 notifications
+and no inherited sessions. Runtime configuration uses its own SQL socket and
+credential, pool 8 with a single service instance, and throttled inactive worker
+polls. No common service capacity was raised.
 
-The browser role matrix uses fictional coaching data, additional owner fixtures
-exercise school/class and institution-wide roles with campus, family and privacy
-boundaries. Hardware iOS/Android and synthetic school/university full role tours
-are separate acceptance activities. No production deployment or database mutation
-was made in this round.
+The [live native command receipt](../artifacts/sales-demo-coaching/hosted-write-receipt.json)
+verifies teacher and operations bearer sessions, reporting a repair, an exact
+idempotent retry, Work visibility, acceptance, completion, reporter verification
+and read-back in the closed state. The extra fictional repair belongs to the
+demo tenant only. The immutable settled baseline retains its original five repairs.
+
+Final hosted browser verification covered all eight real demo logins, 64
+mobile-sized screens (393×852), 22 role-specific API reads, zero page/API errors
+and zero unexpected external origins. Learner/guardian probes verified four
+expected access refusals, including unrelated learner records and private care.
+The [browser receipt](../artifacts/sales-demo-coaching/hosted-browser-receipt.json)
+records each exact route and screenshot. The [role screenshots](../artifacts/sales-demo-coaching/hosted-role-screens.png)
+show representative screens. After public invocation was enabled, a fresh
+[public student login](../artifacts/sales-demo-coaching/public-login-receipt.json)
+loaded its exact authenticated workspace in 1.464 seconds with no Cloud Run
+invoker credential. The [deployment receipt](../artifacts/sales-demo-coaching/dedicated-deployment-receipt.json)
+records the deployed image, revision, dedicated SQL socket, healthy demo/app2
+readiness and rejection of anonymous workspace access. All operational and
+academic fixture data remains writable using its ordinary domain controls.
+Sales can use the separate demo URL in a browser. The original iPhone build 49
+sent all credentials to app2, explaining the reported invalid demo login.
+The [native API receipt](../artifacts/sales-demo-coaching/native-login-all-roles.json)
+verifies every one of the eight demo identifiers through native bearer login,
+exact workspace scope and logout. Build 50 adds the native, explicit ThatCampus /
+Sales demo sign-in selector. The standard installed origin and the dedicated
+HTTPS sales origin are the two compiled trusted choices. Selection is retained
+in Keychain, and credentials, query state, pending sign-in work and MFA challenges
+remain bound to their issuing server. Account proof links and registration,
+recovery, Google and external invitation entry cannot dispatch through the sales
+origin. Browser authentication still follows its own origin. The [209 focused
+mobile tests](../artifacts/sales-demo-coaching/iphone50-focused-tests.log) and
+[mobile typecheck](../artifacts/sales-demo-coaching/iphone50-typecheck.log) pass.
+The [iPhone build 50 receipt](../artifacts/sales-demo-coaching/native-iphone50-receipt.json)
+retains the exact installed build, signed bundle, compiled origins and launch
+result on the paired iPhone 15. Physical login could not be inspected because
+iPhone Mirroring reported the phone in use. External messaging/payment/inference
+and Simulation are disabled on the demo service. A cosmetic batch-label spacing issue remains
+visible on some existing academic screens; it does not affect cohort identity.
+
+### Live coaching operations, 19 December 2026 (India time)
+
+The director's installed build 50 was signed into the dedicated Aaroh demo and
+operated via iPhone Mirroring. The [initial workspace readback](../artifacts/sales-demo-coaching/daily-operations-20261219-before.json)
+recorded no assigned operational tasks. The [academic command receipt](../artifacts/sales-demo-coaching/daily-operations-20261219-academics.json)
+records three published Saturday activities with real demo participants and
+rooms: the 09:00 faculty huddle, 12:30 mock-test readiness review and 14:30
+learner progress review. All appeared in the director's Today API projection.
+The [repair commands](../artifacts/sales-demo-coaching/daily-operations-20261219-operations.json)
+created a self-study room latch repair and a computer testing room network
+socket repair using the director and assigned operations staff. The
+[request receipt](../artifacts/sales-demo-coaching/daily-operations-20261219-requests.json)
+records a teacher's published assignment, a learner's actual synthetic response
+and the director's pending review, as well as a guardian's future leave request.
+
+On the physical iPhone, the director verified and closed the completed latch
+repair with a note and confirmed a fictional faculty interview visit for
+11:10–12:00 in the Administration office. The visit remains upcoming with no
+arrival recorded. Today displayed upcoming activities and the pending assignment
+review. Work displayed one action required, one waiting repair assigned to
+Rohan Mehta, and the completed repair. The assignment review was opened on
+screen and left pending for the sales demonstration. The
+[phone and live API readback](../artifacts/sales-demo-coaching/daily-operations-20261219-phone.json)
+retains the exact visit, repair and workspace states, with the verification note
+observed directly on the phone. These records are synthetic, created through
+ordinary authenticated domain workflows on the isolated sales service.
+
+A published [recurring morning check-in](../artifacts/sales-demo-coaching/daily-operations-20261219-recurring.json)
+adds 24 actual scheduled occurrences at 09:00–09:15, Monday to Saturday from
+21 December to 16 January. The director, academic coordinator and operations
+manager meet in the Administration office. The complete paginated projection
+verified every expected date, participant, room and time, and excluded the
+27 December campus study break.
+
+The guardian request remains pending but is absent from the director's global
+Work because its decision scope is unavailable. Staff leave routing and policy
+are also unavailable for this fixture. The director's admin-only membership
+still limits teaching-period projection in the existing workspace adapter;
+ordinary activity assignments provide the direct operational schedule. Four
+temporary-session logout requests in the request receipt returned HTTP 400;
+that receipt retains this limitation. The installed phone session was preserved.
+These checks do not establish full physical-device acceptance of other domains.
+
+### Published Aaroh virtual campus, 19 December 2026
+
+The dedicated live sales demo now has a designed, editable outdoor campus and
+both building interiors. The [saved scene document](../artifacts/sales-demo-coaching/virtual-campus-layout.json)
+contains 360 elements, including a two-storey warm-stone teaching centre,
+entrance, parking, greenery, garden seating, public-facing façade and furnished
+floor plans. Dimensions, planting and equipment placement are an illustrative
+fictional design. The drawing links all 16 existing places, including both
+floors and 13 rooms, without creating duplicate places. All 73 active individual
+holdings are mapped to exact fixtures in their originally recorded rooms or
+floors. The 11 pooled holdings appear through existing room inventory with their
+canonical quantities; the classroom furniture and reference shelves are editable
+illustrations. The total inventory remains 84 holdings and 478 units.
+
+The reusable `backend/scripts/sales-demo-coaching/campus-layout.mjs` generator
+and `populate-hosted-campus.mjs` use current scoped ordinary APIs. The publisher
+requires the exact dedicated demo URL, institution and campus, refuses an existing
+scene, validates the exact place set and all individual holding links before the
+revision-checked draft and publication, and retains its command keys and document.
+The [publication receipt](../artifacts/sales-demo-coaching/virtual-campus-publication.json)
+records 37 HTTP checks, publication version 2, all thirteen room inventory reads,
+73 operational asset projections and member/anonymous access checks. It also
+records exact session revocation. An ordinary student session can read the map
+and linked asset states while administrative draft and inventory reads return 403.
+The separate [facilities integration receipt](../artifacts/sales-demo-coaching/virtual-campus-facility-integration.json)
+records a fictional report on Administration office Printer 001. The published
+asset reads back `reported_fault`, `degraded`, one open structured report and an
+exact authorized link to the repair. The first checker expected 201 but the
+ordinary command returned 200; the original command ID was reconciled by readback
+without another submission. The publication version remained 2.
+
+The [hosted browser verification](../artifacts/sales-demo-coaching/virtual-campus-20261219-browser.json)
+covered a 393×852 mobile viewport and 1280×800 desktop, Light and Dark appearance,
+building selection, both floors, room inventory, actual linked resource status
+and the prefilled facility report form. The browser sessions made no business
+record changes. The [daylight campus](../artifacts/sales-demo-coaching/virtual-campus-20261219-desktop-fullscreen-overview.png),
+[night campus](../artifacts/sales-demo-coaching/virtual-campus-20261219-desktop-dark-overview.png),
+[ground floor](../artifacts/sales-demo-coaching/virtual-campus-20261219-desktop-ground-floor.png),
+[first floor](../artifacts/sales-demo-coaching/virtual-campus-20261219-desktop-first-floor.png),
+[mobile fit](../artifacts/sales-demo-coaching/virtual-campus-20261219-mobile-fit-overview.png)
+and [mobile asset status](../artifacts/sales-demo-coaching/virtual-campus-20261219-mobile-resource-status.png)
+show the actual published layout. The [degraded printer screenshot](../artifacts/sales-demo-coaching/virtual-campus-20261219-desktop-degraded-printer.png)
+shows the real shared reduced-service status on the ground floor; clicking
+Open repair reached the exact owning repair record. Nineteen screenshots were
+retained across three isolated browser sessions. No JavaScript/API errors or horizontal overflow
+were observed in the recorded browser tour. The portrait overview initially zooms
+in on the building; the existing Fit map control shows the entire site. Physical
+iPhone inspection could not be repeated because the phone was in use. Reviewed
+walking directions are unavailable for this illustrative plan. This work added
+demo records through the currently deployed app, with no application release or
+inferred physical measurements.
+
+## Pilot audit release and iPhone build
+
+Release `b2a8d9e0abcdc5456f95faab75a2905075d511b6` passed CI and is serving
+app2. The [release receipt](../artifacts/pilot-readiness-audit/deployment/digital-twin-release-50324137461-1/release.json)
+records the candidate and public checks and the single successful migration
+execution. Public `/releasez` and `/readyz` were rechecked after promotion.
+Release build 49 was installed on the paired iPhone 15 and CoreDevice reported
+a successful launch. On 18 December, iPhone Mirroring displayed the signed-in
+campus and allowed navigation to Today, Work and Areas; these views rendered
+without a visible error. Mirroring subsequently rejected further input, so the
+remaining domain workflows and authenticated network requests were not verified
+on the physical device. The browser and backend receipts describe synthetic tests
+and do not establish full physical-device acceptance.
+
+## Sales demo PIN entry, 19 December 2026
+
+The initial selection contained one available Coaching centre and two Coming soon slots
+(School and Engineering institute). The current school release is covered in
+[the Nirvaan Grove School fixture](#sales-demonstration-fixture-nirvaan-grove-school). The [entry contract](blueprint/PROGRESSIVE_CAPABILITY_ONBOARDING.md#sales-demonstration-entry)
+uses the dedicated sales service PIN, server catalogue and exact ordinary
+account session. The PIN and short-lived grant are never shipped in client
+source, persisted in browser storage, or logged. The managed backend gate
+requires the actual dedicated service, public origin and database binding.
+The existing server limiter shares attempts across the cookie and native paths.
+At the owner’s direction, three consecutive incorrect PIN attempts cause a 15-minute
+lockout enforced by a serialized durable counter, with no PIN comparison during
+the lockout. The browser shows attempts remaining and the confirmed lockout time;
+a successful PIN before the third failure resets the counter.
+
+- [Backend auth regressions](../artifacts/sales-pin-login/backend-auth-regressions.log)
+  passed 44 cases, including config isolation, wrong PIN, grant tampering/expiry,
+  cross-role selection, membership and MFA changes, shared rate limits and actual
+  ordinary cookie/native session issuance. Four further source checks were rerun.
+- [Mobile tests](../artifacts/sales-pin-login/mobile-tests.log) passed 2,449 in the
+  local source, with the PIN-focused mounted, contract and auth lifecycle checks.
+  Final focused tests also verified the short role label and duplicate-label fix.
+- The [isolated browser receipt](../artifacts/sales-pin-login/local/receipt.json)
+  used the actual app and restored fictional demo database. It verified the wrong
+  PIN rejection, the three catalogue choices and eight available coaching roles,
+  and entered six exact role sessions without typing account credentials. The
+  native transport passed exact account, scope and ordinary-session verification.
+  [PIN screen](../artifacts/sales-pin-login/local/01-pin-mobile.png),
+  [demo selection](../artifacts/sales-pin-login/local/02-demos-mobile.png),
+  [account selection](../artifacts/sales-pin-login/local/03-accounts-mobile.png)
+  and [desktop selection](../artifacts/sales-pin-login/local/03-accounts-desktop.png)
+  were captured and inspected. No unexpected origin/mutation or horizontal overflow
+  was observed in this acceptance run. An initial strict test locator exposed a
+  duplicate Student role label, which was removed before the final flow pass.
+- The [three-attempt lockout receipt](../artifacts/sales-pin-login/lockout/receipt.json)
+  proves two wrong PINs return the remaining counts, the third returns 429
+  with a 900-second retry window, and a correct PIN on the native transport
+  remains blocked by the same client bucket. The [dark-mode lockout screen](../artifacts/sales-pin-login/lockout/locked-mobile-dark.png)
+  shows the actual server-confirmed 15-minute lockout. The stricter security
+  requirement superseded the first zero-traffic candidate before promotion.
+  [Final backend regressions](../artifacts/sales-pin-login/backend-three-attempt-regressions.log)
+  passed 47 tests, including simultaneous attempts, expiry, reset, shared web/native
+  counters and validated managed ingress-address binding that ignores a supplied
+  forwarding prefix. The service-wide attempt budget also applies.
+
+### Dedicated release
+
+The initial dedicated PIN release served source `cfde735653395745e69de997989d6d232c5233d2`
+from Cloud Run revision `thatcampus-sales-demo-pin-cfde73565339` at 100% traffic.
+The [final deployment receipt](../artifacts/sales-pin-login/final-deployment-receipt.json)
+references the immutable [build](../artifacts/sales-pin-login/cloud-build-three-attempt-receipt.json),
+[candidate](../artifacts/sales-pin-login/corrected-candidate-receipt.json) and
+[public service](../artifacts/sales-pin-login/corrected-public-receipt.json) checks.
+The [superseded candidate](../artifacts/sales-pin-login/superseded-candidate-receipt.json)
+was never promoted. The ordinary customer app retained its prior release and the
+sales database required no schema migration.
+
+- [Live browser and native acceptance](../artifacts/sales-pin-login/live/receipt.json)
+  confirmed the public app2 link, eight distinct coaching account choices and
+  two disabled Coming soon choices. Director, Teacher and Parent each entered their
+  exact ordinary sessions, loaded the workspace (200) and logged out (204).
+  Native unlock, account selection, session and logout also passed. No unexpected
+  origins, mutations, requests, page/API errors or horizontal overflow occurred.
+  The [dark PIN](../artifacts/sales-pin-login/live/01-pin-mobile-dark.png),
+  [campus selector](../artifacts/sales-pin-login/live/02-demos-mobile.png) and
+  [account selector](../artifacts/sales-pin-login/live/03-accounts-mobile.png)
+  were captured and inspected.
+- The [isolated spoofed-prefix receipt](../artifacts/sales-pin-login/lockout/spoofed-prefix-receipt.json)
+  proves two different supplied forwarding prefixes could not escape an existing
+  lockout. The managed candidate also accepted a valid grant across changes to a
+  supplied prefix. Attempts are counted by the validated ingress client address,
+  so callers sharing an address share a lockout. No incorrect PIN attempts were made
+  on the live sales service.
+- The final release [mobile tests](../artifacts/sales-pin-login/secure-release-mobile-tests.log)
+  passed all 2,449 cases. [Mobile typecheck](../artifacts/sales-pin-login/secure-release-mobile-typecheck.log),
+  [backend typecheck](../artifacts/sales-pin-login/secure-release-backend-typecheck.log),
+  [release build](../artifacts/sales-pin-login/secure-release-build.log),
+  [iOS export](../artifacts/sales-pin-login/secure-ios-export.log) and
+  [Android export](../artifacts/sales-pin-login/secure-android-export.log) passed.
+  The [8082 preview health receipt](../artifacts/sales-pin-login/secure-preview-health.json)
+  confirms the isolated local customer preview was restored with sales PIN disabled.
+  Native bundles were exported. The subsequent [iPhone build 51 receipt](../artifacts/sales-pin-login/iphone51-install-receipt.json)
+  confirms an in-place signed Release installation on the paired iPhone 15, replacing
+  build 50. The compiled binary contains both trusted origins, the native PIN routes,
+  the two selection screens and lockout handling. CoreDevice confirmed build 51 is
+  installed; the locked phone denied its launch and the mirroring window was unavailable.
+  Physical PIN sign-in remains unverified.
 
 ## Sales demo web sign-in, 19 December 2026
 
@@ -8508,3 +9144,22 @@ copying a recipient link and opening it in a separate browser session without
 credentials, and navigation from an organization node to its canonical group.
 The ledger retains source and evidence paths. Independent review and current
 decision authority remain required where specified by the owning workflows.
+
+Phase 3 added published weekly schedules with desktop columns and mobile day
+groups, Calendar day/week and optional source-owned sessions, and scoped ICS.
+The class attendance report uses dated recorded statuses, with PDF/CSV and
+printable paper register. Assessment cycles can be corrected before use or
+archived after completion using exact Core receipts. Draft details bind the
+chosen policy snapshot, future scheduled nonphysical assessments can be
+rescheduled and cancelled, and imported marks retain the existing result
+register command. Published reports and transcripts download real PDF packets
+from the authorized release projections and can be revised through the existing
+scheme release workflow. Historical published records retain their audit trail.
+
+Verification includes 2,491 mobile tests, 15 passing isolated PostgreSQL
+integration cases (two previously scoped skips), authenticated mobile and desktop
+week/Calendar screenshots with an actual ICS download, a browser cycle edit and
+archive, PDF generation and visual inspection. During browser review, fixed role
+selection for the session reader, the assessment landing query, and mobile
+weekly layout. Evidence is in `artifacts/implementation-completeness/phase3`.
+The final cross-role and release gates remain pending.

@@ -18,6 +18,7 @@ import { useAcademicSessionCommand } from '../lib/use-academic-session-command';
 import type { AcademicSessionMark } from '../lib/academic-session-command';
 import { Button, Empty, Field, LinkButton, Loading, Notice, Page, usePageScroll } from '../ui/components';
 import { AttendanceDateBar, AttendanceSearch } from '../ui/AttendanceControls';
+import { AttendanceClassReports } from './AttendanceClassReports';
 import { ControlButton, Disclosure, InfoDisclosure, SegmentedControl } from '../ui/DomainControls';
 import { AttendanceParticipantRow } from '../ui/AttendanceParticipantRow';
 import { useTheme } from '../ui/theme';
@@ -253,6 +254,8 @@ function AcademicRegisterReview({ data, source, surface, onDateChange, onRefresh
     {source.kind === 'daily_class' && canAskQuestion && !dirty && !pending && questionOptions.length && !questionPerson && !retainedQuestion ? <InfoDisclosure title="Ask about a saved attendance decision"><ChoiceMenu label="Learner to ask about" value={questionStudent} options={[{value: '',label: 'Choose a saved absence or late arrival'},...questionOptions.map(row => ({value: row.id,label: `${row.name} · ${academicStatusLabels[row.status!]}`}))]} onChange={setQuestionStudent} /></InfoDisclosure> : null}
     {retainedQuestion && !questionPerson ? <Button title="Review retained attendance question" kind="secondary" onPress={() => setQuestionStudent(retainedQuestion.studentId)} /> : null}
     {questionPerson ? <CreateAttendanceQuestion key={questionPerson.id} href={href} onNavigate={onNavigate} disabled={data.register.revision !== basis.register.revision || !!readFailure} onClose={() => setQuestionStudent('')} student={{id: questionPerson.id,name: questionPerson.name,attendanceId: questionPerson.attendanceId!,status: questionPerson.status!,date: basis.date,revision: questionPerson.attendanceRevision!}} /> : null}
+    {source.kind === 'daily_class' && !offlineSnapshot && !projection ? <AttendanceClassReports classId={source.classSectionId}
+      schoolId={basis.schoolId} date={basis.date} disabled={!!readFailure || busy || !!pending || dirty} /> : null}
     <InfoDisclosure title="Register details">
       <Text style={[styles.body, { color: colors.muted }]}>Unmarked learners remain not recorded. Submit the register to save your marks.</Text>
       {basis.register.submittedAt ? <Text style={[styles.caption, { color: colors.muted }]}>Submitted{basis.register.submittedBy ? ` by ${basis.register.submittedBy}` : ''} · {moment(basis.register.submittedAt)}</Text> : null}

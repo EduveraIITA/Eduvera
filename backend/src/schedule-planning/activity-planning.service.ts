@@ -1098,7 +1098,7 @@ export class ActivityPlanningService {
     const range = activityOccurrenceRangeInput.parse(query);
     const person = await this.actingPerson(this.db, user, schoolId);
     return readScopedTimetable(this.db, schoolId, user.id, person, range,
-      () => this.projectOccurrences(schoolId, range.from, range.until, { source: 'academic' }), PAGE_SIZE);
+      () => this.projectOccurrences(schoolId, range.from, range.until, { source: 'academic' }), range.page_size);
   }
 
   async listOccurrences(user: AuthUser, schoolId: string, query: unknown) {
@@ -1129,7 +1129,7 @@ export class ActivityPlanningService {
     const visible = campusId
       ? all.filter(occurrence => campusNames.has(campusId) && campusesByOccurrence.get(occurrence.id) === campusId)
       : all;
-    const page = visible.slice((range.page - 1) * PAGE_SIZE, range.page * PAGE_SIZE);
+    const page = visible.slice((range.page - 1) * range.page_size, range.page * range.page_size);
     const items = await Promise.all(page.map(async occurrence => {
       const academicAccess = occurrence.source === 'academic' && occurrence.context_ref
         ? (await sql<{ allowed: boolean }>`SELECT staff_has_class_permission(${schoolId}::uuid,${user.id}::uuid,
@@ -1161,7 +1161,7 @@ export class ActivityPlanningService {
     }));
     return { items, ...(hasCampusView ? { campus_id: campusId, campuses: choices } : {}),
       from: range.from, until: range.until, page: range.page, state: range.state, timezone: (await sql<{ timezone: string }>`SELECT timezone FROM schools WHERE id=${schoolId}::uuid`.execute(this.db)).rows[0]!.timezone,
-      can_manage: manager, page_size: PAGE_SIZE, total: visible.length, total_pages: Math.ceil(visible.length / PAGE_SIZE) };
+      can_manage: manager, page_size: range.page_size, total: visible.length, total_pages: Math.ceil(visible.length / range.page_size) };
   }
 
   /** Called by the existing academic publication path inside its transaction. */

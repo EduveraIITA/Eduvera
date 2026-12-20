@@ -22,26 +22,17 @@ care recovery and other existing responsibilities using their current domain acc
 Existing owner actions, receipts and source states remain authoritative. The current
 local implementation has authenticated multi-role and isolated domain verification.
 See [Today and Work capability verification](../VERIFICATION.md#today-and-work-capability-verification)
-for scope, complete evidence and release gates. The customer and dedicated sales production releases are published and verified.
-Physical native-device acceptance remains separate.
+for scope, complete evidence and release gates. The dedicated sales demo was published and verified on the coaching and school
+accounts. The customer release has passed its complete verification and guarded
+deployment. Physical native-device acceptance remains separate.
 
 Today includes a tucked-away published campus overview for authorized Live accounts.
 The ordinary feed starts with the date and time. Pulling down or using its map
 icon reveals only the full-bleed published drawing and scoped spatial activity,
 issue and capacity indicators. The compact 210/240-point window fits the
-actual campus with immersive surrounding scenery. Map actions remain inside the drawing.
-The full viewer uses the shared live marker layer. See the
+actual campus with immersive surrounding scenery. Map actions remain inside the drawing. The full campus viewer uses the shared live marker layer and
+maintains its explicit layout-only and detailed source filters. See the
 [verification](../VERIFICATION.md#today-live-campus-and-staff-leave-verification).
-
-## College role workflow delivery
-
-The [college workflow completion evidence](../VERIFICATION.md#college-role-workflow-completion)
-records adult Finance delegation and invoice entitlements, course announcements,
-confidential adult learner wellbeing, college policy publication and acknowledgement,
-and the corrected Work action routing. Authorized operational fee routes are
-available. Both the dedicated sales and customer releases passed their release
-checks and public browser smoke. The isolated role verification retained the
-school and coaching fixtures and the existing governance and access controls.
 
 ## Published virtual campus viewer
 
@@ -56,7 +47,46 @@ coaching browser checks passed on the dedicated sales release. Build 53 was
 installed and launched on the owner's iPhone 15. Customer CI,
 immutable release promotion and public health checks passed.
 
+## Sales demo entry
+
+The [sales entry contract](PROGRESSIVE_CAPABILITY_ONBOARDING.md#sales-demonstration-entry)
+uses PIN, institution and account selection. Aaroh Learning Centre (coaching)
+and Nirvaan Grove School are available with eight distinct accounts each.
+Meridian Institute of Engineering & Technology is available with 17 showcase
+accounts across Coimbatore, Srinagar and Lucknow, and 24 additional faculty
+accounts. The dedicated service uses ordinary tenant-scoped authentication
+and domain workflows.
+
+Nirvaan Grove School contains 240 learners, 240 linked guardians, 24 active staff,
+ten classes, published timetables, attendance, assessments and reports, connected
+operations, fictional fees, and a published navigable campus with 36 mapped places.
+See the [school fixture and live checks](../VERIFICATION.md#sales-demonstration-fixture-nirvaan-grove-school).
+The transfer preserved the existing coaching business records. The school now
+has an independently reviewed staff leave delegation, one approved future leave
+and one pending request, verified through the ordinary hosted endpoints.
+
+The engineering fixture has 1,080 adult course learners, 76 active staff, three
+B.Tech programmes, 36 intake groups, 180 course offerings, 648 weekly sessions,
+1,080 published progress reports, realistic operations and three published editable
+campuses. See [engineering fixture and live checks](../VERIFICATION.md#sales-demonstration-fixture-meridian-institute-of-engineering--technology)
+for initial verified workflow coverage. The [college workflow follow-up](../VERIFICATION.md#college-role-workflow-completion)
+adds adult Finance, course announcements, confidential learner wellbeing and college
+governance policy publication and acknowledgement. Authorized operational fee routes
+are available. Both the dedicated sales and customer releases passed deployment and
+public smoke checks. The dedicated sales release also includes bounded roster
+retrieval and exact session resolution under concurrent map reads.
+
+Three consecutive incorrect PIN attempts per validated ingress client trigger a
+15-minute lockout, shared across web and native. The signed selection grant
+expires after five minutes and is restricted to server-verified demo accounts.
+See the [PIN verification](../VERIFICATION.md#sales-demo-pin-entry-19-december-2026).
+
 ## International institution setup
+
+The [coaching sales-demo fixture](../VERIFICATION.md#sales-demonstration-fixture-aaroh-learning-centre)
+exercises the ordinary institution profile, staff/learner relationships, teaching,
+attendance, assessments, reports and operational workflows in isolated fictional
+data. The remaining coaching policy-pack review is tracked by Governance.
 
 [First setup and research](PROGRESSIVE_CAPABILITY_ONBOARDING.md#61-one-first-setup-for-each-new-workspace),
 [configuration scopes](UNIVERSAL_INSTITUTION_MODEL.md#13-locale-jurisdiction-and-terminology)
@@ -1043,7 +1073,8 @@ findings and evidence in [the acceptance ledger](../../artifacts/implementation-
 Phase 1 has verified critical recovery and navigation, event eligibility,
 Insights period discovery, resources, transport prerequisites and explicit term
 activation. Phase 2 verified People, governance, organization, invitations and fee
-onboarding improvements. Phase 3 is underway. Release acceptance remains
+onboarding improvements. Phase 3 verified academic timetable, Calendar, attendance,
+assessment and report workflows. Phase 4 is underway. Release acceptance remains
 pending all eight phases. Maintain owning domain/DT Core paths and existing authority boundaries;
 new Assistant and Simulation product development are outside this scope.
 

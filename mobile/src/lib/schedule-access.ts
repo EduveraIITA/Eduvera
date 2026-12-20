@@ -130,13 +130,17 @@ export function nativeCalendarContributedDestination(manifest: WorkspaceManifest
   } catch { return undefined; }
 }
 
-export function nativeCalendarSourceScope(manifest: WorkspaceManifest, selected: NativeScheduleAccess): CampusCalendarScope {
+export function nativeCalendarSourceScope(manifest: WorkspaceManifest, selected: NativeScheduleAccess, membershipRole?: string): CampusCalendarScope {
   const assessmentHref = nativeCalendarContributedDestination(manifest, selected, 'assessments');
+  const timetableHref = nativeCalendarContributedDestination(manifest, selected, 'timetable');
+  const timetablePortal = selected.kind === 'self' ? 'student' : selected.kind === 'dependent' ? 'parent'
+    : selected.kind === 'manage' || selected.kind === 'assigned' ? (membershipRole === 'admin' || !membershipRole && selected.kind === 'manage' ? 'principal' : 'teacher') : undefined;
   const assessment = assessmentHref ? new URL(assessmentHref, 'https://thatcampus.invalid') : null;
   const personId = assessment?.searchParams.get('scope') === 'mine' ? assessment.searchParams.get('person_id') ?? undefined : undefined;
   return { schoolId: manifest.context.institution_id, timeZone: manifest.context.time_zone ?? 'UTC', surfaceKey: selected.surface.key, studentId: selected.studentId,
     ...(personId ? { personId } : {}), eventHref: nativeCalendarContributedDestination(manifest, selected, 'events'), assessmentHref,
-    includeDining: selected.area.surfaces.some(surface => surface.key === 'availability') };
+    includeDining: selected.area.surfaces.some(surface => surface.key === 'availability'),
+    ...(timetableHref && timetablePortal ? { timetableHref, timetablePortal } : {}) };
 }
 
 export function nativeCalendarTimetableDestination(manifest: WorkspaceManifest, selected: NativeScheduleAccess, current: URLSearchParams): string | null {

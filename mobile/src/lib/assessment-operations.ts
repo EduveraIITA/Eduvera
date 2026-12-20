@@ -7,7 +7,7 @@ const positive = (value: unknown): value is number => typeof value === 'number' 
 const text = (value: unknown,max: number,min = 0): value is string => typeof value === 'string' && value.trim().length>=min && value.length<=max;
 const instant = (value: unknown): value is string => typeof value === 'string' && Number.isFinite(Date.parse(value));
 const only = (value: Record<string,unknown>,keys: string[]) => Object.keys(value).every(key => keys.includes(key));
-const lifecycleStatus: Record<string,string> = {schedule: 'scheduled','open-marking': 'marking',submit: 'submitted',approve: 'moderated',return: 'marking',publish: 'published',cancel: 'cancelled','revise-draft-time':'draft'};
+const lifecycleStatus: Record<string,string> = {schedule: 'scheduled','open-marking': 'marking',submit: 'submitted',approve: 'moderated',return: 'marking',publish: 'published',cancel: 'cancelled','revise-draft-time':'draft','revise-scheduled-time':'scheduled'};
 export const assessmentDetailPath = (schoolId: string,id: string) => `/api/v1/schools/${encodeURIComponent(schoolId)}/assessments/${encodeURIComponent(id)}/`;
 type Snapshot = {assessmentId: string;schoolId: string;kind: string;status: string;sittingId?: string;studentId?: string|null;learnerId?: string;personId?: string;actorId?: string;maximum?: number;results?: Array<[string,string|null,number]>;candidateIds?: string[];candidateKey?: 'student_id'|'candidate_id'};
 function snapshot(detail: AssessmentDetail,schoolId: string): Snapshot {return {assessmentId: detail.assessment.id,schoolId,kind: detail.assessment.assessment_kind,status: detail.assessment.status,...(detail.exam_operation ? {sittingId: detail.exam_operation.sitting.id} : {})};}
@@ -26,16 +26,17 @@ export function assessmentResultsInput(detail: AssessmentDetail,schoolId: string
   return {endpoint: `${assessmentDetailPath(schoolId,detail.assessment.id)}results/`,body: {expected_assessment_revision: detail.assessment.revision,results: records},serverKey: null,replayPolicy: 'same_request',source: {kind: 'assessment_results',sourceId: detail.assessment.id,revision: detail.assessment.revision,fingerprint: JSON.stringify(source)}};
 }
 export function assessmentLifecycleInput(detail: AssessmentDetail,schoolId: string,action: string,note: string,moderator?: string,lateMarkingReason?: string): NativePendingInput {
-  const durable = ['submit','approve','return','publish','assign-moderator'].includes(action) || ['schedule','cancel'].includes(action) && ['exam','practical','viva'].includes(detail.assessment.assessment_kind);
+  const durable = ['submit','approve','return','publish','assign-moderator','revise-scheduled-time'].includes(action) || ['schedule','cancel'].includes(action) && ['exam','practical','viva'].includes(detail.assessment.assessment_kind);
   return {endpoint: `${assessmentDetailPath(schoolId,detail.assessment.id)}actions/${action}/`,body: {expected_revision: detail.assessment.revision,note: note.trim(), ...(action === 'assign-moderator' ? { moderator_user_id: moderator } : {}), ...(action === 'open-marking' && lateMarkingReason ? { late_marking_reason: lateMarkingReason.trim() } : {})},serverKey: durable ? 'idempotency_key' : null,replayPolicy: durable ? 'same_request' : 'inspect_only',source: {kind: 'assessment_lifecycle',sourceId: detail.assessment.id,revision: detail.assessment.revision,fingerprint: JSON.stringify(snapshot(detail,schoolId))}};
 }
-export function assessmentDraftTimeInput(detail: AssessmentDetail, schoolId: string, scheduledAt: string, durationMinutes: number, reviewedTimeZone?: string): NativePendingInput {
-  if (detail.viewer_role !== 'admin' || detail.assessment.status !== 'draft' || detail.assessment.context_kind !== 'class_term' || ['exam','practical','viva'].includes(detail.assessment.assessment_kind)
+export function assessmentDraftTimeInput(detail: AssessmentDetail, schoolId: string, scheduledAt: string, durationMinutes: number, reviewedTimeZone?: string, rescheduleReason?: string): NativePendingInput {
+  const rescheduling = detail.assessment.status === 'scheduled';
+  if (detail.viewer_role !== 'admin' || (!['draft','scheduled'].includes(detail.assessment.status) || rescheduling && (!rescheduleReason || rescheduleReason.trim().length < 3)) || ['exam','practical','viva'].includes(detail.assessment.assessment_kind)
     || (reviewedTimeZone !== undefined && (detail.assessment.assessment_kind !== 'class_test' || !validReviewedExamClock(reviewedTimeZone)))
     || !instant(scheduledAt) || !Number.isInteger(durationMinutes) || durationMinutes < 1 || durationMinutes > 1440) {
     throw new Error('Choose a valid draft assessment time and duration.');
   }
-  const action = assessmentLifecycleInput(detail, schoolId, 'revise-draft-time', 'Updated draft assessment time');
+  const action = assessmentLifecycleInput(detail, schoolId, rescheduling ? 'revise-scheduled-time' : 'revise-draft-time', rescheduling ? rescheduleReason! : 'Updated draft assessment time');
   return { ...action, body: { ...action.body, scheduled_at: scheduledAt, duration_minutes: durationMinutes, ...(reviewedTimeZone ? {reviewed_time_zone: reviewedTimeZone} : {}) } };
 }
 export function examSittingInput(detail: AssessmentDetail,schoolId: string,action: 'start'|'complete'): NativePendingInput {const op = operation(detail);if (!mayOperate(detail) || op.sitting.state !== (action === 'start' ? 'ready' : 'in_progress')) throw new Error('This sitting transition is not currently available.');return {endpoint: `${assessmentDetailPath(schoolId,detail.assessment.id)}sitting/actions/${action}/`,body: {expected_revision: op.sitting.revision},replayPolicy: 'inspect_only',source: {kind: 'exam_sitting',sourceId: op.sitting.id,revision: op.sitting.revision,fingerprint: JSON.stringify(snapshot(detail,schoolId))}};}
@@ -87,10 +88,11 @@ export function assessmentOperationsActionAllowed(record: NativePendingAction,sc
       const ids = new Set<string>();for (const value of body.results) {const row = object(value),saved = meta.results.find(item => Array.isArray(item) && item[0] === row?.result_id);if(!row || !saved || ids.has(String(row.result_id)) || !uuid(row.result_id) || row.expected_revision !== saved[2] || !['scored','absent','exempt','withheld','not_evaluated'].includes(String(row.outcome)) || !text(row.grade,24) || !text(row.feedback,1000) || !text(row.reason,500,3) || !only(row,['result_id','outcome','marks','grade','feedback','expected_revision','reason']) || (row.outcome === 'scored' ? typeof row.marks !== 'number' || !Number.isFinite(row.marks) || row.marks<0 || row.marks>meta.maximum : row.marks !== null)) return false;ids.add(row.result_id);}
       return true;
     }
-    if (source.kind === 'assessment_lifecycle' && record.endpoint === `${root}actions/revise-draft-time/`) {
-      return source.sourceId === meta.assessmentId && meta.status === 'draft' && !['exam','practical','viva'].includes(meta.kind)
-        && record.replayPolicy === 'inspect_only' && body.expected_revision === source.revision
-        && only(body,['expected_revision','note','scheduled_at','duration_minutes','reviewed_time_zone']) && (body.reviewed_time_zone === undefined || meta.kind === 'class_test' && validReviewedExamClock(body.reviewed_time_zone)) && text(body.note,1000)
+    if (source.kind === 'assessment_lifecycle' && [`${root}actions/revise-draft-time/`,`${root}actions/revise-scheduled-time/`].includes(record.endpoint)) {
+      const rescheduling = record.endpoint.endsWith('/revise-scheduled-time/');
+      return source.sourceId === meta.assessmentId && meta.status === (rescheduling ? 'scheduled' : 'draft') && !['exam','practical','viva'].includes(meta.kind)
+        && (rescheduling ? record.replayPolicy === 'same_request' && body.idempotency_key === record.clientId : record.replayPolicy === 'inspect_only') && body.expected_revision === source.revision
+        && only(body,['expected_revision','note','scheduled_at','duration_minutes','reviewed_time_zone',...(rescheduling ? ['idempotency_key'] : [])]) && (body.reviewed_time_zone === undefined || meta.kind === 'class_test' && validReviewedExamClock(body.reviewed_time_zone)) && text(body.note,1000,rescheduling ? 3 : 0)
         && instant(body.scheduled_at) && positive(body.duration_minutes) && Number(body.duration_minutes) <= 1440;
     }
     if (source.kind === 'assessment_lifecycle') {const action = record.endpoint.slice(`${root}actions/`.length).replace(/\/$/,'');const durable = ['submit','approve','return','publish','assign-moderator'].includes(action) || ['schedule','cancel'].includes(action) && ['exam','practical','viva'].includes(meta.kind);return source.sourceId === meta.assessmentId && record.endpoint === `${root}actions/${action}/` && ['schedule','open-marking','submit','approve','return','publish','cancel','assign-moderator'].includes(action) && (action !== 'assign-moderator' || uuid(body.moderator_user_id)) && body.expected_revision === source.revision && text(body.note,1000) && (body.late_marking_reason === undefined || action === 'open-marking' && text(body.late_marking_reason,1000,3)) && only(body,['expected_revision','note',...(action === 'open-marking' ? ['late_marking_reason'] : []),...(action === 'assign-moderator' ? ['moderator_user_id'] : []),...(durable ? ['idempotency_key'] : [])]) && (durable ? record.replayPolicy === 'same_request' && body.idempotency_key === record.clientId : record.replayPolicy === 'inspect_only');}
@@ -118,9 +120,9 @@ export function assessmentOperationAcceptedPath(value: unknown,action: NativePen
   function fail(): never {throw new Error('The response did not confirm the exact assessment source, original request and reviewed revision. The action remains retained.');}
   if (!item)fail();
   if (source.kind === 'assessment_evidence') {if(action.payload.kind !== 'multipart')fail();const file = action.payload.file;if (!uuid(item.id) || item.school_id !== meta.schoolId || item.assessment_id !== meta.assessmentId || item.result_id !== source.sourceId || !matchesEvidenceLearner(item, meta) || item.uploaded_by !== action.scope.actorId || item.sha256 !== file.hash || item.size_bytes !== file.size || item.content_type !== file.type || item.original_name !== file.name || item.assessment_revision !== source.revision+1)fail();return `${root}?evidence_id=${item.id}`;}
-  if (source.kind === 'assessment_lifecycle' && action.endpoint.endsWith('/revise-draft-time/')) {
+  if (source.kind === 'assessment_lifecycle' && (action.endpoint.endsWith('/revise-draft-time/') || action.endpoint.endsWith('/revise-scheduled-time/'))) {
     if (item.id !== meta.assessmentId || item.school_id !== meta.schoolId || item.revision !== source.revision + 1
-      || item.status !== 'draft' || Date.parse(String(item.scheduled_at)) !== Date.parse(String(body.scheduled_at))
+      || item.status !== (action.endpoint.endsWith('/revise-scheduled-time/') ? 'scheduled' : 'draft') || Date.parse(String(item.scheduled_at)) !== Date.parse(String(body.scheduled_at))
       || item.duration_minutes !== body.duration_minutes || body.reviewed_time_zone !== undefined && item.operating_timezone !== body.reviewed_time_zone) fail();
     return root;
   }
@@ -148,7 +150,7 @@ export function assessmentOperationSaved(value: unknown,action: NativePendingAct
     const assigned = action.endpoint.endsWith('/assign-moderator/');
     const expected = assigned ? meta.status : lifecycleStatus[action.endpoint.split('/').filter(Boolean).at(-1)!];
     if (assessment.revision < source.revision + 1 || assessment.revision === source.revision + 1 && assessment.status !== expected ||
-      action.endpoint.endsWith('/revise-draft-time/') && assessment.revision === source.revision + 1
+      (action.endpoint.endsWith('/revise-draft-time/') || action.endpoint.endsWith('/revise-scheduled-time/')) && assessment.revision === source.revision + 1
         && (Date.parse(String(assessment.scheduled_at)) !== Date.parse(String(body.scheduled_at)) || assessment.duration_minutes !== body.duration_minutes || body.reviewed_time_zone !== undefined && assessment.time_zone !== body.reviewed_time_zone) ||
       assigned && (assessment.pilot_single_reviewer !== false || assessment.moderator_user_id !== body.moderator_user_id)) {
       throw new Error('The saved assessment has not reached the accepted transition.');

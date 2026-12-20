@@ -106,7 +106,7 @@ async function withMounted(variant: 'staff' | 'manage' | 'family' | 'self', exer
     '../ui/DomainControls': { ChoiceMenu: box, ControlButton: button, Disclosure: text, Facts: ({ items }: any) => React.createElement('div', null, items.map((item: any) => React.createElement('div', { key: item.label }, item.label, ' ', item.value))), InfoDisclosure: text, SegmentedControl: box },
     '../ui/theme': { useTheme: () => ({ colors: { muted: '#000' } }) },
     './reports/PrintMarksheetControls': { PrintMarksheetControls: () => React.createElement('div', { 'data-result-print': '' }) }, './reports/AcademicReportForms': { PolicyDetails: box },
-    './AssessmentScheduleAmendmentScreen': {}, './AssessmentAuthoringScreen': {}, './AssessmentExamDayScreen': {}, './AssessmentEvidenceScreen': {},
+    './AssessmentScheduleAmendmentScreen': {}, './AssessmentMarksCsv':{AssessmentMarksCsv:()=>null}, './AssessmentCycleManager':{AssessmentCycleManager:()=>null}, './AssessmentDraftDetailsEditor':{AssessmentDraftDetailsEditor:()=>null}, './AssessmentAuthoringScreen': {}, './AssessmentExamDayScreen': {}, './AssessmentEvidenceScreen': {},
     './assessments/AssessmentViews': { AssessmentPages: box, AssessmentResultRow: box, AssessmentStatus: box, PublishedResultRow: row,
       PublishedResultSummary: ({ value }: { value: string }) => React.createElement('div', { 'data-result-summary': '' }, value) },
   };

@@ -21,6 +21,7 @@ import { assessmentResultsHref } from "../workspace/canonical-application-links.
 import { ExamOperationsService, assertFutureExamStart, isPhysicalAssessment } from "./exam-operations.service.js";
 import { activityOccurrenceId } from '../schedule-planning/activity-occurrence.engine.js';
 import { lockSchedule } from '../day-plans/schedule.js';
+import { DOMAIN_EVENT_JOURNAL_PORT, type DomainEventJournalPort } from "../campus-model-core/domain-event-journal.port.js";
 import { DOMAIN_COMMAND_GATEWAY_PORT, type DomainCommandGatewayPort, type PreparedDomainCommand } from "../campus-model-core/domain-command-gateway.port.js";
 import { HUMAN_AGENT_IDENTITY_PORT, type HumanAgentIdentityPort } from "../campus-model-core/human-agent-identity.port.js";
 import { assessmentEvidenceMetadata, putAssessmentEvidenceArtifact, readAssessmentEvidenceArtifact, removeUnacceptedAssessmentEvidenceArtifact } from "./assessment-evidence-artifacts.js";
@@ -83,7 +84,9 @@ const offeringAssessmentReceipt = offeringAssessmentInput.extend({ id: uuid, rev
   action: z.literal("assessment.create"), status: z.literal("draft"), school_id: uuid, class_section_id: z.null(), subject_id: uuid, sitting: offeringSittingReceipt.optional() }).strict();
 const resultInput = z.object({ result_id: uuid, outcome: z.enum(["scored","absent","exempt","withheld","not_evaluated"]), marks: z.number().finite().min(0).multipleOf(0.01).nullable().default(null), grade: z.string().trim().max(24).default(""), feedback: z.string().trim().max(1000).default(""), expected_revision: z.coerce.number().int().positive(), reason: z.string().trim().min(3).max(500) });
 const resultsInput = z.object({ expected_assessment_revision: z.coerce.number().int().positive(), results: z.array(resultInput).min(1).max(500) });
-const actionInput = z.object({ late_marking_reason: z.string().trim().min(3).max(1000).optional(), expected_revision: z.coerce.number().int().positive(), note: z.string().trim().max(1000).default(""), idempotency_key:uuid.optional(), moderator_user_id:uuid.optional(), scheduled_at:z.iso.datetime({offset:true}).optional(), duration_minutes:z.number().int().min(1).max(1440).optional(), reviewed_time_zone:z.string().min(1).max(80).optional() });
+const actionInput = z.object({ late_marking_reason: z.string().trim().min(3).max(1000).optional(), expected_revision: z.coerce.number().int().positive(), note: z.string().trim().max(1000).default(""), idempotency_key:uuid.optional(), moderator_user_id:uuid.optional(), scheduled_at:z.iso.datetime({offset:true}).optional(), duration_minutes:z.number().int().min(1).max(1440).optional(), reviewed_time_zone:z.string().min(1).max(80).optional(),
+  draft_details:z.strictObject({ title:z.string().trim().min(2).max(160), maximum_marks:z.number().positive().max(100000).multipleOf(0.01),
+    grading_policy_id:uuid.nullable(), instructions:z.string().trim().max(2000) }).optional() });
 export { cycleInput, assessmentInput, resultsInput, actionInput };
 
 interface AssessmentEventContractInput {
@@ -99,7 +102,7 @@ interface AssessmentEventContractInput {
 
 export function assessmentUpdatedEvent(input: AssessmentEventContractInput) {
   const refresh = ["assessments", "teacher.home", "principal.home"];
-  if (["schedule", "cancel"].includes(input.action)) refresh.push("calendar","student.home","student.calendar","parent.home","parent.calendar");
+  if (["schedule", "cancel", "revise-scheduled-time"].includes(input.action)) refresh.push("calendar","student.home","student.calendar","parent.home","parent.calendar");
   if (input.action === "publish") refresh.push("notifications", "attention");
   return {
     schoolId: input.schoolId,
@@ -125,7 +128,8 @@ export class AssessmentsService {
   constructor(private readonly db: DatabaseService, private readonly events: SchoolEventService, @Optional() private readonly examOperations?: ExamOperationsService,
     @Optional() @Inject(DOMAIN_COMMAND_GATEWAY_PORT) private readonly commands?: DomainCommandGatewayPort,
     @Optional() @Inject(HUMAN_AGENT_IDENTITY_PORT) private readonly identities?: HumanAgentIdentityPort,
-    @Optional() private readonly planning?: ActivityPlanningService) {}
+    @Optional() private readonly planning?: ActivityPlanningService,
+    @Optional() @Inject(DOMAIN_EVENT_JOURNAL_PORT) private readonly journal?: DomainEventJournalPort) {}
 
   private async requireResultActor(db: Transaction<Database>, user: AuthUser, schoolId: string) {
     if (!this.identities) throw new ConflictException("Assessment result identity is unavailable. Try again after recovery.");
@@ -755,7 +759,7 @@ export class AssessmentsService {
       LEFT JOIN assessment_sittings sitting ON sitting.assessment_id=assessment.id LEFT JOIN campus_spaces space ON space.id=sitting.space_id
       WHERE assessment.school_id=${schoolId}::uuid AND assessment.id=${assessmentId}::uuid`.execute(this.db)).rows[0];
     if (!assessment) throw new NotFoundException("Assessment not found.");
-    const results = canReadResults ? await sql`SELECT result.*,person.first_name,person.last_name,student.admission_number,
+    const results = canReadResults ? await sql<Record<string, unknown> & {id:string; revision:number; student_id:string|null; first_name:string; last_name:string; admission_number:string|null; outcome:string; marks:string|null}>`SELECT result.*,person.first_name,person.last_name,student.admission_number,
       (result.academic_roster_source->>'roll_number')::int AS roll_number,
       count(evidence.id) FILTER(WHERE evidence.sha256 IS NOT NULL)::int AS evidence_count,json_agg(json_build_object('id',evidence.id,'original_name',evidence.original_name,'content_type',evidence.content_type,'size_bytes',evidence.size_bytes,'uploaded_at',evidence.uploaded_at,'integrity',CASE WHEN evidence.sha256 IS NULL THEN 'legacy_unverified' ELSE 'verified' END)) FILTER(WHERE evidence.id IS NOT NULL) AS evidence
       FROM assessment_results result LEFT JOIN students student ON student.id=result.student_id JOIN school_people person ON person.id=result.person_id AND person.school_id=result.school_id
@@ -836,6 +840,85 @@ export class AssessmentsService {
     catch(error){ if((error as {code?:string}).code==="23505") throw new ConflictException("This cycle code is already used in the term."); throw error; }
   }
 
+  async updateCycle(user: AuthUser, schoolId: string, cycleId: string, raw: unknown) {
+    uuid.parse(cycleId);
+    const input = z.discriminatedUnion("action", [
+      z.strictObject({ action: z.literal("edit"), expected_revision: z.number().int().positive(), command_id: uuid,
+        name: z.string().trim().min(2).max(120), code: z.string().trim().min(2).max(32).transform(v => v.toUpperCase()),
+        starts_on: date, ends_on: date, result_label: z.string().trim().min(2).max(80) }),
+      z.strictObject({ action: z.literal("archive"), expected_revision: z.number().int().positive(), command_id: uuid,
+        reason: z.string().trim().min(3).max(500) }),
+    ]).parse(raw);
+    const { commands, journal } = this;
+    if (!commands || !journal) throw new ConflictException("Assessment cycle coordination is unavailable.");
+    const hash = createHash("sha256").update(JSON.stringify({ cycleId, input })).digest("hex");
+    return this.db.transaction().execute(async db => {
+      await this.principal(user, schoolId, db);
+      await this.requireResultActor(db, user, schoolId);
+      await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`assessment-cycle:${schoolId}:${user.id}:${input.command_id}`},0))`.execute(db);
+      const prior = (await sql<{ request_hash: string; result: Record<string,unknown> }>`SELECT request_hash,result FROM day_plan_commands
+        WHERE school_id=${schoolId}::uuid AND actor_id=${user.id}::uuid AND command_key=${input.command_id}::uuid`.execute(db)).rows[0];
+      if (prior) {
+        if (prior.request_hash !== hash) throw new ConflictException("This cycle command belongs to different work.");
+        return prior.result;
+      }
+      const cycle = await db.selectFrom("assessment_cycles").selectAll().where("school_id","=",schoolId)
+        .where("id","=",cycleId).forUpdate().executeTakeFirst();
+      if (!cycle || cycle.revision !== input.expected_revision || cycle.status === "archived") throw new ConflictException("Refresh the current assessment cycle.");
+      const assessments = await db.selectFrom("assessments").select("status").where("school_id","=",schoolId)
+        .where("cycle_id","=",cycleId).execute();
+      if (input.action === "edit" && assessments.length) throw new ConflictException("Assessments already use this cycle. Create a separate cycle for changes.");
+      if (input.action === "archive" && assessments.some(item => !["published","cancelled"].includes(item.status))) {
+        throw new ConflictException("Finish or cancel the open assessments before archiving their cycle.");
+      }
+      if (input.action === "edit") {
+        const duplicate = await db.selectFrom("assessment_cycles").select("id").where("school_id","=",schoolId)
+          .where("term_id","=",cycle.term_id).where("code","=",input.code).where("id","!=",cycleId).executeTakeFirst();
+        if (duplicate) throw new ConflictException("That cycle code is already used in this term.");
+        const term = await db.selectFrom("academic_terms").select(["starts_on","ends_on"]).where("school_id","=",schoolId)
+          .where("id","=",cycle.term_id).forShare().executeTakeFirstOrThrow();
+        if (input.starts_on > input.ends_on || input.starts_on < term.starts_on || input.ends_on > term.ends_on) {
+          throw new BadRequestException("Choose dates inside the cycle's teaching period.");
+        }
+      }
+      const now = executionNow().toISOString();
+      const target = { kind: "assessment_cycle", domain: "assessments", domain_id: cycleId,
+        label: input.action === "edit" ? input.name : cycle.name, lifecycle_state: input.action === "archive" ? "archived" as const : "active" as const,
+        source_revision: cycle.revision + 1, metadata: {} };
+      const prepared = await commands.prepareDomainCommand(db, { school_id: schoolId, actor_user_id: user.id,
+        command_type: `assessment.cycle.${input.action}`, handler_key: "assessments.cycle_update", handler_version: 1,
+        source_domain: "assessments", target, current_revision: cycle.revision, expected_revision: input.expected_revision,
+        capability: "assessments.view", purpose: "manage_assessment_cycle", requested_at: now,
+        correlation_id: input.command_id, causation_id: null, idempotency_key: `assessment-cycle:${user.id}:${input.command_id}`,
+        operating_rule_version_ref: null, configuration_refs: [], authority_attestation: { evaluator_domain: "assessments",
+          decision: "allowed", reason_codes: ["current_institution_administrator"], authority_source_refs: [{ role: "admin", school_id: schoolId }],
+          operating_rule_refs: [], valid_until: null }, safe_context: { request_hash: hash } });
+      if (prepared.status !== "ready") throw new ConflictException("The cycle command needs recovery.");
+      const updated = await db.updateTable("assessment_cycles").set({
+        ...(input.action === "archive" ? { status: "archived" as const } : { name: input.name, code: input.code,
+          starts_on: input.starts_on, ends_on: input.ends_on, result_label: input.result_label }),
+        revision: cycle.revision + 1, updated_by: user.id, updated_at: now,
+      }).where("id","=",cycleId).returningAll().executeTakeFirstOrThrow();
+      await this.audit(db,user,schoolId,null,`assessment.cycle.${input.action}`,cycle.status,updated.status,
+        { cycle_id: cycleId, revision: updated.revision, ...(input.action === "archive" ? { reason: input.reason } : {}) });
+      const eventKey = `assessment-cycle:${cycleId}:${updated.revision}`;
+      await this.events.enqueueUserEvent(db,{ schoolId,eventType:"assessment.updated",aggregateType:"assessment_cycle",aggregateId:cycleId,
+        audienceUserIds:[user.id],idempotencyKey:eventKey,payload:{refresh:["assessments","workspace"],revision:updated.revision} });
+      const event = await db.selectFrom("event_outbox").select("id").where("idempotency_key","=",eventKey).executeTakeFirstOrThrow();
+      const lineage = await journal.recordAcceptedEvent(db,{ school_id:schoolId,source_outbox_event_id:event.id,event_type:"assessment.updated",
+        subject:target,context:null,actor_user_id:user.id,audience_user_ids:[],occurred_at:now,effective_from:now,effective_until:null,
+        source_domain:"assessments",source_record_id:cycleId,source_revision:updated.revision,correlation_id:input.command_id,
+        causation_event_id:null,idempotency_key:eventKey,payload:{action:input.action} });
+      await commands.completeDomainCommand(db,{school_id:schoolId,command_id:prepared.command_id,terminal_state:"accepted",
+        code:"assessment_cycle_updated",explanation:"Updated assessment cycle.",resulting_revision:updated.revision,
+        domain_event_id:event.id,metadata:{model_event_id:lineage.event_id},completed_at:now});
+      const result = { ...updated, command_id:input.command_id };
+      await sql`INSERT INTO day_plan_commands(school_id,actor_id,command_key,request_hash,result)
+        VALUES(${schoolId}::uuid,${user.id}::uuid,${input.command_id}::uuid,${hash},${JSON.stringify(result)}::jsonb)`.execute(db);
+      return result;
+    });
+  }
+
   private async createOfferingAssessment(user: AuthUser, schoolId: string, data: z.infer<typeof offeringAssessmentInput>) {
     uuid.parse(schoolId);
     return this.db.transaction().execute(async db => {
@@ -883,7 +966,7 @@ export class AssessmentsService {
       const offering = await db.selectFrom("learning_offerings").select(["id", "revision"]).where("school_id", "=", schoolId).where("id", "=", data.offering_id).where("state", "=", "active").forShare().executeTakeFirst();
       const binding = await offeringAcademicContext(db, schoolId, data.offering_id);
       const cycle = await db.selectFrom("assessment_cycles").selectAll().where("school_id", "=", schoolId).where("id", "=", data.cycle_id).forShare().executeTakeFirst();
-      if (!offering || !binding || !cycle || binding.term_id !== cycle.term_id || data.subject_id && data.subject_id !== binding.subject_id)
+      if (!offering || !binding || !cycle || cycle.status !== "active" || binding.term_id !== cycle.term_id || data.subject_id && data.subject_id !== binding.subject_id)
         throw new BadRequestException("Choose a configured course and its own subject and assessment term.");
       const on = (await sql<{ date: string }>`SELECT (${data.scheduled_at}::timestamptz AT TIME ZONE COALESCE(${operatingTimezone},timezone))::date::text AS date FROM schools WHERE id=${schoolId}::uuid`.execute(db)).rows[0]!.date;
       if (on < cycle.starts_on || on > cycle.ends_on || on < binding.starts_on || on > binding.ends_on) throw new BadRequestException("Keep the assessment date inside its course term and assessment cycle.");
@@ -987,8 +1070,8 @@ export class AssessmentsService {
       if(requestsPhysicalSitting&&!physicalAssessment) throw new BadRequestException("A campus space and invigilators can be assigned only to an exam, practical or viva.");
       if(physicalAssessment&&(!data.space_id||!data.invigilator_user_ids.length)) throw new BadRequestException("A physical exam, practical or viva needs a campus space and at least one invigilator.");
       if(physicalAssessment&&data.scheduled_at&&new Date(data.scheduled_at).getTime()<=executionNow().getTime()) throw new BadRequestException("Choose a future examination time before creating the sitting.");
-      const cycle=await db.selectFrom("assessment_cycles").selectAll().where("id","=",data.cycle_id).where("school_id","=",schoolId).executeTakeFirst();
-      if(!cycle) throw new BadRequestException("Choose an assessment cycle in this institution.");
+      const cycle=await db.selectFrom("assessment_cycles").selectAll().where("id","=",data.cycle_id).where("school_id","=",schoolId).forShare().executeTakeFirst();
+      if(!cycle || cycle.status !== "active") throw new BadRequestException("Choose an active assessment cycle in this institution.");
       const subject=await db.selectFrom("subjects").select("id").where("id","=",data.subject_id).where("school_id","=",schoolId).executeTakeFirst();
       if(!subject) throw new BadRequestException("Choose a subject in this institution.");
       await requireClassTeachingPeriod(db, schoolId, data.class_section_id, cycle.term_id);
@@ -1021,20 +1104,21 @@ export class AssessmentsService {
 
   async action(user: AuthUser, schoolId: string, assessmentId: string, action: string, body: unknown) {
     uuid.parse(assessmentId); const data=actionInput.parse(body);
-    if(!["schedule","open-marking","submit","approve","return","publish","cancel","assign-moderator","revise-draft-time"].includes(action)) throw new NotFoundException();
+    if(!["schedule","open-marking","submit","approve","return","publish","cancel","assign-moderator","revise-draft-time","revise-draft-details","revise-scheduled-time"].includes(action)) throw new NotFoundException();
     if (action !== "open-marking" && data.late_marking_reason) throw new BadRequestException("Use the marking action for a late opening reason.");
     if (action !== "assign-moderator" && data.moderator_user_id) throw new BadRequestException("Choose the separate moderator assignment action.");
-    if (action === "revise-draft-time" ? !data.scheduled_at || !data.duration_minutes : data.scheduled_at !== undefined || data.duration_minutes !== undefined || data.reviewed_time_zone !== undefined) {
+    if (["revise-draft-time","revise-scheduled-time"].includes(action) ? !data.scheduled_at || !data.duration_minutes : data.scheduled_at !== undefined || data.duration_minutes !== undefined || data.reviewed_time_zone !== undefined) {
       throw new BadRequestException("Use the draft time action to provide the start time and duration.");
     }
+    if ((action === "revise-draft-details") !== Boolean(data.draft_details)) throw new BadRequestException("Use the exact draft detail action.");
     const key=data.idempotency_key??activityOccurrenceId(schoolId,'assessment_action',`${user.id}:${assessmentId}:${action}`,String(data.expected_revision));
     const requestHash=createHash('sha256').update(JSON.stringify({assessmentId,action,...data,idempotency_key:key})).digest('hex');
     const refused:{error:HttpException|null}={error:null};
     const result=await this.db.transaction().execute(async(db)=>{
-      if(action==='schedule'||action==='cancel'||action==='open-marking'||action==='revise-draft-time')await lockSchedule(db,schoolId);
+      if(action==='schedule'||action==='cancel'||action==='open-marking'||action==='revise-draft-time'||action==='revise-scheduled-time')await lockSchedule(db,schoolId);
       const current=await db.selectFrom("assessments").selectAll().where("id","=",assessmentId).where("school_id","=",schoolId).forUpdate().executeTakeFirst();
       if(!current) throw new NotFoundException("Assessment not found.");
-      const adminActions=["schedule","open-marking","publish","cancel","assign-moderator","revise-draft-time"];
+      const adminActions=["schedule","open-marking","publish","cancel","assign-moderator","revise-draft-time","revise-draft-details","revise-scheduled-time"];
       if(adminActions.includes(action)) await this.principal(user,schoolId,db);
       if(action==="submit") { await schoolPermission(db,user,schoolId,"assessments.mark",true); await this.assigned(user,schoolId,assessmentId,"examiner",db); }
       if(action==="submit") {
@@ -1061,7 +1145,7 @@ export class AssessmentsService {
         }
       }
       const sittingLifecycle=isPhysicalAssessment(current.assessment_kind)&&["schedule","cancel"].includes(action);
-      const resultsLifecycle=(!sittingLifecycle&&current.context_kind==="learning_offering")||["submit","approve","return","publish","assign-moderator"].includes(action);
+      const resultsLifecycle=(!sittingLifecycle&&current.context_kind==="learning_offering")||["submit","approve","return","publish","assign-moderator","revise-draft-details","revise-scheduled-time"].includes(action);
       // A retained result is historical. Recheck acting identity before replay.
       if(resultsLifecycle||current.context_kind==="learning_offering")await this.requireResultActor(db,user,schoolId);
       const durable=resultsLifecycle||sittingLifecycle;
@@ -1082,9 +1166,9 @@ export class AssessmentsService {
         action==="submit"?"assessments.mark":["approve","return"].includes(action)?"assessments.moderate":"assessments.view"):null;
       if(resultCommand)await sql`SAVEPOINT assessment_result_effects`.execute(db);
       try {
-      const allowed:Record<string,string[]>={"revise-draft-time":["draft"],schedule:["draft"],"open-marking":["scheduled"],submit:["marking"],approve:["submitted"],return:["submitted"],publish:["moderated"],cancel:["draft","scheduled","marking"],"assign-moderator":["draft","scheduled","marking","submitted"]};
+      const allowed:Record<string,string[]>={"revise-draft-time":["draft"],"revise-draft-details":["draft"],"revise-scheduled-time":["scheduled"],schedule:["draft"],"open-marking":["scheduled"],submit:["marking"],approve:["submitted"],return:["submitted"],publish:["moderated"],cancel:["draft","scheduled","marking"],"assign-moderator":["draft","scheduled","marking","submitted"]};
       if(!allowed[action]!.includes(current.status)) throw new ConflictException(`This action is not available while the assessment is ${current.status}.`);
-      const needsCurrentClass = action === "schedule" || action === "revise-draft-time" ||
+      const needsCurrentClass = action === "schedule" || action === "revise-draft-time" || action === "revise-scheduled-time" ||
         action === "open-marking" && !isPhysicalAssessment(current.assessment_kind);
       if (needsCurrentClass && current.class_section_id) {
         const cycle = await db.selectFrom("assessment_cycles").select("term_id")
@@ -1112,20 +1196,44 @@ export class AssessmentsService {
         }).execute();
       }
       let acceptedClassClock:string|null=null;
-      if (action === "revise-draft-time") {
+      let newResultPolicy: unknown;
+      if (action === "revise-draft-details") {
+        const details = data.draft_details!;
+        if (await db.selectFrom("assessment_results").select("id").where("assessment_id","=",assessmentId).executeTakeFirst()) {
+          throw new ConflictException("A result register already exists. Its grading policy and maximum marks are fixed.");
+        }
+        if (details.grading_policy_id) {
+          const policy = await db.selectFrom("academic_grading_policies").selectAll().where("school_id","=",schoolId)
+            .where("id","=",details.grading_policy_id).where("status","=","active").forShare().executeTakeFirst();
+          if (!policy) throw new BadRequestException("Choose an active grading policy in this institution.");
+          const configuration = gradingPolicyConfigurationSchema.parse(policy.configuration);
+          newResultPolicy = { policy_id:policy.id,code:policy.code,name:policy.name,version:policy.version,configuration,
+            semantic_fingerprint:policySemanticFingerprint(configuration) };
+        } else newResultPolicy = null;
+      }
+      if (action === "revise-draft-time" || action === "revise-scheduled-time") {
+        if (action === "revise-scheduled-time" && (data.note.length < 3 || !current.scheduled_at ||
+            new Date(current.scheduled_at).getTime() <= executionNow().getTime() || new Date(data.scheduled_at!).getTime() <= executionNow().getTime())) {
+          throw new ConflictException("A future scheduled assessment and a rescheduling reason are required.");
+        }
         if (isPhysicalAssessment(current.assessment_kind)) throw new BadRequestException("Use the examination arrangements to change this sitting.");
-        if (current.context_kind !== "class_term") throw new BadRequestException("Draft time editing is available for class assessments.");
         if(current.assessment_kind==="class_test"&&current.class_section_id){
           const context=await this.validateClassTestSchedule(db,{...current,class_section_id:current.class_section_id,
             scheduled_at:data.scheduled_at!,duration_minutes:data.duration_minutes!,operating_timezone:data.reviewed_time_zone??null},current.id);
           acceptedClassClock=context.timezone;
         } else {
           if(data.reviewed_time_zone)throw new BadRequestException("Review the class test time zone only for a class test.");
-          const cycle = await db.selectFrom("assessment_cycles").select(["starts_on","ends_on"])
+          const cycle = await db.selectFrom("assessment_cycles").select(["starts_on","ends_on","term_id"])
             .where("school_id","=",schoolId).where("id","=",current.cycle_id).executeTakeFirstOrThrow();
           const date = (await sql<{ day: string }>`SELECT (${data.scheduled_at}::timestamptz AT TIME ZONE timezone)::date::text AS day
             FROM schools WHERE id=${schoolId}::uuid`.execute(db)).rows[0]!.day;
           if (date < cycle.starts_on || date > cycle.ends_on) throw new BadRequestException("Choose a date inside this assessment cycle.");
+          if (current.context_kind === "learning_offering") {
+            const binding = current.offering_id && await offeringAcademicContext(db,schoolId,current.offering_id);
+            if (!binding || binding.term_id !== cycle.term_id || binding.subject_id !== current.subject_id || date < binding.starts_on || date > binding.ends_on) {
+              throw new BadRequestException("Keep the assessment date inside its course term and assessment cycle.");
+            }
+          }
         }
       }
       let next=current.status as string;
@@ -1285,7 +1393,9 @@ export class AssessmentsService {
       const update:any={status:next,revision:current.revision+1,updated_by:user.id,updated_at:executionNow()};
       if(acceptedClassClock)update.operating_timezone=acceptedClassClock;
       if(action==="assign-moderator") update.pilot_single_reviewer=false;
-      if(action==="revise-draft-time") { update.scheduled_at=data.scheduled_at; update.duration_minutes=data.duration_minutes; }
+      if(["revise-draft-time","revise-scheduled-time"].includes(action)) { update.scheduled_at=data.scheduled_at; update.duration_minutes=data.duration_minutes; }
+      if(action==="revise-draft-details"){ update.title=data.draft_details!.title; update.maximum_marks=String(data.draft_details!.maximum_marks);
+        update.grading_policy_id=data.draft_details!.grading_policy_id; update.result_policy=newResultPolicy; update.instructions=data.draft_details!.instructions; }
       if(action==="submit"){update.submitted_by=user.id;update.submitted_at=executionNow();}
       if(action==="approve"){update.moderated_by=user.id;update.moderated_at=executionNow();update.moderation_note=data.note;}
       if(action==="return"){update.submitted_by=null;update.submitted_at=null;update.moderated_by=null;update.moderated_at=null;update.moderation_note=data.note;}
@@ -1299,12 +1409,14 @@ export class AssessmentsService {
         note:data.note,
         ...(acceptedClassClock ? { operating_timezone:acceptedClassClock, previous_operating_timezone:current.operating_timezone } : {}),
         ...(markingWindow ? { grading_window: markingWindow, ...(data.late_marking_reason ? { late_marking_reason: data.late_marking_reason } : {}) } : {}),
-        ...(action==="revise-draft-time" ? { previous_start:current.scheduled_at, previous_duration:current.duration_minutes,
+        ...(["revise-draft-time","revise-scheduled-time"].includes(action) ? { previous_start:current.scheduled_at, previous_duration:current.duration_minutes,
           scheduled_at:data.scheduled_at, duration_minutes:data.duration_minutes } : {}),
+        ...(action==="revise-draft-details" ? { previous_title:current.title,previous_maximum_marks:current.maximum_marks,
+          previous_grading_policy_id:current.grading_policy_id,grading_policy_id:data.draft_details!.grading_policy_id } : {}),
         ...(reviewing && current.pilot_single_reviewer ? { review_policy:"pilot_single_reviewer" } : {}),
         ...(action==="assign-moderator" ? { previous_review_policy:"pilot_single_reviewer", moderator_user_id:data.moderator_user_id } : {}),
       });
-      const eventId=await this.emitUpdated(db,updated,action,["schedule","cancel","publish"].includes(action));
+      const eventId=await this.emitUpdated(db,updated,action,["schedule","cancel","publish","revise-scheduled-time"].includes(action));
       if(resultCommand){
         await this.completeResultsCommand(db,schoolId,resultCommand,action,updated.revision,eventId);
         await sql`RELEASE SAVEPOINT assessment_result_effects`.execute(db);

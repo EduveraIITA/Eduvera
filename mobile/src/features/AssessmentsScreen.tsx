@@ -1,3 +1,6 @@
+import { AssessmentMarksCsv } from './AssessmentMarksCsv';
+import { AssessmentDraftDetailsEditor } from './AssessmentDraftDetailsEditor';
+import { AssessmentCycleManager } from './AssessmentCycleManager';
 import { useInstitutionCalendarPreferences } from '../lib/use-institution-calendar-preferences';
 import { countLabel, workspaceDateLabel, workspaceEvidenceTimestampLabel } from '../lib/workspace-labels';
 import { assessmentContextLabel, assessmentResultsSummary } from '../lib/assessment-presentation';
@@ -64,7 +67,7 @@ export function AssessmentsScreen(props: Props) {
   if (manifestQuery.isError || !manifest) return <Page title="Assessments"><Empty title="Assessment access could not be confirmed" message={manifestQuery.error?.message} onRetry={() => void manifestQuery.refetch()} /></Page>;
   const surfaces = manifest.areas.find(area => area.key === 'assessments')?.surfaces ?? [], q = queryOf(props.href), path = props.href.split('?')[0];
   if (path === '/areas/assessments' && surfaces.some(item => item.key === 'manage')) {
-    return <AssignedAssessments key={`${scopeKey}:landing`} {...props} href="/areas/assessments/manage" schoolId={schoolId} landingLinks={surfaces.filter(item => item.key !== 'manage')} />;
+    return <AssignedAssessments key={`${scopeKey}:landing`} {...props} href={`/areas/assessments/manage${q.size ? `?${q}` : ""}`} schoolId={schoolId} landingLinks={surfaces.filter(item => item.key !== 'manage')} />;
   }
   if (path === '/areas/assessments') return <Page title="Assessments">{surfaces.length ? <ListGroup inset>{surfaces.map((surface, index) => <Row key={surface.key} variant="plain" separator={index > 0} title={surface.label} detail={surface.description} icon={iconForDestination(surface.href)} iconDestination={surface.href} onPress={() => props.onNavigate(academicOfferingHref(surface.href, props.href))} />)}</ListGroup> : <Empty title="No assessment work is currently available" />}</Page>;
   if (path.endsWith('/results') || path === '/areas/results') {
@@ -164,15 +167,15 @@ export function NativeFamilyResults({ locale, timeZone, href, onNavigate, school
 
 function AssignedAssessments({ href, onNavigate, schoolId, landingLinks }: Props & { schoolId: string; landingLinks?: readonly { key: string; href: string; label: string; description?: string | null }[] }) {
   const { locale } = useInstitutionCalendarPreferences(schoolId);
-  const q = queryOf(href), selectedId = q.get('assessment');
+  const q = queryOf(href), selectedId = q.get('assessment'), cycleId = q.get('cycle'), cycleFilter = q.get('cycle_id') ?? '';
   const projection = !!selectedId && q.getAll('projection_only').length === 1 && q.get('projection_only') === '1';
   const workspace = useApi<AssessmentWorkspace>(assessmentWorkspacePath(schoolId));
   const detail = useApi<Detail>(selectedId ? `/api/v1/schools/${encodeURIComponent(schoolId)}/assessments/${encodeURIComponent(selectedId)}/${projection ? '?projection_only=1' : ''}` : null, projection ? { staleTime: 0 } : undefined);
   const [search, setSearch] = useState(''), [status, setStatus] = useState(q.get('status') ?? 'all'), [page, setPage] = useState(() => initialPage(q.get('assessment_page')));
   const [searchOpen, setSearchOpen] = useState(false);
-  const items = workspace.isError ? [] : workspace.data?.assessments.filter(item => (!q.get('offering_id') || item.offering_id === q.get('offering_id')) && (status === 'all' || item.status === status) && `${item.title} ${item.subject_name} ${item.class_name}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())) ?? [];
+  const items = workspace.isError ? [] : workspace.data?.assessments.filter(item => (!q.get('offering_id') || item.offering_id === q.get('offering_id')) && (!cycleFilter || item.cycle_id === cycleFilter) && (status === 'all' || item.status === status) && `${item.title} ${item.subject_name} ${item.class_name}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())) ?? [];
   const pages = Math.max(1, Math.ceil(items.length / 10)), currentPage = Math.min(page, pages);
-  const invalidSelection = ['assessment','create','edit','offering_id'].some(key => q.getAll(key).length>1) || selectedId && !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(selectedId) || q.has('offering_id') && !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(q.get('offering_id') ?? '');
+  const invalidSelection = ['assessment','create','edit','offering_id','cycle','cycle_id'].some(key => q.getAll(key).length>1) || selectedId && !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(selectedId) || q.has('offering_id') && !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(q.get('offering_id') ?? '');
   const changeSearch = (value: string) => { setSearch(value); setPage(1); };
   const changeStatus = (value: string) => { setStatus(value); setPage(1); };
   const toggleSearch = () => { if (searchOpen) changeSearch(''); setSearchOpen(!searchOpen); };
@@ -183,8 +186,18 @@ function AssignedAssessments({ href, onNavigate, schoolId, landingLinks }: Props
   const accessLost = detail.isError && [401,403,404].includes(Number((detail.error as {status?: number})?.status));
   const usableDetail = detail.data?.assessment?.id === selectedId && detail.data;
   if (invalidSelection) return <Page title="Assessments"><Empty title="Choose one exact assessment" /></Page>;
-  if (selectedId && ['schedule-amendment','confirm-schedule'].includes(q.get('edit') ?? '')) return <AssessmentScheduleAmendmentScreen href={href} schoolId={schoolId} assessmentId={selectedId} confirm={q.get('edit') === 'confirm-schedule'} />;
+  if (selectedId && q.get('edit') === 'draft-details') return detail.isPending || workspace.isPending ? <Page title="Edit draft"><Loading /></Page> :
+    usableDetail && !accessLost && workspace.data?.mode === 'admin' && usableDetail.assessment.status === 'draft'
+      ? <AssessmentDraftDetailsEditor schoolId={schoolId} href={href} detail={usableDetail} policies={workspace.data.references.grading_policies ?? []}
+          readError={detail.isError || workspace.isError} />
+      : <Page title="Edit draft"><Empty title="The draft could not be confirmed" /></Page>;
+  if (selectedId && ['schedule-amendment' ,'confirm-schedule'].includes(q.get('edit') ?? '')) return <AssessmentScheduleAmendmentScreen href={href} schoolId={schoolId} assessmentId={selectedId} confirm={q.get('edit') === 'confirm-schedule'} />;
   if (['assessment','class-test','cycle'].includes(q.get('create') ?? '') || q.get('edit') === 'arrangements' && !!selectedId) return <AssessmentAuthoringScreen href={href} schoolId={schoolId} mode={q.get('edit') === 'arrangements' ? 'arrangements' : q.get('create') === 'cycle' ? 'cycle' : 'assessment'} assessmentId={selectedId ?? undefined} />;
+  if (cycleId) return workspace.data?.mode === 'admin' && workspace.data.cycles.some(cycle => cycle.id === cycleId) ?
+    <AssessmentCycleManager schoolId={schoolId} href={href} cycle={workspace.data.cycles.find(cycle => cycle.id === cycleId)!}
+      readError={workspace.isError} onNavigate={onNavigate} />
+    : <Page title="Assessment cycle"><ScreenBack fallbackHref={hrefWith(href,{cycle:''})} title="Back to assessments" />
+      {workspace.isPending ? <Loading /> : <Empty title="Assessment cycle unavailable" />}</Page>;
   if (selectedId) return detail.isPending ? <Page title="Assessment"><Loading /></Page> : accessLost || !usableDetail ? <Page title="Assessment"><ScreenBack title="Back to assessments" fallbackHref={backDestination} /><Empty title="Assessment unavailable" message={detail.error?.message ?? 'The returned assessment did not match this exact selection.'} onRetry={() => void detail.refetch()} /></Page> : <AssessmentDetail key={selectedId} {...{ href, onNavigate, schoolId, backDestination }} initial={usableDetail} timeZone={usableDetail.assessment.time_zone ?? workspace.data?.time_zone} staff={workspace.data?.mode === 'admin' ? workspace.data.references.staff : []} readFailure={detail.isError ? detail.error.message : ''} refresh={async () => { const transport = captureApiContext(); await detail.refetch({ throwOnError: true }); transport.assertCurrent(); await workspace.refetch(); transport.assertCurrent(); }} />;
   return <Page title={workspace.data?.mode === 'admin' ? 'Assessments' : 'Assessments & marking'} refreshing={workspace.isRefetching} onRefresh={() => void workspace.refetch()}>
     {!landingLinks ? <ScreenBack title="Back to assessments" fallbackHref={'/areas/assessments'} /> : null}
@@ -193,10 +206,18 @@ function AssignedAssessments({ href, onNavigate, schoolId, landingLinks }: Props
       onPress={() => onNavigate(surface.href)} />)}</ListGroup> : null}
     {workspace.isPending ? <Loading /> : workspace.isError ? <Empty title="Assessments could not load" message={workspace.error.message} onRetry={() => void workspace.refetch()} /> : <>
       {workspace.data?.mode === 'admin' || workspace.data?.mode === 'staff' && workspace.data.can_plan_class_test ? <View style={{flexDirection: 'row',flexWrap: 'wrap',gap: 8}}><Button title={workspace.data.mode === 'admin' ? 'Plan assessment' : 'Plan class test'} onPress={() => onNavigate(hrefWith(href,{create: workspace.data?.mode === 'admin' ? 'assessment' : 'class-test'}))} />{workspace.data.mode === 'admin' ? <ControlButton title="Create assessment cycle" onPress={() => onNavigate(hrefWith(href,{create: 'cycle'}))} /> : null}</View> : null}
-      {workspace.data?.mode === 'admin' && workspace.data.references?.terms.length === 0 ? <Section title="Set up the academic calendar">
+      {workspace.data?.mode === 'admin' && workspace.data.references?.terms?.length === 0 ? <Section title="Set up the academic calendar">
         <Notice message="Add an academic term before planning an assessment cycle." />
         <ControlButton title="Open academic setup" onPress={() => onNavigate('/more/setup/institution/academics')} />
       </Section> : null}
+      {workspace.data?.cycles?.length ? <View style={{gap: 8}}>
+        <ChoiceMenu label="Assessment cycle" value={cycleFilter} options={[{value:'',label:'All cycles'}, ...workspace.data.cycles.map(cycle => ({value:cycle.id,label:`${cycle.name}${cycle.status === 'archived' ? ' · Archived' : ''}`}))]}
+          onChange={value => onNavigate(hrefWith(href,{cycle_id:value,assessment_page:''}))} />
+        {workspace.data.mode === 'admin' ? <Disclosure title="Manage assessment cycles">
+          {workspace.data.cycles.map(cycle => <Row key={cycle.id} title={cycle.name} detail={`${cycle.term_name} · ${cycle.assessment_count} assessments`} status={nice(cycle.status)}
+            onPress={() => onNavigate(hrefWith(href,{cycle:cycle.id}))} />)}
+        </Disclosure> : null}
+      </View> : null}
       {workspace.data?.assessments.length ? <>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
           <ChoiceMenu label="Filter assessments" value={status} options={assessmentChoices} onChange={changeStatus} />
@@ -242,14 +263,14 @@ function AssessmentDetail({ href, onNavigate, schoolId, initial, staff, refresh,
   const lateMarking = canCoordinate && item.status === 'scheduled' && gradingWindow?.state === 'past'
     && (!baseline.exam_operation || baseline.exam_operation.sitting.state === 'completed');
 
-  const mayEditDraftTime = canCoordinate && item.status === 'draft' && item.context_kind === 'class_term'
+  const mayEditDraftTime = canCoordinate && (item.status === 'draft' || item.status === 'scheduled' && !!item.scheduled_at && Date.parse(item.scheduled_at) > Date.parse(environment.virtual_clock?.now ?? new Date().toISOString()))
     && !['exam', 'practical', 'viva'].includes(item.assessment_kind) && !!timeZone;
   const classTest = item.assessment_kind === 'class_test' && !!item.class_section_id;
   const saveDraftTime = () => {
-    if (!draftTime || locked || !mayEditDraftTime || classTest && !draftTime.reviewedTimeZone) return;
+    if (!draftTime || locked || !mayEditDraftTime || classTest && !draftTime.reviewedTimeZone || item.status === 'scheduled' && note.trim().length < 3) return;
     setError('');
     try {
-      void writer.run(assessmentDraftTimeInput(baseline, schoolId, draftTime.scheduled, Number(draftTime.duration), draftTime.reviewedTimeZone));
+      void writer.run(assessmentDraftTimeInput(baseline, schoolId, draftTime.scheduled, Number(draftTime.duration), draftTime.reviewedTimeZone, item.status === 'scheduled' ? note : undefined));
     } catch (cause) {
       setError(errorText(cause));
     }
@@ -271,7 +292,7 @@ function AssessmentDetail({ href, onNavigate, schoolId, initial, staff, refresh,
       : item.status === 'draft' || item.status === 'scheduled'
         ? 'Set when marking opens'
         : countLabel(item.roster_count || baseline.results.length, 'learner');
-  const act = (action: string, message: string) => { if (locked || dirty || draftTime) return; Alert.alert(message, action === 'cancel' ? 'The draft will be cancelled and kept in assessment history.' : 'Review this change before continuing.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Confirm', onPress: () => {try {void writer.run(assessmentLifecycleInput(baseline,schoolId,action,note.trim() || message,moderator,action === 'open-marking' && lateMarking ? note : undefined));}catch(cause){setError(errorText(cause));}} }]); };
+  const act = (action: string, message: string) => { if (locked || dirty || draftTime) return; Alert.alert(message, action === 'cancel' ? 'This assessment will be cancelled and kept in its history.' : 'Review this change before continuing.', [{ text: 'Cancel', style: 'cancel' }, { text: 'Confirm', onPress: () => {try {void writer.run(assessmentLifecycleInput(baseline,schoolId,action,note.trim() || message,moderator,action === 'open-marking' && lateMarking ? note : undefined));}catch(cause){setError(errorText(cause));}} }]); };
   const save = () => { try { const records = changes.map(draft => { const original = baseline.results.find(result => result.id === draft.result_id)!; if (draft.outcome === 'unrecorded') throw new Error('Choose an explicit outcome for every changed result.'); if (original.outcome !== 'unrecorded' && draft.reason.trim().length < 3) throw new Error('Add a reason when correcting an existing result.'); return { ...draft,reason: original.outcome === 'unrecorded' ? 'Initial marks entry' : draft.reason.trim(), marks: draft.outcome === 'scored' ? nativeAssessmentMark(draft.marks, item.maximum_marks) : null }; }); if (records.length) void writer.run(assessmentResultsInput(baseline,schoolId,records)); } catch (cause) { setError(errorText(cause)); } };
   const update = (id: string, values: Partial<ResultDraft>) => setDrafts(current => current.map(draft => draft.result_id === id ? { ...draft, ...values } : draft));
   const rows = baseline.results.filter(result => `${result.first_name} ${result.last_name}`.toLocaleLowerCase().includes(search.toLocaleLowerCase())), pages = Math.max(1, Math.ceil(rows.length / 15)), currentPage = Math.min(page, pages);
@@ -313,29 +334,31 @@ function AssessmentDetail({ href, onNavigate, schoolId, initial, staff, refresh,
     {item.moderation_note ? <Notice message={item.moderation_note} tone="warning" /> : null}{writer.resumeHref ? <ControlButton title="Return to retained assessment action" kind="secondary" onPress={() => onNavigate(writer.resumeHref!)} /> : null}{error || writer.error ? <Notice message={error || writer.error} tone="danger" /> : null}
     {remoteChanged ? <><Notice message="This assessment changed elsewhere. Your local edits are retained. Load the saved record before continuing." tone="warning" /><Button title="Load saved assessment" kind="secondary" disabled={busy} onPress={loadSaved} /></> : null}
     {pending ? <><Notice message="The earlier action is saved for recovery. Confirm its outcome before making another change." tone="warning" /><Button title={pending.phase === 'accepted' ? 'Refresh saved record' : pending.replayPolicy === 'inspect_only' ? 'Inspect saved record' : 'Retry identical request'} busy={busy} onPress={() => void writer.recover()} /><Button title="Load saved record" kind="secondary" disabled={busy} onPress={loadSaved} /></> : null}
-    {draftTime && mayEditDraftTime && timeZone ? <Section title="Edit draft time">
+    {draftTime && mayEditDraftTime && timeZone ? <Section title={item.status === 'scheduled' ? "Change scheduled time" : "Edit draft time"}>
       {item.assessment_kind === 'class_test' ? <Notice message="Choose a future school day and a period for this class and subject." /> : null}
       {classTest && item.class_section_id ? <ClassTestTimingFields schoolId={schoolId} classId={item.class_section_id} subjectId={item.subject_id} cycleId={item.cycle_id} value={draftTime.scheduled} reviewedZone={draftTime.reviewedTimeZone} fallbackZone={item.time_zone??timeZone} disabled={locked} onChange={(scheduled,reviewedTimeZone)=>setDraftTime(value=>value&&{...value,scheduled,reviewedTimeZone})} /> : <TemporalField label={`Date and time · ${timeZone}`} mode="datetime" timeZone={timeZone} value={draftTime.scheduled}
         onChange={scheduled => setDraftTime(value => value && { ...value, scheduled })} disabled={locked} />}
       <Field label="Duration in minutes" placeholder="e.g. 60" value={draftTime.duration}
         onChangeText={duration => setDraftTime(value => value && { ...value, duration })} keyboardType="number-pad" maxLength={4} editable={!locked} />
-      <Button title="Save draft time" disabled={locked || classTest && !draftTime.reviewedTimeZone || !draftTime.scheduled || !/^\d+$/.test(draftTime.duration) || Number(draftTime.duration) < 1 || Number(draftTime.duration) > 1440} onPress={saveDraftTime} />
-      <ControlButton title="Cancel time edits" disabled={busy || !!pending} onPress={() => { setDraftTime(null); setError(''); }} />
+      {item.status === 'scheduled' ? <Field label="Reason for rescheduling" placeholder="e.g. Campus closure" value={note} onChangeText={setNote} maxLength={1000} editable={!locked} /> : null}
+      <Button title={item.status === 'scheduled' ? "Save new time" : "Save draft time"} disabled={locked || item.status === 'scheduled' && note.trim().length < 3 || classTest && !draftTime.reviewedTimeZone || !draftTime.scheduled || !/^\d+$/.test(draftTime.duration) || Number(draftTime.duration) < 1 || Number(draftTime.duration) > 1440} onPress={saveDraftTime} />
+      <ControlButton title="Cancel time edits" disabled={busy || !!pending} onPress={() => { setDraftTime(null); setNote(''); setError(''); }} />
     </Section> : null}
-    {discarding && canCoordinate && item.status === 'draft' ? <Section title="Discard draft">
-      <Field label="Reason for discarding draft" value={note} onChangeText={setNote} maxLength={1000} editable={!locked} />
-      <ControlButton title="Review discard" disabled={locked || note.trim().length < 3} onPress={() => act('cancel', 'Discard this draft?')} />
-      <ControlButton title="Keep draft" disabled={busy || !!pending} onPress={() => { setDiscarding(false); setNote(''); }} />
+    {discarding && canCoordinate && ['draft','scheduled','marking'].includes(item.status) ? <Section title={item.status === 'draft' ? 'Discard draft' : 'Cancel assessment'}>
+      <Field label={item.status === 'draft' ? "Reason for discarding draft" : "Cancellation reason"} value={note} onChangeText={setNote} maxLength={1000} editable={!locked} />
+      <ControlButton title={item.status === 'draft' ? "Review discard" : "Review cancellation"} disabled={locked || note.trim().length < 3} onPress={() => act('cancel', item.status === 'draft' ? 'Discard this draft?' : 'Cancel this assessment?')} />
+      <ControlButton title={item.status === 'draft' ? "Keep draft" : "Keep assessment"} disabled={busy || !!pending} onPress={() => { setDiscarding(false); setNote(''); }} />
     </Section> : null}
-    {!dirty && !draftTime && !discarding && (canCoordinate && ['draft', 'scheduled', 'moderated'].includes(item.status) || canModerate && item.status === 'submitted' || canMark && baseline.results.length > 0) ? <>
+    {!dirty && !draftTime && !discarding && (canCoordinate && ['draft', 'scheduled', 'marking','moderated'].includes(item.status) || canModerate && item.status === 'submitted' || canMark && baseline.results.length > 0) ? <>
       {lateMarking ? <Field label="Reason for opening marking late" placeholder="e.g. Assessment rescheduled" value={note} onChangeText={setNote} maxLength={1000} editable={!locked} /> : canModerate && item.status === 'submitted' ? <Field label={pilot ? "Pilot review audit note" : "Review or correction note"} value={note} onChangeText={setNote} maxLength={1000} editable={!locked} /> : <Disclosure title="Workflow note (optional)"><Field label="Workflow note" value={note} onChangeText={setNote} maxLength={1000} editable={!locked} /></Disclosure>}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {canCoordinate && mayAmendExamSchedule(baseline,environment.virtual_clock?.now ?? new Date().toISOString()) ? <ControlButton title="Change scheduled arrangements" disabled={locked || !!note.trim()} onPress={() => onNavigate(hrefWith(href,{edit:'schedule-amendment'}))} /> : null}
         {canCoordinate && operation?.schedule_state === 'awaiting_confirmation' ? <ControlButton title="Confirm revised schedule" disabled={locked || !!note.trim() || !operation.readiness?.can_schedule} onPress={() => onNavigate(hrefWith(href,{edit:'confirm-schedule'}))} /> : null}
+        {canCoordinate && item.status === 'draft' ? <ControlButton title="Edit draft details and grading" disabled={locked || !!note.trim()} onPress={() => onNavigate(hrefWith(href,{edit:'draft-details'}))} /> : null}
         {canCoordinate && item.status === 'draft' && operation?.sitting.state === 'planning' ? <ControlButton title="Edit examination arrangements" disabled={locked || !!note.trim()} onPress={() => onNavigate(hrefWith(href,{edit: 'arrangements'}))} /> : null}
-        {mayEditDraftTime ? <ControlButton title="Edit draft time" disabled={locked || !!note.trim()}
+        {mayEditDraftTime ? <ControlButton title={item.status === 'scheduled' ? "Reschedule assessment" : "Edit draft time"} disabled={locked || !!note.trim()}
           onPress={() => { setError(''); setDraftTime({ scheduled: item.scheduled_at ?? '', duration: String(item.duration_minutes ?? 40) }); }} /> : null}
-        {canCoordinate && item.status === 'draft' ? <ControlButton title="Discard draft" disabled={locked} onPress={() => { setError(''); setDiscarding(true); }} /> : null}
+        {canCoordinate && ['draft','scheduled','marking'].includes(item.status) ? <ControlButton title={item.status === 'draft' ? "Discard draft" : "Cancel assessment"} disabled={locked} onPress={() => { setError(''); setDiscarding(true); }} /> : null}
         {canCoordinate && item.status === 'draft' ? <ControlButton title="Schedule assessment" kind="primary" disabled={locked || operation?.readiness?.can_schedule === false} onPress={() => act('schedule', 'Schedule this assessment?')} /> : null}
         {canCoordinate && item.status === 'scheduled' && (!operation || operation.sitting.state === 'completed') ? <ControlButton title={lateMarking ? "Open marking late" : "Open marking"} kind="primary" disabled={locked || gradingWindow?.state === 'upcoming' || lateMarking && note.trim().length < 3} onPress={() => act('open-marking', 'Open this result register for marking?')} /> : null}
         {canMark && baseline.results.length ? <ControlButton title="Submit for moderation" kind="primary" disabled={locked} onPress={() => act('submit', 'Submit this completed register for moderation?')} /> : null}
@@ -345,6 +368,12 @@ function AssessmentDetail({ href, onNavigate, schoolId, initial, staff, refresh,
     </> : null}
     {operation ? <AssessmentExamDay href={href} onNavigate={onNavigate} schoolId={schoolId} detail={baseline} blocked={dirty || reading || !!note.trim() || !!readFailure} refresh={refresh} onStateChange={setExamState} /> : null}
     {baseline.viewer_role !== 'invigilator' ? <Section title="Results">
+      {baseline.results.length && ['admin','examiner','moderator'].includes(baseline.viewer_role) ? <AssessmentMarksCsv schoolId={schoolId}
+        detail={baseline} canMark={canMark && item.status === 'marking'} disabled={locked || dirty || busy}
+        onImport={(rows, reason) => setDrafts(current => current.map(draft => {
+          const incoming = rows.find(row => row.result_id === draft.result_id);
+          return incoming ? { ...draft, ...incoming,reason } : draft;
+        }))} /> : null}
       {item.status === 'published' && mayRecordResults && !correcting ? <ControlButton title="Correct published results" disabled={locked} onPress={() => setCorrecting(true)} /> : null}
       <Text accessibilityLiveRegion="polite" style={{ color: colors.muted, fontSize: 14, lineHeight: 21 }}>{assessmentResultsSummary(item.status, baseline.results, item.evidence_requirement)}</Text>
       <SearchField label="Find a learner" value={search} onChangeText={value => { setSearch(value); setPage(1); }} placeholder="Learner name" />

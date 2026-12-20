@@ -1,3 +1,5 @@
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
@@ -296,6 +298,17 @@ suite("configurable grading and immutable report cards", () => {
     await expect(reports.transcriptPacket(guardian,schoolId,originalBatch.id,transcriptSelection)).rejects.toThrow(/administrator/i);
     await expect(reports.transcriptPacket(examiner,schoolId,originalBatch.id,transcriptSelection)).rejects.toThrow(/administrator/i);
     await expect(reports.transcriptPacket(admin,schoolId,originalBatch.id,{...transcriptSelection,report_id:[originalRow.id,originalRow.id]})).rejects.toThrow(/once/i);
+    const reportPdf=await reports.batchPdf(admin,schoolId,originalBatch.id,{...transcriptSelection,kind:"report"});
+    expect(reportPdf.subarray(0,4).toString()).toBe("%PDF");
+    const transcriptPdf=await reports.batchPdf(admin,schoolId,originalBatch.id,{...transcriptSelection,kind:"transcript"});
+    expect(transcriptPdf.subarray(0,4).toString()).toBe("%PDF");
+    const learnerPdf=await reports.learnerPdf(guardian,schoolId,{kind:"report",student_id:studentId,batch_id:originalBatch.id});
+    expect(learnerPdf.subarray(0,4).toString()).toBe("%PDF");
+    if (process.env.COMPLETENESS_ARTIFACT_DIR) {
+      writeFileSync(join(process.env.COMPLETENESS_ARTIFACT_DIR,"synthetic-report-card.pdf"),reportPdf);
+      writeFileSync(join(process.env.COMPLETENESS_ARTIFACT_DIR,"synthetic-transcript.pdf"),transcriptPdf);
+    }
+    await expect(reports.learnerPdf(guardian,schoolId,{kind:"report",student_id:randomUUID(),batch_id:originalBatch.id})).rejects.toThrow();
     let family = await reports.familyReports(guardian, schoolId, studentId);
     expect(family.reports[0]).toMatchObject({ sequence: 1, overall_percentage: "80.00", overall_grade: "P", class_teacher_comment: "Steady progress" });
     expect((family.reports[0] as any).subjects[0].assessment_ids).toContain(assessment.id);

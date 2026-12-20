@@ -99,7 +99,7 @@ const identityByArea: Record<string, readonly string[]> = {
   people: ['person_id','group_id','student','guardian','edit','profile_view','create','import'],
   resources: ['loan_id','holding_id','action','view:setup'], facilities: ['repair_id','action'],
   accommodation: ['stay_id','room_id','offer','repair_id'], dining: ['service_id','session_id','issue_id','plan_id','series_id','action'],
-  assessments: ['assessment','assessment_id','publication_id','report_batch_id','create','arrangements','evidence_result'], results: ['assessment','assessment_id','publication_id','report_batch_id','create','arrangements','evidence_result'],
+  assessments: ['assessment','assessment_id','publication_id','report_batch_id','cycle','create','edit','arrangements','evidence_result'], results: ['assessment','assessment_id','publication_id','report_batch_id','create','arrangements','evidence_result'],
   reports: ['batch','scheme','create','policy','assessment_id','publication_id','report_batch_id'], care: ['case','create:concern','section'],
   fees: ['invoice','invoice_id','receipt'], responsibilities: ['request','coverage','assignment','create'],
   'in-out': ['visitor','visit','shared'], departure: ['request_id','trip_id','plan_id','swap'],

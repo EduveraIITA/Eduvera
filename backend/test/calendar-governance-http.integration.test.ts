@@ -1,3 +1,5 @@
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { Kysely, PostgresDialect } from "kysely";
 import type { Database } from "../src/database/types.js";
 import type { ExecutionDataPlaneScope } from "../src/database/execution-data-plane.js";
@@ -64,6 +66,25 @@ describe.runIf(process.env.TEST_DATABASE_ISOLATED === "true")("Calendar export a
     expect((await owner.request(path + "teacher")).status).toBe(403);
     expect((await owner.request(path + `student&student_id=${f.learner.id}`)).status).toBe(403);
     expect(await owner.json("/api/v1/calendar-connections?portal=principal")).toMatchObject({ subscription_available: false });
+    const sessions = `/api/v1/calendar-connections/sessions?from=${f.date}&to=${nextDay}&portal=`;
+    expect(await owner.json(sessions+"principal")).toMatchObject({sessions:[expect.objectContaining({title:expect.stringContaining("Science workshop")})]});
+    expect(await learner.json(sessions+`student&student_id=${f.learner.id}`)).toMatchObject({sessions:[expect.objectContaining({title:expect.stringContaining("Science workshop")})]});
+    expect(await otherTeacher.json(sessions+"teacher")).toMatchObject({sessions:[]});
+    expect((await owner.request(sessions+"teacher")).status).toBe(403);
+    const register = `/api/v1/attendance-registers/${f.classId}`;
+    const report= await owner.request(register+`/report/?from=${f.date}&to=${f.date}&format=json`);
+    expect(report.status,await report.clone().text()).toBe(200);
+    expect(await report.json()).toMatchObject({summary:{total:0},learners:expect.arrayContaining([expect.objectContaining({total:0,percentage:null})])});
+    const csv = await owner.request(register+`/report/?from=${f.date}&to=${f.date}&format=csv`);
+    expect(csv.status,await csv.clone().text()).toBe(200);
+    expect(await csv.text()).toContain("Attendance %");
+    const paper = await owner.request(register+`/paper/?date=${f.date}&format=pdf`);
+    expect(paper.status,await paper.clone().text()).toBe(200);
+    const paperPdf=Buffer.from(await paper.arrayBuffer());
+    expect(paperPdf.subarray(0,4).toString()).toBe("%PDF");
+    if (process.env.COMPLETENESS_ARTIFACT_DIR) writeFileSync(join(process.env.COMPLETENESS_ARTIFACT_DIR,"synthetic-paper-register.pdf"),paperPdf);
+    expect((await learner.request(register+`/paper/?date=${f.date}&format=pdf`)).status).toBe(403);
+
   });
 
   it("exports the accepted room clock across midnight and after a campus clock change", async () => {

@@ -34,7 +34,7 @@ suite("offline assessment and result lifecycle",()=>{
     Object.assign(invigilationOffers,{invitationStatus});
     const participation=ownedParticipationTestServices(database);
     examOperations=new ExamOperationsService(database,events,bridge,invigilationOffers,participation.bridge,participation.authorities,
-      participation.core,participation.core,participation.footprints,participation.planning);service=new AssessmentsService(database,events,examOperations,participation.core,participation.core);const suffix=randomUUID();
+      participation.core,participation.core,participation.footprints,participation.planning);service=new AssessmentsService(database,events,examOperations,participation.core,participation.core,participation.planning,participation.core);const suffix=randomUUID();
     await pool.query(`INSERT INTO institution_capability_packs(code,label,description,institution_kinds,cohort_label,learner_label,default_subject_names,requires_staff)
       VALUES('india_school_core','Indian school core','Test capability pack',ARRAY['school'],'Class','Student',ARRAY['English'],true) ON CONFLICT DO NOTHING`);
     const users=(await pool.query(`INSERT INTO users(username,email,password_hash,first_name,last_name,role) VALUES
@@ -73,6 +73,29 @@ suite("offline assessment and result lifecycle",()=>{
     // Unique disposable fixtures retain their accepted shared command and
     // decision history. Never bypass append-only records/read projections.
     await database?.destroy();await pool.end();
+  });
+
+  it("edits and archives an unused assessment cycle with a durable command",async()=>{
+    const now=new Date();
+    const cycle=await service.createCycle(admin,schoolId,{term_id:termId,name:"Edit cycle",code:"EDCYCLE",starts_on:day(now),ends_on:day(new Date(now.getTime()+86400000))});
+    const update={action:"edit",expected_revision:cycle.revision,command_id:randomUUID(),name:"Updated cycle",code:"EDCYCLE",starts_on:day(now),ends_on:day(new Date(now.getTime()+86400000)),result_label:"Progress"};
+    const edited=await service.updateCycle(admin,schoolId,cycle.id,update);
+    expect(edited).toMatchObject({name:"Updated cycle",revision:cycle.revision+1});
+    expect(await service.updateCycle(admin,schoolId,cycle.id,update)).toMatchObject({name:"Updated cycle",revision:cycle.revision+1});
+    const archived=await service.updateCycle(admin,schoolId,cycle.id,{action:"archive",expected_revision:cycle.revision+1,command_id:randomUUID(),reason:"Unused cycle"});
+    expect(archived).toMatchObject({status:"archived",revision:cycle.revision+2});
+  });
+
+  it("changes unpublished assessment details and a future scheduled assessment before cancellation",async()=>{
+    const now=new Date(), start=new Date(now.getTime()+86400000), next=new Date(now.getTime()+2*86400000);
+    const cycle=await service.createCycle(admin,schoolId,{term_id:termId,name:"Amend assessment",code:"AMEND",starts_on:day(now),ends_on:day(new Date(now.getTime()+3*86400000))});
+    const assessment=await service.createAssessment(admin,schoolId,{cycle_id:cycle.id,class_section_id:classId,subject_id:subjectId,title:"Draft assignment",assessment_kind:"assignment",maximum_marks:20,scheduled_at:start.toISOString(),duration_minutes:30,examiner_user_id:examiner.id,moderator_user_id:moderator.id});
+    const revised=await service.action(admin,schoolId,assessment.id,"revise-draft-details",{expected_revision:assessment.revision,idempotency_key:randomUUID(),draft_details:{title:"Updated assignment",maximum_marks:25,grading_policy_id:null,instructions:"Updated instructions"}});
+    expect(revised).toMatchObject({title:"Updated assignment"});
+    const scheduled=await service.action(admin,schoolId,assessment.id,"schedule",{expected_revision:revised.revision});
+    const moved=await service.action(admin,schoolId,assessment.id,"revise-scheduled-time",{expected_revision:scheduled.revision,idempotency_key:randomUUID(),scheduled_at:next.toISOString(),duration_minutes:40,note:"Room changed"});
+    expect(moved).toMatchObject({status:"scheduled",duration_minutes:40});
+    expect(await service.action(admin,schoolId,assessment.id,"cancel",{expected_revision:moved.revision,note:"Cancelled assignment"})).toMatchObject({status:"cancelled"});
   });
 
   it("rejects a class from another academic year before creating an assessment",async()=>{

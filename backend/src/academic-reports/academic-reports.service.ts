@@ -1,5 +1,8 @@
 import type { AcademicGradingWindow } from "../../../packages/contracts/src/academic-calendar.js";
 import { assessmentOperatingZone } from '../assessments/examination-clock.js';
+import { reportPdfPacket } from "../common/tabular-report.js";
+import { historicalReportSheet, publishedReportSheet } from "./report-documents.js";
+import { executionEnvironmentStorage } from "../campus-model-core/execution-time.runtime.js";
 import { executionNow } from "../campus-model-core/execution-time.runtime.js";
 import { createHash, randomUUID } from "node:crypto";
 import { BadRequestException, ConflictException, ForbiddenException, HttpException, Inject, Injectable, NotFoundException, Optional } from "@nestjs/common";
@@ -198,6 +201,38 @@ export class AcademicReportsService {
         return {...learner,reports:reports.get(learner.person_id)??[]};
       })};
     });
+  }
+
+  async batchPdf(user: AuthUser, schoolId: string, batchId: string, raw: unknown) {
+    const selection=z.strictObject({kind:z.enum(["report","transcript"]).default("report"),revision:z.coerce.number().int().positive(),
+      report_id:z.union([uuid.transform(value=>[value]),z.array(uuid).min(1).max(40)])}).parse(raw);
+    if (new Set(selection.report_id).size!==selection.report_id.length) throw new BadRequestException("Choose each learner once.");
+    const heading=(executionEnvironmentStorage.getStore()?.kind==="simulation"?"Simulation · ":"")+(selection.kind==="report"?"Report card":"Transcript");
+    if(selection.kind==="transcript"){
+      const packet=await this.transcriptPacket(user,schoolId,batchId,{revision:selection.revision,report_id:selection.report_id});
+      const sheets=packet.learners.flatMap(learner=>learner.reports.map(report=>publishedReportSheet(learner,report,packet.school_name,heading)));
+      if(!sheets.length)throw new NotFoundException("No published transcripts are available.");
+      return reportPdfPacket(sheets);
+    }
+    const detail=await this.reportDetail(user,schoolId,batchId);
+    if(detail.batch.status!=="published"||detail.batch.revision!==selection.revision)throw new ConflictException("Refresh the exact published report release.");
+    const learners = z.array(z.object({ id:uuid, first_name:z.string(), last_name:z.string(), admission_number:z.string().nullable() }).catchall(z.unknown())).parse(detail.students);
+    const subjects = z.array(z.record(z.string(),z.unknown())).parse(detail.subjects);
+    const students=new Map(learners.map(learner=>[learner.id,learner]));
+    if(selection.report_id.some(id=>!students.has(id)))throw new ForbiddenException("The exact learner selection is unavailable.");
+    const issuer=await this.db.selectFrom("schools").select("name").where("id","=",schoolId).executeTakeFirstOrThrow();
+    return reportPdfPacket(selection.report_id.map(id=>historicalReportSheet({batch:detail.batch,subjects},students.get(id)!,issuer.name,heading)));
+  }
+
+  async learnerPdf(user: AuthUser, schoolId: string, raw:unknown) {
+    const input=z.strictObject({kind:z.enum(["report","transcript"]),student_id:uuid.optional(),person_id:uuid.optional(),batch_id:uuid.optional()})
+      .refine(value=>Number(!!value.student_id)+Number(!!value.person_id)===1 && (value.kind==="report")===!!value.batch_id).parse(raw);
+    const source=input.student_id ? await this.familyReports(user,schoolId,input.student_id) : await this.ownReports(user,schoolId,input.person_id);
+    const learner=("student" in source?source.student:source.learner) as {first_name:string;last_name:string;admission_number:string|null};
+    const reports=source.reports.filter(report=>!input.batch_id||report.batch_id===input.batch_id);
+    if(!reports.length)throw new NotFoundException("This published report is unavailable.");
+    const heading=(executionEnvironmentStorage.getStore()?.kind==="simulation"?"Simulation · ":"")+(input.kind==="report"?"Report card":"Transcript");
+    return reportPdfPacket(reports.map(report=>publishedReportSheet(learner,report,source.school_name,heading)));
   }
 
   /** Every grading operation retains pre-write authority and command

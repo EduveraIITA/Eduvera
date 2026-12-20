@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Param, Post, Put, Query, Req } from "@nestjs/common";
+import { Body, Controller, Get, Param, Post, Put, Query, Req, Res } from "@nestjs/common";
+import type { FastifyReply } from "fastify";
 import type { AuthenticatedRequest } from "../common/request.js";
 import { RequirePermission } from "../roles/permissions.js";
 import { AcademicReportsService } from "./academic-reports.service.js";
@@ -33,6 +34,17 @@ export class AcademicReportsController {
   }
   @Get("mine/")
   mine(@Req() req: AuthenticatedRequest, @Param("schoolId") schoolId: string, @Query("person_id") personId?: string) { return this.reports.ownReports(req.authUser, schoolId, personId); }
+
+  @Get("batches/:batchId/pdf/")
+  async batchPdf(@Req() req: AuthenticatedRequest,@Param("schoolId") schoolId:string,@Param("batchId") batchId:string,@Query() query:unknown,@Res() reply:FastifyReply){
+    const body=await this.reports.batchPdf(req.authUser,schoolId,batchId,query);
+    return reply.header("Cache-Control","private, no-store").header("Content-Disposition","attachment; filename=academic-reports.pdf").type("application/pdf").send(body);
+  }
+  @Get("learner.pdf")
+  async learnerPdf(@Req() req: AuthenticatedRequest,@Param("schoolId") schoolId:string,@Query() query:unknown,@Res() reply:FastifyReply){
+    const body=await this.reports.learnerPdf(req.authUser,schoolId,query);
+    return reply.header("Cache-Control","private, no-store").header("Content-Disposition","attachment; filename=academic-record.pdf").type("application/pdf").send(body);
+  }
 
   @Get("batches/:batchId/transcripts/")
   transcripts(@Req() req: AuthenticatedRequest, @Param("schoolId") schoolId: string, @Param("batchId") batchId: string, @Query() query: unknown) {

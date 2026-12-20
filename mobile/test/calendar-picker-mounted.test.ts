@@ -31,7 +31,7 @@ function mountedCalendar(getPreferences: () => { locale: string; weekStart: numb
     '../ui/Motion': { MotionModal: Box }, '@react-native-community/datetimepicker': {},
     'react-native-safe-area-context': { SafeAreaProvider: Box, SafeAreaView: Box }, 'expo-router': { useIsFocused: () => true },
     '../auth/SessionProvider': { useSession: () => ({ environment: { mode: 'simulation', virtual_clock: { now: '2026-12-14T12:00:00Z' } } }) },
-    '../lib/query': { useApi: () => ({ isSuccess: false }) }, '../lib/calendar-date-policy': { calendarDateRoot: () => '/dates' },
+    '../lib/api':{}, '../lib/query': { useApi: () => ({ isSuccess: false }) }, '../lib/calendar-date-policy': { calendarDateRoot: () => '/dates' },
     '../lib/calendar-attention': { nativeCalendarAttention: () => ({}) }, '../lib/use-calendar-attention': { useCalendarAttention: () => ({}) },
     '../lib/use-institution-calendar-preferences': { useInstitutionCalendarPreferences: getPreferences },
     '../lib/native-calendar': calendar, '../lib/calendar-route': { ...routes, nativeCalendarExactContextHref: (_manifest: unknown, _selected: unknown, href: string) => href },

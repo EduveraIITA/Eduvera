@@ -124,17 +124,17 @@ function ScheduleDateControl({ date, disabled, onChange }: {
   return <ControlButton title="Choose date" disabled={disabled} onPress={() => setOpen(true)} />;
 }
 
-export function ScheduleDateNavigation({ date, today, disabled = false, onChange }: {
-  date: string; today: string; disabled?: boolean; onChange: (date: string) => void;
+export function ScheduleDateNavigation({ date, today, disabled = false, step = 1, onChange }: {
+  date: string; today: string; disabled?: boolean; step?: 1 | 7; onChange: (date: string) => void;
 }) {
   return <View style={scheduleStyles.dateBar}>
-    <Pressable accessibilityRole="button" accessibilityLabel="Previous day" disabled={disabled}
-      accessibilityState={{ disabled }} onPress={() => onChange(nativeCalendarShiftDay(date, -1))} style={scheduleStyles.dateArrow}>
+    <Pressable accessibilityRole="button" accessibilityLabel={step === 7 ? "Previous week" : "Previous day"} disabled={disabled}
+      accessibilityState={{ disabled }} onPress={() => onChange(nativeCalendarShiftDay(date, -step))} style={scheduleStyles.dateArrow}>
       <Icon name="back" size={20} muted />
     </Pressable>
     <View style={scheduleStyles.dateField}><ScheduleDateControl date={date} disabled={disabled} onChange={onChange} /></View>
-    <Pressable accessibilityRole="button" accessibilityLabel="Next day" disabled={disabled}
-      accessibilityState={{ disabled }} onPress={() => onChange(nativeCalendarShiftDay(date, 1))} style={scheduleStyles.dateArrow}>
+    <Pressable accessibilityRole="button" accessibilityLabel={step === 7 ? "Next week" : "Next day"} disabled={disabled}
+      accessibilityState={{ disabled }} onPress={() => onChange(nativeCalendarShiftDay(date, step))} style={scheduleStyles.dateArrow}>
       <Icon name="arrow" size={20} muted />
     </Pressable>
     {today && date !== today ? <View style={scheduleStyles.dateJump}>

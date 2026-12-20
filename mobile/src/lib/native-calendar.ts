@@ -10,7 +10,7 @@ export interface NativeCalendarSourceResult extends CalendarSourceResult { campu
 export interface NativeCalendarMonthCell { date: string; inMonth: boolean }
 
 export const nativeCalendarSourceLabels: Record<CalendarCategory, string> = {
-  milestones: 'Dates & deadlines', dates: 'Campus dates', events: 'Events', assessments: 'Assessments', services: 'Service changes',
+  milestones: 'Dates & deadlines', dates: 'Campus dates', events: 'Events', assessments: 'Assessments', services: 'Service changes', sessions: 'Scheduled sessions',
 };
 const dayMs = 86_400_000;
 const pageLimit = 10;
@@ -47,6 +47,13 @@ export function nativeCalendarShiftDay(date: string, days: number): string {
   if (!Number.isFinite(moved.getTime())) invalid('The calendar date is outside the supported range.');
   const result = moved.toISOString().slice(0, 10); requireDate(result); return result;
 }
+export function nativeCalendarWeekRange(date: string, firstDay: number) {
+  if (!nativeCalendarValidDate(date)) throw new Error('Choose a valid date.');
+  const day = new Date(`${date}T12:00:00Z`).getUTCDay();
+  const from = nativeCalendarShiftDay(date, -((day - firstDay + 7) % 7));
+  return { from, until: nativeCalendarShiftDay(from, 6) };
+}
+
 export function nativeCalendarMonthRange(date: string): { from: string; until: string } {
   requireDate(date);
   const first = new Date(`${date.slice(0, 7)}-01T12:00:00Z`), last = new Date(first);
@@ -304,6 +311,30 @@ export async function loadNativeCalendarSource(category: CalendarCategory, scope
     const result = await read<{ items: CalendarAssessmentDate[] }>(`/api/v1/schools/${encodeURIComponent(scope.schoolId)}/assessments/calendar/?${params}`);
     if (!result || !Array.isArray(result.items)) invalid('Assessments returned an incomplete response.');
     return { entries: overlap(nativeCalendarAssessmentEntries(result.items, scope)), partial: false };
+  }
+  if (category === 'sessions' && scope.timetablePortal && scope.timetableHref) {
+    const params = new URLSearchParams({ portal: scope.timetablePortal, from, to: until,
+      ...(scope.studentId ? { student_id: scope.studentId } : {}) });
+    const data = await read<{ school_id: string; portal: string; student_id: string | null; timezone: string; from: string; to: string;
+      sessions: Array<{ id: string; title: string; starts_at: string; ends_at: string; location: string; revision: number }> }>(
+      `/api/v1/calendar-connections/sessions?${params}`);
+    if (data.school_id !== scope.schoolId || data.portal !== scope.timetablePortal || data.student_id !== (scope.studentId ?? null) ||
+        data.timezone !== scope.timeZone || data.from !== from || data.to !== until || !Array.isArray(data.sessions)) {
+      invalid('Teaching sessions did not match the selected Calendar context.');
+    }
+    const entries: CalendarEntry[] = data.sessions.map(item => {
+      const start = new Date(item.starts_at), end = new Date(item.ends_at);
+      if (!item.id || !item.title || !Number.isFinite(start.getTime()) || !Number.isFinite(end.getTime()) || end <= start) {
+        invalid('A published session had invalid details.');
+      }
+      const startsOn = nativeCalendarDay(start, scope.timeZone), endsOn = nativeCalendarDay(end, scope.timeZone);
+      const href = new URL(scope.timetableHref!, origin);
+      href.searchParams.set('date', startsOn);
+      return { id: `sessions:${item.id}`, category: 'sessions', title: item.title, startsOn, endsOn,
+        startsAt: start.toISOString(), endsAt: end.toISOString(), allDay: false, sourceId: item.id, location: item.location,
+        revision: item.revision, href: `${href.pathname}${href.search}` };
+    });
+    return { entries: entries.filter(entry => nativeCalendarOverlaps(entry, from, until)), partial: false };
   }
   if (category !== 'services' || !scope.includeDining) invalid('This source is not available in the selected Calendar context.');
   const items: DiningAvailabilityPage['items'] = [], warnings: DiningAvailabilityWarning[] = []; let partial = false;
