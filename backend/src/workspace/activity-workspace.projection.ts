@@ -142,7 +142,7 @@ export class ActivityWorkspaceProjection {
       if (submitted && (authority?.record || authority?.review)) completed.push({
         id: `activity-attendance-submitted:${submitted.register_id}`, title: `Attendance recorded · ${occurrence.title}`,
         status_label: "Submitted", starts_at: new Date(submitted.submitted_at).toISOString(), source_label: "Attendance", tone: "success",
-        href: `/areas/attendance/registers?${new URLSearchParams({ date: occurrence.local_date, register_id: submitted.register_id })}`,
+        href: `/areas/attendance/registers?${new URLSearchParams({ date: occurrence.local_date, register_id: submitted.register_id }).toString()}`,
         action_label: "Open register",
       });
       if (Date.parse(occurrence.ends_at) <= at.getTime()) continue;
