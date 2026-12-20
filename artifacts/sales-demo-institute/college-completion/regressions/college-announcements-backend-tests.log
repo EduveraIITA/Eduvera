@@ -1,0 +1,16 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/notices-canonical-learning-http.integration.test.ts (1 test) 9557ms
+   ✓ Canonical adult learning notices through authenticated HTTP > publishes deduplicated native enrolments, records their own receipt, and revokes access with canonical identity  6786ms
+ ✓ test/notices-learner-http.integration.test.ts (1 test) 11398ms
+   ✓ Learner updates through authenticated ordinary HTTP > publishes an exact learner audience, records own responses, and protects guardian, unrelated and revoked access  10351ms
+ ✓ test/notices-audience-label.integration.test.ts (1 test) 9472ms
+   ✓ notice audience references > formats classes and coaching batches while preserving teacher and institution scope  9471ms
+ ✓ test/community-workspace.contribution.test.ts (5 tests) 16ms
+
+ Test Files  4 passed (4)
+      Tests  8 passed (8)
+   Start at  15:24:12
+   Duration  35.90s (transform 1.20s, setup 0ms, collect 4.09s, tests 30.44s, environment 0ms, prepare 805ms)
+

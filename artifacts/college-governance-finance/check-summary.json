@@ -1,0 +1,32 @@
+{
+  "recorded_on": "2026-12-20",
+  "scope": "isolated local PostgreSQL synthetic fixture",
+  "migration": "382_college_policy_catalogue.sql",
+  "backend_expanded": {
+    "passed": 38,
+    "failed": 1,
+    "skipped": 3,
+    "failure": "Test attempted a forbidden in-place campus membership scope transition; fixed fixture and re-ran."
+  },
+  "focused_fixture_retry": {
+    "passed": 1,
+    "failed": 1,
+    "failure": "Test attempted assigned-work scope insertion without accepted source invitation; replaced fixture with real visit invitation."
+  },
+  "focused_final": {
+    "passed": 3,
+    "failed": 0,
+    "skipped": 0
+  },
+  "unique_backend_tests_passed": 40,
+  "simulation_target_tests_not_run": 3,
+  "mobile_focused": {
+    "passed": 12,
+    "failed": 0
+  },
+  "backend_typecheck": "exit 0",
+  "mobile_typecheck": "exit 0",
+  "deployed": false,
+  "http_role_acceptance": "root agent owns release acceptance",
+  "ui_screenshots": "root agent owns release acceptance"
+}

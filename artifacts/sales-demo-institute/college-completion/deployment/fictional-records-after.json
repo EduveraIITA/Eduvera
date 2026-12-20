@@ -1,0 +1,18 @@
+{
+  "status": "passed",
+  "at": "2026-12-20T10:35:32.318Z",
+  "tenant": "8df0e834-9660-4815-a322-d501bf677346",
+  "counts": {
+    "institutions": 3,
+    "engineering_people": 1156,
+    "engineering_legacy_students": 0,
+    "retained_school_style_students": 360,
+    "invoice_entitlements": 6,
+    "payment_plan_requests": 3,
+    "payment_plan_decisions": 1,
+    "published_college_policies": 4,
+    "native_course_audiences": 3,
+    "native_learner_recipients": 90,
+    "linked_adult_cases": 3
+  }
+}

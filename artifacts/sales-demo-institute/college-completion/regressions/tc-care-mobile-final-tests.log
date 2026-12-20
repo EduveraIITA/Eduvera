@@ -1,0 +1,40 @@
+✔ durable Care whitelist rejects protected narrative, retry bodies and foreign scope instead of serializing them (2.065417ms)
+✔ exact receipt/confirmation validates original case, next revision, action and receipt identity (0.746084ms)
+✔ only exact owner refusal proof can retire a previously uncertain command (0.144792ms)
+✔ protected request bytes remain session memory only while durable values are opaque references (0.48425ms)
+✔ reload cannot recreate a callable private draft, resubmit or substitute another payload (0.207416ms)
+✔ lost response is checked first; explicit same-session retry preserves original body and key (0.263417ms)
+✔ accepted result with failed refresh clears private retry bytes and later recovery only reads (0.203375ms)
+✔ later generic access denial cannot discard an earlier uncertain save (0.322417ms)
+✔ typed permanent refusal releases only its original slot and requires a source review (0.144375ms)
+✔ denied reference persistence sends nothing and preserves the opaque original intent for recovery (0.14275ms)
+✔ actor/world loss cannot accept a late write response or release its reference (0.112833ms)
+✔ leaving Care drops callable private retry but retains checkable opaque receipt identity (1.008292ms)
+✔ an accepted handover receipt confirms without requiring the former owner’s full case access (0.500042ms)
+✔ a fresh pending or failed confirmation withdraws an earlier explicit retry option (0.357958ms)
+✔ corrupt storage is kept intact and blocks replacement saves until its original bytes validate (0.1215ms)
+✔ intake fixes the original case identity and never starts another concern after a lost reply (0.229917ms)
+✔ accepted receipt storage rejects protected extra fields and clear failure cannot trigger a resend (0.224542ms)
+✔ receipt storage denial can recover by re-reading without replacing or clearing unread original bytes (0.088417ms)
+✔ Care routes retain exact selectors and refuse duplicates, conflicts, empty identities and MessageReports ownership (3.041291ms)
+✔ Care workspace validates finite counts and current staff lists without inventing administrator case access (0.626208ms)
+✔ actual detail wire keeps access separate from case, verifies exact campus/case and strips audit metadata (1.58125ms)
+✔ intake-only reporter wire rejects later entries, somebody else’s intake and privileged sections (1.372042ms)
+✔ Simulation omission remains explicit and never becomes a claim of empty original history (0.304375ms)
+✔ Simulation temporal controls use the verified world clock and cannot fall back to device time (0.183791ms)
+✔ intake forces alternate route for involved handler and permits only an exact assigned student or no selection (0.7705ms)
+✔ case actions come from exact access and assignment rather than team membership or a role label (0.411083ms)
+✔ external-report action preserves actual reported time, enforces future boundary and bounded private reference (1.318167ms)
+✔ closure, handover and stale source checks preserve human reporting and current eligible-owner rules (0.299916ms)
+✔ administrator orphan recovery exposes only routing metadata and requires exact current revision/candidate (0.31275ms)
+✔ care-team bodies and keyless acknowledgements use current candidate, date, source and revision (0.30325ms)
+✔ care attention acknowledges only the exact visible case and revision, never a different case or stale alert (0.200166ms)
+✔ adult wellbeing requires an explicitly configured route and an exact verified canonical learner (0.926875ms)
+ℹ tests 32
+ℹ suites 0
+ℹ pass 32
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 590.2285

@@ -1,0 +1,33 @@
+{
+  "reason": "Rendered learner fee account hit retained beta pause; operational fee routes reopened before deployment.",
+  "sales": {
+    "source": "7bb9155267d5da03f5f7caf5c159bb8f506e28a7",
+    "build": "70612d19-d1d1-42ae-bd6a-94424bf496f1",
+    "status": "cancelled",
+    "deployed": false
+  },
+  "customer": {
+    "source": "abcc74d4db15228b2f6560df55070bef01debe9b",
+    "run": 50611999034,
+    "status": "cancelled",
+    "deployJob": "cancelled",
+    "deployed": false
+  },
+  "recordedAt": "2026-12-20T10:16:14.162540+00:00",
+  "second": {
+    "reason": "Course audience checkbox needed an explicit checked accessibility state on the rendered Web app.",
+    "sales": {
+      "source": "26a954016fb64e97e276652c86e72e39b6a39fe6",
+      "build": "877d0cb2-97ef-466f-8773-bf378fe867d8",
+      "status": "cancelled",
+      "deployed": false
+    },
+    "customer": {
+      "source": "5647e95274eaeca9b5579f5a53ae7a5be5cc11e9",
+      "run": 50612482003,
+      "status": "cancelled",
+      "deployJob": "cancelled",
+      "deployed": false
+    }
+  }
+}

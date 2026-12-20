@@ -7,6 +7,84 @@ cleanup itself did not run product tests, change data, deploy code or certify a
 device. Use the [contract map](blueprint/README.md) for the owning requirements and
 the [implementation plan](blueprint/IMPLEMENTATION_PLAN.md) for current priorities.
 
+## College role workflow completion
+
+The 20 December 2026 follow-up adds genuine higher-education Finance delegation,
+adult invoice entitlements and instalment decisions; thirteen Indian college
+policy suggestions with versioned publication and learner acknowledgements;
+native course announcements and exact person-addressed receipts; and restricted
+adult wellbeing intake linked to existing learner identities. The original school,
+guardian and child safeguarding workflows are retained. Acknowledgement Work
+items now explicitly carry their current action state, and authorized operational
+fee routes appear in the mobile beta application.
+
+The isolated engineering donor was restored with its original three campuses
+and canonical identities. Migrations 382–384 applied without inserting a legacy
+student record. The retained school/coaching backup also migrated, preserving its
+two institutions and 360 legacy students. The original failed Work check and
+fee route pause are retained in the [regression evidence](../artifacts/sales-demo-institute/college-completion/regressions/local-before-policy-fix.json)
+and [browser withdrawal evidence](../artifacts/sales-demo-institute/college-completion/local/college-browser-fees-paused-before.json).
+The [local workflow receipt](../artifacts/sales-demo-institute/college-completion/local/college-role-receipt.json)
+records sixteen passed stages across eleven named roles, including actual independent
+authority adoption, explicit invoice access, payment-plan approval and pending examples,
+member policy publication and acknowledgement, course notices and restricted care
+with denied unrelated-person reads. The [retained role regression](../artifacts/sales-demo-institute/college-completion/local-retained/native-receipt.json)
+records 41/41 exact signed-in accounts. The [release preparation](../artifacts/sales-demo-institute/college-completion/release-preflight/receipt.json)
+and [Finance/Governance regression results](../artifacts/college-governance-finance/check-summary.json)
+retain the test details including skipped Simulation-specific targets and the fixture
+corrections. Backend fast tests passed 626/626, mobile tests passed 2480/2480 and
+release guard tests passed 17/17. The [rendered browser acceptance](../artifacts/sales-demo-institute/college-completion/local/college-browser-receipt.json)
+passed ten checks at 393×852 with four successful logout responses, no API or page
+errors, no unexpected requests and no horizontal overflow. See the
+[own fee ledger](../artifacts/sales-demo-institute/college-completion/local/student-own-fee-ledger.png),
+[approved instalments](../artifacts/sales-demo-institute/college-completion/local/student-approved-payment-plan.png),
+[acknowledged policy](../artifacts/sales-demo-institute/college-completion/local/jk-policy-acknowledged.png),
+[course audience](../artifacts/sales-demo-institute/college-completion/local/jk-teacher-course-audience-picker.png)
+and [authorized confidential record](../artifacts/sales-demo-institute/college-completion/local/counsellor-protected-wellbeing-case.png).
+The [earlier browser receipt](../artifacts/sales-demo-institute/college-completion/local/college-browser-fees-policy-notice-verified.json)
+retains the actual acknowledgement clicks and Work removal; the final pass
+confirmed those persisted outcomes and the accessible course selection.
+The first two candidate releases were [withdrawn before deployment](../artifacts/sales-demo-institute/college-completion/release-preflight/withdrawn-releases.json)
+to correct the fee route pause and course checkbox accessibility. Migration of the
+dedicated sales database preserved all three institutions and the 1,156 engineering
+people, and the normal local preview at port 8082 was restarted with the new schema.
+
+The [hosted candidate](../artifacts/sales-demo-institute/college-completion/candidate-college/college-role-receipt.json)
+passed all sixteen stages through ordinary authenticated APIs with eleven exact role
+identities. The credential admission rate limit refused the first unpaced tour;
+the final tour respected that limit without relaxing security. The
+[PIN receipt](../artifacts/sales-demo-institute/college-completion/candidate/native-receipt.json)
+passed all seventeen engineering showcase accounts and both retained coaching/school
+owner selections. The [record readback](../artifacts/sales-demo-institute/college-completion/deployment/fictional-records-after.json)
+confirms six adult invoice entitlements, three instalment proposals (one approved),
+four published college policies, three native course notices with 90 canonical learner
+recipients and three protected adult-person cases. It also confirms no engineering
+legacy student records and 360 retained school-style students.
+The [promotion receipt](../artifacts/sales-demo-institute/college-completion/deployment/promotion.json)
+binds immutable image and release `2c8e03db9cbb86488bc0bf6ba7b6190ab89b5d9b`
+to 100% sales traffic. The [post-promotion role readback](../artifacts/sales-demo-institute/college-completion/live/college-public-receipt.json)
+passed 40 requests across five exact signed-in roles and verified each logout.
+The [hosted browser smoke](../artifacts/sales-demo-institute/college-completion/live/college-hosted-browser-receipt.json)
+verified the PIN demo chooser, own ledger and approved schedule, acknowledged
+college safety policy and protected adult wellbeing detail in five rendered
+screens with two clean logouts. No domain records were written during either
+post-promotion smoke.
+
+The customer release `035c770574dab1435fa8acd467ab25c4fd5cdb7d` also passed
+[CI verification and deployment](https://github.com/EduveraIITA/Eduvera/actions/runs/50612868919).
+The [CI verification summary](../artifacts/sales-demo-institute/college-completion/customer-deployment/verification-summary.json)
+records 626 fast backend tests, 37 additional backend tests, all 369 isolated
+PostgreSQL cases with zero skips, 2,467 mobile tests and 45 release guards.
+The [release receipt](../artifacts/sales-demo-institute/college-completion/customer-deployment/release.json)
+records the migration execution, candidate smoke and public smoke. The
+[public health receipt](../artifacts/sales-demo-institute/college-completion/customer-deployment/public-health.json)
+confirms 100% traffic on the exact customer revision. The [anonymous browser receipt](../artifacts/sales-demo-institute/college-completion/customer-public/customer-public-browser-receipt.json)
+confirms login and navigation to the separate sales PIN screen at 393×852 with no
+horizontal overflow, API errors, page errors, credentials entered or writes.
+Customer records were untouched during browser acceptance. The local and hosted
+browser checks exercise the shared mobile application; no physical iPhone build
+was installed or tested in this delivery.
+
 ## Published virtual campus viewer experience
 
 The owner reported that tapping a map item opened a shallow panel with the

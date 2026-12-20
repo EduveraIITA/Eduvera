@@ -1,0 +1,59 @@
+{
+  "status": "passed",
+  "checkedAt": "2026-12-20T10:47:01.988Z",
+  "expectedRelease": "035c770574dab1435fa8acd467ab25c4fd5cdb7d",
+  "customerOrigin": "https://app2.thatcampus.com",
+  "salesOrigin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "viewport": {
+    "width": 393,
+    "height": 852
+  },
+  "checks": [
+    "exact promoted customer release and readiness",
+    "anonymous Welcome back with blank credential fields and dedicated HTTPS Sales demo link",
+    "ordinary click reaches the dedicated anonymous sales PIN form; no credentials passed"
+  ],
+  "screens": [
+    {
+      "name": "app2-anonymous-login",
+      "url": "https://app2.thatcampus.com/login",
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "dedicated-sales-login",
+      "url": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app/login",
+      "horizontalOverflow": 0
+    }
+  ],
+  "reads": [
+    {
+      "origin": "https://app2.thatcampus.com",
+      "path": "/api/v1/auth/session/",
+      "method": "GET"
+    },
+    {
+      "origin": "https://app2.thatcampus.com",
+      "path": "/api/v1/auth/google/config/",
+      "method": "GET"
+    },
+    {
+      "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+      "path": "/api/v1/auth/session/",
+      "method": "GET"
+    },
+    {
+      "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+      "path": "/api/v1/auth/sales-demo-config/",
+      "method": "GET"
+    }
+  ],
+  "unexpectedOrigins": [],
+  "unexpectedMutations": [],
+  "apiErrors": [],
+  "pageErrors": [],
+  "release": {
+    "release_sha": "035c770574dab1435fa8acd467ab25c4fd5cdb7d",
+    "environment": "production"
+  },
+  "finishedAt": "2026-12-20T10:47:08.391Z"
+}

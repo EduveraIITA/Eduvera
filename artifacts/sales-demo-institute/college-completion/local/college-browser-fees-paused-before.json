@@ -1,0 +1,30 @@
+{
+  "origin": "http://localhost:8086",
+  "nativeReceipt": "2026-12-20T10:09:20.836Z",
+  "startedAt": "2026-12-20T10:11:17.771Z",
+  "viewport": {
+    "width": 393,
+    "height": 852
+  },
+  "status": "failed",
+  "checks": [
+    {
+      "check": "exact authenticated workspace",
+      "role": "student"
+    }
+  ],
+  "screens": [],
+  "writes": [],
+  "unexpectedOrigins": [],
+  "unexpectedMutations": [],
+  "apiErrors": [],
+  "pageErrors": [],
+  "logouts": [
+    {
+      "role": "student",
+      "status": 204
+    }
+  ],
+  "failure": "locator.waitFor: Timeout 90000ms exceeded.",
+  "finishedAt": "2026-12-20T10:13:56.728Z"
+}

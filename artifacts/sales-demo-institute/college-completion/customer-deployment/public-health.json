@@ -1,0 +1,19 @@
+{
+  "checkedAt": "2026-12-20T10:50:16.292744+00:00",
+  "origin": "https://app2.thatcampus.com",
+  "release": {
+    "release_sha": "035c770574dab1435fa8acd467ab25c4fd5cdb7d",
+    "environment": "production"
+  },
+  "readiness": {
+    "status": "ready",
+    "database": "ok",
+    "events": "ok"
+  },
+  "traffic": [
+    {
+      "revision": "thatcampus-dt-r-035c770574da-50612868919-1",
+      "percent": 100
+    }
+  ]
+}

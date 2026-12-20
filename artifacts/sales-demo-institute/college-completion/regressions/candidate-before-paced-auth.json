@@ -1,0 +1,284 @@
+{
+  "origin": "https://college-candidate---thatcampus-sales-demo-g4mo4unk4a-el.a.run.app",
+  "release": "2c8e03db9cbb86488bc0bf6ba7b6190ab89b5d9b",
+  "startedAt": "2026-12-20T10:30:45.523Z",
+  "checks": [
+    {
+      "role": "public",
+      "method": "GET",
+      "path": "/releasez",
+      "status": 200,
+      "ms": 289
+    },
+    {
+      "role": "public",
+      "method": "GET",
+      "path": "/readyz",
+      "status": 200,
+      "ms": 145
+    },
+    {
+      "role": "public",
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "ms": 245
+    },
+    {
+      "role": "owner",
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "ms": 4768
+    },
+    {
+      "role": "public",
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "ms": 333
+    },
+    {
+      "role": "admin",
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "ms": 3962
+    },
+    {
+      "role": "public",
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "ms": 233
+    },
+    {
+      "role": "accounts",
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "ms": 2599
+    },
+    {
+      "role": "public",
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "ms": 224
+    },
+    {
+      "role": "ops",
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "ms": 2930
+    },
+    {
+      "role": "public",
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "ms": 234
+    },
+    {
+      "role": "counsellor",
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "ms": 1644
+    },
+    {
+      "role": "public",
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "ms": 218
+    },
+    {
+      "role": "student",
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "ms": 1303
+    },
+    {
+      "role": "public",
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "ms": 224
+    },
+    {
+      "role": "teacher",
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "ms": 3120
+    },
+    {
+      "role": "public",
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "ms": 212
+    },
+    {
+      "role": "jk_student",
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "ms": 1654
+    },
+    {
+      "role": "public",
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "ms": 243
+    },
+    {
+      "role": "jk_teacher",
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "ms": 3103
+    },
+    {
+      "role": "public",
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "ms": 227
+    },
+    {
+      "role": "up_student",
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "ms": 1632
+    },
+    {
+      "role": "public",
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 429,
+      "ms": 61
+    },
+    {
+      "role": "owner",
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "ms": 76
+    },
+    {
+      "role": "admin",
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "ms": 84
+    },
+    {
+      "role": "accounts",
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "ms": 87
+    },
+    {
+      "role": "ops",
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "ms": 85
+    },
+    {
+      "role": "counsellor",
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "ms": 79
+    },
+    {
+      "role": "student",
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "ms": 79
+    },
+    {
+      "role": "teacher",
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "ms": 87
+    },
+    {
+      "role": "jk_student",
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "ms": 82
+    },
+    {
+      "role": "jk_teacher",
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "ms": 78
+    },
+    {
+      "role": "up_student",
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "ms": 81
+    }
+  ],
+  "roles": [
+    {
+      "role": "owner",
+      "exactScope": true
+    },
+    {
+      "role": "admin",
+      "exactScope": true
+    },
+    {
+      "role": "accounts",
+      "exactScope": true
+    },
+    {
+      "role": "ops",
+      "exactScope": true
+    },
+    {
+      "role": "counsellor",
+      "exactScope": true
+    },
+    {
+      "role": "student",
+      "exactScope": true
+    },
+    {
+      "role": "teacher",
+      "exactScope": true
+    },
+    {
+      "role": "jk_student",
+      "exactScope": true
+    },
+    {
+      "role": "jk_teacher",
+      "exactScope": true
+    },
+    {
+      "role": "up_student",
+      "exactScope": true
+    }
+  ],
+  "stages": {},
+  "status": "failed",
+  "failure": "POST /api/v1/auth/native/login/ (null): 429 {\"status\":429,\"code\":\"rate_limited\",\"detail\":\"Too many requests. Please retry shortly.\",\"request_id\":\"c03f9051-ac45-4353-b171-5fbe8fc22a4f\"}",
+  "finishedAt": "2026-12-20T10:31:15.981Z"
+}

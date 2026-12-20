@@ -1,0 +1,15 @@
+Checking reviewed-finance-authority
+Checking TN-adult-invoice-and-instalment
+Checking JK-adult-invoice-and-instalment
+Checking UP-adult-invoice-and-instalment
+Checking policy-college_grievances
+Checking policy-college_fees_refunds
+Checking policy-college_health_safety
+AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+
+  assert.ok(await hasWork(role, versionId, 'needs_me'))
+
+    at file:///Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/scripts/sales-demo-institute/verify-college-workflows.mjs:245:20
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async stage (file:///Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/scripts/sales-demo-institute/verify-college-workflows.mjs:82:18)
+    at async file:///Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/scripts/sales-demo-institute/verify-college-workflows.mjs:214:5

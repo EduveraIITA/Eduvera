@@ -1,0 +1,47 @@
+{
+  "conclusion": "success",
+  "headSha": "035c770574dab1435fa8acd467ab25c4fd5cdb7d",
+  "jobs": [
+    {
+      "completedAt": "2026-12-20T10:38:35Z",
+      "conclusion": "success",
+      "name": "verify",
+      "startedAt": "2026-12-20T10:22:27Z"
+    },
+    {
+      "completedAt": "2026-12-20T10:46:44Z",
+      "conclusion": "success",
+      "name": "deploy",
+      "startedAt": "2026-12-20T10:38:39Z"
+    }
+  ],
+  "status": "completed",
+  "url": "https://github.com/EduveraIITA/Eduvera/actions/runs/50612868919",
+  "fastBackend": {
+    "files": 95,
+    "passed": 626
+  },
+  "additionalBackend": {
+    "files": 4,
+    "passed": 37
+  },
+  "isolatedPostgres": {
+    "ownedFiles": 66,
+    "totalTestFiles": 67,
+    "passed": 369,
+    "failed": 0,
+    "skipped": 0,
+    "todo": 0
+  },
+  "mobile": {
+    "passed": 2467,
+    "failed": 0,
+    "skipped": 0
+  },
+  "releaseGuards": {
+    "passed": 45,
+    "failed": 0,
+    "skipped": 0
+  },
+  "conformanceRevision": 706
+}

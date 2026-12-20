@@ -1,0 +1,116 @@
+{
+  "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "expectedRelease": "2c8e03db9cbb86488bc0bf6ba7b6190ab89b5d9b",
+  "candidateReceiptFinishedAt": "2026-12-20T10:34:44.897Z",
+  "startedAt": "2026-12-20T10:37:51.679Z",
+  "status": "passed",
+  "viewport": {
+    "width": 393,
+    "height": 852
+  },
+  "checks": [
+    {
+      "check": "actual sales PIN and exact authenticated workspace",
+      "role": "student",
+      "institutionId": "8df0e834-9660-4815-a322-d501bf677346"
+    },
+    {
+      "check": "own adult ledger and approved payment plan",
+      "role": "student",
+      "invoiceId": "f7329d53-58db-5a3d-bec5-c37ea76b8940"
+    },
+    {
+      "check": "published and already acknowledged exact college policy visible; no actionable Work",
+      "role": "student",
+      "policyVersionId": "3e874f16-791c-4c88-8c60-be864a3d65af"
+    },
+    {
+      "check": "actual sales PIN and exact authenticated workspace",
+      "role": "counsellor",
+      "institutionId": "8df0e834-9660-4815-a322-d501bf677346"
+    },
+    {
+      "check": "counsellor exact protected adult learner case visible",
+      "role": "counsellor",
+      "caseId": "274df777-8a71-457b-a749-56f4e2eae96d"
+    }
+  ],
+  "screens": [
+    {
+      "name": "sales-demo-chooser",
+      "route": "/login",
+      "width": 393,
+      "height": 852,
+      "horizontalOverflow": 0
+    },
+    {
+      "name": "hosted-own-fee-ledger",
+      "route": "/areas/fees/account?scope=person&person_id=0d2f3c62-cbdb-4ac3-81ca-cd56a40ce2fa",
+      "width": 393,
+      "height": 852,
+      "horizontalOverflow": 0,
+      "targetVisible": true
+    },
+    {
+      "name": "hosted-approved-payment-plan",
+      "route": "/areas/fees/account?scope=person&person_id=0d2f3c62-cbdb-4ac3-81ca-cd56a40ce2fa&invoice_id=f7329d53-58db-5a3d-bec5-c37ea76b8940",
+      "width": 393,
+      "height": 852,
+      "horizontalOverflow": 0,
+      "targetVisible": true
+    },
+    {
+      "name": "hosted-safety-policy-acknowledged",
+      "route": "/more/policies?policy=3e874f16-791c-4c88-8c60-be864a3d65af&policy_revision=3",
+      "width": 393,
+      "height": 852,
+      "horizontalOverflow": 0,
+      "targetVisible": true
+    },
+    {
+      "name": "hosted-adult-wellbeing-case",
+      "route": "/areas/care/concerns?section=cases&case=274df777-8a71-457b-a749-56f4e2eae96d&case_revision=1",
+      "width": 393,
+      "height": 852,
+      "horizontalOverflow": 0,
+      "targetVisible": true
+    }
+  ],
+  "authRequests": [
+    {
+      "role": "student",
+      "method": "POST",
+      "path": "/api/v1/auth/sales-demo/unlock/"
+    },
+    {
+      "role": "student",
+      "method": "POST",
+      "path": "/api/v1/auth/sales-demo/login/"
+    },
+    {
+      "role": "counsellor",
+      "method": "POST",
+      "path": "/api/v1/auth/sales-demo/unlock/"
+    },
+    {
+      "role": "counsellor",
+      "method": "POST",
+      "path": "/api/v1/auth/sales-demo/login/"
+    }
+  ],
+  "apiErrors": [],
+  "pageErrors": [],
+  "unexpectedOrigins": [],
+  "unexpectedMutations": [],
+  "logouts": [
+    {
+      "role": "student",
+      "status": 204
+    },
+    {
+      "role": "counsellor",
+      "status": 204
+    }
+  ],
+  "finishedAt": "2026-12-20T10:38:25.109Z"
+}

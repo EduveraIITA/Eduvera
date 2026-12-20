@@ -1,0 +1,20 @@
+✔ batch confirmation binds actor scope, exact audience, per-person amount and ordered invoice manifest (6.345333ms)
+✔ financial owner receipt rejects another source, handler, command and mismatched accepted result (0.440875ms)
+✔ correction quote preserves before/after amounts and exact selected original charges (0.504125ms)
+✔ manual receipt recovery retains the exact idempotent owner request and payment evidence (0.210875ms)
+✔ payment plan outcome binds exact invoice, request, decision and stream revision (0.210917ms)
+✔ authority adoption recovery requires an exact campus receipt and usable source snapshot (0.178458ms)
+✔ amounts use exact minor units and reject unsafe or over-limit values (0.414333ms)
+✔ retained guardian queue decisions prove their outcome and verified payment receipt (0.134042ms)
+✔ Finance delegation records only an exact reviewed document and recovers the matching source command (0.345333ms)
+✔ register distinguishes unsupported templates and keeps retained policy records reachable (22.6265ms)
+✔ an in-review policy outside its profile can return to draft and cannot publish (1.489625ms)
+✔ governance labels selectors and offers examples without populating or dirtying drafts (6.691667ms)
+ℹ tests 12
+ℹ suites 0
+ℹ pass 12
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1798.150084

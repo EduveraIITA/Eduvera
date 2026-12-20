@@ -1,0 +1,72 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/person-fee-ledger.integration.test.ts (7 tests | 1 skipped) 10777ms
+   ✓ canonical-person fee beneficiaries > issues a real immutable charge without academic scaffolding, retaining exact command acceptance after a person change  3893ms
+   ✓ canonical-person fee beneficiaries > keeps accepted INR charges and receipts available when new charges become unavailable  2108ms
+   ✓ canonical-person fee beneficiaries > leaves paid event drafts and new RSVP liabilities unissued outside the INR region  2087ms
+   ✓ canonical-person fee beneficiaries > extends existing Finance authority/entitlement without changing legacy ledger bases and immediately revokes native private access  1463ms
+   ✓ canonical-person fee beneficiaries > enforces native person/invoice consistency without relaxing same-campus legacy constraints  742ms
+   ✓ canonical-person fee beneficiaries > does not broaden resource-only Finance exceptions into institution-wide native charges, private reads or events  483ms
+ ✓ test/finance-arrangements.integration.test.ts (8 tests | 1 skipped) 15176ms
+   ✓ private Finance instalment agreements through current Core and native ledger > routes one guardian proposal, records one exact decision/replay and never creates charges, payments or receipts  1586ms
+   ✓ private Finance instalment agreements through current Core and native ledger > enables only explicitly attested dated invoice self-service and preserves withdrawal after revocation  2188ms
+   ✓ private Finance instalment agreements through current Core and native ledger > rejects stale ledger proposals and approvals, while allowing an explained decline and a fresh balance  2692ms
+   ✓ private Finance instalment agreements through current Core and native ledger > fails closed for missing authority, amount limits, changed route, stale source and ended current identities  2336ms
+   ✓ private Finance instalment agreements through current Core and native ledger > rolls back native request, neutral outbox and coordination together when the Core outcome fails  1155ms
+   ✓ private Finance instalment agreements through current Core and native ledger > confirms the exact actor/source receipt before stale basis checks and never unlocks an existing pending command  2784ms
+   ✓ private Finance instalment agreements through current Core and native ledger > projects current agreed dates and only overdue instalments for self and guardian reads, then flags credit/refund divergence  2433ms
+ ✓ test/governance.integration.test.ts (9 tests) 17784ms
+   ✓ institution governance and policy lifecycle against disposable PostgreSQL > updates profile with optimistic concurrency and audit evidence  450ms
+   ✓ institution governance and policy lifecycle against disposable PostgreSQL > prepares a source-backed authority draft without treating app access as adopted power  1813ms
+   ✓ institution governance and policy lifecycle against disposable PostgreSQL > drafts, submits and publishes an immutable policy with an explicit single-admin override  1262ms
+   ✓ institution governance and policy lifecycle against disposable PostgreSQL > shows a scheduled published audience policy from its immediate notification and records idempotent acknowledgement  1940ms
+   ✓ institution governance and policy lifecycle against disposable PostgreSQL > emits a content-free rejection invalidation to active administrators  2311ms
+   ✓ institution governance and policy lifecycle against disposable PostgreSQL > refuses a foreign pack, halts pending publication, and keeps the exact acknowledged policy  703ms
+   ✓ institution governance and policy lifecycle against disposable PostgreSQL > asks for regulatory review when an unreviewed legacy India default conflicts with completed setup  560ms
+ ❯ test/college-governance-finance.integration.test.ts (2 tests | 1 failed) 8295ms
+   ✓ College governance and adult fee access > records then independently verifies the original delegation before holder adoption and private self-payer access  5906ms
+   × College governance and adult fee access > seeds college-specific sourced suggestions, requires independent publication and acknowledges only exact member audiences 2386ms
+     → Campus membership scope needs its owning transition, not an in-place promotion.
+ ✓ test/fee-authority.integration.test.ts (7 tests | 1 skipped) 4572ms
+   ✓ existing Finance authority adoption through real selected-world Core > confirms only pre-existing power, retains immutable evidence and replays one accepted action  1538ms
+   ✓ existing Finance authority adoption through real selected-world Core > does not let an administrator confirm someone else's mandate, a stale version or unknown limits  1133ms
+   ✓ existing Finance authority adoption through real selected-world Core > rechecks mandate and source changes after adoption and rolls back failed outcomes  718ms
+   ✓ existing Finance authority adoption through real selected-world Core > repairs explicitly disabled review routing without adopting new power or bumping the rule  610ms
+ ✓ test/requests-fee-review-privacy.integration.test.ts (2 tests) 2914ms
+   ✓ native Work privacy and deadline truth in isolated PostgreSQL > keeps the source creation time but excludes private notes and an overdue invoice's invented reviewer deadline  1624ms
+   ✓ native Work privacy and deadline truth in isolated PostgreSQL > keeps published acknowledgements needed without recipient deadlines while retaining administrative policy review dates  1288ms
+ ✓ test/neutral-member-workspace.test.ts (7 tests) 13ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/college-governance-finance.integration.test.ts > College governance and adult fee access > seeds college-specific sourced suggestions, requires independent publication and acknowledges only exact member audiences
+error: Campus membership scope needs its owning transition, not an in-place promotion.
+ ❯ node_modules/pg/lib/client.js:694:17
+ ❯ PostgresConnection.executeQuery node_modules/kysely/dist/esm/dialect/postgres/postgres-driver.js:90:49
+ ❯ node_modules/kysely/dist/esm/query-executor/query-executor-base.js:35:28
+ ❯ DefaultConnectionProvider.provideConnection node_modules/kysely/dist/esm/driver/default-connection-provider.js:10:20
+ ❯ DefaultQueryExecutor.executeQuery node_modules/kysely/dist/esm/query-executor/query-executor-base.js:34:16
+ ❯ UpdateQueryBuilder.execute node_modules/kysely/dist/esm/query-builder/update-query-builder.js:460:24
+ ❯ test/college-governance-finance.integration.test.ts:96:5
+     94|     expect(await visible(f.learner.actor.id)).toBe(true);
+     95|     expect(await visible(f.owner.id)).toBe(false);
+     96|     await db.updateTable("school_memberships").set({ access_scope: "as…
+       |     ^
+     97|     expect(await visible(f.secondLearner.actor.id)).toBe(false);
+     98|     expect((await governance.publishedPolicies(f.secondLearner.actor, …
+ ❯ PostgresConnection.executeQuery node_modules/kysely/dist/esm/dialect/postgres/postgres-driver.js:102:41
+ ❯ node_modules/kysely/dist/esm/query-executor/query-executor-base.js:35:28
+ ❯ DefaultConnectionProvider.provideConnection node_modules/kysely/dist/esm/driver/default-connection-provider.js:10:20
+ ❯ DefaultQueryExecutor.executeQuery node_modules/kysely/dist/esm/query-executor/query-executor-base.js:34:16
+ ❯ UpdateQueryBuilder.execute node_modules/kysely/dist/esm/query-builder/update-query-builder.js:460:24
+ ❯ test/college-governance-finance.integration.test.ts:96:5
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 6 passed (7)
+      Tests  1 failed | 38 passed | 3 skipped (42)
+   Start at  15:23:01
+   Duration  75.42s (transform 1.92s, setup 0ms, collect 12.83s, tests 59.53s, environment 1ms, prepare 2.05s)
+

@@ -1,0 +1,41 @@
+{
+  "scope": "Two isolated safe release checkouts. No live migration, deployment or production test writes.",
+  "conformanceRevision": 706,
+  "sales": {
+    "base": "80ce5de55e5f8eac84d54ac790c4502977f78db2",
+    "sourcePaths": 54,
+    "conformance": "sha256:87d6c7284dc16ff15a653b5769c99999975f4ba720787989a908d4105a9e13f5",
+    "conformanceVerified": true,
+    "backendTypecheck": "passed",
+    "mobileTypecheck": "passed"
+  },
+  "customer": {
+    "base": "1bbbe8c184aa0e655d82a87cccc0ef416bcd6c27",
+    "sourcePaths": 59,
+    "conformance": "sha256:2bf0f62374174764425ccf4b2bd43128aade24173081998bade988746aa544eb",
+    "conformanceVerified": true,
+    "backendTypecheck": "passed",
+    "mobileTypecheck": "passed",
+    "lintGate": {
+      "status": "accepted-existing-debt",
+      "filesChecked": 1310,
+      "warnings": 0,
+      "acceptedExistingErrors": 34,
+      "removedExistingErrors": 32,
+      "newFailures": 0
+    }
+  },
+  "ciReleaseGuards": {
+    "passed": 17,
+    "failed": 0,
+    "postgresIntegrationFiles": 66
+  },
+  "changedSourceLint": {
+    "initialViolations": 3,
+    "correctedFiles": [
+      "community-workspace.contribution.ts",
+      "activity-occurrence-source.test.ts"
+    ],
+    "finalFocusedDiagnostics": 0
+  }
+}

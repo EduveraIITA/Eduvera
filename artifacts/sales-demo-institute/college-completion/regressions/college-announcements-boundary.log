@@ -1,0 +1,11 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/campus-model-core-persistence-boundary.test.ts (2 tests) 19718ms
+   ✓ Campus Model Core persistence boundary > keeps business domains behind Core ports  19592ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  15:27:14
+   Duration  35.05s (transform 3.24s, setup 0ms, collect 1.00s, tests 19.72s, environment 0ms, prepare 6.33s)
+

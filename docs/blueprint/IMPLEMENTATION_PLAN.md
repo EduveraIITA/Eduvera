@@ -33,6 +33,16 @@ actual campus with immersive surrounding scenery. Map actions remain inside the 
 The full viewer uses the shared live marker layer. See the
 [verification](../VERIFICATION.md#today-live-campus-and-staff-leave-verification).
 
+## College role workflow delivery
+
+The [college workflow completion evidence](../VERIFICATION.md#college-role-workflow-completion)
+records adult Finance delegation and invoice entitlements, course announcements,
+confidential adult learner wellbeing, college policy publication and acknowledgement,
+and the corrected Work action routing. Authorized operational fee routes are
+available. Both the dedicated sales and customer releases passed their release
+checks and public browser smoke. The isolated role verification retained the
+school and coaching fixtures and the existing governance and access controls.
+
 ## Published virtual campus viewer
 
 The focused map viewer retains the shared Back navigation and supplies a compact

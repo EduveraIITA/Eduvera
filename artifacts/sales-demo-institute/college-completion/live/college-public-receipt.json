@@ -1,0 +1,316 @@
+{
+  "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "release": "2c8e03db9cbb86488bc0bf6ba7b6190ab89b5d9b",
+  "startedAt": "2026-12-20T10:37:49.923Z",
+  "checks": [
+    {
+      "role": "public",
+      "method": "GET",
+      "path": "/releasez",
+      "status": 200,
+      "ms": 261
+    },
+    {
+      "role": "public",
+      "method": "GET",
+      "path": "/readyz",
+      "status": 200,
+      "ms": 148
+    },
+    {
+      "role": "student",
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "ms": 237
+    },
+    {
+      "role": "student",
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "ms": 1902
+    },
+    {
+      "role": "student",
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/fees/?person_id=0d2f3c62-cbdb-4ac3-81ca-cd56a40ce2fa",
+      "status": 200,
+      "ms": 147
+    },
+    {
+      "role": "student",
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/fees/arrangements/workspace/?person_id=0d2f3c62-cbdb-4ac3-81ca-cd56a40ce2fa&invoice_id=f7329d53-58db-5a3d-bec5-c37ea76b8940",
+      "status": 200,
+      "ms": 249
+    },
+    {
+      "role": "student",
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/governance/policies/",
+      "status": 200,
+      "ms": 104
+    },
+    {
+      "role": "student",
+      "method": "GET",
+      "path": "/api/v1/notices/db163bde-11c9-416c-9738-b91d1e73db73?scope=self&person_id=0d2f3c62-cbdb-4ac3-81ca-cd56a40ce2fa",
+      "status": 200,
+      "ms": 134
+    },
+    {
+      "role": "student",
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/restricted-care/cases/049a2631-e705-4056-a868-8860add2e9d6/",
+      "status": 403,
+      "ms": 85
+    },
+    {
+      "role": "student",
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/fees/?person_id=cc3b0a68-3cce-40e8-bb65-8f9ed6e10a7c&invoice_id=11f88304-a48a-51ca-9457-7c47ffcd4142",
+      "status": 403,
+      "ms": 94
+    },
+    {
+      "role": "student",
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "ms": 86
+    },
+    {
+      "role": "jk_student",
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "ms": 222
+    },
+    {
+      "role": "jk_student",
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "ms": 1734
+    },
+    {
+      "role": "jk_student",
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/fees/?person_id=cc3b0a68-3cce-40e8-bb65-8f9ed6e10a7c",
+      "status": 200,
+      "ms": 156
+    },
+    {
+      "role": "jk_student",
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/fees/arrangements/workspace/?person_id=cc3b0a68-3cce-40e8-bb65-8f9ed6e10a7c&invoice_id=11f88304-a48a-51ca-9457-7c47ffcd4142",
+      "status": 200,
+      "ms": 253
+    },
+    {
+      "role": "jk_student",
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/governance/policies/",
+      "status": 200,
+      "ms": 78
+    },
+    {
+      "role": "jk_student",
+      "method": "GET",
+      "path": "/api/v1/notices/f05eca4e-c260-4e38-a851-14f2e66837e4?scope=self&person_id=cc3b0a68-3cce-40e8-bb65-8f9ed6e10a7c",
+      "status": 200,
+      "ms": 84
+    },
+    {
+      "role": "jk_student",
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/restricted-care/cases/274df777-8a71-457b-a749-56f4e2eae96d/",
+      "status": 403,
+      "ms": 75
+    },
+    {
+      "role": "jk_student",
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/fees/?person_id=0d2f3c62-cbdb-4ac3-81ca-cd56a40ce2fa&invoice_id=f7329d53-58db-5a3d-bec5-c37ea76b8940",
+      "status": 403,
+      "ms": 98
+    },
+    {
+      "role": "jk_student",
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "ms": 80
+    },
+    {
+      "role": "up_student",
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "ms": 219
+    },
+    {
+      "role": "up_student",
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "ms": 1467
+    },
+    {
+      "role": "up_student",
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/fees/?person_id=e78e7faf-8e65-4f3c-9788-70fc0bc90840",
+      "status": 200,
+      "ms": 143
+    },
+    {
+      "role": "up_student",
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/fees/arrangements/workspace/?person_id=e78e7faf-8e65-4f3c-9788-70fc0bc90840&invoice_id=cfbc0238-dff2-5e9c-b200-0244dff649fa",
+      "status": 200,
+      "ms": 236
+    },
+    {
+      "role": "up_student",
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/governance/policies/",
+      "status": 200,
+      "ms": 77
+    },
+    {
+      "role": "up_student",
+      "method": "GET",
+      "path": "/api/v1/notices/cea48237-512d-418d-afe8-068dbb0dcc36?scope=self&person_id=e78e7faf-8e65-4f3c-9788-70fc0bc90840",
+      "status": 200,
+      "ms": 87
+    },
+    {
+      "role": "up_student",
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/restricted-care/cases/f12c1915-df40-418c-ab85-6c9dbabfcf88/",
+      "status": 403,
+      "ms": 76
+    },
+    {
+      "role": "up_student",
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/fees/?person_id=0d2f3c62-cbdb-4ac3-81ca-cd56a40ce2fa&invoice_id=f7329d53-58db-5a3d-bec5-c37ea76b8940",
+      "status": 403,
+      "ms": 90
+    },
+    {
+      "role": "up_student",
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "ms": 78
+    },
+    {
+      "role": "counsellor",
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "ms": 235
+    },
+    {
+      "role": "counsellor",
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "ms": 1743
+    },
+    {
+      "role": "counsellor",
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/restricted-care/cases/049a2631-e705-4056-a868-8860add2e9d6/",
+      "status": 200,
+      "ms": 105
+    },
+    {
+      "role": "counsellor",
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/restricted-care/cases/274df777-8a71-457b-a749-56f4e2eae96d/",
+      "status": 200,
+      "ms": 109
+    },
+    {
+      "role": "counsellor",
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/restricted-care/cases/f12c1915-df40-418c-ab85-6c9dbabfcf88/",
+      "status": 200,
+      "ms": 109
+    },
+    {
+      "role": "counsellor",
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "ms": 84
+    },
+    {
+      "role": "owner",
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "ms": 235
+    },
+    {
+      "role": "owner",
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "ms": 4045
+    },
+    {
+      "role": "owner",
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/governance/fee-authority/",
+      "status": 200,
+      "ms": 281
+    },
+    {
+      "role": "owner",
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/governance/workspace/",
+      "status": 200,
+      "ms": 88
+    },
+    {
+      "role": "owner",
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "ms": 110
+    }
+  ],
+  "roles": [
+    {
+      "role": "student",
+      "passed": true,
+      "loggedOut": true
+    },
+    {
+      "role": "jk_student",
+      "passed": true,
+      "loggedOut": true
+    },
+    {
+      "role": "up_student",
+      "passed": true,
+      "loggedOut": true
+    },
+    {
+      "role": "counsellor",
+      "passed": true,
+      "loggedOut": true
+    },
+    {
+      "role": "owner",
+      "passed": true,
+      "loggedOut": true
+    }
+  ],
+  "status": "passed",
+  "finishedAt": "2026-12-20T10:38:05.922Z"
+}

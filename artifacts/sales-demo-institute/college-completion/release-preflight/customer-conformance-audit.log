@@ -1,0 +1,249 @@
+
+> thatcampus-node-backend@1.0.0 simulation:conformance:audit
+> node --import tsx scripts/verify-simulation-conformance.ts --json
+
+{
+  "revision": 706,
+  "fingerprint": "sha256:2bf0f62374174764425ccf4b2bd43128aade24173081998bade988746aa544eb",
+  "components": {
+    "conformance_verifier": "sha256:d8d2b1637cc305beb3580f9e4a52a664607260542411268e567a37b78e2f9203",
+    "effects": "sha256:691416da87ae2f81cbd22e278c5ca993b76d090947f3a502257469005d0bcc32",
+    "evidence_tests": "sha256:cf14f0c5b6c2c8ea2bffc2ac1ee41a2fe6b7ccb03e4c5905cb8fb6cdffc5404d",
+    "frontend_environment": "sha256:a47d9c04b21adb602055752739234770e379d2a7f3c3e9bde2ba583712ac7cf8",
+    "shared_contracts": "sha256:42200f805ffd694da69431097e3588a6ef970c57db34cc7758739d3b5e414ac5",
+    "module_graph": "sha256:163f0a3c1c8ec5f49e3b172312f53bd3fa732440d344daaf7c4b0dae1dc8bd57",
+    "operational_sources": "sha256:f1adda86a2197189a2cb55a040f07e2a49a46823d503172eb8fb5772620be3b8",
+    "platform_runtime_sources": "sha256:4ef86381c7c9e80b61391b0c7525e790de2ddd774a3b2bb9f98f3fced1275727",
+    "shared_material": "sha256:cdc44e934b1ae9224e279673ad5a477cdde5527a126de1fd531e4b13aec0a7ef",
+    "schema": "sha256:544d715710d80f81368a854962119373a496028e058ad13c6e741c3201b8af1d",
+    "time": "sha256:8282f680ec6f7d753a70ee3e6eaae46115eb210240f88633497ae08f3b7a8874",
+    "workers": "sha256:d4c4be57a8e2fc4e6f6809b71227e7080d8ffcac86a60a895ef11c5883c5ffec"
+  },
+  "app_modules": [
+    "GateModule",
+    "OrganizationModule",
+    "OperatingRulesModule",
+    "TeacherFeedbackModule",
+    "AnalyticsModule",
+    "SchedulePlanningModule",
+    "CompanyModule",
+    "PrincipalInsightsModule",
+    "RolesModule",
+    "DatabaseModule",
+    "AuthModule",
+    "SchoolModule",
+    "LearningAssignmentsModule",
+    "TeachingSessionsModule",
+    "FinanceArrangementsModule",
+    "NativeFeeReviewsModule",
+    "ResourceLoansModule",
+    "FacilitiesModule",
+    "AccommodationModule",
+    "DiningModule",
+    "CampusDatesModule",
+    "ChatModule",
+    "AiModule",
+    "AgentModule",
+    "CoordinationModule",
+    "PeopleModule",
+    "DayPlanModule",
+    "PhotoAttendanceModule",
+    "OperationsModule",
+    "CampusEventsModule",
+    "StaffOperationsModule",
+    "GovernanceModule",
+    "RestrictedCareModule",
+    "InstitutionOnboardingModule",
+    "InstitutionActivationModule",
+    "InstitutionSetupModule",
+    "AssessmentsModule",
+    "AcademicReportsModule",
+    "DepartureCoordinationModule",
+    "RequestsModule",
+    "NoticesModule",
+    "AttentionModule",
+    "AttendanceModelModule",
+    "ActivityAttendanceModule",
+    "AgentChannelModule",
+    "CalendarIntegrationsModule",
+    "CampusViewModule",
+    "CampusScenesModule",
+    "CampusSceneImportModule",
+    "CampusScenarioModule",
+    "SimulationModule",
+    "OperatingDayModule",
+    "WorkspaceModule"
+  ],
+  "timers": [
+    {
+      "file": "backend/src/agent/agent.service.ts",
+      "interval_calls": 0,
+      "timeout_calls": 2
+    },
+    {
+      "file": "backend/src/agent/channels/channel.service.ts",
+      "interval_calls": 1,
+      "timeout_calls": 1
+    },
+    {
+      "file": "backend/src/agent/long-term-memory.ts",
+      "interval_calls": 1,
+      "timeout_calls": 0
+    },
+    {
+      "file": "backend/src/agent/providers.ts",
+      "interval_calls": 0,
+      "timeout_calls": 1
+    },
+    {
+      "file": "backend/src/auth/auth.service.ts",
+      "interval_calls": 1,
+      "timeout_calls": 0
+    },
+    {
+      "file": "backend/src/common/invitation-queue.ts",
+      "interval_calls": 1,
+      "timeout_calls": 0
+    },
+    {
+      "file": "backend/src/common/rate-limit.ts",
+      "interval_calls": 1,
+      "timeout_calls": 0
+    },
+    {
+      "file": "backend/src/company/marketing.worker.ts",
+      "interval_calls": 1,
+      "timeout_calls": 0
+    },
+    {
+      "file": "backend/src/departure-coordination/transport-retention.service.ts",
+      "interval_calls": 1,
+      "timeout_calls": 0
+    },
+    {
+      "file": "backend/src/operations/payment-email.service.ts",
+      "interval_calls": 1,
+      "timeout_calls": 0
+    },
+    {
+      "file": "backend/src/operations/razorpay.service.ts",
+      "interval_calls": 1,
+      "timeout_calls": 0
+    },
+    {
+      "file": "backend/src/people/people-import.service.ts",
+      "interval_calls": 1,
+      "timeout_calls": 0
+    },
+    {
+      "file": "backend/src/school/school-event.service.ts",
+      "interval_calls": 4,
+      "timeout_calls": 1
+    },
+    {
+      "file": "backend/src/simulation/simulation-control-boundary.ts",
+      "interval_calls": 0,
+      "timeout_calls": 1
+    },
+    {
+      "file": "backend/src/simulation/simulation-worker.service.ts",
+      "interval_calls": 1,
+      "timeout_calls": 0
+    },
+    {
+      "file": "backend/src/staff-operations/staff-operations.service.ts",
+      "interval_calls": 1,
+      "timeout_calls": 0
+    }
+  ],
+  "standalone_workers": [
+    {
+      "file": "backend/src/chat/matrix/matrix-worker.ts",
+      "mechanism": "timers_promises_loop"
+    }
+  ],
+  "wall_clock_calls": [
+    "backend/src/common/account-email-queue.ts:71:Date.now"
+  ],
+  "external_effect_calls": [
+    "backend/src/campus-scene-import/scene-import.floor-plan-discovery.ts:103:fetch",
+    "backend/src/campus-scene-import/scene-import.floor-plan-discovery.ts:224:fetch",
+    "backend/src/campus-scene-import/scene-import.floor-plan-discovery.ts:311:fetch",
+    "backend/src/campus-scene-import/scene-import.provider.ts:154:fetch",
+    "backend/src/campus-scene-import/scene-import.vector-map.ts:22:fetch",
+    "backend/src/chat/matrix/matrix-client.ts:147:fetch",
+    "backend/src/common/brand-assets.ts:1:node:fs/promises",
+    "backend/src/common/email-transport.ts:16:fetch",
+    "backend/src/common/email-transport.ts:1:nodemailer",
+    "backend/src/common/environment-files.ts:1:node:fs",
+    "backend/src/common/environment-files.ts:2:node:fs/promises",
+    "backend/src/operations/razorpay.client.ts:49:fetch",
+    "backend/src/photo-attendance/vision-client.ts:113:fetch"
+  ],
+  "evidence_blockers": [
+    "AcademicReportsModule:realtime",
+    "AnalyticsModule:events",
+    "AnalyticsModule:realtime",
+    "AssessmentsModule:realtime",
+    "AttentionModule:commands",
+    "AttentionModule:events",
+    "AttentionModule:queries",
+    "AttentionModule:realtime",
+    "AttentionModule:snapshot",
+    "CalendarIntegrationsModule:realtime",
+    "CampusEventsModule:realtime",
+    "CoordinationModule:commands",
+    "CoordinationModule:events",
+    "CoordinationModule:queries",
+    "CoordinationModule:realtime",
+    "CoordinationModule:snapshot",
+    "DayPlanModule:realtime",
+    "DepartureCoordinationModule:realtime",
+    "GovernanceModule:events",
+    "GovernanceModule:realtime",
+    "InstitutionSetupModule:realtime",
+    "NoticesModule:commands",
+    "NoticesModule:events",
+    "NoticesModule:queries",
+    "NoticesModule:realtime",
+    "NoticesModule:snapshot",
+    "OperatingDayModule:commands",
+    "OperatingDayModule:events",
+    "OperatingDayModule:queries",
+    "OperatingDayModule:realtime",
+    "OperatingDayModule:snapshot",
+    "OperatingRulesModule:realtime",
+    "OrganizationModule:commands",
+    "OrganizationModule:events",
+    "OrganizationModule:queries",
+    "OrganizationModule:realtime",
+    "OrganizationModule:snapshot",
+    "PeopleModule:realtime",
+    "PhotoAttendanceModule:commands",
+    "PhotoAttendanceModule:events",
+    "PhotoAttendanceModule:queries",
+    "PhotoAttendanceModule:realtime",
+    "PhotoAttendanceModule:snapshot",
+    "PrincipalInsightsModule:commands",
+    "PrincipalInsightsModule:events",
+    "PrincipalInsightsModule:realtime",
+    "PrincipalInsightsModule:snapshot",
+    "RequestsModule:realtime",
+    "RestrictedCareModule:realtime",
+    "RolesModule:commands",
+    "RolesModule:events",
+    "RolesModule:queries",
+    "RolesModule:realtime",
+    "RolesModule:snapshot",
+    "StaffOperationsModule:realtime",
+    "TeacherFeedbackModule:commands",
+    "TeacherFeedbackModule:events",
+    "TeacherFeedbackModule:queries",
+    "TeacherFeedbackModule:realtime",
+    "TeacherFeedbackModule:snapshot",
+    "WorkspaceModule:events",
+    "WorkspaceModule:realtime"
+  ],
+  "errors": []
+}
+Simulation conformance lock is stale. Review the audit, increase SIMULATION_CONFORMANCE_REVISION, then run npm run simulation:conformance:update.
