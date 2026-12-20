@@ -305,7 +305,7 @@ function audienceLabel(audience: NoticeAudience, references?: NoticeReferences) 
 }
 function AudienceChoice({ label, selected, disabled, separator, onPress }: { label: string; selected: boolean; disabled: boolean; separator: boolean; onPress: () => void }) {
   const { colors } = useTheme();
-  return <Pressable accessibilityRole="checkbox" accessibilityLabel={label} accessibilityState={{ checked: selected, disabled }} disabled={disabled} onPress={onPress}
+  return <Pressable accessibilityRole="checkbox" accessibilityLabel={label} aria-checked={selected} accessibilityState={{ checked: selected, disabled }} disabled={disabled} onPress={onPress}
     style={({ pressed }) => ({ minHeight: 52, flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 12, borderTopWidth: separator ? 1 : 0, borderColor: colors.border, opacity: disabled ? 0.5 : pressed ? 0.7 : 1 })}>
     <View accessible={false} style={{ width: 22, height: 22, borderRadius: 6, borderWidth: selected ? 0 : 1, borderColor: colors.muted, backgroundColor: selected ? colors.action : 'transparent', alignItems: 'center', justifyContent: 'center' }}>{selected ? <Text style={{ color: colors.onAction, fontSize: 15, fontWeight: '700' }}>✓</Text> : null}</View>
     <Text style={{ color: colors.ink, fontSize: 15, lineHeight: 21, flex: 1 }}>{label}</Text>

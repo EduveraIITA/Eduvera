@@ -9,7 +9,7 @@ import * as audiences from '../src/lib/update-audiences';
 
 const require = createRequire(import.meta.url);
 const Box = ({ children }: React.PropsWithChildren) => React.createElement('div', null, children);
-const Pressable = ({ children, accessibilityLabel, accessibilityState, disabled, onPress }: React.PropsWithChildren<{ accessibilityLabel?: string; accessibilityState?: { checked?: boolean }; disabled?: boolean; onPress?: () => void }>) => React.createElement('button', { role: 'checkbox', 'aria-label': accessibilityLabel, 'aria-checked': accessibilityState?.checked, disabled, onClick: onPress }, children);
+const Pressable = ({ children, accessibilityLabel, 'aria-checked': checked, disabled, onPress }: React.PropsWithChildren<{ accessibilityLabel?: string; 'aria-checked'?: boolean; disabled?: boolean; onPress?: () => void }>) => React.createElement('button', { role: 'checkbox', 'aria-label': accessibilityLabel, 'aria-checked': checked, disabled, onClick: onPress }, children);
 const Search = ({ label, value, onChangeText }: { label: string; value: string; onChangeText(value: string): void }) => React.createElement('input', { 'aria-label': label, value, onChange: (event: React.ChangeEvent<HTMLInputElement>) => onChangeText(event.target.value) });
 const Segments = ({ value, options, selectedBackground, selectedTextColor, onChange }: { value: string; options: Array<{ value: string; label: string }>; selectedBackground?: string; selectedTextColor?: string; onChange(value: string): void }) => React.createElement('div', null, options.map(option => React.createElement('button', { key: option.value, 'aria-label': option.label, 'aria-pressed': option.value === value, style: option.value === value ? { backgroundColor: selectedBackground, color: selectedTextColor } : {}, onClick: () => onChange(option.value) }, option.label)));
 
@@ -56,6 +56,7 @@ test('audience search preserves focus and selection while priority uses semantic
     const course = dom.window.document.querySelector('input[aria-label="Find a course"]') as HTMLInputElement;
     assert.ok(course);
     const firstCourse = dom.window.document.querySelector('button[aria-label="Electrical engineering learners"]') as HTMLButtonElement;
+    assert.equal(firstCourse.getAttribute('aria-checked'), 'false');
     await act(async () => firstCourse.click());
     const secondCourse = dom.window.document.querySelector('button[aria-label="Mechanical engineering learners"]') as HTMLButtonElement;
     await act(async () => secondCourse.click());
