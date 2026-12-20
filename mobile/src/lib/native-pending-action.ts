@@ -10,6 +10,7 @@ import { pendingFileUriAllowed } from './private-file-policy';
 import { privateUploadForm } from './upload-form';
 import { academicCatalogueCommandObsolete, nativePeopleAcademicCatalogueAllowed } from './people-academic-catalogue';
 import { definitiveDayPlanPublicationRefusal } from './schedule-day-policy';
+import { definitiveScheduleCommandRefusal } from './schedule-planning-policy';
 import { definitiveExamScheduleRefusal } from './assessment-schedule-amendments';
 import { assignmentHandoverObsolete } from './assignment-handover-policy';
 import { nativePeopleAcademicImportAllowed } from './people-academic-import';
@@ -176,7 +177,7 @@ export function definitiveNativeRefusal(error: unknown, alreadyUncertain: boolea
   const status = object(error)?.status;
   if (action?.scope && nativePendingObsoleteProof(error, action as NativePendingAction)) return true;
   if (action?.domain === 'events' && action.scope && definitiveEventLifecycleRefusal(error, action as NativePendingAction)) return true;
-  if (action?.domain === 'schedule' && action.scope && definitiveDayPlanPublicationRefusal(error, action as NativePendingAction)) return true;
+  if (action?.domain === 'schedule' && action.scope && (definitiveDayPlanPublicationRefusal(error, action as NativePendingAction) || definitiveScheduleCommandRefusal(error, action as NativePendingAction))) return true;
   if (!alreadyUncertain && action?.domain === 'simulation' && status === 429) {
     const refusal = object(object(object(error)?.details)?.error);
     if (refusal?.status === 429 && refusal.code === 'simulation_institution_capacity'

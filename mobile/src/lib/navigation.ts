@@ -9,9 +9,16 @@ export function canonicalInstitutionHref(value: string): string {
   url.searchParams.delete('section');
   return `${target}${url.search}${url.hash}`;
 }
+/** Bounded entry aliases to the existing responsibility-composed areas. */
+export function canonicalAreaHref(value: string): string {
+  const url = new URL(value, 'https://thatcampus.invalid');
+  const target = ({ '/areas/staff': '/areas/responsibilities', '/areas/gate-control': '/areas/in-out',
+    '/areas/repairs': '/areas/facilities' } as Record<string, string>)[url.pathname.replace(/\/$/, '')];
+  return target ? `${target}${url.search}${url.hash}` : value;
+}
 export function canonicalNativeHref(value: string): string {
   if (!isInternalHref(value)) throw new Error('This link is outside ThatCampus.');
-  value = canonicalInstitutionHref(value);
+  value = canonicalAreaHref(canonicalInstitutionHref(value));
   if (['/', '/home', '/dashboard'].includes(value)) return '/today';
   if (/^\/account\/profile(?:[?#]|$)/.test(value)) return value.replace('/account/profile', '/more/account');
   if (value.startsWith('/account/security')) return value.replace('/account/security', '/more/account/security');

@@ -403,7 +403,7 @@ function ResourceLoan({ root, loan, write, saved, href }: { root: string; loan: 
   useScreenExitGuard({ blocked: write.busy || reviewing || questionBusy, dirty: action !== 'custody' && !!action && (!!note.trim() || Object.keys(parts).length > 0 || confirmed || action === 'due' && due !== loan.due_at || action === 'claim' && !!observed),
     onLeave: () => { cancelReview.current?.(); closeEditor(); } });
   let receivable: ReturnType<typeof resourceReceivableParts> = [], missingReturn = '';
-  try { receivable = resourceReceivableParts(loan, action === 'correct' ? supersedes : ''); } catch (cause) { missingReturn = cause instanceof Error ? cause.message : 'Choose the current return receipt.'; }
+  try { if (action === 'return' || action === 'correct') receivable = resourceReceivableParts(loan, action === 'correct' ? supersedes : ''); } catch (cause) { missingReturn = cause instanceof Error ? cause.message : 'Choose the current return receipt.'; }
   const currentClock = clock.read;
   const choose = async (value: LoanAction | null, id = '') => {
     if (reviewPending.current) return;
@@ -483,7 +483,7 @@ function ResourceLoan({ root, loan, write, saved, href }: { root: string; loan: 
   function chooseReturn(id: string) { const receipt = returns.find(value => value.id === id); setSupersedes(id); setParts(Object.fromEntries(receipt?.parts.map(part => [part.part_id, { quantity: String(part.quantity), condition: part.condition }]) ?? [])); setObserved(receipt?.observed_at ?? now); setConfirmed(false); setError(''); }
   const dueValid = Date.parse(due) > Date.parse(loan.issued_at) && Date.parse(due) !== Date.parse(loan.due_at);
   const submit = async () => {
-    setError(''); if (!action || !confirmed || questionEditorKind(action)) return;
+    setError(''); if (!action || action !== 'due' && !confirmed || questionEditorKind(action)) return;
     if (changed) { setError('Review the changed loan before recording your retained entries.'); return; }
     const body: Record<string, unknown> = { expected_revision: reviewedRevision };
     let suffix = '';
@@ -530,7 +530,7 @@ function ResourceLoan({ root, loan, write, saved, href }: { root: string; loan: 
         </View>)}
         {reviewing ? <Loading /> : <NativeTimeField label="Received on" value={observed} onChange={setObserved} disabled={locked || !Number.isFinite(Date.parse(now))} minimumDate={new Date(loan.issued_at)} maximumDate={Number.isFinite(Date.parse(now)) ? new Date(Math.max(Date.parse(now), Date.parse(loan.issued_at))) : undefined} />}
       </> : action === 'due' ? loan.due_timezone ? <RecordedZonedTimeField label="New due date" initial={due} timezone={loan.due_timezone}
-        clockLabel="Item campus time" onChange={value => { setDue(value); setConfirmed(false); }} disabled={locked} grouped />
+        clockLabel="Item campus time" onChange={setDue} disabled={locked} grouped />
         : <NativeTimeField label="New due date" value={due} onChange={setDue} disabled={locked} /> : action === 'claim' ? <>
         <Notice message={`Your report goes to ${loan.custodian.label}, the custodian for this loan. The return still needs to be recorded.`} />
         {reviewing ? <Loading /> : <TemporalField label={claimTimeLabel} rowLabel={claimTimeLabel} mode="datetime" value={observed} onChange={editObserved} disabled={formLocked || !claimClock}
@@ -546,8 +546,8 @@ function ResourceLoan({ root, loan, write, saved, href }: { root: string; loan: 
         <Button title="Send question" busy={questionBusy || write.busy} disabled={questionBusy || locked || changed} onPress={questionReview.confirm} />
         <Button title="Keep editing" kind="secondary" disabled={questionBusy || write.busy} onPress={questionReview.cancel} />
       </> : <Button title="Review question" busy={questionBusy} disabled={formLocked || changed || !canQuestion || !details} onPress={openManualQuestionReview} /> : <>
-        <LabeledSwitch label={action === 'return' || action === 'correct' ? 'I checked these actual items and quantities.' : 'I reviewed this action.'} value={confirmed} onChange={setConfirmed} disabled={locked} />
-        <Button title={action === 'return' ? 'Record received' : action === 'correct' ? 'Save correction' : 'Save'} busy={write.busy || reviewing} disabled={locked || changed || Boolean(missingReturn) || action === 'due' && !dueValid || (action === 'return' || action === 'correct') && (!Number.isFinite(Date.parse(now)) || !Number.isFinite(Date.parse(observed))) || !confirmed || action !== 'return' && note.trim().length < 3} onPress={() => { void submit(); }} />
+        {action === 'due' ? <DomainText>{!dueValid ? 'Choose a different due date and time after the item was issued.' : note.trim().length < 3 ? 'Enter a short reason for the change.' : 'The new due date will be recorded in the loan history.'}</DomainText> : <LabeledSwitch label={action === 'return' || action === 'correct' ? 'I checked these actual items and quantities.' : 'I reviewed this action.'} value={confirmed} onChange={setConfirmed} disabled={locked} />}
+        <Button title={action === 'return' ? 'Record received' : action === 'correct' ? 'Save correction' : action === 'due' ? 'Save due date' : 'Save'} busy={write.busy || reviewing} disabled={locked || changed || Boolean(missingReturn) || action === 'due' && !dueValid || (action === 'return' || action === 'correct') && (!Number.isFinite(Date.parse(now)) || !Number.isFinite(Date.parse(observed))) || action !== 'due' && !confirmed || action !== 'return' && note.trim().length < 3} onPress={() => { void submit(); }} />
       </>}
       {!questionReview ? <Button title="Cancel" kind="secondary" disabled={formLocked || !!formKind && back.disabled} onPress={formKind ? back.onPress : closeEditor} /> : null}
     </Section>}

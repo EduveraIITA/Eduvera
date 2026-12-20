@@ -1,0 +1,408 @@
+{
+  "source": "21 December 2026 implementation completeness review and user-approved 8-phase plan",
+  "baseline": {
+    "customer": "bf7edab558d620c3f3ab68e0f7472e91cfd267b8",
+    "sales": "ab77fc4dfd6de8c0485c898d766b2ed03cf0bed1",
+    "localApi": "ready",
+    "localWeb": 200
+  },
+  "scope": {
+    "assistant": "parked",
+    "simulation": "No new Simulation product development; existing conformance and isolation gates retained",
+    "historicalRecords": "revision, void, cancel or archive according to owning rules",
+    "domainOwnership": "Owner explicitly requires existing DT Core command, authority, event, outcome and canonical domain paths. No parallel ERP or duplicate domain records."
+  },
+  "phases": [
+    {
+      "phase": 1,
+      "title": "Critical blockers",
+      "status": "verified",
+      "findings": [
+        {
+          "id": "1.1",
+          "finding": "Timetable conflict recovery and activity draft discard",
+          "status": "verified",
+          "evidence": [
+            "phase1/activity-integration.log",
+            "phase1/mobile-targeted-complete.log",
+            "phase1/browser.json",
+            "phase1/schedule-conflict-recovered.png",
+            "phase1/schedule-discarded.png"
+          ],
+          "notes": "23 PostgreSQL activity cases passed. Browser produced exact 409, retained command released, discard removes only draft. Published source preserved."
+        },
+        {
+          "id": "1.2",
+          "finding": "Insights period selection and principal/teacher access",
+          "status": "verified",
+          "evidence": [
+            "phase1/insights-original-data.json",
+            "phase1/analytics-integration.log",
+            "phase1/insights-policy.log",
+            "phase1/browser.json",
+            "phase1/insights-upcoming.png"
+          ],
+          "notes": "Actual reviewer term starts 22 December, after review on 21 December. Upcoming periods are visible without an unnecessary reporting 404. Teacher-specific reporting period discovery respects assigned scope."
+        },
+        {
+          "id": "1.3",
+          "finding": "Resource due date Save",
+          "status": "verified",
+          "evidence": [
+            "phase1/mobile-targeted-complete.log",
+            "phase1/resources-integration.log"
+          ],
+          "notes": "Rendered mounted due-date form and compiled authenticated HTTP extension, authorization, history and same-key replay passed."
+        },
+        {
+          "id": "1.4",
+          "finding": "Event audience and publication",
+          "status": "verified",
+          "evidence": [
+            "phase1/insights-original-data.json",
+            "phase1/event-integration.log"
+          ],
+          "notes": "Core command/footprint publication passed with zero eligible learners for optional open event without consent, payment or attendance; mandatory event kept draft. Existing family consent pathway passed."
+        },
+        {
+          "id": "1.5",
+          "finding": "Visitor approval 502",
+          "status": "verified-recovery",
+          "evidence": [
+            "phase1/gate-original-log.json",
+            "phase1/mobile-targeted-complete.log",
+            "phase1/transport-gate-year.log",
+            "phase1/browser.json",
+            "phase1/visitor-approvals-recovered.png"
+          ],
+          "notes": "Original gateway cause unavailable; retained API requests returned 200. Injected browser 502 retries automatically and displays host inbox. Actual authorization integration passed."
+        },
+        {
+          "id": "1.6",
+          "finding": "Canonical Staff, Gate Control and Repairs access",
+          "status": "verified",
+          "evidence": [
+            "phase1/mobile-targeted-complete.log",
+            "phase1/browser.json",
+            "phase1/alias-staff.png",
+            "phase1/alias-gate-control.png",
+            "phase1/alias-repairs.png"
+          ],
+          "notes": "Bounded entry redirects to existing responsibility-composed surfaces; no duplicate pages."
+        },
+        {
+          "id": "1.7",
+          "finding": "Departure trip and participant selection",
+          "status": "verified",
+          "evidence": [
+            "phase1/mobile-targeted-complete.log",
+            "phase1/transport-gate-year.log"
+          ],
+          "notes": "Collector candidates exclude inactive accounts, deduplicate roles and have readable names. One route/collector preselects, direction and required fields guided, owning lifecycle test passes."
+        },
+        {
+          "id": "1.8",
+          "finding": "Academic year preparation and term activation",
+          "status": "verified",
+          "evidence": [
+            "phase1/transport-gate-year.log",
+            "phase1/term-browser.json",
+            "phase1/term-prepared.png",
+            "phase1/term-activation-editor.png",
+            "phase1/term-activated.png"
+          ],
+          "notes": "Saved inactive prepared term through existing domain API, followed activation link, selected Active and saved through actual browser, read back active state. No automatic authority, enrollment or schedule publication."
+        }
+      ],
+      "checks": {
+        "mobileFull": 2489,
+        "targetedMobile": 83,
+        "activityPostgres": 23,
+        "analyticsPostgres": 19,
+        "eventsPostgres": 2,
+        "transportGateYear": 55,
+        "resources": 17,
+        "browser": 7,
+        "typecheck": "passed",
+        "conformance": "phase1/conformance-final.log"
+      }
+    },
+    {
+      "phase": 2,
+      "title": "Institution setup and operational authority",
+      "status": "in_progress",
+      "findings": [
+        {
+          "id": "2.1",
+          "finding": "Routine Governance prerequisites",
+          "status": "pending",
+          "evidence": []
+        },
+        {
+          "id": "2.2",
+          "finding": "People directory filters, profiles and lifecycle",
+          "status": "pending",
+          "evidence": []
+        },
+        {
+          "id": "2.3",
+          "finding": "Shareable invitations",
+          "status": "pending",
+          "evidence": []
+        },
+        {
+          "id": "2.4",
+          "finding": "Organisation chart navigation",
+          "status": "pending",
+          "evidence": []
+        },
+        {
+          "id": "2.5",
+          "finding": "Institution-defined policies",
+          "status": "pending",
+          "evidence": []
+        },
+        {
+          "id": "2.6",
+          "finding": "Capability onboarding",
+          "status": "pending",
+          "evidence": []
+        }
+      ]
+    },
+    {
+      "phase": 3,
+      "title": "Academic workflows",
+      "status": "pending",
+      "findings": [
+        {
+          "id": "3.1",
+          "finding": "Timetable weekly and daily grids",
+          "status": "pending",
+          "evidence": []
+        },
+        {
+          "id": "3.2",
+          "finding": "Calendar week/day, recurrence, timed dates, sessions and ICS",
+          "status": "pending",
+          "evidence": []
+        },
+        {
+          "id": "3.3",
+          "finding": "Attendance class/student summaries and PDF/CSV",
+          "status": "pending",
+          "evidence": []
+        },
+        {
+          "id": "3.4",
+          "finding": "Assessment cycles, grading policy, amendments, cancellations and marks import/export",
+          "status": "pending",
+          "evidence": []
+        },
+        {
+          "id": "3.5",
+          "finding": "Reports PDF, guardian/student sharing and revisions",
+          "status": "pending",
+          "evidence": []
+        }
+      ]
+    },
+    {
+      "phase": 4,
+      "title": "Communication and notifications",
+      "status": "pending",
+      "findings": [
+        {
+          "id": "4.1",
+          "finding": "Messages inbox, direct/group conversations and announcements",
+          "status": "pending",
+          "evidence": []
+        },
+        {
+          "id": "4.2",
+          "finding": "Acknowledgements and approvals in Work",
+          "status": "pending",
+          "evidence": []
+        },
+        {
+          "id": "4.3",
+          "finding": "Notification preferences and channels",
+          "status": "pending",
+          "evidence": []
+        },
+        {
+          "id": "4.4",
+          "finding": "Today and Work contextual coverage",
+          "status": "pending",
+          "evidence": []
+        }
+      ]
+    },
+    {
+      "phase": 5,
+      "title": "Fees and Receipts",
+      "status": "pending",
+      "findings": [
+        {
+          "id": "5.1",
+          "finding": "Fee structures and recurring billing",
+          "status": "pending",
+          "evidence": []
+        },
+        {
+          "id": "5.2",
+          "finding": "Individual/group charges",
+          "status": "pending",
+          "evidence": []
+        },
+        {
+          "id": "5.3",
+          "finding": "Cash/bank payments",
+          "status": "pending",
+          "evidence": []
+        },
+        {
+          "id": "5.4",
+          "finding": "PDF receipts/invoices",
+          "status": "pending",
+          "evidence": []
+        },
+        {
+          "id": "5.5",
+          "finding": "Outstanding and overdue balances",
+          "status": "pending",
+          "evidence": []
+        },
+        {
+          "id": "5.6",
+          "finding": "Instalments/refunds/reconciliation",
+          "status": "pending",
+          "evidence": []
+        },
+        {
+          "id": "5.7",
+          "finding": "Authorized payer access",
+          "status": "pending",
+          "evidence": []
+        },
+        {
+          "id": "5.8",
+          "finding": "Payment gateway integration reuse",
+          "status": "pending",
+          "evidence": []
+        }
+      ]
+    },
+    {
+      "phase": 6,
+      "title": "Campus operations",
+      "status": "pending",
+      "findings": [
+        {
+          "id": "6.1",
+          "finding": "In & Out connected visits, manual code and approvals",
+          "status": "pending",
+          "evidence": []
+        },
+        {
+          "id": "6.2",
+          "finding": "Departure route amendment, trips and collectors",
+          "status": "pending",
+          "evidence": []
+        },
+        {
+          "id": "6.3",
+          "finding": "Accommodation occupancy, transfer, outings and maintenance blocks",
+          "status": "pending",
+          "evidence": []
+        },
+        {
+          "id": "6.4",
+          "finding": "Resources reservations, condition, edit and retire",
+          "status": "pending",
+          "evidence": []
+        },
+        {
+          "id": "6.5",
+          "finding": "Dining structured menu, meal plans, eligibility, dietary and service attendance",
+          "status": "pending",
+          "evidence": []
+        },
+        {
+          "id": "6.6",
+          "finding": "Facilities preventive maintenance, parts, costs and routing",
+          "status": "pending",
+          "evidence": []
+        },
+        {
+          "id": "6.7",
+          "finding": "Student Care specific verified gaps",
+          "status": "pending",
+          "evidence": []
+        }
+      ]
+    },
+    {
+      "phase": 7,
+      "title": "Virtual Campus",
+      "status": "pending",
+      "findings": [
+        {
+          "id": "7.1",
+          "finding": "Live activity, repair and resource indicators",
+          "status": "pending",
+          "evidence": []
+        },
+        {
+          "id": "7.2",
+          "finding": "Authorized occupancy",
+          "status": "pending",
+          "evidence": []
+        },
+        {
+          "id": "7.3",
+          "finding": "Interiors and wayfinding",
+          "status": "pending",
+          "evidence": []
+        },
+        {
+          "id": "7.4",
+          "finding": "Direct operational destination links",
+          "status": "pending",
+          "evidence": []
+        }
+      ]
+    },
+    {
+      "phase": 8,
+      "title": "Final acceptance and deployment",
+      "status": "pending",
+      "findings": [
+        {
+          "id": "8.1",
+          "finding": "Three demos, all relevant roles, school/coaching/college",
+          "status": "pending",
+          "evidence": []
+        },
+        {
+          "id": "8.2",
+          "finding": "Responsive light/dark screenshots",
+          "status": "pending",
+          "evidence": []
+        },
+        {
+          "id": "8.3",
+          "finding": "Authorization, integrity and regression checks",
+          "status": "pending",
+          "evidence": []
+        },
+        {
+          "id": "8.4",
+          "finding": "Customer and sales deployment, exact live receipts",
+          "status": "pending",
+          "evidence": []
+        }
+      ]
+    }
+  ]
+}

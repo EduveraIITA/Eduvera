@@ -1,0 +1,28 @@
+✔ attendance summary distinguishes no records, excused-only records, missing data and zero attendance (27.33225ms)
+✔ campus comparison fetches exact institution reports without inherited class or workspace filters (1.369ms)
+✔ campus comparison withholds results if the reports cover different terms or dates (0.096458ms)
+✔ three-campus selection swaps occupied choices and removes unavailable campuses without duplication (0.139208ms)
+✔ institution and assigned links resolve to their own data reads instead of another chooser (0.19025ms)
+✔ explicit invalid, duplicate and mixed scope selectors never substitute another context (0.286541ms)
+✔ relationship access requires exact contribution key, declared scope and destination identity (0.476958ms)
+✔ query order and retained reporting filters preserve the selected work context (0.247541ms)
+✔ family requests carry exact learner and omit retained staff class filters (0.143333ms)
+✔ ambiguous class and period filters fail closed while one old class alias is canonicalized (0.130542ms)
+✔ canonical topic classification keeps institution review distinct from analytics and unsupported paths (0.283834ms)
+✔ context switches retain filters and clear exact old learner and institution-only topics (0.146458ms)
+✔ wire identity rejects another school, audience, learner, period or selected class (0.2915ms)
+✔ family wire must confirm exact learner and never includes institution-only aggregates (0.176584ms)
+✔ complete analytics accepts fractional attendance and averages plus honest nullable ratios (0.213167ms)
+✔ malformed analytics rows fail closed before native reducers, charts or date labels consume them (0.356959ms)
+✔ nonnumeric, nonfinite or omitted analytics scalars cannot become confirmed metrics (1.013625ms)
+✔ branch analytics keeps exact campus identity through topic links and drops it for other audiences (0.124167ms)
+✔ campus dashboard paths and responses stay bound to one appointed campus (0.330042ms)
+✔ exact teaching periods are retained for aggregate reports and revalidated against the response (0.361958ms)
+ℹ tests 20
+ℹ suites 0
+ℹ pass 20
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 303.505459

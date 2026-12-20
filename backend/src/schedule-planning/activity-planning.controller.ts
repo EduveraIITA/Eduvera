@@ -12,6 +12,7 @@ export class ActivityPlanningController {
   @Put('plans/:id') @HttpCode(200) update(@Req() r: AuthenticatedRequest, @Param('schoolId') school: string, @Param('id') id: string) { return this.service.update(r, school, id, r.body); }
   @Post('plans/:id/publish') @HttpCode(200) publish(@Req() r: AuthenticatedRequest, @Param('schoolId') school: string, @Param('id') id: string) { return this.service.publish(r, school, id, r.body); }
   @Post('plans/:id/revise') @HttpCode(200) revise(@Req() r: AuthenticatedRequest, @Param('schoolId') school: string, @Param('id') id: string) { return this.service.revise(r, school, id, r.body); }
+  @Post('plans/:id/discard') @HttpCode(200) discard(@Req() r: AuthenticatedRequest, @Param('schoolId') school: string, @Param('id') id: string) { return this.service.discard(r, school, id, r.body); }
   @Post('plans/:id/cancel') @HttpCode(200) cancel(@Req() r: AuthenticatedRequest, @Param('schoolId') school: string, @Param('id') id: string) { return this.service.cancel(r, school, id, r.body); }
   @Get('occurrences') occurrences(@Req() r: AuthenticatedRequest, @Param('schoolId') school: string, @Query() query: unknown, @Query('scope_view') scoped?: unknown) {
     return scoped === undefined ? this.service.listOccurrences(r.authUser, school, query)

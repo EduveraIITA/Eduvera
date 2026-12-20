@@ -1,0 +1,21 @@
+{
+  "scope": "synthetic Audit C Campus; read-only local PostgreSQL",
+  "asOf": "2026-12-21 Asia/Kolkata",
+  "period": {
+    "name": "Term 1",
+    "active": true,
+    "kind": "teaching",
+    "start": "2026-12-22",
+    "end": "2027-03-31",
+    "enrollments": 1,
+    "assessmentCycles": 1
+  },
+  "diagnosis": "No started active teaching period on the date of review. Both report and period discovery excluded future periods. The existing endpoint returned a misleading no-active-term response.",
+  "event": {
+    "title": "Audit Science Fair",
+    "date": "2026-12-28",
+    "audience": "school",
+    "state": "draft",
+    "eligibleEnrollmentStarts": "2026-12-22"
+  }
+}

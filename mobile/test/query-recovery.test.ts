@@ -127,7 +127,7 @@ test('one transient initial read failure recovers automatically without a termin
 });
 
 test('workspace and departure initial JSON server errors recover without retrying authority errors', async () => {
-  for (const [path, status] of [['/api/v1/workspace', 500], ['/api/v1/departure/schools/campus/workspace/', 502]] as const) {
+  for (const [path, status] of [['/api/v1/workspace', 500], ['/api/v1/departure/schools/campus/workspace/', 502], ['/api/v1/gate/visitor-approvals/', 502]] as const) {
     let calls = 0;
     const source = hook(async () => { if (++calls === 1) throw new ApiError('Temporarily unavailable', status); return { current: true }; });
     const read = observed(source.client, source.options(path, { refetchInterval: false }));

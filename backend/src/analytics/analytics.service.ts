@@ -14,7 +14,7 @@ import { campusFilterOptions } from '../common/campus-filter.js';
 import { campusClassIds, reportClassScope } from '../common/campus-report-scope.js';
 import { DatabaseService } from "../database/database.service.js";
 import { effectiveSchoolAccess } from "../roles/authorization.js";
-import { assignedAdministratorAnalyticsPermissions, assignedAnalyticsAssessmentPermission, assignedAnalyticsClassPermission } from "./assigned-analytics-access.js";
+import { assignedAdministratorAnalyticsPermissions, assignedAnalyticsAssessmentPermission, assignedAnalyticsClassPermission, type AssignedAnalyticsScope } from "./assigned-analytics-access.js";
 import { SchoolService } from "../school/school.service.js";
 import { addCounts, attendanceMetric, attendanceTrend, dateOffset, emptyCounts, round, type AttendanceCounts } from "./analytics-metrics.js";
 import { institutionSnapshot, registerSubmission } from "./institution-metrics.js";
@@ -39,8 +39,8 @@ export class AnalyticsService {
   async overview(user: AuthUser, schoolId: string, portalValue: string, query: unknown, reportStudent?:{id:string;name:string;class_id?:string}) {
     z.uuid().parse(schoolId);
     const portal = portalSchema.parse(portalValue), input = inputSchema.parse(query);
-    if (input.teaching_period_id && (!["principal", "campus"].includes(portal) || input.student_id || reportStudent)) {
-      throw new BadRequestException("This teaching-period filter is available in institution and campus Insights.");
+    if (input.teaching_period_id && (!["principal", "campus", "teacher"].includes(portal) || input.student_id || reportStudent)) {
+      throw new BadRequestException("This teaching-period filter is available in institution and campus Insights, and assigned-work Insights.");
     }
     if (portal === "campus" && (input.student_id || reportStudent)) {
       throw new ForbiddenException("Campus insights contain aggregate records only.");
@@ -51,14 +51,17 @@ export class AnalyticsService {
 
   async teachingPeriods(user: AuthUser, schoolId: string, portalValue: string, query: unknown) {
     z.uuid().parse(schoolId);
-    const portal = z.enum(["principal", "campus"]).parse(portalValue);
+    const portal = z.enum(["principal", "campus", "teacher"]).parse(portalValue);
     const { campus_id } = z.strictObject({ campus_id: z.uuid().optional() }).parse(query);
     return this.withCampusScope(user, schoolId, portal, campus_id, async db => {
       const { context, campuses, campusId } = await this.readContext(db, user, schoolId, portal, campus_id);
       const classIds = await campusClassIds(db, schoolId, campusId, context.today);
-      const terms = await this.reportingPeriods(db, schoolId, context.today, classIds);
+      const assigned = portal === 'teacher' ? { school: schoolId, user: user.id, today: context.today, assignedAdministrator: context.membership_role === 'admin' } : undefined;
+      const terms = await this.reportingPeriods(db, schoolId, context.today, classIds, undefined, assigned, true);
+      const publicPeriods = terms.map(({ attendance_threshold, ...period }) => { void attendance_threshold; return period; });
       return { school_id: schoolId, portal, campus_id: campusId, campuses,
-        teaching_periods: terms.map(({ attendance_threshold, ...period }) => { void attendance_threshold; return period; }) };
+        teaching_periods: publicPeriods.filter(period => period.starts_on <= context.today),
+        upcoming_teaching_periods: publicPeriods.filter(period => period.starts_on > context.today).sort((a, b) => a.starts_on.localeCompare(b.starts_on)) };
     });
   }
 
@@ -102,18 +105,22 @@ export class AnalyticsService {
     return { context, campuses, campusId };
   }
 
-  private async reportingPeriods(db: Kysely<Database>, schoolId: string, today: string, campusClasses: string[] | null, selectedId?: string) {
+  private async reportingPeriods(db: Kysely<Database>, schoolId: string, today: string, campusClasses: string[] | null, selectedId?: string, assigned?: AssignedAnalyticsScope, includeUpcoming = false) {
     return (await sql<ReportingPeriod>`
       SELECT term.id,term.name,term.academic_year,term.starts_on::text,term.ends_on::text,
         term.attendance_threshold,term.calendar_id,calendar.name AS calendar_name
       FROM academic_terms term LEFT JOIN academic_calendars calendar
         ON calendar.school_id=term.school_id AND calendar.id=term.calendar_id
       WHERE term.school_id=${schoolId}::uuid AND term.period_kind='teaching'
-        AND term.is_active AND term.starts_on<=${today}::date
+        AND term.is_active ${includeUpcoming ? sql`` : sql`AND term.starts_on<=${today}::date`}
         ${selectedId ? sql`AND term.id=${selectedId}::uuid` : sql``}
-        ${campusClasses === null ? sql`` : sql`AND EXISTS (
+        ${campusClasses === null && !assigned ? sql`` : sql`AND EXISTS (
           SELECT 1 FROM class_sections section WHERE ${sameTeachingCalendar("section", "term")}
-            AND ${reportClassScope(sql.ref("section.id"), campusClasses)})`}
+            AND ${reportClassScope(sql.ref("section.id"), campusClasses)}
+            ${assigned ? sql`AND (${assignedAnalyticsClassPermission(assigned, sql`section.id`, today)} OR EXISTS (
+              SELECT 1 FROM assessments a JOIN assessment_cycles cycle ON cycle.id=a.cycle_id
+              WHERE a.school_id=section.school_id AND a.class_section_id=section.id AND cycle.term_id=term.id
+                AND ${assignedAnalyticsAssessmentPermission(assigned, sql`a.id`)}))` : sql``})`}
       ORDER BY (term.calendar_id IS NULL) DESC,term.starts_on DESC,term.name,term.id`.execute(db)).rows;
   }
 
@@ -131,8 +138,11 @@ export class AnalyticsService {
       if(!reportStudent)throw new NotFoundException('Student not available in this institution.');
     }
     const selectedClassId = input.class_id ?? reportStudent?.class_id ?? null;
+    const assigned = portal === 'teacher' ? { school: schoolId, user: user.id, today: context.today, assignedAdministrator: context.membership_role === 'admin' } : undefined;
     let student = null;
     let term: Term | undefined;
+    const assignedPeriods = assigned && !input.teaching_period_id && !selectedClassId
+      ? await this.reportingPeriods(db, schoolId, context.today, campusClasses, undefined, assigned) : [];
     if (family) {
       // Explicit persona check: a staff/guardian dual-role account cannot use a
       // family URL to retrieve records via its broader staff relationship.
@@ -151,7 +161,7 @@ export class AnalyticsService {
       term = { id: enrollment.term_id, name: enrollment.term_name, starts_on: enrollment.starts_on,
         ends_on: enrollment.ends_on, attendance_threshold: enrollment.attendance_threshold };
     } else if (input.teaching_period_id) {
-      [term] = await this.reportingPeriods(db, schoolId, context.today, campusClasses, input.teaching_period_id);
+      [term] = await this.reportingPeriods(db, schoolId, context.today, campusClasses, input.teaching_period_id, assigned);
       if (!term) throw new NotFoundException("This teaching period is unavailable in the selected Insights view.");
     } else if (selectedClassId) {
       const periods = (await sql<Term & { configured: boolean }>`
@@ -168,6 +178,9 @@ export class AnalyticsService {
         throw new BadRequestException("This class has overlapping teaching periods. Review its teaching-period assignment.");
       }
       if (!term) throw new ForbiddenException("This class is not available in your Analytics view.");
+    } else if (assignedPeriods.length) {
+      if (assignedPeriods.length === 1 || assignedPeriods[0]?.calendar_id === null) term = assignedPeriods[0];
+      else if (assignedPeriods.length > 1) throw new BadRequestException("Choose a teaching period for your assigned work.");
     } else if (campusId && campusClasses?.length !== 0) {
       const periods = await this.reportingPeriods(db,schoolId,context.today,campusClasses);
       if (periods.length === 1) term=periods[0];

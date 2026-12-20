@@ -287,7 +287,7 @@ test('exact teaching periods are retained for aggregate reports and revalidated 
   assert.equal(nativeInsightsAnalyticsPath('school', institution, href), `/api/v1/schools/school/analytics/principal/?period=30&teaching_period_id=${id}`);
   assert.equal(nativeInsightsTeachingPeriodsPath('school', institution, href), '/api/v1/schools/school/analytics/principal/teaching-periods/');
   assert.equal(nativeInsightsAnalyticsPath('school', institution, href + '&teaching_period_id=' + id), null);
-  assert.equal(nativeInsightsAnalyticsPath('school', assigned, '/areas/insights?teaching_period_id=' + id), null);
+  assert.equal(nativeInsightsAnalyticsPath('school', assigned, '/areas/insights?teaching_period_id=' + id), '/api/v1/schools/school/analytics/teacher/?period=term&teaching_period_id=' + id);
   assert.ok(!nativeInsightsHref(institution, 'review', href).includes('teaching_period_id'));
   assert.ok(!nativeInsightsContextHref(dependent, href).includes('teaching_period_id'));
   assert.ok(campusComparisonHref(institution, campusId, '30', id)?.endsWith('teaching_period_id=' + id));

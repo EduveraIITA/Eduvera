@@ -140,12 +140,12 @@ export function scheduleActivityInput(plan: ActivityPlanInput, catalogue: Activi
   return scheduleActivityFields({ ...plan, title: plan.title.trim(), description: plan.description.trim(), weekdays: plan.recurrence === 'once' ? [] : plan.weekdays, ends_on: plan.recurrence === 'once' ? plan.starts_on : plan.ends_on });
 }
 export function validScheduleActivity(value: unknown, school: string, id?: string): value is ActivityPlan & { school_id: string } {
-  const plan = object(value); return !!plan && uuid(plan.id) && (!id || plan.id === id) && plan.school_id === school && Number.isSafeInteger(plan.revision) && Number(plan.revision) > 0 && ['draft', 'published', 'cancelled'].includes(String(plan.state)) && ['activity', 'academic'].includes(String(plan.source)) && typeof plan.title === 'string' && nativeCalendarValidDate(plan.starts_on) && Array.isArray(plan.person_ids) && Array.isArray(plan.group_ids) && Array.isArray(plan.weekdays);
+  const plan = object(value); return !!plan && uuid(plan.id) && (!id || plan.id === id) && plan.school_id === school && Number.isSafeInteger(plan.revision) && Number(plan.revision) > 0 && ['draft', 'published', 'cancelled', 'discarded'].includes(String(plan.state)) && ['activity', 'academic'].includes(String(plan.source)) && typeof plan.title === 'string' && nativeCalendarValidDate(plan.starts_on) && Array.isArray(plan.person_ids) && Array.isArray(plan.group_ids) && Array.isArray(plan.weekdays);
 }
 export function scheduleActivityRefreshPath(value: unknown, action: NativePendingAction) {
-  const root = scheduleActivityRoot(action.scope.schoolId) + '/plans', path = action.endpoint, creating = path === root, match = new RegExp(`^${root}/([0-9a-f-]{36})(?:/(publish|cancel|revise))?$`, 'i').exec(path);
+  const root = scheduleActivityRoot(action.scope.schoolId) + '/plans', path = action.endpoint, creating = path === root, match = new RegExp(`^${root}/([0-9a-f-]{36})(?:/(publish|cancel|revise|discard))?$`, 'i').exec(path);
   const revise = match?.[2] === 'revise', id = creating || revise ? action.clientId : match?.[1], body = action.payload.kind === 'json' ? object(JSON.parse(action.payload.body)) : null;
-  if (!id || !body || !validScheduleActivity(value, action.scope.schoolId, id) || value.source !== 'activity' || value.state !== (match?.[2] === 'publish' ? 'published' : match?.[2] === 'cancel' ? 'cancelled' : 'draft') || value.revision !== (creating || revise ? 1 : Number(body.expected_revision) + 1) || revise && value.replaces_version_id !== match?.[1]) throw new Error('The activity receipt did not match this retained action.');
+  if (!id || !body || !validScheduleActivity(value, action.scope.schoolId, id) || value.source !== 'activity' || value.state !== (match?.[2] === 'publish' ? 'published' : match?.[2] === 'cancel' ? 'cancelled' : match?.[2] === 'discard' ? 'discarded' : 'draft') || value.revision !== (creating || revise ? 1 : Number(body.expected_revision) + 1) || revise && value.replaces_version_id !== match?.[1]) throw new Error('The activity receipt did not match this retained action.');
   if ((!match?.[2] && Object.hasOwn(body, 'lab_batch_id') && value.lab_batch_id !== body.lab_batch_id)) {
     throw new Error('The saved lab batch did not match the reviewed selection.');
   }
@@ -168,7 +168,7 @@ export function nativeScheduleAuthoringAllowed(record: NativePendingAction, scop
     const activity = scheduleActivityRoot(scope.schoolId), plans = activity + '/plans';
     if (record.endpoint === plans || record.endpoint.startsWith(plans + '/')) {
       if (!exactKey || 'school_id' in body || source.kind !== 'activity_plan') return false;
-      const creating = record.endpoint === plans, match = new RegExp(`^${plans}/([0-9a-f-]{36})(?:/(publish|cancel|revise))?$`, 'i').exec(record.endpoint);
+      const creating = record.endpoint === plans, match = new RegExp(`^${plans}/([0-9a-f-]{36})(?:/(publish|cancel|revise|discard))?$`, 'i').exec(record.endpoint);
       if (creating ? record.method !== 'POST' || source.sourceId !== scope.schoolId || source.revision !== 0 : !match || !uuid(match[1]) || source.sourceId !== match[1] || !revision() || record.method !== (match[2] ? 'POST' : 'PUT')) return false;
       if (Object.hasOwn(body, 'lab_batch_id') && (match?.[2] ||
           body.lab_batch_id !== null && (!uuid(body.lab_batch_id) || !uuid(body.offering_id)))) return false;
@@ -220,4 +220,22 @@ export function nativeScheduleAuthoringAllowed(record: NativePendingAction, scop
     const closure = /^\/api\/v1\/principal\/calendar\/closures\/(\d{4}-\d{2}-\d{2})\/$/.exec(record.endpoint);
     return !!closure && record.method === 'DELETE' && source.kind === 'school_closure' && source.sourceId === closure[1] && nativeCalendarValidDate(closure[1]) && revision();
   } catch { return false; }
+}
+
+/** A domain-persisted conflict releases only the exact reviewed command, including after a lost response. */
+export function definitiveScheduleCommandRefusal(error: unknown, action: NativePendingAction): boolean {
+  if (!nativeScheduleAuthoringAllowed(action, action.scope) || action.payload.kind !== 'json') return false;
+  const outer = object(error), refusal = object(object(outer?.details)?.error), fields = object(refusal?.fields);
+  if (outer?.status !== 409 || refusal?.status !== 409 || refusal.code !== 'schedule_command_refused' ||
+      fields?.school_id !== action.scope.schoolId || fields.actor_user_id !== action.scope.actorId ||
+      fields.command_id !== action.clientId || fields.source_id !== action.source?.sourceId ||
+      fields.expected_revision !== action.source?.revision) return false;
+  const root = scheduleActivityRoot(action.scope.schoolId) + '/plans';
+  if (action.endpoint === root) return fields.operation === 'activity.create';
+  const activity = new RegExp(`^${root}/[0-9a-f-]{36}(?:/(publish|cancel|revise|discard))?$`, 'i').exec(action.endpoint);
+  if (activity) return fields.operation === `activity.${activity[1] ?? 'save'}`;
+  if (action.endpoint === '/api/v1/schedule-planning/drafts') return fields.operation === 'schedule.start';
+  if (action.endpoint === '/api/v1/schedule-planning/years') return fields.operation === 'schedule.year';
+  const academic = /^\/api\/v1\/schedule-planning\/[0-9a-f-]{36}\/(save|publish|discard)$/i.exec(action.endpoint);
+  return !!academic && fields.operation === `schedule.${academic[1]}`;
 }

@@ -1111,7 +1111,11 @@ export class CampusEventsService {
           }))
         : [],
     }));
+    const draftAudience = !summary && event.status === 'draft' && draftPublisher
+      ? { eligible_learners: (await this.rosterStudentIds(db, event, null)).length,
+          allows_empty_audience: this.informationalEventWithoutRoster(event, sessions) } : undefined;
     return {
+      ...(draftAudience ? { draft_audience: draftAudience } : {}),
       id: event.id, school_id: event.school_id, event_type: event.event_type, subject_id: event.subject_id,
       status: event.status, title: event.title, description: event.description, venue: event.venue,space_id:event.space_id,
       time_zone: event.operating_timezone ?? (event.status === "draft" ? clocks.timezone(event.space_id) : null), place_label: clocks.label(event.space_id),
@@ -1358,6 +1362,15 @@ export class CampusEventsService {
     });
   }
 
+  /** An open campus event can be planned before learners are enrolled, provided
+   * it creates no consent, payment or attendance obligations. Empty RSVP audiences send no invitations. */
+  private informationalEventWithoutRoster(event: EventRow, sessions: readonly { attendance_mode: string }[]) {
+    return event.audience_mode === 'school' && event.event_type !== 'class_test' &&
+      event.participation_requirement === 'optional' &&
+      !event.requires_guardian_consent && !event.payment_required &&
+      sessions.every(session => session.attendance_mode === 'none');
+  }
+
   private async rosterStudentIds(db: Db, event: EventRow, legacyTest: { day: string; class_section_id: string; term_id: string } | null) {
     if (legacyTest) return (await sql<{ student_id: string }>`SELECT DISTINCT student.id AS student_id
       FROM students student JOIN enrollments enrollment ON enrollment.student_id=student.id
@@ -1522,10 +1535,10 @@ export class CampusEventsService {
       if (operation === "publish") {
         if (event.status !== "draft") throw new ConflictException("Only a draft event can be published.");
         if (new Date(event.starts_at).getTime() <= executionNow().getTime()) throw new ConflictException("An event must be published before it starts.");
-        const sessionCount = Number((await sql<{ value: string }>`SELECT count(*)::text AS value FROM campus_event_sessions WHERE event_id=${event.id}::uuid`.execute(db)).rows[0]?.value ?? 0);
-        if (!sessionCount) throw new BadRequestException("Add at least one event session before publishing.");
+        const publicationSessions = (await sql<{ attendance_mode: string }>`SELECT attendance_mode FROM campus_event_sessions WHERE school_id=${event.school_id}::uuid AND event_id=${event.id}::uuid`.execute(db)).rows;
+        if (!publicationSessions.length) throw new BadRequestException("Add at least one event session before publishing.");
         const students = await this.rosterStudentIds(db, event, legacyTest);
-        if (!students.length) throw new BadRequestException("No student in the selected audience has an active enrollment covering the event date. Check the teaching period, enrollment dates and audience.");
+        if (!students.length && !this.informationalEventWithoutRoster(event, publicationSessions)) throw new BadRequestException("No learner in this audience has an active enrollment covering the event date. Review enrollment or make this an optional campus event without consent, payment or attendance.");
         if (event.audience_mode === "students") {
           const selectedCount = Number((await sql<{ value: string }>`SELECT count(*)::text AS value
             FROM campus_event_selected_students WHERE event_id=${event.id}::uuid`.execute(db)).rows[0]?.value ?? 0);

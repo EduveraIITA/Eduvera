@@ -9,10 +9,11 @@ export type AnalyticsAudience = "principal" | "teacher" | "parent" | "student" |
 
 export interface AnalyticsTeachingPeriods {
   school_id: string;
-  portal: "principal" | "campus";
+  portal: "principal" | "campus" | "teacher";
   campus_id: string | null;
   campuses: Array<{ id: string; name: string }>;
   teaching_periods: AcademicTeachingPeriodReference[];
+  upcoming_teaching_periods?: AcademicTeachingPeriodReference[];
 }
 
 export interface AttendanceMetric {

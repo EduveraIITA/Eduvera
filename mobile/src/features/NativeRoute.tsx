@@ -3,7 +3,8 @@ import { betaDestinationVisible, betaWorkspace } from '../lib/beta-availability'
 import { iconForDestination } from '../ui/icon-semantics';
 import { AssistantRouteActivation } from '../ui/AssistantRouteActivation';
 import { Fragment, useMemo } from 'react';
-import { useLocalSearchParams } from 'expo-router';
+import { Redirect, useLocalSearchParams, type Href } from 'expo-router';
+import { canonicalAreaHref } from '../lib/navigation';
 import { useSession } from '../auth/SessionProvider';
 import { useCampusNavigation } from '../ui/BackNavigation';
 import { nativeRouteHref } from '../lib/route-state';
@@ -63,6 +64,8 @@ export function NativeRoute({ section }: { section: 'areas' | 'work' | 'more' })
   const { path, href } = nativeRouteHref(section, params);
   const { onNavigate } = useCampusNavigation(href);
   const props = { href, onNavigate };
+  const canonicalArea = canonicalAreaHref(href);
+  if (canonicalArea !== href) return <Redirect href={canonicalArea as Href} />;
   if (session.environment.unavailable && !path.startsWith('/more/simulation') && !path.startsWith('/more/account')) return <Page title="Your simulation is unavailable"><Notice tone="warning" message="The selected simulation could not be confirmed. Return to Live or recover it before continuing." /><Button title="Open Simulation" onPress={() => onNavigate('/more/simulation')} /></Page>;
   if (!betaDestinationVisible(href) && !(path.startsWith('/more/simulation') && session.environment.mode === 'simulation')) {
     return <Page title="Unavailable in beta"><Empty title="This workspace is paused" /><Button title="Open Areas" onPress={() => onNavigate('/areas')} /></Page>;

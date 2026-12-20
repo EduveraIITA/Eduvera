@@ -1,0 +1,18 @@
+{
+  "retainedLocalApiResponses": {
+    "200": 2
+  },
+  "recent": [
+    {
+      "time": "2026-12-20T20:10:29.651000+00:00",
+      "status": 200,
+      "responseTimeMs": 4.79
+    },
+    {
+      "time": "2026-12-20T20:10:49.630000+00:00",
+      "status": 200,
+      "responseTimeMs": 4.44
+    }
+  ],
+  "note": "Gateway-origin 502 may not reach API log; no causal claim based on absence of API 502."
+}

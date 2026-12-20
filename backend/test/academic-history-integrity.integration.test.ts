@@ -134,10 +134,10 @@ describe.runIf(isolated)("dated academic history integrity", () => {
     await database.updateTable("class_sections").set({ section: "Renamed" }).where("id", "=", f.classA).execute();
     await database.updateTable("academic_terms").set({ name: "Renamed term" }).where("id", "=", f.termId).execute();
     const result = await f.assessments.familyResults(f.learner, f.schoolId, f.studentId), report = await f.reports.familyReports(f.learner, f.schoolId, f.studentId);
-    expect(result.student).toMatchObject({ class_name: "Class 7B" }); expect(report.student).toMatchObject({ class_name: "Class 7B" });
-    expect(result.results[0]).toMatchObject({ class_name: "Class 7A", term_name: "Historical term", academic_context_source: "publication_snapshot" });
-    expect(report.reports[0]).toMatchObject({ batch_id: batch.id, class_name: "Class 7A", term_name: "Historical term", academic_context_source: "report_snapshot" });
-    expect((await f.reports.reportDetail(f.owner, f.schoolId, batch.id)).batch).toMatchObject({ class_name: "Class 7A", term_name: "Historical term" });
+    expect(result.student).toMatchObject({ class_name: "Class 7 B" }); expect(report.student).toMatchObject({ class_name: "Class 7 B" });
+    expect(result.results[0]).toMatchObject({ class_name: "Class 7 A", term_name: "Historical term", academic_context_source: "publication_snapshot" });
+    expect(report.reports[0]).toMatchObject({ batch_id: batch.id, class_name: "Class 7 A", term_name: "Historical term", academic_context_source: "report_snapshot" });
+    expect((await f.reports.reportDetail(f.owner, f.schoolId, batch.id)).batch).toMatchObject({ class_name: "Class 7 A", term_name: "Historical term" });
     await database.updateTable("school_memberships").set({ is_active: false }).where("school_id", "=", f.schoolId).where("user_id", "=", f.learner.id).execute();
     await expect(f.assessments.familyResults(f.learner, f.schoolId, f.studentId)).rejects.toThrow(/cannot view/i);
     await expect(f.reports.familyReports(f.learner, f.schoolId, f.studentId)).rejects.toThrow(/cannot view/i);
@@ -195,7 +195,7 @@ describe.runIf(isolated)("dated academic history integrity", () => {
         const branchServices = services(branch.db), plan = await scheme(branch.db, f), batch = await release(branch.db, f, plan);
         expect((await branchServices.assessments.detail(f.owner, f.schoolId, f.assessment.id)).results).toEqual([expect.objectContaining({ student_id: f.studentId, roll_number: 1 })]);
         expect((await branchServices.reports.reportDetail(f.owner, f.schoolId, batch.id)).students).toEqual([expect.objectContaining({ student_id: f.studentId, roll_number: 1 })]);
-        expect((await branchServices.reports.familyReports(f.learner, f.schoolId, f.studentId)).reports[0]).toMatchObject({ class_name: "Class 7A", academic_context_source: "report_snapshot" });
+        expect((await branchServices.reports.familyReports(f.learner, f.schoolId, f.studentId)).reports[0]).toMatchObject({ class_name: "Class 7 A", academic_context_source: "report_snapshot" });
         expect((await sql<{ now: Date }>`SELECT now() AS now`.execute(branch.db)).rows[0]!.now.toISOString()).toBe(`${offset(f.today, 2)}T12:00:00.000Z`);
       });
       const unchanged = async (db: DatabaseService) => ({ assessment: await db.selectFrom("assessments").select(["status", "revision"]).where("id", "=", f.assessment.id).executeTakeFirstOrThrow(),
