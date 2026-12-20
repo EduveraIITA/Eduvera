@@ -89,5 +89,6 @@ export function PurposeJourney({ href, onNavigate, data }: OnboardingProps & { d
       <ControlButton title="Explore a sample campus" disabled={busy || unknown} onPress={() => router.push('/demo' as never)} />
       <ControlButton title="Joining someone else’s campus? Use your invitation" disabled={busy} onPress={() => router.push('/join' as never)} />
     </>}
+    <ControlButton title="Sign out" disabled={busy} onPress={() => { void session.logout().catch(() => {}); }} />
   </Page>;
 }

@@ -369,7 +369,7 @@ function TopologyRecordEditor({editor,data,campusId,root,write,reload,onClose,ba
  const sourceReceipt=editor.kind==='source'&&fresh.supports_source_receipts;
  assertCurrent();await write.run({endpoint:path,method,body,serverKey:sourceReceipt?'command_id':null,replayPolicy:sourceReceipt?'same_request':'inspect_only',source:{kind,sourceId:editor.id??data.school.id,revision}});
  }catch(cause){setError(cause instanceof Error?cause.message:'The campus change could not be reviewed.');}finally{pending.current=false;setPreparing(false);}};
- const selectedCampuses=data.campuses.filter(c=>c.status==='active'||c.id===spaceRow?.campus_id),places=data.spaces.filter(s=>s.campus_id===form.campus&&(s.status==='active'||s.id===spaceRow?.parent_space_id)&&s.id!==spaceRow?.id);
+ const selectedCampuses=data.campuses.filter(c=>c.status==='active'||c.id===spaceRow?.campus_id),places=data.spaces.filter(s=>s.campus_id===form.campus&&(s.status==='active'||s.id===spaceRow?.parent_space_id)&&s.id!==spaceRow?.id&&(!spaceRow||!campusPlaceAncestors(s,data.spaces).some(parent=>parent.id===spaceRow.id)));
  const title = editor.kind === 'campus' ? (editor.id ? 'Edit campus' : 'Add campus')
    : editor.kind === 'space' ? 'Edit place' : editor.kind === 'class' ? 'Class location'
    : editor.kind === 'staff' ? 'Staff placement' : 'Approve a source';
@@ -476,6 +476,6 @@ function TopologyRecordEditor({editor,data,campusId,root,write,reload,onClose,ba
      options={[{value:'active',label:'Active'},{value:'inactive',label:'Inactive'}]} onChange={v=>update('status',v as typeof form.status)}/> : null}
    {error||clock.error ? <Notice tone="warning" message={error||clock.error}/> : null}
    {editor.id&&(changed||error) ? <ControlButton title="Review latest record" disabled={locked} onPress={()=>void save(true)}/> : null}
-   <ControlButton title={saveTitle} kind="primary" busy={preparing||write.busy} disabled={locked||changed||editor.kind==='source'&&!form.confirmed} onPress={()=>void save()}/>
+   <ControlButton title={saveTitle} kind="primary" busy={preparing||write.busy} disabled={locked||changed||editor.kind==='source'&&!form.confirmed||editor.kind==='campus'&&(!form.name.trim()||!form.code.trim()||!form.timezone)||editor.kind==='space'&&!form.name.trim()} onPress={()=>void save()}/>
  </Section>;
 }

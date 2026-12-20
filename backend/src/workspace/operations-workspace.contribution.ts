@@ -93,7 +93,7 @@ export class OperationsWorkspaceContribution {
   async load(context:WorkspaceContributionContext):Promise<WorkspaceDomainContribution> {
     const {user,snapshot,at,timeZone,localDate,campusId}=context;
     const school=snapshot.institution.id,through=dayAfter(localDate,6);
-    const work:WorkspaceWorkRecord[]=[],now:WorkspaceRecord[]=[],next:WorkspaceRecord[]=[],limitations:string[]=[];
+    const work:WorkspaceWorkRecord[]=[],now:WorkspaceRecord[]=[],next:WorkspaceRecord[]=[],completed:WorkspaceRecord[]=[],limitations:string[]=[];
     // A point in the past stays in Work if unresolved; the agenda contains
     // upcoming points and active scheduled intervals.
     const schedule=(record:WorkspaceRecord)=>{
@@ -128,6 +128,9 @@ export class OperationsWorkspaceContribution {
     await read("Accommodation",()=>this.accommodation.workspaceSchedule(user,school,through,timeZone,campusId),items=>{
       for(const stay of items) {
         const zone=stay.room_timezone??timeZone,detail=stay.resident_label?`${stay.resident_label} · ${stay.room_label}`:stay.room_label;
+        if(stay.move_in_recorded_at)completed.push({id:`stay:${stay.id}:move-in-completed`,title:"Move-in recorded",detail,
+          starts_at:stay.move_in_recorded_at,source_label:"Accommodation",status_label:"Completed",tone:"success",
+          href:stay.href,action_label:"Open stay"});
         if(!stay.actual_move_in_at)point(`stay:${stay.id}:arrival`,"Planned move-in",stay.planned_starts_at,zone,stay.href,"Accommodation",detail);
         point(`stay:${stay.id}:departure`,"Planned stay end",stay.planned_ends_at,zone,stay.href,"Accommodation",detail);
       }
@@ -238,6 +241,6 @@ export class OperationsWorkspaceContribution {
         status_label:"Approved",href:searchHref("/areas/responsibilities/leave",{request:leave.id,request_revision:leave.revision}),action_label:"View leave",source_label:"Staff leave",
       });
     });
-    return {work,now,next,limitations};
+    return {work,now,next,completed,limitations};
   }
 }

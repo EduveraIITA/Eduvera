@@ -129,6 +129,7 @@ function PeopleWorkspace(props: Props & { schoolId: string; sourcePaused?: boole
 }
 
 function Directory({ href, onNavigate, schoolId, writer: sourceWriter }: ContextProps) {
+  const navigation = useCampusNavigation(href);
   const query = queryOf(href), page = pageOf(query.get('page')), groups = query.get('view') === 'groups' || href.split('?')[0].endsWith('/groups');
   const [search, setSearch] = useState(query.get('search') ?? '');
   const base = rootOf(schoolId), suffix = new URLSearchParams({ search: query.get('search') ?? '', page: String(page) });
@@ -173,7 +174,7 @@ function Directory({ href, onNavigate, schoolId, writer: sourceWriter }: Context
   </Page>;
   if (edit === 'add_person' && canCreate) return <Page title="Add a campus person" header={null} avoidDockOverlap>
     <ScreenBack title="Add people" preferFallback fallbackHref={chooser} disabled={writer.busy} />
-    <NativePeopleCreate href={href} onCreated={() => close()} onClose={() => onNavigate(chooser)} />
+    <NativePeopleCreate href={href} onCreated={() => navigation.complete(hrefWith(href, { edit: '' }))} onClose={() => onNavigate(chooser)} />
   </Page>;
   return <Page title="People & groups" refreshing={result.isRefetching} onRefresh={() => void result.refetch()}>
     <Pending writer={writer} onNavigate={onNavigate} />

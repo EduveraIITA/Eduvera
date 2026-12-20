@@ -28,6 +28,7 @@ export function SessionProvider({ children }: React.PropsWithChildren) {
   useEffect(() => {
     const verify = () => { void session.refresh(); }, expire = () => session.expire(), suspend = () => session.suspend();
     const visible = () => { if (document.visibilityState === 'visible') verify(); };
+    const restored = (event: PageTransitionEvent) => { if (event.persisted) verify(); };
     const seen = new Set<string>();
     const receive = (value: unknown) => {
       if (!isBrowserSessionSignal(value) || value.senderId === sender.current || seen.has(value.nonce)) return;
@@ -43,7 +44,7 @@ export function SessionProvider({ children }: React.PropsWithChildren) {
     window.addEventListener('thatcampus:verify-execution-environment', verify);
     window.addEventListener('omnischool:session-expired', expire);
     window.addEventListener('omnischool:access-updated', verify);
-    window.addEventListener('pageshow', verify); window.addEventListener('online', verify); window.addEventListener('pagehide', suspend);
+    window.addEventListener('pageshow', restored); window.addEventListener('online', verify); window.addEventListener('pagehide', suspend);
     window.addEventListener('storage', storage); document.addEventListener('visibilitychange', visible);
     if (typeof BroadcastChannel !== 'undefined') { channel.current = new BroadcastChannel(WEB_SESSION_SIGNAL_KEY); channel.current.addEventListener('message', event => receive(event.data)); }
     verify();
@@ -51,7 +52,7 @@ export function SessionProvider({ children }: React.PropsWithChildren) {
       session.suspend(); api.setApiCallbacks(() => {}, () => {});
       window.removeEventListener('thatcampus:verify-execution-environment', verify);
       window.removeEventListener('omnischool:session-expired', expire); window.removeEventListener('omnischool:access-updated', verify);
-      window.removeEventListener('pageshow', verify); window.removeEventListener('online', verify); window.removeEventListener('pagehide', suspend);
+      window.removeEventListener('pageshow', restored); window.removeEventListener('online', verify); window.removeEventListener('pagehide', suspend);
       window.removeEventListener('storage', storage); document.removeEventListener('visibilitychange', visible); channel.current?.close(); channel.current = null;
     };
   }, [session]);

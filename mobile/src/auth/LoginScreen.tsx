@@ -33,6 +33,7 @@ export function LoginScreen({ resetToken, resetContinuation, initialMode = 'logi
   const [message, setMessage] = useState('');
   const [messageTone, setMessageTone] = useState<'success' | 'warning' | 'danger'>('danger');
   const [serverOpen, setServerOpen] = useState(false);
+  const [passwordVisible, setPasswordVisible] = useState(false);
   const [server, setServer] = useState(getApiOrigin());
   const canOpenSalesDemo = Platform.OS === 'web' && getApiOrigin() === CAMPUS_WEB_ORIGIN
     && session.status === 'anonymous' && !sessionError && !busy && initialMode === 'login' && mode === 'login'
@@ -76,7 +77,11 @@ export function LoginScreen({ resetToken, resetContinuation, initialMode = 'logi
       } else setChallenge(await login(identifier, password));
     } catch (error) {
       if (recoverySent && recoveryState.current.identity === sourceIdentity && (!(error instanceof ApiError) || error.status >= 500 || error.status === 408)) setRecoveryUnknown(true);
-      try { assertRecovery?.(); if (mounted.current) setMessage(error instanceof Error ? error.message : 'We could not complete this request.'); } catch { /* A departed account/form never receives a proof result. */ }
+      try { assertRecovery?.(); if (mounted.current) {
+        const fields = error instanceof ApiError && error.details && typeof error.details === 'object' ? (error.details as { error?: { fields?: { password?: unknown } } }).error?.fields : undefined;
+        const rules = Array.isArray(fields?.password) ? fields.password.filter((rule): rule is string => typeof rule === 'string') : [];
+        setMessage([error instanceof Error ? error.message : 'We could not complete this request.', ...rules].join('\n'));
+      } } catch { /* A departed account/form never receives a proof result. */ }
     }
     finally { running.current = false; if (mounted.current) setBusy(false); }
   }
@@ -94,7 +99,7 @@ export function LoginScreen({ resetToken, resetContinuation, initialMode = 'logi
     } catch (cause) { if (mounted.current && presentation.current.focused) setMessage(cause instanceof Error ? cause.message : 'Google sign-in could not be confirmed. Start again.'); }
     finally { running.current = false; if (mounted.current) setBusy(false); }
   }
-  function changeMode(next: Mode) { if (running.current) return; setMode(next); setMessage(''); setPassword(''); setConfirmation(''); setRecoveryUnknown(false); setResetDone(false); setChallenge(null); }
+  function changeMode(next: Mode) { if (running.current) return; setMode(next); setServerOpen(false); setPasswordVisible(false); setMessage(''); setPassword(''); setConfirmation(''); setRecoveryUnknown(false); setResetDone(false); setChallenge(null); }
   function leaveAccountForm() {
     if (mode === 'reset') signInAfterReset();
     else if (initialMode === 'recovery') router.replace('/login');
@@ -133,7 +138,8 @@ export function LoginScreen({ resetToken, resetContinuation, initialMode = 'logi
         {mode !== 'login' || challenge ? <Text style={[styles.description, { color: colors.muted }]}>{resetDone ? 'Previous sessions are signed out. Sign in with your new password.' : resetEmailRequested ? message : challenge ? 'Enter the code from your authenticator or a recovery code.' : mode === 'register' ? 'Start with what your campus needs today.' : mode === 'recovery' ? 'Enter your account email to receive a reset link.' : mode === 'reset' ? 'Choose a password for your ThatCampus account.' : ''}</Text> : null}
         {resetDone || resetEmailRequested ? null : challenge ? <Field label="Verification or recovery code" placeholder="Enter your code" value={code} onChangeText={setCode} textContentType="oneTimeCode" /> : <>
           {mode !== 'reset' ? <Field label={mode === 'login' ? 'Email or username' : 'Email'} placeholder="name@example.com" value={identifier} onChangeText={setIdentifier} keyboardType="email-address" textContentType="username" autoComplete="username" /> : null}
-          {mode !== 'recovery' ? <Field label={mode === 'reset' ? 'New password' : 'Password'} placeholder={mode === 'login' ? 'Enter password' : 'Choose a password'} value={password} onChangeText={setPassword} secureTextEntry textContentType={mode === 'login' ? 'password' : 'newPassword'} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} editable={!busy && !recoveryUnknown} maxLength={128} onSubmitEditing={() => { if (mode !== 'reset' && identifier && password) void submit(); }} /> : null}
+          {mode !== 'recovery' ? <Field label={mode === 'reset' ? 'New password' : 'Password'} placeholder={mode === 'login' ? 'Enter password' : 'Choose a password'} value={password} onChangeText={setPassword} secureTextEntry={!passwordVisible} textContentType={mode === 'login' ? 'password' : 'newPassword'} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} editable={!busy && !recoveryUnknown} maxLength={128} onSubmitEditing={() => { if (mode !== 'reset' && identifier && password) void submit(); }} /> : null}
+          {mode !== 'recovery' ? <Pressable accessibilityRole="button" accessibilityLabel={passwordVisible ? 'Hide password' : 'Show password'} onPress={() => setPasswordVisible(value => !value)} style={styles.link}><Text style={{ color: colors.link }}>{passwordVisible ? 'Hide password' : 'Show password'}</Text></Pressable> : null}
           {mode === 'reset' ? <><Text style={{ color: colors.muted,fontSize: 14,lineHeight: 21 }}>Use at least 12 characters with upper- and lowercase letters, a number and a symbol. Resetting signs out previous sessions.</Text><Field label="Confirm password" placeholder="Re-enter password" value={confirmation} onChangeText={setConfirmation} secureTextEntry textContentType="newPassword" autoComplete="new-password" maxLength={128} editable={!busy && !recoveryUnknown} onSubmitEditing={() => { if (canSavePassword) void submit(); }} /></> : null}
         </>}
         {sessionError ? <><Notice message={sessionError} tone="warning" /><Button title="Retry sign-out" kind="secondary" busy={busy} onPress={() => { setBusy(true); void logout().finally(() => setBusy(false)); }} /></> : null}
@@ -147,7 +153,7 @@ export function LoginScreen({ resetToken, resetContinuation, initialMode = 'logi
           <Pressable accessibilityRole="button" disabled={busy} style={styles.link} onPress={() => router.push('/join')}><Text style={[styles.linkText, { color: colors.link }]}>Join with an invitation</Text></Pressable>
           <Pressable accessibilityRole="button" disabled={busy} style={styles.link} onPress={leaveAccountForm}><Text style={[styles.linkText, { color: colors.link }]}>Create an account</Text></Pressable>
         </View> : !resetDone ? <Glass style={styles.switcher}><Pressable accessibilityRole="button" disabled={busy} style={styles.link} onPress={leaveAccountForm}><Text style={[styles.linkText, { color: colors.ink }]}>{mode === 'recovery' && session.status === 'authenticated' ? 'Back to ThatCampus' : 'Back to sign in'}</Text></Pressable></Glass> : null}
-        {__DEV__ ? <><Pressable accessibilityRole="button" disabled={busy} style={styles.link} onPress={() => setServerOpen(!serverOpen)}><Text style={{ color: colors.muted, fontSize: 13 }}>Development server</Text></Pressable>{serverOpen ? <><Field label="API server address" value={server} onChangeText={setServer} keyboardType="url" editable={!busy} /><Button title="Use this server" kind="secondary" disabled={busy} onPress={() => { try { setApiOrigin(server); setServerOpen(false); setMessageTone('success'); setMessage('Server address updated.'); } catch (error) { setMessageTone('danger'); setMessage(String(error)); } }} /></> : null}</> : null}
+        {__DEV__ ? <><Pressable accessibilityRole="button" disabled={busy} style={styles.link} onPress={() => setServerOpen(!serverOpen)}><Text style={{ color: colors.muted, fontSize: 13 }}>Development server</Text></Pressable>{serverOpen ? <><Field label="API server address" value={server} onChangeText={setServer} keyboardType="url" editable={!busy} /><Button title="Use this server" kind="secondary" disabled={busy} onPress={() => { try { setApiOrigin(server); setServerOpen(false); setMessageTone('success'); setMessage('Server address updated.'); } catch (error) { setMessageTone('danger'); setMessage(error instanceof Error ? error.message : 'Enter a valid server address.'); } }} /></> : null}</> : null}
       </View>
     </ScrollView>
   </SafeAreaView>;

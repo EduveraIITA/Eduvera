@@ -344,7 +344,7 @@ export function BackNavigationProvider({ children }: React.PropsWithChildren) {
       // is materialized. JUMP_TO owns creating that first real tab entry.
       if (!tabs.routeNames?.includes(name)) return;
       if (route && tabs.routes[tabs.index]?.key === route.key) { reselectTab(caller,scope,root); return; }
-      if (name === 'more' && route?.state && focusedCampusRoute(route.state)?.name !== owner.baseRouteName) {
+      if ((name === 'more' || Platform.OS === 'web' && name === 'areas') && route?.state && focusedCampusRoute(route.state)?.name !== owner.baseRouteName) {
         reselectTab(caller,scope,root,true); return;
       }
       confirm(key,() => {

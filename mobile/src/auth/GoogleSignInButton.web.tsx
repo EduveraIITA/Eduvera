@@ -11,6 +11,17 @@ type GoogleIdentity = {
 };
 type GoogleWindow = Window & { google?: { accounts?: { id?: GoogleIdentity } } };
 let loading: Promise<void> | undefined;
+type GoogleConfiguration = ReturnType<typeof googleWebConfiguration>;
+let configuration: { origin: string; expires: number; result: Promise<GoogleConfiguration> } | undefined;
+function loadConfiguration(origin: string) {
+  if (configuration?.origin === origin && configuration.expires > Date.now()) return configuration.result;
+  const entry = { origin, expires: Date.now() + 60_000,
+    result: apiFetch('/api/v1/auth/google/config/').then(googleWebConfiguration) };
+  configuration = entry;
+  void entry.result.catch(() => { if (configuration === entry) configuration = undefined; });
+  return entry.result;
+}
+
 function loadGoogle(): Promise<void> {
   if ((window as GoogleWindow).google?.accounts?.id) return Promise.resolve();
   if (!loading) loading = new Promise<void>((resolve,reject) => {
@@ -32,14 +43,14 @@ export function GoogleSignInButton({ disabled = false,onCredential }: { disabled
     setState('loading');
     void (async () => {
       try {
-        const config = googleWebConfiguration(await apiFetch('/api/v1/auth/google/config/'));
+        const config = await loadConfiguration(origin);
         if (!current()) return;
         if (!config.enabled) { setState('disabled'); return; }
         await loadGoogle(); if (!current() || !host.current) return;
         const sdk = (window as GoogleWindow).google?.accounts?.id; if (!sdk) throw new Error('Google sign-in is unavailable.');
         sdk.initialize({ client_id: config.clientId,nonce: config.nonce,auto_select: false,callback(response) {
           if (!current() || consumed || latest.current.disabled) return;
-          consumed = true; setBusy(true);
+          consumed = true; configuration = undefined; setBusy(true);
           void (async () => { try { await latest.current.onCredential(typeof response.credential === 'string' ? response.credential : undefined); } finally { if (current()) { setBusy(false); setAttempt(value => value+1); } } })().catch(() => { /* The owning login form presents the failure without exposing provider proof. */ });
         } });
         host.current.replaceChildren(); sdk.renderButton(host.current,{ type: 'standard',theme: dark ? 'filled_black' : 'outline',size: 'large',text: 'continue_with',shape: 'rectangular',width: Math.min(400,host.current.clientWidth || 300) }); setState('ready');
@@ -51,6 +62,6 @@ export function GoogleSignInButton({ disabled = false,onCredential }: { disabled
   return <div style={{ display: 'grid',gap: 8,minHeight: 44 }}>
     <div ref={host} aria-label="Continue with Google" inert={disabled || busy || state !== 'ready'} style={{ minHeight: state === 'error' ? 0 : 44,display: 'flex',justifyContent: 'center',opacity: disabled || busy ? .5 : 1 }} />
     {state === 'loading' || busy ? <span role="status" style={{ textAlign: 'center' }}>{busy ? 'Signing in with Google…' : 'Loading Google sign-in…'}</span> : null}
-    {state === 'error' ? <><Notice message="Google sign-in could not be loaded." /><Button title="Retry Google sign-in" kind="secondary" disabled={disabled} onPress={() => setAttempt(value => value+1)} /></> : null}
+    {state === 'error' ? <><Notice message="Google sign-in could not be loaded." /><Button title="Retry Google sign-in" kind="secondary" disabled={disabled} onPress={() => { configuration = undefined; setAttempt(value => value+1); }} /></> : null}
   </div>;
 }

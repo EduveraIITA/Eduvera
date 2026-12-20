@@ -22,9 +22,9 @@ export function LabeledSwitch({ label, value, onChange, disabled }: { label: str
   const { colors } = useTheme();
   return <Pressable accessibilityRole="switch" accessibilityLabel={label} aria-checked={value} accessibilityState={{ checked: value, disabled }}
     disabled={disabled} onPress={() => onChange(!value)}
-    style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 16, minHeight: 44, paddingVertical: 8, opacity: disabled ? .5 : pressed ? .7 : 1 })}>
-    <Text style={{ flex: 1, color: colors.ink, fontSize: 16, lineHeight: 23 }}>{label}</Text>
-    <View pointerEvents="none" style={{ width: 48, height: 28, borderRadius: 14, justifyContent: 'center', padding: 3, alignItems: value ? 'flex-end' : 'flex-start', borderWidth: 1, borderColor: value ? colors.action : colors.border, backgroundColor: value ? colors.action : colors.surfaceSoft }}>
+    style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', alignSelf: 'stretch', minWidth: 0, gap: 12, minHeight: 44, paddingVertical: 8, opacity: disabled ? .5 : pressed ? .7 : 1 })}>
+    <Text style={{ flex: 1, minWidth: 0, flexShrink: 1, color: colors.ink, fontSize: 16, lineHeight: 23 }}>{label}</Text>
+    <View pointerEvents="none" style={{ width: 48, flexShrink: 0, height: 28, borderRadius: 14, justifyContent: 'center', padding: 3, alignItems: value ? 'flex-end' : 'flex-start', borderWidth: 1, borderColor: value ? colors.action : colors.border, backgroundColor: value ? colors.action : colors.surfaceSoft }}>
       <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: value ? colors.onAction : colors.muted }} />
     </View>
   </Pressable>;
@@ -63,7 +63,7 @@ export function ChoiceMenu({ label, placeholder = label, value, options, onChang
     onChange: (event: { target: { value: string } }) => choose(event.target.value),
     onFocus: variant === 'surface' ? () => setFocused(true) : undefined,
     onBlur: variant === 'surface' ? () => setFocused(false) : undefined,
-    style: { width: showLabel ? '100%' : undefined, maxWidth: '100%', minWidth: 72, minHeight: 44, padding: '8px 44px 8px 16px', appearance: 'none', border: `1px solid ${variant === 'surface' ? 'transparent' : colors.border}`, borderRadius: 16, backgroundColor: colors.row, color: colors.ink, fontSize: 16, fontFamily: 'inherit', colorScheme: dark ? 'dark' : 'light', outline: variant === 'surface' && focused ? `2px solid ${colors.link}` : undefined, outlineOffset: variant === 'surface' && focused ? 2 : undefined,
+    style: { width: showLabel ? '100%' : undefined, maxWidth: '100%', minWidth: 72, minHeight: 44, padding: '8px 44px 8px 16px', appearance: 'none', WebkitAppearance: 'none', MozAppearance: 'none', boxSizing: 'border-box', border: `1px solid ${variant === 'surface' ? 'transparent' : colors.border}`, borderRadius: 16, backgroundColor: colors.row, color: colors.ink, fontSize: 16, fontFamily: 'inherit', colorScheme: dark ? 'dark' : 'light', outline: variant === 'surface' && focused ? `2px solid ${colors.link}` : undefined, outlineOffset: variant === 'surface' && focused ? 2 : undefined,
       ...(wrapSelectedLabel ? { position: 'absolute', inset: 0, width: '100%', height: '100%', color: 'transparent' } : {}),
     } }, [!selected ? createElement('option', { key: 'placeholder', value: '', disabled: true, style: wrapSelectedLabel ? { color: colors.ink } : undefined }, placeholder) : null, ...options.map(option => createElement('option', { key: option.value, value: option.value, style: wrapSelectedLabel ? { color: colors.ink } : undefined }, optionLabel(option)))]);
     const field = <View style={{ position: 'relative', alignSelf: showLabel || wrapSelectedLabel ? 'stretch' : 'flex-start', maxWidth: '100%' }}>
@@ -107,7 +107,7 @@ const styles = StyleSheet.create({
   startControl: { justifyContent: 'flex-start', paddingHorizontal: 0 },
   controlText: { fontSize: 14, lineHeight: 20, fontWeight: '600', flexShrink: 1 }, menu: { alignSelf: 'flex-start', paddingHorizontal: 16, gap: 12 },
   wrappingMenu: { alignSelf: 'stretch', justifyContent: 'space-between' }, wrappingMenuLabel: { flex: 1, minWidth: 0 },
-  segments: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, padding: 4, borderRadius: 16 }, segment: { flexDirection: 'row', flexGrow: 1, flexBasis: 0, minWidth: 72, minHeight: 44, alignItems: 'center', justifyContent: 'center', padding: 8, gap: 6, borderRadius: 12 }, count: { minWidth: 24, textAlign: 'center', fontSize: 12, lineHeight: 18, borderRadius: 12, paddingHorizontal: 6 },
+  segments: { flexDirection: 'row', flexWrap: 'wrap', gap: 4, padding: 4, borderRadius: 16 }, segment: { flexDirection: 'row', flexGrow: 1, flexBasis: 'auto', minWidth: 72, minHeight: 44, alignItems: 'center', justifyContent: 'center', padding: 8, gap: 6, borderRadius: 12 }, count: { minWidth: 24, textAlign: 'center', fontSize: 12, lineHeight: 18, borderRadius: 12, paddingHorizontal: 6 },
   sheetHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingHorizontal: 20, paddingVertical: 12 }, sheetTitle: { flex: 1, fontSize: 20, lineHeight: 26, fontWeight: '600' }, sheetContent: { padding: 20, paddingBottom: 40, gap: 8 },
   option: { minHeight: 52, borderRadius: 16, padding: 16, flexDirection: 'row', alignItems: 'center', gap: 12 }, optionText: { flex: 1, fontSize: 16, lineHeight: 22 }, pagination: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   disclosure: { minHeight: 44, flexDirection: 'row', alignItems: 'center', alignSelf: 'flex-start', gap: 8 }, facts: { borderRadius: 20, paddingHorizontal: 16 }, fact: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'baseline', columnGap: 16, rowGap: 4, paddingVertical: 12 }, factLabel: { minWidth: 100, flexBasis: '36%', fontSize: 14, lineHeight: 21 }, factValue: { flex: 1, minWidth: 120, fontSize: 15, lineHeight: 22, fontWeight: '500' },

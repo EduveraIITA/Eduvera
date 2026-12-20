@@ -1294,7 +1294,7 @@ export class WorkspaceService {
     const campusScope = campusId ? { campus_id: campusId } : undefined;
     const activity = !limited && this.activities
       ? await this.activities.load(user, sourceSnapshot, at, localDate, options.navigationOnly, campusId)
-      : { assignments: [], now: [], next: [], work: [] };
+      : { assignments: [], now: [], next: [], work: [], completed: [] };
     const snapshot = { ...sourceSnapshot, assignments: [...sourceSnapshot.assignments, ...activity.assignments] };
     const discoveryRead = this.workspaceDiscovery(user, sourceSnapshot, at);
     const contributionContext: WorkspaceContributionContext = {
@@ -1477,7 +1477,7 @@ export class WorkspaceService {
     }).format(at);
     const relatedClasses = new Map(snapshot.relationships.flatMap(item => item.class_section_id && item.class_label
       ? [[item.class_section_id, item.class_label] as const] : []));
-    const completed = recentWorkspaceOutcomes([...recentRepairs.map(facilitiesVerifiedWork), ...contributions.flatMap(contribution => contribution.completed ?? [])]);
+    const completed = recentWorkspaceOutcomes([...recentRepairs.map(facilitiesVerifiedWork), ...(activity.completed ?? []), ...contributions.flatMap(contribution => contribution.completed ?? [])]);
     const now = workspaceAgenda([...domainSchedule.now, ...activity.now, ...diningSchedule.now, ...scheduled.now,
       ...contributions.flatMap(contribution => contribution.now)], operatingTimeZone);
     const ongoingIds = new Set(now.map(item => item.id));
