@@ -290,7 +290,7 @@ function Choice<T extends string>({ label, options, value, onChange }: { label: 
   const { colors } = useTheme();
   return <View style={[styles.segments, { backgroundColor: colors.row }]} accessibilityLabel={label}>
     {options.map(option => <Pressable key={option.value} accessibilityRole="button" accessibilityLabel={`${option.label}, ${countLabel(option.count, 'item')}`} accessibilityState={{ selected: value === option.value }} onPress={() => onChange(option.value)} style={({ pressed }) => [styles.choice, styles.segment, { backgroundColor: value === option.value ? colors.surface : 'transparent', opacity: pressed ? 0.75 : 1 }]}>
-      <Text style={[styles.choiceText, { color: value === option.value ? colors.link : colors.muted }]}>{option.label}</Text>
+      <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={.8} style={[styles.choiceText, { color: value === option.value ? colors.link : colors.muted }]}>{option.label}</Text>
       <Text style={[styles.segmentCount, { backgroundColor: colors.surfaceSoft, color: colors.muted }]}>{option.count}</Text>
     </Pressable>)}
   </View>;
@@ -515,10 +515,10 @@ const styles = StyleSheet.create({
   workDesktopAction: { maxWidth: '35%', alignSelf: 'center' },
   actionText: { flexShrink: 1, fontSize: 14, lineHeight: 21, fontWeight: '600' },
   segments: { flexDirection: 'row', padding: 4, gap: 4, borderRadius: themeRadii.radiusControl },
-  choice: { minHeight: 48, paddingHorizontal: 5, paddingVertical: 8, borderRadius: 12, flexDirection: 'row', flexWrap: 'wrap', gap: 4, alignItems: 'center', justifyContent: 'center' },
-  segment: { flex: 1, minWidth: 0 },
+  choice: { minHeight: 48, paddingHorizontal: 5, paddingVertical: 8, borderRadius: 12, flexDirection: 'row', gap: 4, alignItems: 'center', justifyContent: 'center' },
+  segment: { flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: 0 },
   choiceText: { flexShrink: 1, fontSize: 13, lineHeight: 20, fontWeight: '600', textAlign: 'center' },
-  segmentCount: { minWidth: 24, paddingVertical: 2, paddingHorizontal: 6, borderRadius: 12, textAlign: 'center', fontSize: 12, lineHeight: 18 },
+  segmentCount: { minWidth: 20, flexShrink: 0, paddingVertical: 2, paddingHorizontal: 4, borderRadius: 12, textAlign: 'center', fontSize: 12, lineHeight: 18 },
   workControls: { gap: 12 },
   filterPanel: { gap: 12, padding: 12, borderRadius: themeRadii.radiusControl },
   completedRow: { paddingHorizontal: 12 },
