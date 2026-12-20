@@ -78,7 +78,7 @@ test('important date validation appears next to Review and preserves the exact a
   const input = (label: string) => container.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`);
   try {
     await render();
-    assert.equal(input('Title')?.placeholder, 'e.g. Library closed for maintenance');
+    assert.equal(input('Title')?.placeholder, 'e.g. Library closed');
     assert.equal(input('Title')?.value, '');
     assert.equal(input('Description · optional')?.placeholder, 'e.g. Normal hours resume the following day');
     assert.equal(input('Description · optional')?.value, '');

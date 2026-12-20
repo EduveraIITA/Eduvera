@@ -116,7 +116,7 @@ function CreateFeedback({ workspace, locked, busy, error, now, timeZone, locale,
         </Pressable>;
       })}</View>
     </View>
-    <Field label="Custom parameter" placeholder="e.g. Worked examples" value={custom} onChangeText={setCustom} maxLength={80} editable={!locked} />
+    <Field label="Custom parameter" placeholder="e.g. Helpfulness of examples" value={custom} onChangeText={setCustom} maxLength={80} editable={!locked} />
     <ControlButton title="Add parameter" disabled={!canAddCustom} onPress={addCustomParameter} />
     <Text style={{ color: colors.muted, fontSize: 14, lineHeight: 21 }}>Responses are confidential. Names are not shown in results. Ratings appear after closing, with at least 5 responses per parameter. Parameters cannot change after publishing.</Text>{error ? <Notice tone="danger" message={error} /> : null}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}><ControlButton title="Close" disabled={busy} onPress={onCancel} /><ControlButton title="Publish feedback request" kind="primary" busy={busy} disabled={locked || !deadline || !teacher || !group || !parameters.length} onPress={() => onSubmit({ title: title.trim(), ...teacherSubject, class_section_id: group, audience, parameters, closes_at: deadline })} /></View>

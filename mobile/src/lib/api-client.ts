@@ -12,7 +12,7 @@ export class ApiConnectionError extends Error {
   constructor(message: string, public readonly status?: number) { super(message); this.name = 'ApiConnectionError'; }
 }
 export class BrowserCookieUnavailableError extends Error {
-  constructor() { super('The secure sign-in cookie is unavailable.'); this.name = 'BrowserCookieUnavailableError'; }
+  constructor() { super('The secure session token is unavailable. Refresh your session before continuing.'); this.name = 'BrowserCookieUnavailableError'; }
 }
 export interface CampusResponse {
   readonly ok: boolean; readonly status: number; readonly redirected?: boolean; readonly url?: string;

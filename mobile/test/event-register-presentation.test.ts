@@ -51,7 +51,7 @@ test('event register avoids a duplicate only for an enabled selector that repres
     await render();
     let select = dom.window.document.querySelector('select[aria-label="Observation for Sana"]') as HTMLSelectElement;
     assert.equal(select.value, 'not_recorded'); assert.ok(!statusTexts().includes('Not Recorded'));
-    assert.equal((dom.window.document.querySelector('input[aria-label="Observation note"]') as HTMLInputElement).placeholder, 'e.g. Arrived after the session began');
+    assert.equal((dom.window.document.querySelector('input[aria-label="Observation note"]') as HTMLInputElement).placeholder, 'e.g. Arrived late');
     const reasonField = () => dom.window.document.querySelector('input[aria-label="Correction or finalization reason"]') as HTMLInputElement | null;
     assert.ok(reasonField());
     await act(async () => { const input = reasonField()!; input.value = 'Verified in person'; input.dispatchEvent(new dom.window.Event('input', {bubbles: true})); });
