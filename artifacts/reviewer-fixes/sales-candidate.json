@@ -1,0 +1,12 @@
+{
+  "status": "candidate-ready",
+  "release": "5b5233be690896437eab8371464e95183f92f2b4",
+  "buildId": "b0d29f24-1dbe-48d2-a375-6d3d3a925f87",
+  "immutableImage": "asia-south1-docker.pkg.dev/eduera-511111/thatcampus-dt/app@sha256:808f7f20476835055fd01616951fe77b1a1920cc285bd0f16ff4b1df82078594",
+  "candidateRevision": "thatcampus-sales-demo-review-5b5233be6908",
+  "previousRevision": "thatcampus-sales-demo-entry-6c5fab65b00c",
+  "candidateOrigin": "https://review-candidate---thatcampus-sales-demo-g4mo4unk4a-el.a.run.app",
+  "candidateTrafficPercent": 0,
+  "preservedRuntimeEnvironment": true,
+  "schemaChanges": false
+}

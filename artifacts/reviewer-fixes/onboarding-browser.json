@@ -1,0 +1,21 @@
+{
+  "origin": "http://localhost:8082",
+  "accounts": [
+    {
+      "index": 1,
+      "route": "/onboarding/start",
+      "initialFieldContainsA": false
+    },
+    {
+      "index": 2,
+      "route": "/onboarding/start",
+      "initialFieldContainsA": false
+    }
+  ],
+  "errors": [],
+  "apiFailures": [],
+  "resizedRoute": "/onboarding/start?step=profile",
+  "resizedDraftRetained": true,
+  "crossAccountLeak": false,
+  "status": "passed"
+}

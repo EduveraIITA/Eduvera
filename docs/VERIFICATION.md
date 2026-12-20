@@ -8972,3 +8972,43 @@ Before closing any item, inspect its current owning code/contract, reproduce the
 actual case and add proportionate release-bound evidence. Do not recreate one
 dated narrative file per small patch; update this index/active delivery plan and
 store machine receipts/screenshots with the owning artifact instead.
+
+## 20 December 2026 — three-reviewer web acceptance fixes
+
+Reproduced and corrected account-scoped onboarding drafts, viewport changes,
+workspace switching, blank campus canvas placement and save, repair routing,
+authentication navigation, calendar/plan content clearance, notification row
+clipping and Work tab count alignment. Added calendar-aware event publication,
+actor-scoped completed attendance and accommodation receipts, and canonical
+academic class labels. A release-candidate check detected that engineering
+programme calendars without legacy class sections could leave principal Insights
+with an empty period chooser. Institution-level choices now include those active
+periods, while campus-level queries retain exact class scope. Class-based metrics
+remain empty when the relevant class records do not exist.
+
+Audit evidence is in [artifacts/reviewer-fixes](../artifacts/reviewer-fixes),
+including the [coverage ledger](../artifacts/reviewer-fixes/coverage.json),
+[browser onboarding](../artifacts/reviewer-fixes/onboarding-browser.json),
+[map save](../artifacts/reviewer-fixes/map-save-roundtrip.json),
+[Work responsive checks](../artifacts/reviewer-fixes/work-tabs-713.json),
+[PostgreSQL analytics regressions](../artifacts/reviewer-fixes/analytics-714.log)
+and [sales live authentication and Insights](../artifacts/reviewer-fixes/sales-714-live-native-receipt.json).
+The 2,484 mobile tests, 626 fast backend tests, 18 isolated PostgreSQL analytics
+regressions and targeted event/attendance/accommodation acceptance passed.
+The legacy seeded event suite encountered an existing published-event location
+fixture guard; the independent whole-campus event HTTP publication passed.
+Original transient workspace and departure gateway failures, interrupted
+onboarding request and historical stale metrics were not reproduced under their
+original conditions. The representative browser audit does not independently
+certify every minor formatting observation. Existing permission boundaries for
+company administration, the parked assistant and the disabled public sample
+remain intentional.
+
+Sales release `5c2b45e3c254bd8db627789d9254e83b050e8967` was promoted to 100%
+traffic after no-traffic candidate checks for all three demo owners. The live
+web and native API sessions, workspace reads, Insights reads and logout passed;
+the production sales endpoint also passed icon, manifest and readiness checks.
+Customer release `ae598c5ad802b804d88a2d161f23484c195ab3a9` passed the
+[deployment workflow](https://github.com/EduveraIITA/Eduvera/actions/runs/50652085061)
+and the exact live release, readiness, manifest and icon checks at
+`app2.thatcampus.com`. Local development also returned 200 on port 8082.

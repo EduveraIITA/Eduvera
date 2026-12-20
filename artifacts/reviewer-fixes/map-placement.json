@@ -1,0 +1,31 @@
+{
+  "errors": [],
+  "apiFailures": [],
+  "steps": [
+    {
+      "name": "campus-index",
+      "route": "/more/setup/institution/campus",
+      "text": "RMC\nReview Map Campus\nToday\nWork\nAreas\nMore\nYour workspace\nReview Map Campus\nTools available through your responsibilities.\nBring your campus to life\nCampus setup\nStart with a campus, then add buildings, rooms and equipment as needed.\nAdd first campus\nAdd first named place\nResource types\nShared across all campuses\n0"
+    },
+    {
+      "name": "campus-form",
+      "route": "/more/setup/institution/campus",
+      "text": "RMC\nReview Map Campus\nToday\nWork\nAreas\nMore\nYour workspace\nReview Map Campus\nTools available through your responsibilities.\nCampus setup\nAdd campus\nCampus name\nCampus code\nCampus type\nMain\nParent campus · optional\nTop level\nPrimary campus\nCountry or territory\nIndia\nTime zone\nKolkata · Asia\nRegional formats\nAcademic terms\nAddress · optional\nStatus\nActive\nSave campus"
+    },
+    {
+      "name": "campus-saved",
+      "route": "/more/setup/institution/campus",
+      "text": "RMC\nReview Map Campus\nToday\nWork\nAreas\nMore\nYour workspace\nReview Map Campus\nTools available through your responsibilities.\nBring your campus to life\nCampus setup\nMap Test Campus · Primary\nPlaces\nBuildings, floors and rooms\n0\nEquipment\nItems at this campus\n0\nResource types\nShared across all campuses\n0\nAssignments\nLearning group locations\nCampus and room assignments\nStaff placements\nPrimary campus for each person\nAdministration\nCampus settings\nEdit details, add a campus or set rules\nDevices & connections\n0\nSetup activity\nReadiness and recent changes"
+    },
+    {
+      "name": "wizard",
+      "route": "/more/setup/whole-campus",
+      "text": "RMC\nReview Map Campus\nToday\nWork\nAreas\nMore\nYour workspace\nReview Map Campus\nTools available through your responsibilities.\nSetup\nBring your campus to life\nStart with a place people recognize. Add more as it becomes useful.\nOur campus\nOur layout\nUseful places\nTry and share\nStart with a familiar view\nFind your campus, use an allowed image or map file, or draw a simple layout. Start with the main gate and a few useful buildings.\nChoose a layout source\nWhat a first draft means\nFinish later\nSaved places and drafts stay here. Return through Campus setup."
+    },
+    {
+      "name": "layout-wizard",
+      "route": "/more/setup/whole-campus",
+      "text": "RMC\nReview Map Campus\nToday\nWork\nAreas\nMore\nYour workspace\nReview Map Campus\nTools available through your responsibilities.\nSetup\nBring your campus to life\nStart with a place people recognize. Add more as it becomes useful.\nOur campus\nOur layout\nUseful places\nTry and share\nStart with a familiar view\nFind your campus, use an allowed image or map file, or draw a simple layout. Start with the main gate and a few useful buildings.\nChoose a layout source\nWhat a first draft means\nFinish later\nSaved places and drafts stay here. Return through Campus setup."
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/reviewer-workspace-completed.integration.test.ts (6 tests | 5 skipped) 62566ms
+   ✓ Campus filtering through authenticated Today and Work > keeps unlocated attendance work and filters positioned reviews without changing exact source access  1740ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 5 skipped (6)
+   Start at  21:31:47
+   Duration  95.36s (transform 6.28s, setup 0ms, collect 30.25s, tests 62.57s, environment 0ms, prepare 700ms)
+

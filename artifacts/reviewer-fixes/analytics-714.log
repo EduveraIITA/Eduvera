@@ -1,0 +1,24 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/analytics.integration.test.ts (18 tests) 17700ms
+   ✓ permission-scoped analytics against PostgreSQL > uses exact weighted totals, date bounds and distinct class denominators  1345ms
+   ✓ permission-scoped analytics against PostgreSQL > counts the institute's current enrolment and staff, without treating headcount as capacity  1847ms
+   ✓ permission-scoped analytics against PostgreSQL > keeps institution KPIs out of teacher and family responses, including dual-role accounts  1109ms
+   ✓ permission-scoped analytics against PostgreSQL > counts scheduled class-days once and distinguishes missing schedules from unsubmitted registers  705ms
+   ✓ permission-scoped analytics against PostgreSQL > restricts teachers to currently authorized classes AND the assignment's historical dates  1124ms
+   ✓ permission-scoped analytics against PostgreSQL > keeps parent/student/teacher/admin contexts and tenants separate  1058ms
+   ✓ permission-scoped analytics against PostgreSQL > bounds an administrator's assigned attendance by class, historical dates and current expiry  1146ms
+   ✓ permission-scoped analytics against PostgreSQL > reads latest publication only, omits private marks, and excludes non-scored outcomes  1689ms
+   ✓ permission-scoped analytics against PostgreSQL > serves bounded principal learner analytics with published results and honest denominators  988ms
+   ✓ permission-scoped analytics against PostgreSQL > clarifies ambiguous names and classes, scopes every lookup, and validates pagination  1080ms
+   ✓ permission-scoped analytics against PostgreSQL > keeps a named calendar out of the institution comparison and reads it when the exact class is selected  1746ms
+   ✓ permission-scoped analytics against PostgreSQL > offers an institution teaching period even before legacy class sections are configured  999ms
+   ✓ permission-scoped analytics against PostgreSQL > removes assessment aggregates immediately when the resource assignment ends  1120ms
+   ✓ permission-scoped analytics against PostgreSQL > projects subject attendance from effective lessons, with distinct denominators and scoped date access  1151ms
+
+ Test Files  1 passed (1)
+      Tests  18 passed (18)
+   Start at  22:13:37
+   Duration  19.62s (transform 370ms, setup 0ms, collect 956ms, tests 17.70s, environment 0ms, prepare 778ms)
+

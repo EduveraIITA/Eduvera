@@ -1,0 +1,27 @@
+{
+  "errors": [],
+  "apiFailures": [],
+  "steps": [
+    {
+      "name": "source-chooser",
+      "route": "/more/virtual-campus",
+      "text": "Layout editor\nPreparing campus view…\nCampus layout\nMap Test Campus · New draft\nPlan\n2.5D\nStart with a real layout\nStart from blank canvas\nFind your campus, bring an authorized plan, or draw with the shared building and landscape assets.\nCampus name\nAerial / plan\nMap data\nHTML shapes\nFull campus name\nFind campus"
+    },
+    {
+      "name": "start-from-blank-canvas",
+      "route": "/more/virtual-campus",
+      "text": "Bring your campus to life\nCampus layout\nMap Test Campus · New draft\nAdd to map\nMap items\nSetup\nSave draft\nPlan\n2.5D"
+    },
+    {
+      "name": "assets",
+      "route": "/more/virtual-campus",
+      "text": "Bring your campus to life\nCampus layout\nMap Test Campus · New draft\nAdd to map\nMap items\nSetup\nSave draft\nPlan\n2.5D\nAdd to map\nCommon\nLearning building\nLibrary building\nWalkway\nBroadleaf tree\nComputer workstation\nBuildings\nOffice building\nLaboratory building\nHall\nResidence building\nDining building\nGrounds\nRoad\nBoundary wall\nPalm tree\nConifer tree\nSlender tree\nShrub\nPlanted flower bed\nLawn\nSports ground\nParking area\nWater feature\nCourtyard\nFixtures\nEntrance gate\nBench\nLamp post\nDrinking water point\nEquipment cabinet\nInteriors\nRoom\nChoose an interior floor first\nWork desk\nOffice chair\nMeeting table\nStorage cabinet\nServer rack\nPrinter\nFire extinguisher\nFirst aid cabinet\nToilet\nWashbasin\nDoor and swing\nWindow\nProjector\nWhiteboard"
+    },
+    {
+      "name": "placed-feature",
+      "route": "/more/virtual-campus",
+      "text": "Bring your campus to life\nCampus layout\nMap Test Campus · Unsaved changes\nAdd to map\nMap items\nSetup\nSave draft\nLearning building\nDrag the feature to move, a corner to resize, or the round handle to rotate.\nRotate 90°\nItem details\nPlan\n2.5D\nAdd to map\nCommon\nLearning building\nLibrary building\nWalkway\nBroadleaf tree\nComputer workstation\nBuildings\nOffice building\nLaboratory building\nHall\nResidence building\nDining building\nGrounds\nRoad\nBoundary wall\nPalm tree\nConifer tree\nSlender tree\nShrub\nPlanted flower bed\nLawn\nSports ground\nParking area\nWater feature\nCourtyard\nFixtures\nEntrance gate\nBench\nLamp post\nDrinking water point\nEquipment cabinet\nInteriors\nRoom\nChoose an interior floor first\nWork desk\nOffice chair\nMeeting table\nStorage cabinet\nServer rack\nPrinter\nFire extinguisher\nFirst aid cabinet\nToilet\nWashbasin\nDoor and swing\nWindow\nProjector\nWhiteboard"
+    }
+  ],
+  "canvasVisible": true
+}

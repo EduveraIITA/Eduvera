@@ -1,0 +1,66 @@
+{
+  "errors": [],
+  "checks": [
+    {
+      "width": 375,
+      "boxes": [
+        {
+          "top": 173,
+          "bottom": 193,
+          "left": 246.53125,
+          "right": 315.828125,
+          "text": "Completed"
+        },
+        {
+          "top": 172,
+          "bottom": 194,
+          "left": 319.828125,
+          "right": 339.828125,
+          "text": "0"
+        }
+      ],
+      "sameRow": true
+    },
+    {
+      "width": 320,
+      "boxes": [
+        {
+          "top": 173,
+          "bottom": 193,
+          "left": 204.390625,
+          "right": 267,
+          "text": "Completed"
+        },
+        {
+          "top": 172,
+          "bottom": 194,
+          "left": 271,
+          "right": 291,
+          "text": "0"
+        }
+      ],
+      "sameRow": true
+    },
+    {
+      "width": 1280,
+      "boxes": [
+        {
+          "top": 173,
+          "bottom": 193,
+          "left": 1016.03125,
+          "right": 1085.328125,
+          "text": "Completed"
+        },
+        {
+          "top": 172,
+          "bottom": 194,
+          "left": 1089.328125,
+          "right": 1109.328125,
+          "text": "0"
+        }
+      ],
+      "sameRow": true
+    }
+  ],
+  "status": "passed"
+}
