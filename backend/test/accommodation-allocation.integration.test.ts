@@ -66,6 +66,36 @@ const input = (f: Fixture, roomId: string) => ({
 });
 
 describe.skipIf(!enabled)("Explicit coordinator room allocation", () => {
+  it("atomically transfers an observed resident using existing move and allocation receipts",async()=>{
+    const f=await createAccommodationFixture(db);
+    await f.run(async()=>{
+      const first=await room(f),second=await room(f),allocation={...input(f,first.id),arrangement_basis:"coordinator_allocation"};
+      const stay=await f.accommodation.offer(f.user,f.schoolId,allocation);
+      await f.accommodation.act(f.user,f.schoolId,stay.id,{...command(1),action:"move_in",observed_at:f.now,method:"in_person"});
+      const transfer={expected_revision:2,move_out_command_id:randomUUID(),close_command_id:randomUUID(),new_stay_id:randomUUID(),move_in_command_id:randomUUID(),
+        room_id:second.id,place_id:null,observed_at:f.now,ends_at:instant(f,60),expected_room_timezone:"UTC",note:"Observed room transfer",observed:true,access_mode:"no_tracked_item"};
+      const saved=await f.accommodation.transfer(f.user,f.schoolId,stay.id,transfer);
+      expect(saved).toMatchObject({id:transfer.new_stay_id,previous_stay_id:stay.id,revision:2});
+      expect(await f.accommodation.detail(f.user,f.schoolId,stay.id)).toMatchObject({state:"closed",actual_move_out_at:f.now});
+      expect(await f.accommodation.detail(f.user,f.schoolId,transfer.new_stay_id)).toMatchObject({state:"accepted",actual_move_in_at:f.now,room:{id:second.id}});
+      expect(await f.accommodation.transfer(f.user,f.schoolId,stay.id,transfer)).toEqual(saved);
+      expect(await f.accommodation.room(f.user,f.schoolId,first.id)).toMatchObject({occupied_places:0});
+      expect(await f.accommodation.room(f.user,f.schoolId,second.id)).toMatchObject({occupied_places:1});
+    });
+  });
+  it("blocks a maintenance interval, rejects conflicting allocation, and restores new availability",async()=>{
+    const f=await createAccommodationFixture(db);
+    await f.run(async()=>{
+      const registered=await room(f),block={action:"block",...command(),block_id:randomUUID(),starts_at:instant(f,-1),ends_at:instant(f,120),reason:"Synthetic maintenance"};
+      const saved=await f.accommodation.saveRoomBlock(f.user,f.schoolId,registered.id,block);
+      expect(saved).toMatchObject({active:true,revision:1});
+      expect(await f.accommodation.saveRoomBlock(f.user,f.schoolId,registered.id,block)).toEqual(saved);
+      await expect(f.accommodation.offer(f.user,f.schoolId,{...input(f,registered.id),arrangement_basis:"coordinator_allocation"})).rejects.toThrow(/blocked|maintenance/i);
+      await expect(f.accommodation.room(f.user,f.schoolId,registered.id)).resolves.toMatchObject({maintenance_blocks:[{id:block.block_id,active:true}]});
+      await expect(f.accommodation.saveRoomBlock(f.user,f.schoolId,registered.id,{action:"cancel",...command(1),block_id:block.block_id,reason:"Maintenance resolved"})).resolves.toMatchObject({active:false,revision:2});
+      await expect(f.accommodation.offer(f.user,f.schoolId,{...input(f,registered.id),arrangement_basis:"coordinator_allocation"})).resolves.toMatchObject({state:"accepted"});
+    });
+  });
   it("confirms an allocation without a resident decision or physical claim, then keeps a current occupied stay quiet", async () => {
     const f = await createAccommodationFixture(db);
     await f.run(async () => {

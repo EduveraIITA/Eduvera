@@ -1,3 +1,4 @@
+import { DiningParticipation } from './DiningParticipation';
 import { useInstitutionCalendarPreferences } from '../lib/use-institution-calendar-preferences';
 import { ScreenBack, useCampusNavigation, useScreenExitGuard } from '../ui/BackNavigation';
 import { useEffect, useRef, useState } from 'react';
@@ -132,7 +133,7 @@ function ServiceView({ root, service, write, historyPage, servicePage, change, t
   const plans = useApi<DiningPlanPage<DiningPlanDetail>>(service.menu_mode === 'native' || service.operations_mode === 'native' ? `${root}/plans?service_id=${encodeURIComponent(service.id)}&page=${planPage}` : null);
   const toSession = (id: string) => to({ service_id: undefined, service_page: undefined, session_id: id });
   const openSource = async () => { try { const url = new URL(service.source?.url ?? ''); if (url.protocol === 'https:' && !url.username && !url.password) await Linking.openURL(url.href); } catch { /* Invalid references remain visible as source text. */ } };
-  return <>
+  return <><DiningParticipation root={root} kind="service" id={service.id} disabled={write.locked}/>
     <Facts items={[
       { label: 'Status', value: service.active ? 'Active' : 'Inactive' }, { label: 'Place', value: service.place?.label ?? 'Chosen per date' },
       { label: 'Coordinator', value: service.coordinator.label },
@@ -296,6 +297,7 @@ function SessionView({ root, session, write, accepted, readError, onRetry, histo
     <Row title={`${session.label} · ${session.service.label}`} detail={`${domainDate(session.starts_at, displayZone, locale)} – ${domainDate(session.ends_at, displayZone, locale)}\n${diningTimezoneLabel(displayZone)}\n${session.place?.label ?? 'Place not set'}\nOperator · ${session.operator.label}`} status={state(session.state)} icon="dining" />
     {session.route_unavailable ? <Notice tone="warning" message="Responsibility needs review. No substitute operator is assumed." /> : null}
     {!nextActions.length ? menuSection : null}
+    <DiningParticipation root={root} kind="session" id={session.id} disabled={locked}/>
     {session.operations_mode === 'native' ? <Section title="Recorded serving total"><Row title={session.count_receipt_id ? String(session.count_total) : 'Not recorded'} detail="Cumulative meals handed over. This does not identify diners or create charges." /></Section> : null}
     {!action ? nextActions.length ? <Section title="Serving actions">
       {primaryAction ? <Button title={labels[primaryAction]!} disabled={locked} onPress={() => begin(primaryAction)} /> : null}

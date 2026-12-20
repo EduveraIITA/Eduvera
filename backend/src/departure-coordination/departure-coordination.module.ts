@@ -1,5 +1,6 @@
 import { Module } from "@nestjs/common";
 import { DepartureCoordinationController } from "./departure-coordination.controller.js";
+import { TransportRouteService } from "./transport-route.service.js";
 import { DepartureCoordinationService } from "./departure-coordination.service.js";
 import { SchoolModule } from "../school/school.module.js";
 import { TransportRetentionService } from "./transport-retention.service.js";
@@ -14,7 +15,7 @@ import { ResidentialOutingsService } from "./residential-outings.service.js";
 @Module({
   imports:[SchoolModule,CampusModelCoreModule,GovernanceModule],
   controllers: [DepartureCoordinationController,ResidentialOutingsController],
-  providers: [DepartureCoordinationService,TransportRetentionService,TransportDutyModelBridgeService,ResidentialOutingsService,ResidentialOutingReturnNoticesService],
+  providers: [TransportRouteService,DepartureCoordinationService,TransportRetentionService,TransportDutyModelBridgeService,ResidentialOutingsService,ResidentialOutingReturnNoticesService],
   exports: [DepartureCoordinationService,TransportRetentionService,ResidentialOutingsService],
 })
 export class DepartureCoordinationModule {}

@@ -100,6 +100,7 @@ function TopologyWorkspace({ href, onNavigate, schoolId, initialCampusId }: Prop
  const params=new URLSearchParams(href.split('?')[1]??'');
  const classId=params.getAll('class_id').length===1?params.get('class_id'):null;
  const initialSection=initialCampusView(params);
+ const holdingId=params.getAll('holding_id').length===1?params.get('holding_id'):null;
  const [unplacedOnly,setUnplacedOnly]=useState(params.get('placement')==='unassigned');
  const importParam=params.getAll('csv').length===1?params.get('csv'):null;
  const importKind=importParam==='spaces'||importParam==='equipment'?importParam:null;
@@ -197,7 +198,7 @@ function TopologyWorkspace({ href, onNavigate, schoolId, initialCampusId }: Prop
    onNavigate(base + '?' + new URLSearchParams({ campus_id: campusId, csv: kind }));
  };
  if (view === 'types' || view === 'equipment' && selected) return <>{back}{feedback}
-   <CampusInventory initialView={view} campus={selected} catalogue={data} setupRoot={root} write={write} locked={locked}
+   <CampusInventory initialHoldingId={holdingId??undefined} initialView={view} campus={selected} catalogue={data} setupRoot={root} write={write} locked={locked}
       saved={saved} resourceTypeImport={resourceTypeImport} onReload={async () => { await reload(); }}
       onImportEquipment={() => importCsv('equipment')} />
  </>;

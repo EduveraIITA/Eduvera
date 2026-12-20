@@ -17,6 +17,11 @@ export class RestrictedCareController {
     return this.care.searchLearners(req.authUser, schoolId, body);
   }
 
+  @Post("students/") @HttpCode(200) @Header("Cache-Control", "private, no-store")
+  studentOptions(@Req() req: AuthenticatedRequest, @Param("schoolId") schoolId: string, @Body() body: unknown) {
+    return this.care.searchStudents(req.authUser, schoolId, body);
+  }
+
   @Get("commands/:commandId/confirmation/")
   confirm(@Req() req: AuthenticatedRequest, @Param("schoolId") schoolId: string, @Param("commandId") commandId: string) {
     return this.care.confirm(req.authUser, schoolId, commandId);

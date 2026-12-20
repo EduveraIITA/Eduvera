@@ -7,7 +7,7 @@ import type { Database } from '../database/types.js';
 import { DatabaseService } from '../database/database.service.js';
 import { hasScopedSchoolPermission } from '../roles/authorization.js';
 import { executionEnvironmentStorage, executionNow } from '../campus-model-core/execution-time.runtime.js';
-import { HUMAN_AGENT_IDENTITY_PORT, type ActingHumanAgentIdentity, type HumanAgentIdentityPort } from '../campus-model-core/human-agent-identity.port.js';
+import { HUMAN_AGENT_IDENTITY_PORT, type ActingHumanAgentIdentity, type HumanAgentIdentityPort, type PersonAccountState } from '../campus-model-core/human-agent-identity.port.js';
 import { DOMAIN_COMMAND_GATEWAY_PORT, type DomainCommandGatewayPort, type PreparedDomainCommand } from '../campus-model-core/domain-command-gateway.port.js';
 import { DOMAIN_COMMAND_RECEIPT_READ_PORT, type DomainCommandReceiptReadPort } from '../campus-model-core/domain-command-receipt-read.port.js';
 import { DOMAIN_EVENT_JOURNAL_PORT, type DomainEventJournalPort } from '../campus-model-core/domain-event-journal.port.js';
@@ -131,6 +131,8 @@ export class VisitArrangementsService {
       .where('version.school_id', '=', visit.school_id).where('version.visit_id', '=', visit.id).orderBy('version.revision', 'desc').limit(25).execute();
     return {
       visit: (await this.summaries(tx, visit.school_id, [visit]))[0]!,
+      linked_visitors: (await sql<{id:string;name:string;state:string;checked_in_at:Date|null;checked_out_at:Date|null}>`SELECT id,name,state,checked_in_at,checked_out_at
+        FROM gate_visitors WHERE school_id=${visit.school_id}::uuid AND visit_id=${visit.id}::uuid ORDER BY created_at DESC,id LIMIT 100`.execute(tx)).rows,
       can_edit: visit.state === 'confirmed', can_cancel: visit.state === 'confirmed',
       can_record_arrival: visit.state === 'confirmed', can_record_exit: true,
       correctable_movement_id: visit.last_movement_command_id,
@@ -197,7 +199,15 @@ export class VisitArrangementsService {
       const destination = selectedPlace ?? (input.campus_id ? await this.campus(tx, school, input.campus_id) : null);
       const self = await this.person(tx, school, actor.person_id), campus = await tx.selectFrom('schools').select('timezone').where('id', '=', school).executeTakeFirstOrThrow();
       const choices = [...people.slice(0, 25), ...people.slice(25).filter(row => row.id === input.person_id || row.id === input.contact_person_id)];
-      const accounts = await this.identities.listPersonAccountStates(tx, { school_id: school, person_ids: choices.map(person => person.id), at: executionNow().toISOString() });
+      // A full page may also include the selected visitor and host outside that
+      // page. Keep the directory page intact and resolve those extra choices via
+      // the existing bounded account-state port in the same scoped transaction.
+      const accounts: PersonAccountState[] = [], at = executionNow().toISOString();
+      for (let index = 0; index < choices.length; index += 25) {
+        accounts.push(...await this.identities.listPersonAccountStates(tx, {
+          school_id: school, person_ids: choices.slice(index, index + 25).map(person => person.id), at,
+        }));
+      }
       return { actor: { person_id: actor.person_id, label: actor.label, revision: self.revision }, people: choices.map(person => ({ ...person, has_app_access: accounts.some(account => account.person_id === person.id && account.account_state === 'active') })), campuses: campuses.map(row=>({id:row.id,label:row.name,kind:'campus',campus_label:row.name})), places: [...places.slice(0, 25), ...places.slice(25).filter(row => row.id === input.place_id)], pagination: { page: input.page, page_size: 25, people_has_more: peopleMore, places_has_more: placesMore }, timezone: campus.timezone,
         destination_clock: destination ? { campus_id: destination.campus_id, timezone: destination.timezone } : null };
     });

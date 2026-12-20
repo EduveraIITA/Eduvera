@@ -1,0 +1,28 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/facilities-http.integration.test.ts (2 tests) 7107ms
+   ✓ Repairs through the ordinary authenticated app > keeps expected finish estimates in their reviewed repair-site clock  1573ms
+   ✓ Repairs through the ordinary authenticated app > starts without academic/catalogue setup, keeps private photos, and checks completion with the real reporter  4835ms
+ ✓ test/dining-http.integration.test.ts (4 tests) 3694ms
+   ✓ Dining through the ordinary authenticated app > reviews the serving venue clock and retains the accepted date after campus clock changes  844ms
+   ✓ Dining through the ordinary authenticated app > finds campus-qualified dining places and preserves the chosen place on reopening  518ms
+   ✓ Dining through the ordinary authenticated app > completes native menu/service/count/correction/shortage work without granting operator setup authority  973ms
+   ✓ Dining through the ordinary authenticated app > publishes weekly availability and corrects one authenticated date without rewriting other dates  668ms
+ ✓ test/accommodation-http.integration.test.ts (2 tests) 6648ms
+   ✓ Accommodation through the ordinary compiled authenticated application > builds canonical hostel/room context, respects resident consent and settles real temporary-key custody independently  4060ms
+   ✓ Accommodation through the ordinary compiled authenticated application > assigns a room directly without a resident-decision task, and clears movement work after actual check-in  1888ms
+ ✓ test/resource-loans-http.integration.test.ts (3 tests) 7546ms
+   ✓ Resources through the ordinary authenticated API > disambiguates duplicate rooms and equipment before paging in Repairs and Resources  2042ms
+   ✓ Resources through the ordinary authenticated API > hands over exact custody and its open question through the ordinary named responsibility action  1324ms
+   ✓ Resources through the ordinary authenticated API > starts with borrowing alone and resolves a private claimed return without inventing physical receipt  3477ms
+ ✓ test/restricted-care.integration.test.ts (7 tests) 1823ms
+   ✓ restricted care workflow against disposable PostgreSQL > contributes the real care route without canonical workspace assignments and removes it when native access ends  350ms
+ ✓ test/restricted-care-learner-wellbeing.integration.test.ts (1 test) 682ms
+   ✓ college canonical learner protected wellbeing > uses current offering people and separate dated handlers, keeping exact intake, case, and closure authority  680ms
+
+ Test Files  6 passed (6)
+      Tests  19 passed (19)
+   Start at  04:57:42
+   Duration  29.85s (transform 515ms, setup 0ms, collect 1.68s, tests 27.50s, environment 0ms, prepare 167ms)
+

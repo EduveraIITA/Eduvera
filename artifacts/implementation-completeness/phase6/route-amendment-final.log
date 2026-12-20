@@ -1,0 +1,11 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/transport-route.integration.test.ts (1 test) 368ms
+   ✓ exact transport route operation > edits, retires and restores an unused route while preserving stops and exact acceptance  368ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  05:01:45
+   Duration  1.79s (transform 381ms, setup 0ms, collect 1.27s, tests 368ms, environment 0ms, prepare 55ms)
+

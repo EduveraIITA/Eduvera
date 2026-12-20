@@ -51,6 +51,7 @@ test('route creation keeps an unconfirmed draft and starts fresh after acceptanc
     '../lib/use-operation-context': { useOperationContext: () => () => () => {} },
     '../lib/use-operation-clock': { useOperationClock: () => ({ now: '2026-12-16T08:00:00Z', error: '' }) },
     '../ui/Alert': {},
+    'expo-crypto': { randomUUID: () => 'fixture-command' }, './SetupCommand': {}, '../lib/query': {},
     '../ui/BackNavigation': { ScreenBack: Button, useScreenExitGuard: (options: FormGuard) => { guard = options; } },
     '../ui/DomainControls': { ChoiceMenu, ControlButton: Button, Disclosure: scaffold, Facts: scaffold },
     '../ui/TemporalField': { TemporalField: scaffold }, '../ui/ClockField': { ClockField: scaffold },

@@ -80,6 +80,15 @@ suite("restricted care workflow against disposable PostgreSQL", () => {
     expect((await request(reporterCookies, path("team-assignments"), { user_id: reporterId, role_kind: "counsellor", route_kind: "primary", valid_from: "2026-10-04", valid_until: null })).status).toBe(403);
   });
 
+  it("finds an unenrolled canonical student on the authorized protected intake route", async () => {
+    const person = await database.insertInto("school_people").values({school_id:schoolId,first_name:"Unenrolled",last_name:"Care Fixture"}).returning("id").executeTakeFirstOrThrow();
+    const child = await database.insertInto("students").values({school_id:schoolId,person_id:person.id,user_id:null,admission_number:"CARE-NO-ENROL",date_of_birth:null,blood_group:null,emergency_contact:null}).returning("id").executeTakeFirstOrThrow();
+    const found=await request(primaryCookies,path("students"),{search:"CARE-NO-ENROL",page:1});
+    expect(found.status,JSON.stringify(found.data)).toBe(200);
+    expect(found.data.learners).toEqual([{id:child.id,name:"Unenrolled Care Fixture",offering_name:"CARE-NO-ENROL"}]);
+    expect((await request(reporterCookies,path("students"),{person_id:child.id})).data.learners).toEqual([]);
+  });
+
   it("opens an encrypted intake and grants only the reporter receipt plus assigned owner access", async () => {
     const opened = await request(reporterCookies, path("cases"), {
       student_id: null, intake_route: "primary", source_kind: "child_disclosure", urgency: "urgent",

@@ -12,6 +12,7 @@ import type { Database } from '../database/types.js';
 import { institutionSchoolPermission,institutionSchoolPermissionForUser } from '../roles/authorization.js';
 import { retainOperatingDestination } from '../institution-onboarding/operating-resume.js';
 import { InstitutionSetupService } from '../institution-setup/institution-setup.service.js';
+import { assertResourceReservation } from './resource-reservations.service.js';
 import { ResourceLoansAccess } from './resource-loans.access.js';
 import { ResourceLoansModel,resourceLoanHash } from './resource-loans.model.js';
 import { resourceLoanIssue,resourceLoanReturn,resourceLoanDue,resourceLoanCustody,resourceLoanCustodianOptions,resourceLoanQuestion,resourceLoanReply,resourceLoanList,resourceLoanItem,resourceLoanOptions,resourceLoanHref,type ResourceLoanWorkRecord } from './resource-loans.contracts.js';
@@ -148,20 +149,22 @@ export class ResourceLoansService {
  }
  private async item(tx:Tx,schoolId:string,id:string,lock=false) {
   if(lock)await tx.selectFrom('campus_resource_holdings').select('id').where('school_id','=',schoolId).where('id','=',id).forUpdate().executeTakeFirstOrThrow();
-  const row=(await sql<{id:string;name:string;asset_tag:string|null;campus_id:string;campus_name:string;timezone:string;location_label:string;location_code:string|null;revision:number;resource_type_name:string;category:string;icon_code:string|null;tracking_mode:string;state:string;parent_active:boolean;type_active:boolean;active_loan_id:string|null;held:boolean}>`
+  const row=(await sql<{id:string;name:string;asset_tag:string|null;campus_id:string;campus_name:string;timezone:string;location_label:string;location_code:string|null;revision:number;resource_type_name:string;category:string;icon_code:string|null;tracking_mode:string;state:string;parent_active:boolean;type_active:boolean;active_loan_id:string|null;held:boolean;condition:string|null}>`
    SELECT holding.id,holding.name,holding.asset_tag,holding.campus_id,campus.name AS campus_name,campus.timezone,
     concat_ws(' › ',campus.name,${campusPlaceTrail(sql.ref('holding.school_id'),sql.ref('holding.campus_id'),sql.ref('holding.space_id'))}) AS location_label,
     space.code AS location_code,holding.revision,type.name AS resource_type_name,type.category,type.icon_code,type.tracking_mode,holding.state,
     campus.status='active' AND (space.id IS NULL OR space.status='active') AS parent_active,type.is_active AS type_active,
     (SELECT loan.id FROM resource_loans loan JOIN resource_loan_status balance ON balance.id=loan.id AND balance.school_id=loan.school_id WHERE loan.school_id=holding.school_id AND loan.holding_id=holding.id AND balance.outstanding_count>0 ORDER BY loan.issue_order DESC LIMIT 1) AS active_loan_id,
-    EXISTS(SELECT 1 FROM resource_loans loan JOIN resource_loan_status balance ON balance.id=loan.id AND balance.school_id=loan.school_id WHERE loan.school_id=holding.school_id AND loan.holding_id=holding.id AND balance.held) AS held
+    EXISTS(SELECT 1 FROM resource_loans loan JOIN resource_loan_status balance ON balance.id=loan.id AND balance.school_id=loan.school_id WHERE loan.school_id=holding.school_id AND loan.holding_id=holding.id AND balance.held) AS held,
+    (SELECT condition FROM resource_condition_checks c WHERE c.school_id=holding.school_id AND c.holding_id=holding.id ORDER BY c.observed_at DESC,c.check_order DESC LIMIT 1) AS condition
    FROM campus_resource_holdings holding JOIN campus_resource_types type ON type.id=holding.resource_type_id AND type.school_id=holding.school_id
    JOIN institution_campuses campus ON campus.id=holding.campus_id AND campus.school_id=holding.school_id
    LEFT JOIN campus_spaces space ON space.id=holding.space_id AND space.school_id=holding.school_id AND space.campus_id=holding.campus_id
    WHERE holding.id=${id}::uuid AND holding.school_id=${schoolId}::uuid ${lock?sql`FOR SHARE OF campus,type`:sql``}`.execute(tx)).rows[0];
   if(!row)throw new NotFoundException('Choose an existing resource from this campus.');
   if(lock)await sql`SELECT space.id FROM campus_spaces space JOIN campus_resource_holdings holding ON holding.space_id=space.id AND holding.school_id=space.school_id WHERE holding.school_id=${schoolId}::uuid AND holding.id=${id}::uuid FOR SHARE OF space`.execute(tx);
-  const reason=row.tracking_mode!=='individual'?'Pooled quantities are not exact copies; lending is unavailable in this version.':!row.asset_tag?.trim()?'This copy needs an exact asset tag before issue.':row.state!=='available'?`Resource is ${row.state}.`:!row.parent_active?'Its campus or location is inactive.':!row.type_active?'Its resource type is inactive.':row.active_loan_id?'An issued kit still has outstanding parts.':row.held?'A received part is damaged or held.':null;
+  const condition=row.condition;
+  const reason=condition&&condition!=='usable'?'A condition check requires attention.':row.tracking_mode!=='individual'?'Pooled quantities are not exact copies; lending is unavailable in this version.':!row.asset_tag?.trim()?'This copy needs an exact asset tag before issue.':row.state!=='available'?`Resource is ${row.state}.`:!row.parent_active?'Its campus or location is inactive.':!row.type_active?'Its resource type is inactive.':row.active_loan_id?'An issued kit still has outstanding parts.':row.held?'A received part is damaged or held.':null;
   return {id:row.id,name:row.name,asset_tag:row.asset_tag,campus_id:row.campus_id,campus_name:row.campus_name,timezone:row.timezone,location_label:row.location_label,location_code:row.location_code,revision:row.revision,resource_type_name:row.resource_type_name,category:row.category,icon_code:row.icon_code,tracking_mode:row.tracking_mode,state:row.state,available:reason===null,unavailable_reason:reason,active_loan_id:row.active_loan_id};
  }
  options(user:AuthUser,schoolId:string,raw:unknown={}){const input=resourceLoanOptions.parse(raw);return this.db.transaction().execute(async tx=>{
@@ -252,6 +255,7 @@ export class ResourceLoansService {
    if(new Date(input.due_at).getTime()<=executionNow().getTime())throw new UnprocessableEntityException('Choose a due time after this physical issue.');
    const borrower=(await sql<{id:string}>`SELECT id FROM school_people WHERE school_id=${schoolId}::uuid AND id=${input.borrower_person_id}::uuid AND retired_at IS NULL FOR SHARE`.execute(tx)).rows[0];
    if(!borrower)throw new UnprocessableEntityException('Choose the exact current borrower from People.');
+   await assertResourceReservation(tx,schoolId,item.id,borrower.id,executionNow(),new Date(input.due_at));
    const loan=await tx.insertInto('resource_loans').values({id:input.command_id,school_id:schoolId,holding_id:item.id,borrower_person_id:borrower.id,custodian_person_id:actor.person_id,issued_by_user_id:user.id,item_name:item.name,asset_tag:item.asset_tag!,issued_at:executionNow(),due_at:new Date(input.due_at),due_timezone:input.expected_item_timezone??null,custody_purpose:input.custody_purpose,created_at:executionNow(),
     accommodation_stay_id:source?.stay_id??null,accommodation_stay_revision:source?.revision??null}).returningAll().executeTakeFirstOrThrow();
    await tx.insertInto('resource_loan_parts').values([{id:randomUUID(),school_id:schoolId,loan_id:loan.id,kind:'item' as const,label:item.name,quantity:1},...input.components.map(part=>({id:randomUUID(),school_id:schoolId,loan_id:loan.id,kind:'component' as const,...part}))]).execute();
@@ -291,6 +295,7 @@ export class ResourceLoansService {
    const prepared=await this.model.prepare(tx,user,actor,loan,'due_changed',input,loan.revision,{custodian_person_id:loan.custodian_person_id,permission:'resources.manage'});if(prepared.replay)return this.detailIn(tx,user,loan);
    const due=new Date(input.due_at);if(due<=loan.issued_at||due.getTime()===loan.due_at.getTime())throw new UnprocessableEntityException('Choose a changed due time after issue.');
    if((await this.balances(tx,schoolId,id)).every(part=>part.outstanding_quantity===0))throw new UnprocessableEntityException('A fully received loan has no due date to extend.');
+   await assertResourceReservation(tx,schoolId,loan.holding_id,loan.borrower_person_id,loan.issued_at,due);
    const prior=loan.due_at;loan=await this.advance(tx,loan,due);const receipt=await this.receipt(tx,user,loan,actor.person_id,prepared.prepared.command_id,'due_changed',{due_at:due,previous_due_at:prior,reason:input.reason});
    await this.model.finish(tx,user,loan,receipt,prepared.prepared,await this.audience(tx,loan));return this.detailIn(tx,user,loan);
   });

@@ -19,6 +19,7 @@ export interface RoomPlace { id: string; revision: number; label: string; holdin
 
 export interface AccommodationRoom {
   timezone?: string | null;
+  maintenance_blocks?:Array<{id:string;starts_at:string;ends_at:string;reason:string;active:boolean;revision:number}>;
   id: string; revision: number; space: AccommodationRef; room_type: AccommodationRef; sleeping_capacity: number; occupied_places?: number; occupied_without_named_place?: number;
   allocation_mode: AllocationMode; active: boolean; places: RoomPlace[]; furnishings: Array<AccommodationRef & { asset_tag?: string | null; quantity?: number; state?: string }>; furnishings_has_more?: boolean; location_path?: AccommodationRef[]; location_label?: string;
 }
@@ -39,7 +40,7 @@ export interface StayRecord extends StaySummary {
   repair: (AccommodationRef & { href: string | null; state: string }) | null; access_mode: AccessMode;
   access_loans: AccommodationAccessLoan[]; access_settled: boolean; route_unavailable: boolean; recovery_only: false; access_transferred?: boolean;
   pending_access_loan?: (Omit<AccommodationAccessLoan, 'id' | 'return_required'> & { issued_at: string }) | null;
-  can_issue_access?: boolean;
+  can_issue_access?: boolean; can_transfer?:boolean;
   allowed_actions: Record<StayAction | "link_access", boolean>; history: AccommodationHistory[];
   history_pagination: { page: number; page_size: number; total: number };
 }

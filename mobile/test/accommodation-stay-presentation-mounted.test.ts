@@ -181,11 +181,16 @@ test('room lists and details share allocation labels and explain empty named-bed
     react: React, 'react/jsx-runtime': require('react/jsx-runtime'), 'react-native': { View: Box },
     'expo-router': { useRouter: () => ({ setParams: () => assert.fail('Unexpected filter update') }) },
     '../lib/query': { useApi: () => ({ data: page }) },
+    '../auth/SessionProvider': { useSession: () => ({ schoolId: 'fixture' }) },
+    './SetupCommand': { useSetupCommand: () => ({ locked: false }), SetupCommandStatus: Box },
+    '../lib/use-operation-clock': { useOperationClock: () => ({ now: '2026-12-16T08:00:00Z' }) },
+    './OperationsTimeField': { OperationsTimeField: Box },
+    '../lib/accommodation-stay-operations': {},
     '../lib/use-institution-calendar-preferences': { useInstitutionCalendarPreferences: () => ({ locale: null }) },
     '../lib/use-accommodation-options': { useAccommodationOptions: () => ({ data: authority }) },
     '../lib/workspace-labels': { countLabel },
     '../ui/DomainControls': { ChoiceMenu: Box, ControlButton: Button, Disclosure: Box, InfoDisclosure: Box, SegmentedControl: Box, Facts },
-    '../ui/components': { Button, ListGroup: Box, Notice: Box, Row, SearchField: Box, Section: Box },
+    '../ui/components': { Button, Field: Box, ListGroup: Box, Notice: Box, Row, SearchField: Box, Section: Box },
     './DomainScreenSupport': { DomainPages: () => null, DomainText: Box },
   }, '\nObject.assign(exports, { AccommodationList, RoomView });');
   const roomMarkup = (room: AccommodationRoom, locked = false) => renderToStaticMarkup(React.createElement(screens.RoomView, { ...props, room, write: { ...write, locked } }));

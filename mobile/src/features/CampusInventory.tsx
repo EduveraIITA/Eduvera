@@ -24,6 +24,7 @@ type InventoryProps = Owner & {
   catalogue: InstitutionSetup;
   campus?: InstitutionCampus;
   initialView: 'equipment' | 'types';
+  initialHoldingId?:string;
   onReload(): Promise<void>;
   onImportEquipment?(): void;
 };
@@ -77,12 +78,12 @@ function InventoryPill({ label, warning = false }: { label: string; warning?: bo
     fontWeight: '600', fontSize: 12, lineHeight: 18 }}>{label}</Text>;
 }
 
-export function CampusInventory({ catalogue, campus, initialView, onImportEquipment, ...owner }: InventoryProps) {
+export function CampusInventory({ catalogue, campus, initialView, initialHoldingId, onImportEquipment, ...owner }: InventoryProps) {
   const { locked, resourceTypeImport: receipt, write } = owner;
   const [view, setView] = useState(initialView);
   const [query, setQuery] = useState(''), [page, setPage] = useState(1);
   const [detailId, setDetailId] = useState<string>(), [detailPage, setDetailPage] = useState(1);
-  const [editor, setEditor] = useState<Editor>();
+  const [editor, setEditor] = useState<Editor|undefined>(()=> initialHoldingId&&catalogue.holdings.some(item=>item.id===initialHoldingId&&(!campus||item.campus_id===campus.id))?{mode:"holding",id:initialHoldingId}:undefined);
   const [batch, setBatch] = useState(false);
   const [existingIds, setExistingIds] = useState<ReadonlySet<string>>();
   const scroll = usePageScroll();

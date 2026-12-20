@@ -438,56 +438,97 @@
     {
       "phase": 6,
       "title": "Campus operations",
-      "status": "in_progress",
+      "status": "verified",
       "findings": [
         {
           "id": "6.1",
           "finding": "In & Out connected visits, manual code and approvals",
-          "status": "pending",
-          "evidence": []
+          "status": "verified",
+          "evidence": [
+            "phase6/operations-suite.log",
+            "phase6/gate-route-integration.log"
+          ],
+          "resolution": "Individual physical gate records reference an exact same-campus arranged visit and show in its history; planned visit counts remain separate. Exact full QR token can also be pasted or entered, using the same verification and approvals owner."
         },
         {
           "id": "6.2",
           "finding": "Departure route amendment, trips and collectors",
-          "status": "pending",
-          "evidence": []
+          "status": "verified",
+          "evidence": [
+            "phase6/operations-suite.log",
+            "phase6/route-amendment-final.log"
+          ],
+          "resolution": "Exact Core route edit (metadata and appended directional stops), retirement and restoration. Retirement requires dated trips be resolved, ends future assignments and service patterns, preserves existing stop IDs and historical roster records. Active route is validated for assignments. Existing trips/collector workflows tested."
         },
         {
           "id": "6.3",
           "finding": "Accommodation occupancy, transfer, outings and maintenance blocks",
-          "status": "pending",
-          "evidence": []
+          "status": "verified",
+          "evidence": [
+            "phase6/operations-suite.log",
+            "phase6/operations-http.log",
+            "phase6/room-block.png",
+            "phase6/room-transfer.png",
+            "phase6/browser.json"
+          ],
+          "resolution": "Observed room transfer commits move-out, close, allocation and move-in atomically through the existing accommodation receipts. Maintenance intervals block conflicting allocations. Occupancy and outing owners remain canonical; finance link preselects resident in ordinary reviewed charge authoring without auto-posting."
         },
         {
           "id": "6.4",
           "finding": "Resources reservations, condition, edit and retire",
-          "status": "pending",
-          "evidence": []
+          "status": "verified",
+          "evidence": [
+            "phase6/operations-suite.log",
+            "phase6/operations-http.log",
+            "phase6/resource.png",
+            "phase6/resource-condition-saved.png",
+            "phase6/browser.json"
+          ],
+          "resolution": "Individual-copy reservations and append-only physical checks use current resource authority and Core receipts. Concurrent custody and reservations are checked, exact equipment edit/retirement reuses Campus Setup. Browser recorded and reread a condition check."
         },
         {
           "id": "6.5",
           "finding": "Dining structured menu, meal plans, eligibility, dietary and service attendance",
-          "status": "pending",
-          "evidence": []
+          "status": "verified",
+          "evidence": [
+            "phase6/operations-suite.log",
+            "phase6/operations-http.log",
+            "phase6/dining-service.png",
+            "phase6/dining-menu.png",
+            "phase6/browser.json"
+          ],
+          "resolution": "Structured menu items, dated/group meal eligibility, declared dietary requirements and named service attendance with correction use the current Dining service and canonical person/group records. Existing aggregate tally and weekly plan retained."
         },
         {
           "id": "6.6",
           "finding": "Facilities preventive maintenance, parts, costs and routing",
-          "status": "pending",
-          "evidence": []
+          "status": "verified",
+          "evidence": [
+            "phase6/operations-suite.log",
+            "phase6/operations-http.log",
+            "phase6/maintenance.png",
+            "phase6/repair-cost.png",
+            "phase6/browser.json"
+          ],
+          "resolution": "Recurring preventive schedules generate a canonical repair only when due; trade handler routing, parts and cost evidence use existing Facilities authority and Core. No duplicate repair or expense ledger."
         },
         {
           "id": "6.7",
           "finding": "Student Care specific verified gaps",
-          "status": "pending",
-          "evidence": []
+          "status": "verified",
+          "evidence": [
+            "phase6/operations-http.log",
+            "phase6/care-search.png",
+            "phase6/browser.json"
+          ],
+          "resolution": "Paginated protected student search includes students without enrollment for authorized administrators/current safeguarding recipients. Ordinary staff remain scoped to assigned students. Assigned-case status totals remain private, and closure/corrections retain safeguarding evidence. Unknown child remains supported through protected notes; no destructive deletion."
         }
       ]
     },
     {
       "phase": 7,
       "title": "Virtual Campus",
-      "status": "pending",
+      "status": "in_progress",
       "findings": [
         {
           "id": "7.1",

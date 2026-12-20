@@ -1,11 +1,12 @@
 import { Body,Header, Controller, Get, Param, Patch, Post, Query, Req } from "@nestjs/common";
 import type { AuthenticatedRequest } from "../common/request.js";
 import { RequirePermission } from "../roles/permissions.js";
+import { TransportRouteService } from "./transport-route.service.js";
 import { DepartureCoordinationService } from "./departure-coordination.service.js";
 
 @Controller("api/v1/departure")
 export class DepartureCoordinationController {
-  constructor(private readonly service: DepartureCoordinationService) {}
+  constructor(private readonly service: DepartureCoordinationService,private readonly routes:TransportRouteService) {}
 
   @Get("family/")
   family(@Req() req:AuthenticatedRequest,@Query("student_id") studentId?:string,@Query("date") date?:string,@Query("request_id") requestId?:string) { return this.service.family(req.authUser,studentId,date,false,requestId); }
@@ -30,6 +31,12 @@ export class DepartureCoordinationController {
   @Post("schools/:schoolId/routes/")
   @RequirePermission("departure.manage")
   route(@Req() req:AuthenticatedRequest,@Param("schoolId") schoolId:string,@Body() body:unknown) { return this.service.createRoute(req.authUser,schoolId,body); }
+
+  @Patch("schools/:schoolId/routes/:id/")
+  @RequirePermission("departure.manage")
+  routeChange(@Req() req:AuthenticatedRequest,@Param("schoolId") schoolId:string,@Param("id") id:string,@Body() body:unknown) {
+    return this.routes.change(req.authUser,schoolId,id,body);
+  }
 
   @Post("schools/:schoolId/assignments/")
   @RequirePermission("departure.manage")

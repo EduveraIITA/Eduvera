@@ -1,0 +1,33 @@
+import "reflect-metadata";
+import {randomUUID} from "node:crypto";
+import {Kysely,PostgresDialect} from "kysely";
+import {Pool,types} from "pg";
+import {afterAll,describe,expect,it} from "vitest";
+import type {Database} from "../src/database/types.js";
+import type {DatabaseService} from "../src/database/database.service.js";
+import {TransportRouteService} from "../src/departure-coordination/transport-route.service.js";
+import {createFinanceArrangementsFixture} from "./finance-arrangements.test-support.js";
+import {requireIsolatedTestDatabaseUrl} from "./test-database.js";
+const enabled=process.env.TEST_DATABASE_ISOLATED==="true";
+const url=enabled?requireIsolatedTestDatabaseUrl(process.env.DATABASE_URL):"postgresql://invalid.invalid/transport_route_unused_test";
+types.setTypeParser(1082,value=>value);
+const db=new Kysely<Database>({dialect:new PostgresDialect({pool:new Pool({connectionString:url,max:3})})}) as DatabaseService;
+afterAll(()=>db.destroy());
+describe.skipIf(!enabled)("exact transport route operation",()=>{
+  it("edits, retires and restores an unused route while preserving stops and exact acceptance",async()=>{
+    const f=await createFinanceArrangementsFixture(db),service=new TransportRouteService(db,f.core,f.core,f.core,f.core);
+    const route=await db.insertInto("transport_routes").values({school_id:f.schoolId,name:"North route",code:"NORTH",created_by:f.owner.id,updated_by:f.owner.id}).returningAll().executeTakeFirstOrThrow();
+    const stop=await db.insertInto("transport_stops").values({school_id:f.schoolId,route_id:route.id,name:"Library Square",sequence:1,direction:"from_institution",planned_time:null,latitude:null,longitude:null}).returningAll().executeTakeFirstOrThrow();
+    const edit={action:"edit",command_id:randomUUID(),expected_revision:1,name:"North Loop",code:"NORTH",service_kind:"institution_managed",vehicle_label:"Bus 3",provider_name:"",append_stops:[{name:"Market Gate",direction:"from_institution"}]};
+    const saved=await service.change(f.owner,f.schoolId,route.id,edit);
+    expect(saved).toMatchObject({name:"North Loop",revision:2});
+    expect(await service.change(f.owner,f.schoolId,route.id,edit)).toEqual(saved);
+    expect(await db.selectFrom("transport_stops").select(["id","name","sequence"]).where("route_id","=",route.id).orderBy("sequence").execute()).toEqual([{id:stop.id,name:"Library Square",sequence:1},{id:expect.any(String),name:"Market Gate",sequence:2}]);
+    await expect(service.change(f.owner,f.schoolId,route.id,{action:"retire",command_id:randomUUID(),expected_revision:1})).rejects.toThrow(/changed/);
+    await expect(service.change(f.learner.actor,f.schoolId,route.id,{action:"retire",command_id:randomUUID(),expected_revision:2})).rejects.toThrow();
+    const pattern=await db.insertInto("transport_service_patterns").values({school_id:f.schoolId,route_id:route.id,label:"North service",direction:"from_institution",weekdays:[1],departure_time:"15:00",primary_collector_user_id:f.owner.id,backup_collector_user_id:null,valid_from:new Date().toISOString().slice(0,10),valid_until:null,created_by:f.owner.id,updated_by:f.owner.id}).returning("id").executeTakeFirstOrThrow();
+    await expect(service.change(f.owner,f.schoolId,route.id,{action:"retire",command_id:randomUUID(),expected_revision:2})).resolves.toMatchObject({status:"inactive",revision:3});
+    expect(await db.selectFrom("transport_service_patterns").select(["status","revision"]).where("id","=",pattern.id).executeTakeFirst()).toEqual({status:"inactive",revision:2});
+    await expect(service.change(f.owner,f.schoolId,route.id,{action:"restore",command_id:randomUUID(),expected_revision:3})).resolves.toMatchObject({status:"active",revision:4});
+  });
+});
