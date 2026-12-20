@@ -6,6 +6,7 @@ import { agreedSchedule } from "./finance-arrangements.store.js";
 
 export const feeLedgerQuerySchema = z.object({
   cursor: z.uuid().optional(), payment_cursor: z.uuid().optional(), review_cursor: z.uuid().optional(), batch_id: z.uuid().optional(), receipt_id: z.uuid().optional(), review_id: z.uuid().optional(),
+  filter: z.enum(["all","overdue"]).default("all"),
   group_collections: z.enum(["true", "false"]).default("false").transform(value => value === "true"),
   search: z.string().trim().max(80).default(""), limit: z.coerce.number().int().min(1).max(100).default(50),
 });
@@ -13,7 +14,7 @@ export type FeeLedgerQuery = z.input<typeof feeLedgerQuerySchema>;
 type Projection = { id: string; due_on: string; original_due_on: string; amount_paise: number;
   credits: FinanceLedgerBasis["credits"]; payments: FinanceLedgerBasis["payments"]; refunds: FinanceLedgerBasis["refunds"];
   amendments: NonNullable<FinanceLedgerBasis["amendments"]>; reversals: NonNullable<FinanceLedgerBasis["reversals"]>; recorded_payment_count: number;
-  schedule: Instalment[] | null; ledger_basis: FinanceLedgerBasis | null; corrections: unknown[] };
+  refund_history: Array<{id:string;amount_paise:number;method:string;reference:string;reason:string;created_at:string}>; schedule: Instalment[] | null; ledger_basis: FinanceLedgerBasis | null; corrections: unknown[] };
 
 /** One bounded round trip for every listed invoice, including original evidence. */
 export async function feeLedgerProjections(db: Transaction<Database>, schoolId: string, ids: string[], today: string) {
@@ -36,6 +37,8 @@ export async function feeLedgerProjections(db: Transaction<Database>, schoolId: 
       'amount_paise',c.amount_paise,'description',c.description,'due_on',c.due_on::text,'charge_state',c.charge_state) ORDER BY c.revision)
       FROM fee_invoice_correction_items c JOIN fee_invoice_corrections h ON h.school_id=c.school_id AND h.id=c.correction_id
       WHERE c.school_id=i.school_id AND c.invoice_id=i.id),'[]'::jsonb) AS corrections,
+    coalesce((SELECT jsonb_agg(jsonb_build_object('id',r.id,'amount_paise',r.amount_paise,'method',r.method,'reference',r.reference,'reason',r.reason,'created_at',r.created_at) ORDER BY r.created_at DESC)
+      FROM fee_refunds r WHERE r.school_id=i.school_id AND r.invoice_id=i.id),'[]'::jsonb) AS refund_history,
     approved.schedule,approved.ledger_basis
     FROM fee_effective_invoices i LEFT JOIN LATERAL (
       SELECT r.schedule,r.ledger_basis FROM fee_instalment_requests r JOIN fee_instalment_decisions d ON d.school_id=r.school_id
@@ -53,7 +56,7 @@ export async function feeLedgerProjections(db: Transaction<Database>, schoolId: 
         reversals: row.reversals, recorded_payment_count: row.recorded_payment_count } : {}),
     };
     const agreement = row.schedule && row.ledger_basis ? agreedSchedule({ schedule: row.schedule, ledger_basis: row.ledger_basis }, basis) : null;
-    return [row.id, { corrections: row.corrections, original_due_on: row.original_due_on ?? row.due_on, collection_today: today,
+    return [row.id, { corrections: row.corrections, refund_history:row.refund_history, original_due_on: row.original_due_on ?? row.due_on, collection_today: today,
       collection_due_on: agreement ? agreement.next_due_on : row.due_on,
       collection_due_amount_paise: agreement ? agreement.state === "needs_review" ? null : agreement.rows.find(item => (item.remaining_paise ?? 0) > 0)?.remaining_paise ?? 0 : basis.balance_paise,
       collection_overdue_paise: agreement ? agreement.state === "needs_review" ? null : agreement.rows.filter(item => item.due_on < today).reduce((total, item) => total + (item.remaining_paise ?? 0), 0)

@@ -10,6 +10,7 @@ import type { AuthUser } from "../common/request.js";
 import { DatabaseService } from "../database/database.service.js";
 import type { Database } from "../database/types.js";
 import { assertInrChargeAvailable } from "./fee-region.js";
+import { effectiveFeeInvoice, correctedChargeState } from "./fee-corrections.store.js";
 import { financeHash } from "./finance-arrangements.store.js";
 import { retainFeesContinuation } from "../institution-onboarding/operating-resume.js";
 import { recordOperationalNotification } from "../school/operational-notification.js";
@@ -123,6 +124,103 @@ export class FeeLedgerService {
       await this.commands.completeDomainCommand(db, { school_id: schoolId, command_id: prepared.command_id, terminal_state: "accepted", code: "fee_charge_issued",
         explanation: "The charge was issued. No payment was recorded.", resulting_revision: 1, domain_event_id: event.id, metadata: result, completed_at: at });
       await retainFeesContinuation(db, user, schoolId, { id: data.invoice_id, person_id: person.id, created_by: user.id });
+      return result;
+    });
+  }
+  async recordRefund(user:AuthUser,schoolId:string,invoiceId:string,raw:unknown) {
+    z.uuid().parse(invoiceId);
+    const input=z.strictObject({command_id:z.uuid(),refund_id:z.uuid(),amount_paise:z.number().int().positive().max(100_000_000),
+      method:z.enum(["cash","bank_transfer","cheque"]),reference:z.string().trim().min(3).max(120),reason:z.string().trim().min(3).max(500),
+      funds_returned:z.literal(true)}).parse(raw),hash=financeHash({invoiceId,input});
+    return this.db.transaction().execute(async db=>{
+      const campus=await this.campus(db,user,schoolId),technical=await operationalFeeAccess(db,user.id,schoolId,true);
+      await sql`SELECT pg_advisory_xact_lock(hashtextextended(${schoolId},0))`.execute(db);
+      const key=`finance-refund:${user.id}:${input.command_id}`;
+      const prior=await this.receipts.readDomainCommandReceipt(db,{school_id:schoolId,actor_user_id:user.id,source_domain:"finance",handler_key:"finance.refund",handler_version:1,idempotency_key:key});
+      if(prior){
+        if(prior.actor_agent_id!==campus.actor.agent_id||prior.target.domain_id!==input.refund_id||prior.safe_context.payload_hash!==hash||prior.state!=="completed"||prior.receipt.terminal_state!=="accepted")
+          throw new ConflictException("This refund command is already associated with other work.");
+        return prior.receipt.metadata;
+      }
+      const invoice=await effectiveFeeInvoice(db,schoolId,invoiceId,true,true);
+      if(input.amount_paise>correctedChargeState(invoice).credit_paise)throw new BadRequestException("The refund exceeds the current refundable amount.");
+      if((await sql`SELECT 1 FROM fee_refunds WHERE school_id=${schoolId}::uuid AND method=${input.method} AND lower(reference)=lower(${input.reference})`.execute(db)).rows.length)
+        throw new ConflictException("This refund reference has already been recorded.");
+      const at=executionNow(),target={kind:"fee_refund",domain:"finance",domain_id:input.refund_id,label:"Recorded refund",lifecycle_state:"active" as const,source_revision:1,metadata:{}};
+      const prepared=await this.commands.prepareDomainCommand(db,{school_id:schoolId,actor_user_id:user.id,command_type:"finance.refund.record",
+        handler_key:"finance.refund",handler_version:1,source_domain:"finance",target,current_revision:0,expected_revision:0,capability:"finance.charge.issue",purpose:"fee_refund_record",
+        requested_at:at.toISOString(),correlation_id:input.command_id,causation_id:null,idempotency_key:key,operating_rule_version_ref:null,configuration_refs:[],
+        authority_attestation:{evaluator_domain:"finance",decision:"allowed",reason_codes:["current_fee_recording_access"],authority_source_refs:[technical],operating_rule_refs:[],valid_until:null},
+        safe_context:{payload_hash:hash,invoice_id:invoiceId}});
+      if(prepared.status!=="ready"||prepared.actor_agent_id!==campus.actor.agent_id)throw new ConflictException("Refresh your Finance access.");
+      await db.insertInto("fee_refunds").values({id:input.refund_id,school_id:schoolId,invoice_id:invoiceId,credit_id:null,event_id:null,student_id:invoice.student_id,
+        person_id:invoice.student_id?null:invoice.person_id,amount_paise:input.amount_paise,method:input.method,reference:input.reference,reason:input.reason,
+        idempotency_key:input.command_id,request_hash:hash,recorded_by:user.id,created_at:at}).execute();
+      await sql`INSERT INTO school_operations_audit(school_id,actor_id,action,target_id,metadata) VALUES(${schoolId}::uuid,${user.id}::uuid,'fee.refund_recorded',${input.refund_id}::uuid,${JSON.stringify({invoice_id:invoiceId,command_id:prepared.command_id})}::jsonb)`.execute(db);
+      const payload={invoice_id:invoiceId,...(invoice.student_id?{student_id:invoice.student_id}:{person_id:invoice.person_id}),refresh:["fees","attention","workspace"]};
+      const audience=(await sql<{user_id:string}>`SELECT DISTINCT user_id FROM school_memberships WHERE school_id=${schoolId}::uuid AND is_active
+        AND event_user_is_authorized(${schoolId}::uuid,'fees.updated',${JSON.stringify(payload)}::jsonb,user_id)`.execute(db)).rows.map(row=>row.user_id);
+      await db.insertInto("event_outbox").values({school_id:schoolId,event_type:"fees.updated",aggregate_type:"fee_invoice",aggregate_id:invoiceId,audience_user_ids:audience,
+        payload,idempotency_key:`fee-refund-refresh:${input.refund_id}`,notification_user_ids:[],notification_payload:null,created_at:at}).execute();
+      const event=await db.insertInto("event_outbox").values({school_id:schoolId,event_type:"finance.refund.recorded",aggregate_type:"fee_refund",
+        aggregate_id:input.refund_id,audience_user_ids:[],payload:{refund_id:input.refund_id,invoice_id:invoiceId,revision:1},idempotency_key:`fee-refund-event:${input.refund_id}`,notification_user_ids:[],notification_payload:null,created_at:at}).returning("id").executeTakeFirstOrThrow();
+      await this.journal.recordAcceptedEvent(db,{school_id:schoolId,source_outbox_event_id:event.id,event_type:"finance.refund.recorded",subject:target,context:null,
+        actor_user_id:user.id,audience_user_ids:[],occurred_at:at.toISOString(),effective_from:at.toISOString(),effective_until:null,source_domain:"finance",
+        source_record_id:input.refund_id,source_revision:1,correlation_id:input.command_id,causation_event_id:null,idempotency_key:`fee-refund-core:${input.refund_id}`,payload:{refund_id:input.refund_id,invoice_id:invoiceId,revision:1}});
+      const result={school_id:schoolId,id:input.refund_id,invoice_id:invoiceId,command_id:input.command_id,amount_paise:input.amount_paise,method:input.method,reference:input.reference,revision:1};
+      await this.commands.completeDomainCommand(db,{school_id:schoolId,command_id:prepared.command_id,terminal_state:"accepted",code:"fee_refund_recorded",
+        explanation:"Recorded the confirmed return of received funds.",resulting_revision:1,domain_event_id:event.id,metadata:result,completed_at:at.toISOString()});
+      return result;
+    });
+  }
+  async recordCounterPayment(user:AuthUser,schoolId:string,invoiceId:string,raw:unknown) {
+    z.uuid().parse(invoiceId);
+    const input=z.strictObject({command_id:z.uuid(),payment_id:z.uuid(),amount_paise:z.number().int().positive().max(100_000_000),
+      method:z.enum(["cash","bank_transfer","cheque"]),reference:z.string().trim().min(3).max(120),funds_received:z.literal(true)}).parse(raw),hash=financeHash({invoiceId,input});
+    return this.db.transaction().execute(async db=>{
+      const campus=await this.campus(db,user,schoolId),technical=await operationalFeeAccess(db,user.id,schoolId,true);
+      await sql`SELECT pg_advisory_xact_lock(hashtextextended(${schoolId},0))`.execute(db);
+      const key=`finance-counter-payment:${user.id}:${input.command_id}`;
+      const prior=await this.receipts.readDomainCommandReceipt(db,{school_id:schoolId,actor_user_id:user.id,source_domain:"finance",handler_key:"finance.counter_payment",handler_version:1,idempotency_key:key});
+      if(prior){
+        if(prior.actor_agent_id!==campus.actor.agent_id||prior.target.domain_id!==input.payment_id||prior.safe_context.payload_hash!==hash||prior.state!=="completed"||prior.receipt.terminal_state!=="accepted")
+          throw new ConflictException("This payment command is already associated with other work.");
+        return prior.receipt.metadata;
+      }
+      const invoice=await effectiveFeeInvoice(db,schoolId,invoiceId,true,true);
+      if(invoice.person_id===campus.actor.person_id||(invoice.student_id&&(await sql`SELECT 1 FROM parents p JOIN guardian_relationships r ON r.guardian_id=p.id WHERE p.user_id=${user.id}::uuid AND r.school_id=${schoolId}::uuid AND r.student_id=${invoice.student_id}::uuid`.execute(db)).rows.length))throw new ForbiddenException("Another Finance operator must record your own payment.");
+      if(invoice.charge_state==="cancelled"||input.amount_paise>correctedChargeState(invoice).balance_paise)throw new BadRequestException("The payment exceeds the current collectible balance.");
+      if((await sql`SELECT 1 FROM fee_native_review_requests r WHERE r.school_id=${schoolId}::uuid AND r.invoice_id=${invoiceId}::uuid AND r.kind='payment'
+        AND NOT EXISTS(SELECT 1 FROM fee_native_review_decisions d WHERE d.school_id=r.school_id AND d.review_id=r.id)
+        AND NOT EXISTS(SELECT 1 FROM fee_native_review_withdrawals w WHERE w.school_id=r.school_id AND w.review_id=r.id)`.execute(db)).rows.length)
+        throw new ConflictException("A payment is already reported for this invoice. Complete its independent verification.");
+      if((await sql`SELECT 1 FROM fee_gateway_orders WHERE school_id=${schoolId}::uuid AND invoice_id=${invoiceId}::uuid AND payment_id IS NULL AND state IN('created','review_required')`.execute(db)).rows.length)
+        throw new ConflictException("An online payment is awaiting reconciliation for this invoice.");
+      if((await sql`SELECT 1 FROM fee_payment_reference_claims WHERE school_id=${schoolId}::uuid AND method=${input.method} AND normalized_reference=lower(trim(${input.reference}))`.execute(db)).rows.length)
+        throw new ConflictException("This payment reference is already recorded.");
+      const at=executionNow(),target={kind:"fee_payment",domain:"finance",domain_id:input.payment_id,label:"Counter receipt",lifecycle_state:"active" as const,source_revision:1,metadata:{}};
+      const prepared=await this.commands.prepareDomainCommand(db,{school_id:schoolId,actor_user_id:user.id,command_type:"finance.counter_payment.record",
+        handler_key:"finance.counter_payment",handler_version:1,source_domain:"finance",target,current_revision:0,expected_revision:0,capability:"finance.charge.issue",purpose:"fee_counter_payment_record",
+        requested_at:at.toISOString(),correlation_id:input.command_id,causation_id:null,idempotency_key:key,operating_rule_version_ref:null,configuration_refs:[],
+        authority_attestation:{evaluator_domain:"finance",decision:"allowed",reason_codes:["current_fee_recording_access"],authority_source_refs:[technical],operating_rule_refs:[],valid_until:null},
+        safe_context:{payload_hash:hash,invoice_id:invoiceId}});
+      if(prepared.status!=="ready"||prepared.actor_agent_id!==campus.actor.agent_id)throw new ConflictException("Refresh your Finance access.");
+      await db.insertInto("fee_payments").values({id:input.payment_id,school_id:schoolId,invoice_id:invoiceId,amount_paise:input.amount_paise,method:input.method,reference:input.reference,
+        idempotency_key:input.command_id,recorded_by:user.id,created_at:at}).execute();
+      await sql`INSERT INTO school_operations_audit(school_id,actor_id,action,target_id,metadata) VALUES(${schoolId}::uuid,${user.id}::uuid,'fee.payment_recorded',${input.payment_id}::uuid,${JSON.stringify({invoice_id:invoiceId,command_id:prepared.command_id})}::jsonb)`.execute(db);
+      const payload={invoice_id:invoiceId,...(invoice.student_id?{student_id:invoice.student_id}:{person_id:invoice.person_id}),refresh:["fees","attention","workspace"]};
+      const audience=(await sql<{user_id:string}>`SELECT DISTINCT user_id FROM school_memberships WHERE school_id=${schoolId}::uuid AND is_active
+        AND event_user_is_authorized(${schoolId}::uuid,'fees.updated',${JSON.stringify(payload)}::jsonb,user_id)`.execute(db)).rows.map(row=>row.user_id);
+      await db.insertInto("event_outbox").values({school_id:schoolId,event_type:"fees.updated",aggregate_type:"fee_invoice",aggregate_id:invoiceId,audience_user_ids:audience,
+        payload,idempotency_key:`fee-counter-payment-refresh:${input.payment_id}`,notification_user_ids:[],notification_payload:null,created_at:at}).execute();
+      const event=await db.insertInto("event_outbox").values({school_id:schoolId,event_type:"finance.counter_payment.recorded",aggregate_type:"fee_payment",
+        aggregate_id:input.payment_id,audience_user_ids:[],payload:{payment_id:input.payment_id,invoice_id:invoiceId,revision:1},idempotency_key:`fee-counter-payment-event:${input.payment_id}`,notification_user_ids:[],notification_payload:null,created_at:at}).returning("id").executeTakeFirstOrThrow();
+      await this.journal.recordAcceptedEvent(db,{school_id:schoolId,source_outbox_event_id:event.id,event_type:"finance.counter_payment.recorded",subject:target,context:null,
+        actor_user_id:user.id,audience_user_ids:[],occurred_at:at.toISOString(),effective_from:at.toISOString(),effective_until:null,source_domain:"finance",
+        source_record_id:input.payment_id,source_revision:1,correlation_id:input.command_id,causation_event_id:null,idempotency_key:`fee-counter-payment-core:${input.payment_id}`,payload:{payment_id:input.payment_id,invoice_id:invoiceId,revision:1}});
+      const result={school_id:schoolId,id:input.payment_id,invoice_id:invoiceId,command_id:input.command_id,amount_paise:input.amount_paise,method:input.method,reference:input.reference,revision:1};
+      await this.commands.completeDomainCommand(db,{school_id:schoolId,command_id:prepared.command_id,terminal_state:"accepted",code:"fee_payment_recorded",
+        explanation:"Recorded funds received at the Finance counter.",resulting_revision:1,domain_event_id:event.id,metadata:result,completed_at:at.toISOString()});
       return result;
     });
   }

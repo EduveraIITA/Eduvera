@@ -1319,6 +1319,12 @@ export class OperationsService {
     });
   }
 
+  async feeDocumentSchoolName(user: AuthUser, schoolId: string) {
+    // Called only after the exact authorized ledger document was read.
+    if (user.active_school_id !== schoolId) throw new ForbiddenException("Choose this campus before downloading its fee document.");
+    return (await this.db.selectFrom("schools").select("name").where("id","=",schoolId).executeTakeFirstOrThrow()).name;
+  }
+
   async fees(user: AuthUser, schoolId: string, studentId?: string, personId?: string, invoiceId?: string, rawQuery: FeeLedgerQuery = {}) {
     const input = feeLedgerQuerySchema.parse(rawQuery);
     return this.db.transaction().setIsolationLevel("repeatable read").execute(async db => {
@@ -1376,8 +1382,8 @@ export class OperationsService {
     if (input.batch_id && !canCorrect) throw new ForbiddenException("Current institution Finance access is required for a collection.");
     const pattern = `%${input.search.replace(/[\\%_]/g, "\\$&")}%`;
     const limit = input.batch_id ? 500 : invoiceId ? 1 : input.limit;
-    const grouped = input.group_collections && canReadChargeBatch && !input.search && !input.batch_id;
-    const invoices = await sql<FeeLedgerInvoiceRow>`WITH visible AS (SELECT invoice.*,person.first_name,person.last_name,student.admission_number,
+    const grouped = input.group_collections && canReadChargeBatch && !input.search && !input.batch_id && input.filter==="all";
+    const visible = sql`SELECT invoice.*,person.first_name,person.last_name,student.admission_number,
       CASE WHEN recorded_collection.id IS NULL THEN NULL ELSE jsonb_build_object('id',recorded_collection.id,
         'reference',recorded_collection.reference,'description',recorded_collection.description,'person_count',recorded_collection.person_count) END AS charge_batch,
       effective.amount_paise AS effective_amount_paise,effective.description AS effective_description,effective.due_on::text AS effective_due_on,
@@ -1432,7 +1438,20 @@ export class OperationsService {
         AND (${personId ?? null}::uuid IS NULL OR ${context.can_issue} OR EXISTS(SELECT 1 FROM fee_invoice_self_payer_entitlements e
           WHERE e.school_id=invoice.school_id AND e.invoice_id=invoice.id AND e.person_id=invoice.person_id AND e.user_id=${user.id}::uuid
             AND ${context.today}::date BETWEEN e.valid_from AND e.valid_until AND NOT EXISTS(SELECT 1 FROM fee_invoice_self_payer_revocations r WHERE r.school_id=e.school_id AND r.entitlement_id=e.id)))
-      ), totals AS (SELECT coalesce(sum(adjusted_amount_paise),0)::bigint AS billed,coalesce(sum(paid_paise),0)::bigint AS received,
+      `;
+    // Use the owning payment-plan projection to identify overdue obligations
+    // before pagination. A disputed plan never becomes an invented overdue bill.
+    let overdueIds:string[]|null=null,overdueTotal=0;
+    if(input.filter==="overdue"&&!invoiceId&&!input.batch_id){
+      const candidates=(await sql<{id:string}>`WITH visible AS (${visible}) SELECT id FROM visible WHERE balance_paise>0`.execute(db)).rows.map(row=>row.id);
+      overdueIds=[];
+      for(let start=0;start<candidates.length;start+=500){
+        const projections=await feeLedgerProjections(db,schoolId,candidates.slice(start,start+500),context.today);
+        for(const [id,projection] of projections)if((projection.collection_overdue_paise??0)>0){overdueIds.push(id);overdueTotal+=projection.collection_overdue_paise!;}
+      }
+    }
+    const invoices = await sql<FeeLedgerInvoiceRow>`WITH visible AS (SELECT * FROM (${visible}) scoped WHERE ${overdueIds===null} OR id=ANY(${overdueIds??[]}::uuid[])),
+      totals AS (SELECT coalesce(sum(adjusted_amount_paise),0)::bigint AS billed,coalesce(sum(paid_paise),0)::bigint AS received,
         coalesce(sum(balance_paise),0)::bigint AS outstanding,coalesce(sum(refund_due_paise),0)::bigint AS refunds,
         count(*) FILTER(WHERE collection_state='collectible' AND balance_paise>0)::int AS open,count(*)::int AS invoices FROM visible),
       heads AS (SELECT DISTINCT ON(group_key) id FROM (
@@ -1469,7 +1488,7 @@ export class OperationsService {
       JOIN school_people payment_person ON payment_person.school_id=i.school_id AND payment_person.id=coalesce(i.person_id,payment_student.person_id)
       LEFT JOIN fee_payment_corrections reversal ON reversal.school_id=p.school_id AND reversal.payment_id=p.id
       LEFT JOIN fee_payment_corrections predecessor ON predecessor.school_id=p.school_id AND predecessor.replacement_payment_id=p.id
-      WHERE p.school_id=${schoolId}::uuid AND (${studentId ?? null}::uuid IS NULL OR i.student_id=${studentId ?? null}::uuid)
+      WHERE p.school_id=${schoolId}::uuid AND (${overdueIds===null} OR i.id=ANY(${overdueIds??[]}::uuid[])) AND (${studentId ?? null}::uuid IS NULL OR i.student_id=${studentId ?? null}::uuid)
         AND (${personId ?? null}::uuid IS NULL OR i.person_id=${personId ?? null}::uuid)
         AND (${invoiceId ?? null}::uuid IS NULL OR i.id=${invoiceId ?? null}::uuid)
         AND (${input.batch_id ?? null}::uuid IS NULL OR EXISTS(SELECT 1 FROM fee_charge_batch_items selected_batch
@@ -1490,7 +1509,7 @@ export class OperationsService {
     const region = await readFeeRegion(db, schoolId);
     return { ...context, can_correct: canCorrect, inr_charge_unavailable: region.inrChargesAvailable ? null : INR_CHARGE_UNAVAILABLE,
       sandbox_checkout_region_available: region.sandboxCheckoutAvailable, currency: "INR", invoices: projectedInvoices, payments: payments.rows.slice(0, input.limit), online_payments_enabled: false,
-      totals: invoices.rows[0]?.ledger_totals ?? { billed: 0, received: 0, outstanding: 0, refunds: 0, open: 0, invoices: 0 },
+      totals: { ...(invoices.rows[0]?.ledger_totals ?? { billed: 0, received: 0, outstanding: 0, refunds: 0, open: 0, invoices: 0 }), ...(overdueIds!==null?{overdue:overdueTotal}:{}) },
       pagination: { limit, payment_limit: input.limit, next_cursor: invoices.rows.length > limit ? page.at(-1)!.id : null,
         next_payment_cursor: payments.rows.length > input.limit ? payments.rows[input.limit - 1]!.id : null,
         search: input.search, exact: Boolean(invoiceId || input.batch_id), grouped } };

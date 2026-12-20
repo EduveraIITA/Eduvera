@@ -76,6 +76,27 @@ async function rejected(action: () => Promise<unknown>) {
 }
 
 describe.skipIf(!enabled)("reviewed multi-person and current-group charge collections", () => {
+  it("retains recurring structure runs and advances month-end collection dates once", async () => {
+    const f=await fixture(), id=randomUUID(), year=Number(f.today.slice(0,4))+1;
+    const due=`${year}-01-31`, selection={person_ids:[f.learner.id],groups:[]};
+    const command={action:"save",command_id:randomUUID(),expected_revision:0,name:"Monthly tuition",
+      reference_prefix:"MONTHLY",description:"Tuition",amount_paise:12500,selection,cadence:"monthly",next_due_on:due,ends_on:`${year}-03-31`};
+    await expect(f.batches.saveSeries(f.owner,f.schoolId,id,command)).resolves.toMatchObject({id,revision:1,status:"active",next_due_on:due});
+    await expect(f.batches.saveSeries(f.owner,f.schoolId,id,command)).resolves.toMatchObject({id,revision:1});
+    const run=await f.prepare(selection,{reference:`MONTHLY-${due}`,description:"Tuition",due_on:due,series:{id,revision:1}});
+    const accepted=await f.batches.issue(f.owner,f.schoolId,run);
+    await expect(f.batches.issue(f.owner,f.schoolId,run)).resolves.toMatchObject({id:accepted.id,replayed:true});
+    const febEnd=new Date(Date.UTC(year,2,0)).toISOString().slice(0,10);
+    await expect(f.batches.series(f.owner,f.schoolId,id)).resolves.toMatchObject({revision:2,next_due_on:febEnd,runs:[{batch_id:accepted.id,due_on:due}]});
+    const next=await f.prepare(selection,{reference:`MONTHLY-${febEnd}`,description:"Tuition",due_on:febEnd,series:{id,revision:2}});
+    await f.batches.issue(f.owner,f.schoolId,next);
+    await expect(f.batches.series(f.owner,f.schoolId,id)).resolves.toMatchObject({revision:3,next_due_on:`${year}-03-31`});
+    await f.batches.saveSeries(f.owner,f.schoolId,id,{action:"pause",command_id:randomUUID(),expected_revision:3});
+    const paused=await f.prepare(selection,{reference:`MONTHLY-${year}-03-31`,description:"Tuition",due_on:`${year}-03-31`,series:{id,revision:4}});
+    await expect(f.batches.issue(f.owner,f.schoolId,paused)).rejects.toThrow(/structure changed/);
+    await expect(f.batches.series(f.learner.actor,f.schoolId,id)).rejects.toThrow();
+  });
+
   it("deduplicates canonical overlaps but never same-name people, and posts independent immutable invoices with one exact collection", async () => {
     const f = await fixture(), sameName = await f.passive(f.learner.person.first_name), group = await f.group();
     const selection: Selection = { person_ids: [f.learner.id, sameName.id], groups: [{ kind: "participation", id: group.id }] };
@@ -98,6 +119,52 @@ describe.skipIf(!enabled)("reviewed multi-person and current-group charge collec
     expect((await operations.fees(f.owner, f.schoolId)).invoices.filter(invoice => result.invoices.some(row => row.invoice_id === invoice.id))).toHaveLength(3);
     await expect(f.batches.detail(f.learner.actor, f.schoolId, result.batch_id)).rejects.toThrow();
     expect((await new FeeLedgerService(db, f.core, f.core, f.core, f.core).accounts(f.learner.actor, f.schoolId)).items).toEqual([]);
+  });
+
+  it("records direct received counter funds once, while refusing an outstanding payer payment review", async () => {
+    const f=await fixture(), selection={person_ids:[f.learner.id],groups:[]};
+    const batch=await f.batches.issue(f.owner,f.schoolId,await f.prepare(selection)),invoiceId=batch.invoices[0]!.invoice_id;
+    const ledger=new FeeLedgerService(db,f.core,f.core,f.core,f.core), input={command_id:randomUUID(),payment_id:randomUUID(),amount_paise:3000,method:"cash",
+      reference:`COUNTER-${randomUUID()}`,funds_received:true};
+    const accepted=await ledger.recordCounterPayment(f.owner,f.schoolId,invoiceId,input);
+    expect(accepted).toMatchObject({id:input.payment_id,invoice_id:invoiceId,amount_paise:3000});
+    expect(await ledger.recordCounterPayment(f.owner,f.schoolId,invoiceId,input)).toEqual(accepted);
+    await expect(ledger.recordCounterPayment(f.owner,f.schoolId,invoiceId,{...input,command_id:randomUUID(),payment_id:randomUUID()})).rejects.toThrow(/already recorded/);
+    await expect(ledger.recordCounterPayment(f.learner.actor,f.schoolId,invoiceId,{...input,command_id:randomUUID(),payment_id:randomUUID()})).rejects.toThrow();
+    await db.updateTable("school_memberships").set({role:"admin"}).where("school_id","=",f.schoolId).where("user_id","=",f.instructor.actor.id).execute();
+    const native=nativeFeeServices(db), account=(await native.reviews.workspace(f.owner,f.schoolId,{invoice_id:invoiceId})).invoices[0]!;
+    const reviewer=account.reviewers.find(item=>item.user_id===f.instructor.actor.id)!;
+    await native.reviews.report(f.owner,f.schoolId,invoiceId,{command_id:randomUUID(),review_id:randomUUID(),expected_revision:account.stream_revision,
+      basis_hash:account.basis_hash,basis_revision:account.basis_revision,reviewer:{user_id:reviewer.user_id,person_id:reviewer.person_id,eligibility_hash:reviewer.eligibility_hash},
+      kind:"payment",amount_paise:2000,method:"cash",reference:`PENDING-${randomUUID()}`,note:"Synthetic reported receipt",payment_made:true});
+    await expect(ledger.recordCounterPayment(f.owner,f.schoolId,invoiceId,{...input,command_id:randomUUID(),payment_id:randomUUID(),reference:"OTHER"})).rejects.toThrow(/independent verification/);
+    const operations=new OperationsService(db,{} as never,undefined,undefined,ledger);
+    expect((await operations.fees(f.owner,f.schoolId,undefined,undefined,invoiceId)).invoices[0]).toMatchObject({paid_paise:3000,balance_paise:9500});
+  });
+
+  it("records an ordinary confirmed refund after correcting a paid charge, with exact replay and no over-refund", async () => {
+    const f=await fixture(), selection={person_ids:[f.learner.id],groups:[]};
+    const result=await f.batches.issue(f.owner,f.schoolId,await f.prepare(selection));
+    const invoiceId=result.invoices[0]!.invoice_id;
+    await db.updateTable("school_memberships").set({role:"admin"}).where("school_id","=",f.schoolId).where("user_id","=",f.instructor.actor.id).execute();
+    const native=nativeFeeServices(db), account=(await native.reviews.workspace(f.owner,f.schoolId,{invoice_id:invoiceId})).invoices[0]!;
+    const reviewer=account.reviewers.find(item=>item.user_id===f.instructor.actor.id)!;
+    const payment=await native.reviews.report(f.owner,f.schoolId,invoiceId,{command_id:randomUUID(),review_id:randomUUID(),expected_revision:account.stream_revision,
+      basis_hash:account.basis_hash,basis_revision:account.basis_revision,reviewer:{user_id:reviewer.user_id,person_id:reviewer.person_id,eligibility_hash:reviewer.eligibility_hash},
+      kind:"payment",amount_paise:5000,method:"cash",reference:`RECEIPT-${randomUUID()}`,note:"Synthetic received cash",payment_made:true});
+    await native.reviews.decide(f.instructor.actor,f.schoolId,payment.id,{command_id:randomUUID(),expected_revision:payment.revision,outcome:"verified",response:"Received funds verified",verified_funds:true});
+    const corrections=new FeeCorrectionsService(db,f.core,f.core,f.core,f.core), selected={invoice_ids:[invoiceId]}, change={kind:"cancel" as const};
+    const quote=await corrections.preview(f.owner,f.schoolId,{selection:selected,change});
+    await corrections.apply(f.owner,f.schoolId,{command_id:randomUUID(),correction_id:randomUUID(),selection:selected,change,snapshot_hash:quote.snapshot_hash,reason:"Synthetic cancelled charge",attested_recording_error:true});
+    const ledger=new FeeLedgerService(db,f.core,f.core,f.core,f.core), refund={command_id:randomUUID(),refund_id:randomUUID(),amount_paise:3000,method:"bank_transfer",
+      reference:`REFUND-${randomUUID()}`,reason:"Return funds already received",funds_returned:true};
+    const accepted=await ledger.recordRefund(f.owner,f.schoolId,invoiceId,refund);
+    expect(accepted).toMatchObject({id:refund.refund_id,invoice_id:invoiceId,amount_paise:3000});
+    expect(await ledger.recordRefund(f.owner,f.schoolId,invoiceId,refund)).toEqual(accepted);
+    await expect(ledger.recordRefund(f.owner,f.schoolId,invoiceId,{...refund,command_id:randomUUID(),refund_id:randomUUID(),reference:"Excess refund",amount_paise:2001})).rejects.toThrow(/exceeds/);
+    await expect(ledger.recordRefund(f.learner.actor,f.schoolId,invoiceId,{...refund,command_id:randomUUID(),refund_id:randomUUID()})).rejects.toThrow();
+    const operations=new OperationsService(db,{} as never,undefined,undefined,ledger);
+    expect((await operations.fees(f.owner,f.schoolId,undefined,undefined,invoiceId)).invoices[0]).toMatchObject({refund_due_paise:2000,refunded_paise:3000,refund_history:[{id:refund.refund_id,amount_paise:3000}]});
   });
 
   it("returns an accepted collection after a country change and refuses new INR invoices atomically", async () => {

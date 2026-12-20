@@ -1,0 +1,11 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/fee-charge-batches.integration.test.ts (13 tests | 12 skipped) 1334ms
+   ✓ reviewed multi-person and current-group charge collections > records an ordinary confirmed refund after correcting a paid charge, with exact replay and no over-refund  1333ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 12 skipped (13)
+   Start at  04:16:08
+   Duration  12.91s (transform 3.40s, setup 0ms, collect 10.62s, tests 1.33s, environment 0ms, prepare 549ms)
+

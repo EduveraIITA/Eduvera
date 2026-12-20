@@ -340,62 +340,105 @@
     {
       "phase": 5,
       "title": "Fees and Receipts",
-      "status": "in_progress",
+      "status": "verified",
       "findings": [
         {
           "id": "5.1",
           "finding": "Fee structures and recurring billing",
-          "status": "pending",
-          "evidence": []
+          "status": "verified",
+          "evidence": [
+            "phase5/series-integration.log",
+            "phase5/fee-structures.png",
+            "phase5/fee-structure-detail.png",
+            "phase5/fee-collection-review.png",
+            "phase5/browser.json"
+          ],
+          "resolution": "Reviewed recurring structures issue through the existing immutable batch command, with exact schedule revision, due anchor, run history, pause/resume and duplicate rejection. Each occurrence reviews current group/people membership before posting."
         },
         {
           "id": "5.2",
           "finding": "Individual/group charges",
-          "status": "pending",
-          "evidence": []
+          "status": "verified",
+          "evidence": [
+            "phase5/finance-final-integration.log",
+            "phase5/series-integration.log",
+            "phase5/browser.json"
+          ],
+          "resolution": "Existing canonical person/group batch authoring and same-source collection detail validated across overlapping group membership, current audience and replay."
         },
         {
           "id": "5.3",
           "finding": "Cash/bank payments",
-          "status": "pending",
-          "evidence": []
+          "status": "verified",
+          "evidence": [
+            "phase5/counter-integration.log",
+            "phase5/counter-payment.png",
+            "phase5/verified-receipt.png",
+            "phase5/receipt-browser.json"
+          ],
+          "resolution": "Direct authorized counter records use existing fee ledger, unique reference, Core command and event. Payer reports require separate verification, pending provider orders remain with reconciliation, own-account records denied."
         },
         {
           "id": "5.4",
           "finding": "PDF receipts/invoices",
-          "status": "pending",
-          "evidence": []
+          "status": "verified",
+          "evidence": [
+            "phase5/synthetic-fee-invoice.pdf",
+            "phase5/synthetic-fee-receipt.pdf",
+            "phase5/synthetic-fee-invoice-1.png",
+            "phase5/synthetic-fee-receipt-1.png",
+            "phase5/receipt-browser.json"
+          ],
+          "resolution": "Actual PDF bytes from authenticated invoice/receipt routes, visibly inspected. An unentitled learner receipt request returns 404. Historical reversal status included."
         },
         {
           "id": "5.5",
           "finding": "Outstanding and overdue balances",
-          "status": "pending",
-          "evidence": []
+          "status": "verified",
+          "evidence": [
+            "phase5/overdue-integration.log",
+            "phase5/overdue.png",
+            "phase5/browser.json"
+          ],
+          "resolution": "Actual overdue filter uses current effective ledger and approved installment allocation before pagination. Exact whole-filter totals and page boundaries verified."
         },
         {
           "id": "5.6",
           "finding": "Instalments/refunds/reconciliation",
-          "status": "pending",
-          "evidence": []
+          "status": "verified",
+          "evidence": [
+            "phase5/refund-integration.log",
+            "phase5/finance-final-integration.log",
+            "phase5/counter-integration.log"
+          ],
+          "resolution": "Existing independently reviewed installments and reconciliation retained. Confirmed ordinary partial refunds record already-returned funds through same ledger/Core transaction, reject excess or replay duplicates, and expose refund history."
         },
         {
           "id": "5.7",
           "finding": "Authorized payer access",
-          "status": "pending",
-          "evidence": []
+          "status": "verified",
+          "evidence": [
+            "phase5/finance-final-integration.log",
+            "phase5/receipt-browser.json"
+          ],
+          "resolution": "Existing explicit person payer and guardian/learner account authorization; exact PDF authorization and unentitled denial checked."
         },
         {
           "id": "5.8",
           "finding": "Payment gateway integration reuse",
-          "status": "pending",
-          "evidence": []
+          "status": "verified",
+          "evidence": [
+            "phase5/finance-final-integration.log",
+            "phase5/counter-integration.log"
+          ],
+          "resolution": "Existing sandbox Razorpay lifecycle and reconciliation verified; direct Finance records refuse unconfirmed gateway orders. No unapproved real-money gateway activation."
         }
       ]
     },
     {
       "phase": 6,
       "title": "Campus operations",
-      "status": "pending",
+      "status": "in_progress",
       "findings": [
         {
           "id": "6.1",

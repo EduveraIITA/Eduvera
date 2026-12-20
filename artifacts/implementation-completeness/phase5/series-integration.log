@@ -1,0 +1,21 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/fee-charge-batches.integration.test.ts (12 tests | 1 skipped) 37778ms
+   ✓ reviewed multi-person and current-group charge collections > retains recurring structure runs and advances month-end collection dates once  951ms
+   ✓ reviewed multi-person and current-group charge collections > deduplicates canonical overlaps but never same-name people, and posts independent immutable invoices with one exact collection  819ms
+   ✓ reviewed multi-person and current-group charge collections > returns an accepted collection after a country change and refuses new INR invoices atomically  549ms
+   ✓ reviewed multi-person and current-group charge collections > retains accepted exact IDs after a roster change, but rejects changed payload and stale new review without effects  745ms
+   ✓ reviewed multi-person and current-group charge collections > identifies collections by exact manifest IDs, keeps similarly named charges distinct and reads current corrected and cancelled totals  1464ms
+   ✓ reviewed multi-person and current-group charge collections > rolls back every invoice, native event, manifest, audit and command when the journal or accepted outcome fails  1207ms
+   ✓ reviewed multi-person and current-group charge collections > serializes concurrent exact batches and conflicting references without partial duplicate invoices  936ms
+   ✓ reviewed multi-person and current-group charge collections > selects direct current participation, class, learning and organization membership using the same campus date  792ms
+   ✓ reviewed multi-person and current-group charge collections > supports minimal Finance-only selection without SIS and denies organization, foreign-campus and resource-only access  795ms
+   ✓ reviewed multi-person and current-group charge collections > enforces 500 unique people and 20 groups without truncating or silently chunking the selected audience  28983ms
+   ✓ reviewed multi-person and current-group charge collections > keeps individual batch invoices compatible with current native payment reports, independent verification and the legacy ledger  534ms
+
+ Test Files  1 passed (1)
+      Tests  11 passed | 1 skipped (12)
+   Start at  04:11:43
+   Duration  40.89s (transform 1.07s, setup 0ms, collect 2.89s, tests 37.78s, environment 0ms, prepare 118ms)
+

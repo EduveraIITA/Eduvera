@@ -589,3 +589,26 @@ describes student or authorized-user payment plans and partial upfront payments.
 for registered courses. These examples support configurable schedules and charge
 contexts, not copying either institution's amounts, providers or authority rules.
 The first supported ThatCampus mode above remains explicitly narrower.
+
+### Reviewed recurring charges and direct Finance records
+
+A fee structure retains a charge purpose, amount, exact current audience selection,
+cadence and due-date anchor. Each reviewed occurrence uses the existing charge batch
+command with a bound structure revision. Acceptance advances the next collection
+date exactly once, and the previous collection remains linked. Month-end schedules
+retain their original day anchor. The Finance operator reviews the current audience
+before each occurrence. Paused and completed structures cannot issue new charges.
+
+An institution-scoped Finance operator can explicitly record already received
+counter cash, cleared bank transfers or cheques on an ordinary invoice. The same
+ledger and reference claims are used. An existing payer report must complete its
+independent verification, and an outstanding gateway order must finish provider
+reconciliation. Own-account records are denied. The received-funds attestation and
+exact Core receipt accompany the append-only payment. Ordinary refunds record
+already returned funds only, within the current corrected refundable balance.
+Event-linked credits and refunds keep their established reconciliation owner.
+
+Invoice and receipt PDFs use the same exact authorized ledger read, including
+reversed/replaced receipt status. Overdue filtering runs before pagination using
+the existing payment-plan allocation; a plan needing review has no invented amount
+overdue. No new gateway or automatic external transfer is introduced.

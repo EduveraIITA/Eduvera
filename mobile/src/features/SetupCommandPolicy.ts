@@ -1,7 +1,7 @@
 import { boundedInteger, clockTime, categoryRuleBodyValid, workflowRulesValid, workflowNumbers } from './InstitutionRulesPolicy';
 import { validTerminologyOverrides } from '../lib/institution-first-setup';
 import { sameCalendarDefaultChange, validCalendarDefaultChange } from '../lib/academic-calendar-default';
-export type SetupOperation = 'assessmentDraftDetails' | 'assessmentCycle' | 'authorityDraft' | 'regulatoryProfile' | 'customPolicy' | 'policyDraft' | 'policySubmit' | 'policyReview' | 'promotion' | 'workflow' | 'category' | 'examPolicy' | 'invigilationPolicy' | 'coverOfferPolicy' | 'organization' | 'campusQrRule' | 'campusEventWindow' | 'campusObservationWindow' | 'campusDailyDeadline' | 'campusTermWindow' | 'academicProgramme';
+export type SetupOperation = 'feeCounterPayment' | 'feeRefund' | 'feeSeries' | 'assessmentDraftDetails' | 'assessmentCycle' | 'authorityDraft' | 'regulatoryProfile' | 'customPolicy' | 'policyDraft' | 'policySubmit' | 'policyReview' | 'promotion' | 'workflow' | 'category' | 'examPolicy' | 'invigilationPolicy' | 'coverOfferPolicy' | 'organization' | 'campusQrRule' | 'campusEventWindow' | 'campusObservationWindow' | 'campusDailyDeadline' | 'campusTermWindow' | 'academicProgramme';
 export interface SetupIntent { version: 1; scope: string; schoolId: string; operation: SetupOperation; resource: string; method: 'POST' | 'PATCH' | 'PUT'; body: Record<string, unknown>; proof?: Record<string, unknown>; accepted?: unknown }
 export const setupUuid = (value: unknown): value is string => typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
 export const setupRevision = (value: unknown, min = 0): value is number => Number.isSafeInteger(value) && Number(value) >= min;
@@ -13,9 +13,12 @@ const same = (left: unknown, right: unknown) => JSON.stringify(canonical(left)) 
 const arraySame = (left: unknown, right: unknown) => Array.isArray(left) && Array.isArray(right) && left.length === right.length && [...left].sort().join('\0') === [...right].sort().join('\0');
 function regulatoryBodyValid(body: Record<string, unknown>) { const text = (key: string, max: number) => typeof body[key] === 'string' && String(body[key]).length <= max; return ['school', 'college', 'coaching', 'hybrid'].includes(String(body.institution_kind)) && /^[A-Z]{2}$/.test(String(body.country_code)) && ['government', 'government_aided', 'private_unaided', 'trust_society', 'corporate', 'other'].includes(String(body.management_kind)) && ['in_person', 'online', 'hybrid'].includes(String(body.delivery_mode)) && ['0_9', '10_49', '50_99', '100_249', '250_plus'].includes(String(body.staff_count_band)) && text('state_code', 12) && text('district', 120) && text('recognition_reference', 180) && text('affiliation_reference', 180) && text('review_note', 1000) && ['residential', 'transport_provided', 'minors_enrolled'].every(key => typeof body[key] === 'boolean') && (body.reviewed_on === null || setupDay(body.reviewed_on)) && Array.isArray(body.education_levels) && body.education_levels.length > 0 && body.education_levels.length <= 12 && body.education_levels.every(value => typeof value === 'string' && /^[a-z][a-z0-9_]{1,39}$/.test(value)) && Array.isArray(body.regulator_codes) && body.regulator_codes.length <= 12 && body.regulator_codes.every(value => typeof value === 'string' && value.length > 0 && value.length <= 48) && Array.isArray(body.capability_packs) && body.capability_packs.length <= 12 && body.capability_packs.every(value => typeof value === 'string' && /^[a-z][a-z0-9_]{2,63}$/.test(value)); }
 function organizationGraphValid(nodes: unknown[]) { const rows = nodes as Array<{ id: string; parent_id: string | null }>, byId = new Map(rows.map(row => [row.id, row])); if (byId.size !== rows.length) return false; for (const row of rows) { const visited = new Set([row.id]); let parent = row.parent_id; while (parent) { if (visited.has(parent)) return false; const ancestor = byId.get(parent); if (!ancestor) return false; visited.add(parent); if (visited.size > 12) return false; parent = ancestor.parent_id; } } return true; }
-export function setupReplayable(intent: Pick<SetupIntent, 'operation'>) { return ['assessmentDraftDetails', 'assessmentCycle', 'customPolicy', 'organization', 'invigilationPolicy', 'coverOfferPolicy', 'campusQrRule', 'campusEventWindow', 'campusObservationWindow', 'campusDailyDeadline', 'campusTermWindow', 'academicProgramme'].includes(intent.operation); }
+export function setupReplayable(intent: Pick<SetupIntent, 'operation'>) { return ['feeCounterPayment', 'feeRefund', 'feeSeries', 'assessmentDraftDetails', 'assessmentCycle', 'customPolicy', 'organization', 'invigilationPolicy', 'coverOfferPolicy', 'campusQrRule', 'campusEventWindow', 'campusObservationWindow', 'campusDailyDeadline', 'campusTermWindow', 'academicProgramme'].includes(intent.operation); }
 export function setupCommandPath(intent: Pick<SetupIntent, 'schoolId' | 'operation' | 'resource'>) { const root = `/api/v1/schools/${encodeURIComponent(intent.schoolId)}`, governance = `${root}/governance`, { operation, resource } = intent;
   if (operation === 'assessmentDraftDetails') return `${root}/assessments/${encodeURIComponent(resource)}/actions/revise-draft-details/`;
+  if (operation === 'feeCounterPayment') return `${root}/fees/invoices/${encodeURIComponent(resource)}/counter-payment/`;
+  if (operation === 'feeRefund') return `${root}/fees/invoices/${encodeURIComponent(resource)}/refunds/`;
+  if (operation === 'feeSeries') return `${root}/fees/charge-series/${encodeURIComponent(resource)}/`;
   if (operation === 'assessmentCycle') return `${root}/assessments/cycles/${encodeURIComponent(resource)}/`;
   if (operation === 'authorityDraft') return `${governance}/authority/draft/`;
   if (operation === 'regulatoryProfile') return `${governance}/profile/`;
@@ -44,6 +47,21 @@ export function setupIntentValid(value: unknown, scope: string, schoolId: string
         !!details && typeof details.title === 'string' && details.title.trim().length>=2 && details.title.length<=160 &&
         typeof details.maximum_marks === 'number' && details.maximum_marks>0 && details.maximum_marks<=100000 &&
         (details.grading_policy_id === null || setupUuid(details.grading_policy_id)) && typeof details.instructions === 'string' && details.instructions.length<=2000;
+    }
+    case 'feeCounterPayment': return intent.method==='POST'&&setupUuid(intent.resource)&&setupUuid(body.command_id)&&setupUuid(body.payment_id)&&
+      boundedInteger(body.amount_paise,1,100000000)&&['cash','bank_transfer','cheque'].includes(String(body.method))&&
+      typeof body.reference==='string'&&body.reference.trim().length>=3&&body.reference.length<=120&&body.funds_received===true;
+    case 'feeRefund': return intent.method==='POST'&&setupUuid(intent.resource)&&setupUuid(body.command_id)&&setupUuid(body.refund_id)&&
+      boundedInteger(body.amount_paise,1,100000000)&&['cash','bank_transfer','cheque'].includes(String(body.method))&&
+      typeof body.reference==='string'&&body.reference.trim().length>=3&&body.reference.length<=120&&
+      typeof body.reason==='string'&&body.reason.trim().length>=3&&body.reason.length<=500&&body.funds_returned===true;
+    case 'feeSeries': {
+      const selection=object(body.selection);
+      return setupUuid(intent.resource)&&intent.method==='PATCH'&&setupUuid(body.command_id)&&setupRevision(body.expected_revision,0)&&
+        (body.action==='pause'||body.action==='resume'||body.action==='save'&&typeof body.name==='string'&&body.name.trim().length>=2&&
+          typeof body.reference_prefix==='string'&&body.reference_prefix.length<=50&&typeof body.description==='string'&&Number.isSafeInteger(body.amount_paise)&&Number(body.amount_paise)>0&&
+          ['monthly','quarterly','annual'].includes(String(body.cadence))&&setupDay(body.next_due_on)&&(body.ends_on===null||setupDay(body.ends_on))&&!!selection&&
+          Array.isArray(selection.person_ids)&&selection.person_ids.every(setupUuid)&&Array.isArray(selection.groups)&&selection.groups.every(item=>{const group=object(item);return !!group&&setupUuid(group.id)&&['participation','class','organization','learning'].includes(String(group.kind));}));
     }
     case 'assessmentCycle': return setupUuid(intent.resource) && intent.method === 'PATCH' && setupUuid(body.command_id) && setupRevision(body.expected_revision,1) &&
       (body.action === 'archive' ? typeof body.reason === 'string' && body.reason.trim().length >= 3 && body.reason.length <= 500 :
@@ -91,6 +109,13 @@ function receiptMatches(intent: SetupIntent, value: unknown) { const result = ob
       result.revision === Number(body.expected_revision)+1 && result.title === details.title &&
       Number(result.maximum_marks) === details.maximum_marks && result.grading_policy_id === details.grading_policy_id && result.instructions === details.instructions;
   }
+  if (intent.operation === 'feeCounterPayment') return result.school_id===intent.schoolId&&result.invoice_id===intent.resource&&result.id===body.payment_id&&result.command_id===body.command_id&&result.revision===1&&['amount_paise','method','reference'].every(key=>result[key]===body[key]);
+  if (intent.operation === 'feeRefund') return result.school_id===intent.schoolId&&result.invoice_id===intent.resource&&result.id===body.refund_id&&result.command_id===body.command_id&&result.revision===1&&['amount_paise','method','reference'].every(key=>result[key]===body[key]);
+  if (intent.operation === 'feeSeries') return result.school_id===intent.schoolId&&result.id===intent.resource&&result.command_id===body.command_id&&
+    result.revision===Number(body.expected_revision)+1&&(body.action==='pause'?result.status==='paused':body.action==='resume'?result.status==='active':
+      ['name','reference_prefix','description','amount_paise','cadence','next_due_on','ends_on'].every(key=>result[key]===body[key])&&
+      JSON.stringify(object(result.selection)?.person_ids)===JSON.stringify(object(body.selection)?.person_ids)&&
+      JSON.stringify((object(result.selection)?.groups as Array<Record<string,unknown>>|undefined)?.map(group=>[group.kind,group.id]))===JSON.stringify((object(body.selection)?.groups as Array<Record<string,unknown>>|undefined)?.map(group=>[group.kind,group.id])));
   if (intent.operation === 'assessmentCycle') return result.school_id === intent.schoolId && result.id === intent.resource &&
     result.command_id === body.command_id && result.revision === Number(body.expected_revision) + 1 &&
     (body.action === 'archive' ? result.status === 'archived' : ['name', 'code', 'starts_on', 'ends_on', 'result_label'].every(key => result[key] === body[key]));

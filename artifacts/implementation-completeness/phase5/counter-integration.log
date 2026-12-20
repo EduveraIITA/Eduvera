@@ -1,0 +1,11 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/fee-charge-batches.integration.test.ts (14 tests | 13 skipped) 1199ms
+   ✓ reviewed multi-person and current-group charge collections > records direct received counter funds once, while refusing an outstanding payer payment review  1198ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 13 skipped (14)
+   Start at  04:20:06
+   Duration  6.53s (transform 2.73s, setup 0ms, collect 5.11s, tests 1.20s, environment 0ms, prepare 88ms)
+

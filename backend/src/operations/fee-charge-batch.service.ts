@@ -19,7 +19,22 @@ import { operationalFeeAccess, type OperationalFeeAccess } from "./operational-f
 
 export const feeChargeBatchSchema = z.object({ command_id: z.uuid(), batch_id: z.uuid(), selection: feeChargeSelectionSchema,
   snapshot_hash: z.string().regex(/^[a-f0-9]{64}$/), reference: z.string().trim().min(1).max(74),
-  description: z.string().trim().min(1).max(200), amount_paise: z.number().int().min(1).max(100_000_000), due_on: z.iso.date() }).strict();
+  description: z.string().trim().min(1).max(200), amount_paise: z.number().int().min(1).max(100_000_000), due_on: z.iso.date(),
+  series: z.strictObject({id:z.uuid(),revision:z.number().int().positive()}).optional() }).strict();
+const seriesInput=z.discriminatedUnion("action",[
+  z.strictObject({action:z.literal("save"),command_id:z.uuid(),expected_revision:z.number().int().nonnegative(),
+    name:z.string().trim().min(2).max(120),reference_prefix:z.string().trim().min(2).max(50),description:z.string().trim().min(2).max(200),
+    amount_paise:z.number().int().min(1).max(100_000_000),selection:feeChargeSelectionSchema,
+    cadence:z.enum(["monthly","quarterly","annual"]),next_due_on:z.iso.date(),ends_on:z.iso.date().nullable()}),
+  z.strictObject({action:z.enum(["pause","resume"]),command_id:z.uuid(),expected_revision:z.number().int().positive()}),
+]);
+function nextSeriesDate(day:string,cadence:"monthly"|"quarterly"|"annual",anchorDay:number){
+  const [year,month]=day.split("-").map(Number);
+  const first=new Date(Date.UTC(year!,month!-1+(cadence==="monthly"?1:cadence==="quarterly"?3:12),1));
+  const last=new Date(Date.UTC(first.getUTCFullYear(),first.getUTCMonth()+1,0)).getUTCDate();
+  first.setUTCDate(Math.min(anchorDay,last));
+  return first.toISOString().slice(0,10);
+}
 const batchReceipt = z.object({ id: z.uuid(), batch_id: z.uuid(), revision: z.literal(1) }).strict();
 export interface FeeChargeBatchResult {
   id: string; batch_id: string; reference: string; description: string; amount_paise: number; due_on: string;
@@ -83,6 +98,66 @@ export class FeeChargeBatchService {
         if (attempt >= 2 || (code !== "40001" && code !== "23505")) throw error;
       }
     }
+  }
+  async series(user:AuthUser,schoolId:string,id?:string) {
+    return this.db.transaction().execute(async db=>{
+      const campus=await this.campus(db,user,schoolId);
+      const query=db.selectFrom("fee_charge_series").selectAll().where("school_id","=",schoolId);
+      if(id){
+        const row=await query.where("id","=",z.uuid().parse(id)).executeTakeFirst();
+        if(!row)throw new NotFoundException("This fee structure is unavailable.");
+        const runs=await db.selectFrom("fee_charge_series_runs").select(["batch_id","due_on"]).where("school_id","=",schoolId).where("series_id","=",id).orderBy("due_on","desc").limit(24).execute();
+        return {...row,runs,today:campus.today};
+      }
+      return {today:campus.today,items:await query.orderBy("name").limit(100).execute()};
+    });
+  }
+  async saveSeries(user:AuthUser,schoolId:string,id:string,raw:unknown){
+    z.uuid().parse(id);const input=seriesInput.parse(raw),hash=financeHash({id,input});
+    return this.writeSnapshot(async db=>{
+      const campus=await this.campus(db,user,schoolId,true);
+      await sql`SELECT pg_advisory_xact_lock(hashtextextended(${schoolId},0))`.execute(db);
+      const prior=await this.receipts.readDomainCommandReceipt(db,{school_id:schoolId,actor_user_id:user.id,source_domain:"finance",
+        handler_key:"finance.charge_series",handler_version:1,idempotency_key:`finance-charge-series:${user.id}:${input.command_id}`});
+      if(prior){
+        if(prior.safe_context.payload_hash!==hash||prior.target.domain_id!==id||prior.state!=="completed"||prior.receipt.terminal_state!=="accepted")
+          throw new ConflictException("This fee structure command is already associated with other work.");
+        return prior.receipt.metadata;
+      }
+      const row=await db.selectFrom("fee_charge_series").selectAll().where("school_id","=",schoolId).where("id","=",id).forUpdate().executeTakeFirst();
+      if((row?.revision??0)!==input.expected_revision||input.action!=="save"&&!row||row?.status==="complete")
+        throw new ConflictException("Refresh the current fee structure.");
+      if(input.action==="save"){
+        if(input.next_due_on<campus.today&&input.next_due_on!==row?.next_due_on||input.ends_on&&input.ends_on<input.next_due_on)throw new BadRequestException("Choose valid future collection dates.");
+        await feeChargeAudienceSnapshot(db,campus.scope,input.selection,true);
+        const duplicate=await db.selectFrom("fee_charge_series").select("id").where("school_id","=",schoolId).where("reference_prefix","=",input.reference_prefix).where("id","!=",id).executeTakeFirst();
+        if(duplicate)throw new ConflictException("This fee structure reference is already in use.");
+      }
+      const revision=input.expected_revision+1,at=executionNow(),status=input.action==="pause"?"paused":input.action==="resume"?"active":row?.status??"active";
+      const target={kind:"fee_charge_series",domain:"finance",domain_id:id,label:input.action==="save"?input.name:row!.name,
+        lifecycle_state:status==="paused"?"planned" as const:"active" as const,source_revision:revision,metadata:{}};
+      const prepared=await this.commands.prepareDomainCommand(db,{school_id:schoolId,actor_user_id:user.id,command_type:"finance.charge_series."+input.action,
+        handler_key:"finance.charge_series",handler_version:1,source_domain:"finance",target,current_revision:input.expected_revision,expected_revision:input.expected_revision,
+        capability:"finance.charge.issue",purpose:"fee_charge_series",requested_at:at.toISOString(),correlation_id:input.command_id,causation_id:null,
+        idempotency_key:`finance-charge-series:${user.id}:${input.command_id}`,operating_rule_version_ref:null,configuration_refs:[],
+        authority_attestation:{evaluator_domain:"finance",decision:"allowed",reason_codes:["current_fee_recording_access"],authority_source_refs:[campus.technical],operating_rule_refs:[],valid_until:null},
+        safe_context:{payload_hash:hash}});
+      if(prepared.status!=="ready")throw new ConflictException("Refresh this fee structure command.");
+      const changed={revision,status,updated_at:at,updated_by:user.id};
+      const detail=input.action==="save"?{name:input.name,reference_prefix:input.reference_prefix,description:input.description,amount_paise:input.amount_paise,
+        selection:input.selection,cadence:input.cadence,next_due_on:input.next_due_on,anchor_day:row?.next_due_on===input.next_due_on?row.anchor_day:Number(input.next_due_on.slice(-2)),ends_on:input.ends_on}:null;
+      const saved=row?await db.updateTable("fee_charge_series").set({...changed,...detail}).where("school_id","=",schoolId).where("id","=",id).returningAll().executeTakeFirstOrThrow():
+        await db.insertInto("fee_charge_series").values({id,school_id:schoolId,created_by:user.id,created_at:at,...changed,...detail!}).returningAll().executeTakeFirstOrThrow();
+      const event=await db.insertInto("event_outbox").values({school_id:schoolId,event_type:"finance.charge_series.changed",aggregate_type:"fee_charge_series",aggregate_id:id,
+        audience_user_ids:[],payload:{series_id:id,revision,action:input.action},idempotency_key:`fee-series:${prepared.command_id}`,notification_user_ids:[],notification_payload:null,created_at:at}).returning("id").executeTakeFirstOrThrow();
+      await this.journal.recordAcceptedEvent(db,{school_id:schoolId,source_outbox_event_id:event.id,event_type:"finance.charge_series.changed",subject:target,context:null,actor_user_id:user.id,
+        audience_user_ids:[],occurred_at:at.toISOString(),effective_from:at.toISOString(),effective_until:null,source_domain:"finance",source_record_id:id,source_revision:revision,
+        correlation_id:input.command_id,causation_event_id:null,idempotency_key:`fee-series-event:${prepared.command_id}`,payload:{series_id:id,revision,action:input.action}});
+      const result={...saved,command_id:input.command_id};
+      await this.commands.completeDomainCommand(db,{school_id:schoolId,command_id:prepared.command_id,terminal_state:"accepted",code:"fee_series_saved",explanation:"Saved fee structure.",
+        resulting_revision:revision,domain_event_id:event.id,metadata:result,completed_at:at.toISOString()});
+      return result;
+    });
   }
   async catalogue(user: AuthUser, schoolId: string, raw: unknown) {
     const data = z.object({ kind: z.enum(["people", "groups"]), search: z.string().trim().max(150).default(""), page: z.coerce.number().int().min(1).max(100000).default(1) }).strict().parse(raw);
@@ -150,6 +225,10 @@ export class FeeChargeBatchService {
         return this.result(db, schoolId, data.batch_id, true);
       }
       await assertInrChargeAvailable(db, schoolId);
+      const series=data.series?await db.selectFrom("fee_charge_series").selectAll().where("school_id","=",schoolId).where("id","=",data.series.id).forUpdate().executeTakeFirst():undefined;
+      if(data.series&&(!series||series.status!=="active"||series.revision!==data.series.revision||series.next_due_on!==data.due_on||
+        series.amount_paise!==data.amount_paise||series.description!==data.description||data.reference!==`${series.reference_prefix}-${series.next_due_on}`||
+        financeHash(series.selection)!==financeHash(data.selection)))throw new ConflictException("The fee structure changed. Review its next collection.");
       let snapshot: Awaited<ReturnType<typeof feeChargeAudienceSnapshot>>;
       try {
         snapshot = await feeChargeAudienceSnapshot(db, campus.scope, data.selection, true);
@@ -206,13 +285,20 @@ export class FeeChargeBatchService {
           payload: { invoice_id: item.invoice_id, batch_id: data.batch_id, revision: 1 } });
       }
       const event = await db.insertInto("event_outbox").values({ school_id: schoolId, event_type: "finance.charge_batch.issued", aggregate_type: "fee_charge_batch", aggregate_id: data.batch_id,
-        audience_user_ids: [], payload: { batch_id: data.batch_id, revision: 1 }, idempotency_key: `fee-charge-batch:${prepared.command_id}`,
+        audience_user_ids: [], payload: { batch_id: data.batch_id, revision: 1, ...(series ? { series_id:series.id,series_due_on:data.due_on }: {}) }, idempotency_key: `fee-charge-batch:${prepared.command_id}`,
         notification_user_ids: [], notification_payload: null, created_at: executionNow() }).returning("id").executeTakeFirstOrThrow();
       await this.journal.recordAcceptedEvent(db, { school_id: schoolId, source_outbox_event_id: event.id, event_type: "finance.charge_batch.issued",
         subject: { kind: "fee_charge_batch", domain: "finance", domain_id: data.batch_id, label: "Charge collection", lifecycle_state: "active", source_revision: 1, metadata: {} }, context: null,
         actor_user_id: user.id, audience_user_ids: [], occurred_at: at, effective_from: at, effective_until: null, source_domain: "finance", source_record_id: data.batch_id,
         source_revision: 1, correlation_id: data.command_id, causation_event_id: null, idempotency_key: `fee-charge-batch-event:${prepared.command_id}`,
-        payload: { batch_id: data.batch_id, revision: 1 } });
+        payload: { batch_id: data.batch_id, revision: 1, ...(series ? { series_id:series.id,series_due_on:data.due_on }: {}) } });
+      if(series){
+        const following=nextSeriesDate(data.due_on,series.cadence,series.anchor_day);
+        await db.insertInto("fee_charge_series_runs").values({school_id:schoolId,series_id:series.id,due_on:data.due_on,batch_id:data.batch_id,created_at:executionNow()}).execute();
+        await db.updateTable("fee_charge_series").set({next_due_on:following,revision:series.revision+1,
+          status:series.ends_on&&following>series.ends_on?"complete":"active",updated_by:user.id,updated_at:executionNow()})
+          .where("school_id","=",schoolId).where("id","=",series.id).execute();
+      }
       await this.commands.completeDomainCommand(db, { school_id: schoolId, command_id: prepared.command_id, terminal_state: "accepted", code: "fee_charge_batch_issued",
         explanation: "The charge collection was recorded. Each person has a separate invoice; no payment was recorded.", resulting_revision: 1, domain_event_id: event.id,
         metadata: { id: data.batch_id, batch_id: data.batch_id, revision: 1 }, completed_at: at });

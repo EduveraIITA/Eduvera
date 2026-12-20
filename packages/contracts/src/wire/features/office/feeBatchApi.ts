@@ -20,3 +20,10 @@ export interface FeeBatchResult {
   person_count: number; total_amount_paise: number; revision: 1; replayed: boolean;
   invoices: Array<{ person_id: string; invoice_id: string; reference: string; name: string }>;
 }
+
+export interface FeeChargeSeries {
+  id:string; school_id:string; name:string; reference_prefix:string; description:string; amount_paise:number;
+  selection:FeeAudienceSelection; cadence:"monthly"|"quarterly"|"annual"; anchor_day:number; next_due_on:string;
+  ends_on:string|null; status:"active"|"paused"|"complete"; revision:number;
+  runs?:Array<{batch_id:string;due_on:string}>;
+}
