@@ -777,6 +777,22 @@ export class AccommodationService {
         ),
       );
   }
+  /** Current recorded residential occupancy is manager-only, with no resident identities. */
+  async mapOccupancy(user: AuthUser, school: string, campus: string) {
+    return this.db.transaction().setIsolationLevel("repeatable read").execute(async tx => {
+      await this.access.manager(tx,user,school);
+      const result=await sql<{room_id:string;space_id:string;label:string;capacity:number;occupied:number}>`
+        SELECT room.id AS room_id,space.id AS space_id,space.name AS label,room.sleeping_capacity AS capacity,
+          count(stay.id)::int AS occupied
+        FROM accommodation_rooms room JOIN campus_spaces space ON space.school_id=room.school_id AND space.id=room.space_id
+        LEFT JOIN accommodation_stays stay ON stay.school_id=room.school_id AND stay.room_id=room.id
+          AND stay.actual_move_in_at IS NOT NULL AND stay.actual_move_out_at IS NULL
+        WHERE room.school_id=${school}::uuid AND space.campus_id=${campus}::uuid AND room.active AND space.status='active'
+        GROUP BY room.id,space.id,space.name,room.sleeping_capacity
+        ORDER BY count(stay.id) DESC,space.name,room.id LIMIT 101`.execute(tx);
+      return {items:result.rows.slice(0,100),has_more:result.rows.length>100};
+    });
+  }
   async room(user: AuthUser, school: string, id: string) {
     return this.db.transaction().setIsolationLevel("repeatable read").execute(async (tx) => {
       await this.access.manager(tx, user, school);

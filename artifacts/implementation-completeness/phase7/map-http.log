@@ -1,0 +1,27 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/campus-scenes.integration.test.ts (9 tests) 5905ms
+   ✓ Campus scenes native revision and authority > requires exact active floors under the mapped connector building at owner and SQL boundaries  625ms
+   ✓ Campus scenes native revision and authority > validates exact walking endpoints and floors in both owner and native boundaries  439ms
+   ✓ Campus scenes native revision and authority > links only exact current campus resources and reads their status without inventing an outage from a label  706ms
+   ✓ Campus scenes native revision and authority > returns the canonical campus timezone consistently and falls back safely for older invalid setup data  467ms
+   ✓ Campus scenes native revision and authority > persists draft, exact retries, publication and reopen with stable places and private sources  1557ms
+   ✓ Campus scenes native revision and authority > keeps member editing, cross-tenant sources and unreviewed publication out  753ms
+   ✓ Campus scenes native revision and authority > stores bounded immutable raster bytes and only permits same-campus source linkage  465ms
+   ✓ Campus scenes native revision and authority > reopens a retained publication so a retired canonical place can be corrected  537ms
+   ✓ Campus scenes native revision and authority > serializes competing first saves and preserves one accepted scene  353ms
+ ✓ test/campus-scenes-http.integration.test.ts (3 tests) 8785ms
+   ✓ Campus scenes through the ordinary authenticated app > keeps sources and drafts private while publishing a reviewed layout linked to the same canonical place  1665ms
+   ✓ Campus scenes through the ordinary authenticated app > admits a bounded local map proposal without bypassing review or source permissions  1776ms
+   ✓ Campus scenes through the ordinary authenticated app > keeps inventory search administrative while exposing only published individual asset state to current members  1394ms
+ ↓ test/campus-scene-reviewed-places-http.integration.test.ts (4 tests | 4 skipped)
+[Nest] 83806  - 12/21/2026, 5:09:49 AM    WARN [CampusSceneImportProvider] Campus map providers unavailable; returning the selected boundary only.
+[Nest] 83806  - 12/21/2026, 5:09:49 AM    WARN [CampusSceneImportProvider] Campus map providers unavailable; returning the selected boundary only.
+ ✓ test/campus-scene-import.provider.test.ts (18 tests) 43ms
+
+ Test Files  3 passed | 1 skipped (4)
+      Tests  30 passed | 4 skipped (34)
+   Start at  05:09:30
+   Duration  18.81s (transform 1.11s, setup 0ms, collect 3.43s, tests 14.73s, environment 0ms, prepare 182ms)
+

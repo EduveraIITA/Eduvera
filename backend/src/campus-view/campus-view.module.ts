@@ -12,10 +12,12 @@ import { SchedulePlanningModule } from "../schedule-planning/schedule-planning.m
 import { FacilitiesModule } from "../facilities/facilities.module.js";
 import { CampusScenesModule } from "../campus-scenes/campus-scenes.module.js";
 import { CampusEventsModule } from '../campus-events/campus-events.module.js';
+import { AccommodationModule } from '../facilities/accommodation/accommodation.module.js';
+import { ResourceLoansModule } from '../resource-loans/resource-loans.module.js';
 import { CampusOperationsService } from './campus-operations.service.js';
 
 @Module({
-  imports: [CampusModelCoreModule, WorkspaceModule, TeachingSessionsModule, SchedulePlanningModule, FacilitiesModule, CampusScenesModule, CampusEventsModule],
+  imports: [CampusModelCoreModule, WorkspaceModule, TeachingSessionsModule, SchedulePlanningModule, FacilitiesModule, CampusScenesModule, CampusEventsModule, AccommodationModule, ResourceLoansModule],
   controllers: [CampusViewController],
   providers: [CampusViewRepository, CampusViewService, CampusViewKpiRepository, CampusViewKpiService, CampusPersonalService, CampusOperationsService],
 })

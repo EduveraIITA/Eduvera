@@ -6,6 +6,7 @@ export interface CampusMapAsset {
   native_state: "available" | "unavailable" | "retired" | "unknown"; reportable: boolean;
   signal: { state: "unknown" | "reported_fault" | "awaiting_verification" | "verified_resolution";
     impact: "not_working" | "degraded" | null; open_reports: number; updated_at: string | null };
+  resource_path?: string;
   repairs: Array<{ id: string; state: RepairState; revision: number; target_path: string; action_label: string }>;
 }
 
@@ -27,6 +28,8 @@ export interface CampusManagedIssue {
   awaiting_verification: number;
 }
 
+export interface CampusRecordedOccupancy { room_id:string;space_id:string;label:string;capacity:number;occupied:number;target_path:string }
+
 export interface CampusOperationalProjection {
   schema_version: 1; school_id: string; campus_id: string; as_of: string;
   environment: { kind: "live" | "simulation"; namespace_id: string | null };
@@ -35,5 +38,7 @@ export interface CampusOperationalProjection {
   /** Optional for installed clients reading an older backend release. */
   places?: CampusOperationalPlace[];
   managed_issues?: CampusManagedIssue[];
+  occupancy?: CampusRecordedOccupancy[];
+  occupancy_status?: 'current' | 'restricted' | 'unavailable';
   layer_status?: Record<'classes' | 'events' | 'maintenance' | 'assets', CampusOperationalLayerStatus>;
 }

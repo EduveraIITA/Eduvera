@@ -191,6 +191,7 @@ export function nativeCampusLayersMatch(data:CampusOperationalProjection|undefin
     &&['unknown','reported_fault','awaiting_verification','verified_resolution'].includes(row.signal.state)
     &&[null,'not_working','degraded'].includes(row.signal.impact)&&Number.isSafeInteger(row.signal.open_reports)&&row.signal.open_reports>=0
     &&(row.signal.updated_at===null||typeof row.signal.updated_at==='string'&&Number.isFinite(Date.parse(row.signal.updated_at)))
+    &&(row.resource_path===undefined||row.resource_path===`/areas/resources?view=items&holding_id=${row.holding_id}`)
     &&Array.isArray(row.repairs)&&row.repairs.every(repair=>!!repair&&id(repair.id)&&Number.isSafeInteger(repair.revision)&&repair.revision>=1
       &&['reported','accepted','in_progress','waiting','awaiting_verification','closed'].includes(repair.state)
       &&typeof repair.target_path==='string'&&typeof repair.action_label==='string')
@@ -207,6 +208,12 @@ export function nativeCampusLayersMatch(data:CampusOperationalProjection|undefin
     &&Number.isSafeInteger(row.urgent_reports)&&row.urgent_reports>=0&&row.urgent_reports<=row.open_reports
     &&Number.isSafeInteger(row.awaiting_verification)&&row.awaiting_verification>=0&&row.awaiting_verification<=row.open_reports)
     ||new Set(data.managed_issues.map(row=>`${row.space_id}:${row.holding_id}`)).size!==data.managed_issues.length))return false;
+  if(data.occupancy_status!==undefined&&!['current','restricted','unavailable'].includes(data.occupancy_status))return false;
+  if(data.occupancy!==undefined&&(data.occupancy_status!=='current'||!Array.isArray(data.occupancy)||data.occupancy.length>100
+    ||!data.occupancy.every(row=>!!row&&id(row.room_id)&&id(row.space_id)&&typeof row.label==='string'
+      &&Number.isSafeInteger(row.capacity)&&row.capacity>0&&Number.isSafeInteger(row.occupied)&&row.occupied>=0
+      &&row.target_path===`/areas/accommodation?room_id=${row.room_id}`)
+    ||new Set(data.occupancy.map(row=>row.room_id)).size!==data.occupancy.length||new Set(data.occupancy.map(row=>row.space_id)).size!==data.occupancy.length))return false;
   if(data.layer_status!==undefined&&(!data.layer_status||!['classes','events','maintenance','assets'].every(key=>{
     const layer=data.layer_status?.[key as keyof typeof data.layer_status];
     return !!layer&&['current','unavailable','restricted'].includes(layer.state)&&(layer.detail===undefined||typeof layer.detail==='string');

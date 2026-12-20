@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Injectable, Logger, Optional, NotFoundException } from '@nestjs/common';
 import { z } from 'zod';
 import type { AuthUser } from '../common/request.js';
 import { executionEnvironmentStorage, executionNow } from '../campus-model-core/execution-time.runtime.js';
@@ -6,6 +6,8 @@ import { FacilitiesService } from '../facilities/facilities.service.js';
 import { CampusScenesService } from '../campus-scenes/campus-scenes.service.js';
 import { CampusEventsService } from '../campus-events/campus-events.service.js';
 import { eventWorkHref, relationshipEventHref } from '../workspace/canonical-application-links.js';
+import { AccommodationService } from '../facilities/accommodation/accommodation.service.js';
+import { ResourceLoansService } from '../resource-loans/resource-loans.service.js';
 import { CampusPersonalService } from './campus-personal.service.js';
 import { CampusViewRepository } from './campus-view.repository.js';
 import type { CampusOperationalActivity, CampusOperationalAsset, CampusOperationsProjection } from './campus-operations.contracts.js';
@@ -22,7 +24,8 @@ const priority = (item: CampusOperationalActivity) => item.urgent ? 0 : item.act
 export class CampusOperationsService {
   private readonly logger = new Logger(CampusOperationsService.name);
   constructor(private readonly personal: CampusPersonalService, private readonly scenes: CampusScenesService,
-    private readonly facilities: FacilitiesService, private readonly events: CampusEventsService, private readonly repository: CampusViewRepository) {}
+    private readonly facilities: FacilitiesService, private readonly events: CampusEventsService, private readonly repository: CampusViewRepository,
+    @Optional() private readonly accommodation?: AccommodationService, @Optional() private readonly resources?: ResourceLoansService) {}
 
   private unavailable(error: unknown, layer: keyof CampusOperationsProjection['layer_status']) {
     if (error instanceof ForbiddenException) return { state: 'restricted' as const, detail: 'This information is unavailable to your campus account.' };
@@ -50,7 +53,8 @@ export class CampusOperationsService {
     const activities: CampusOperationalActivity[] = [];
     const assets: CampusOperationalAsset[] = [];
     let managedIssues: CampusOperationsProjection['managed_issues'];
-    let eventSourceMore = false, workSourceMore = false;
+    let eventSourceMore = false, workSourceMore = false, occupancyMore=false;
+    let occupancy:CampusOperationsProjection['occupancy'], occupancyStatus:CampusOperationsProjection['occupancy_status'];
 
     try {
       const own = await this.personal.mine(user, school, { campus_id: campus }, false);
@@ -75,11 +79,17 @@ export class CampusOperationsService {
       try {
         signals = await this.facilities.mapSignals(user, school, campus, states.items.map(item => item.holding_id));
       } catch (error) { layerStatus.assets = this.unavailable(error, 'assets'); }
+      const availability= new Map<string,{state:CampusOperationalAsset['native_state'];target_path?:string}>();
+      if(this.resources){
+        try {for(const item of await this.resources.mapAvailability(user,school,campus,states.items.map(item=>item.holding_id)))availability.set(item.holding_id,item);}
+        catch(error){layerStatus.assets=this.unavailable(error,'assets');}
+      }
       const signalByHolding = new Map(signals.map(signal => [signal.holding_id, signal]));
       for (const item of states.items) {
-        const signal = signalByHolding.get(item.holding_id);
+        const signal = signalByHolding.get(item.holding_id), resource=availability.get(item.holding_id);
         assets.push({ element_id: item.element_id, holding_id: item.holding_id, name: item.name, asset_tag: item.asset_tag,
-          space_id: item.space_id, native_state: item.state, reportable: item.reportable,
+          space_id: item.space_id, native_state: this.resources ? resource?.state ?? 'unknown' : item.state, reportable: item.reportable,
+          ...(resource?.target_path ? {resource_path:resource.target_path}:{}),
           signal: { state: signal?.state ?? 'unknown', impact: signal?.impact ?? null,
             open_reports: signal?.open_reports ?? 0, updated_at: signal?.updated_at ?? null }, repairs: signal?.repairs ?? [] });
       }
@@ -146,12 +156,23 @@ export class CampusOperationsService {
       }
     } catch (error) { layerStatus.events = this.unavailable(error, 'events'); }
 
+    if(this.accommodation && publication){
+      try{
+        const result=await this.accommodation.mapOccupancy(user,school,campus);
+        occupancy=result.items.filter(item=>byId.has(item.space_id)).map(item=>({...item,target_path:`/areas/accommodation?room_id=${item.room_id}`}));
+        occupancyStatus='current';occupancyMore=result.has_more;
+      }catch(error){
+        occupancyStatus=error instanceof ForbiddenException?'restricted':'unavailable';
+        if(occupancyStatus==='unavailable')this.logger.warn({event:'campus_occupancy_unavailable',error_type:error instanceof Error?error.name:'unknown'});
+      }
+    }
+
     const sorted = activities.sort((a, b) => priority(a) - priority(b) || (a.starts_at ?? '').localeCompare(b.starts_at ?? '') || a.id.localeCompare(b.id));
     const bounded = layers.flatMap(layer => sorted.filter(item => item.layer === layer).slice(0, activityLimit));
     // Reveal no private sibling spaces. A record already authorized by an owner
     // can contribute its exact room and ancestor chain to the marker renderer.
     const visiblePlaces = new Set(published.places.map(place => place.id));
-    for (const spaceId of [...bounded.map(item => item.space_id), ...assets.map(item => item.space_id), ...(managedIssues ?? []).map(item => item.space_id)]) {
+    for (const spaceId of [...bounded.map(item => item.space_id), ...assets.map(item => item.space_id), ...(managedIssues ?? []).map(item => item.space_id), ...(occupancy ?? []).map(item=>item.space_id)]) {
       let current = spaceId;
       while (current && !visiblePlaces.has(current) && byId.has(current)) {
         visiblePlaces.add(current); current = byId.get(current)!.parent_space_id;
@@ -162,11 +183,13 @@ export class CampusOperationsService {
       'Asset faults are explicit reports. Work reported complete still needs the configured verification.',
       'Resource availability and verified repair closure do not certify that an asset is currently working.'];
     if (bounded.some(item => !item.space_id && !item.holding_id)) limitations.push('Some authorized activities have no reviewed map location yet.');
-    if (eventSourceMore || sorted.length > bounded.length || workSourceMore) limitations.push('This map shows a bounded selection; open the owning area for the complete authorized list.');
+    if (occupancy) limitations.push('Residential occupancy reflects recorded move-ins without a recorded move-out.');
+    if(occupancyStatus==='unavailable')limitations.push('Residential occupancy could not be refreshed.');
+    if (eventSourceMore || sorted.length > bounded.length || workSourceMore || occupancyMore) limitations.push('This map shows a bounded selection; open the owning area for the complete authorized list.');
     if (Object.values(layerStatus).some(status => status.state !== 'current')) limitations.push('Some map information could not be refreshed. Available records remain current for their own sources.');
     return { schema_version: 1, school_id: school, campus_id: campus, as_of: asOf,
       environment: { kind: environment?.kind ?? 'live', namespace_id: environment?.namespace_id ?? null }, publication, assets, activities: bounded,
-      places: markerPlaces, ...(managedIssues ? { managed_issues: managedIssues } : {}), layer_status: layerStatus, bounds: { activities_per_layer: activityLimit, events_source_limit: eventLimit, events_has_more: eventSourceMore,
+      places: markerPlaces, ...(occupancy?{occupancy}:{}), ...(occupancyStatus?{occupancy_status:occupancyStatus}:{}), ...(managedIssues ? { managed_issues: managedIssues } : {}), layer_status: layerStatus, bounds: { activities_per_layer: activityLimit, events_source_limit: eventLimit, events_has_more: eventSourceMore,
         shown: { classes: bounded.filter(item => item.layer === 'classes').length, events: bounded.filter(item => item.layer === 'events').length,
           maintenance: bounded.filter(item => item.layer === 'maintenance').length } }, limitations };
   }

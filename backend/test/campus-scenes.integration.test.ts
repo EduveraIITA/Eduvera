@@ -122,9 +122,15 @@ describe.skipIf(!enabled)("Campus scenes native revision and authority", () => {
     await f.run(async () => {
       for (const [timezone, expected] of [["Pacific/Auckland", "Pacific/Auckland"], ["Unknown/Campus", "UTC"]]) {
         const campus = await f.topology.createCampus(f.user, f.schoolId, {
-          name: "Timezone campus", code: `TZ-${randomUUID().slice(0, 8)}`, campus_type: "branch", timezone,
+          name: "Timezone campus", code: `TZ-${randomUUID().slice(0, 8)}`, campus_type: "branch", timezone: expected,
         }, resourceLoanRequest(f.user));
         const id = String(campus.id);
+        if(timezone!==expected){
+          await expect(f.topology.createCampus(f.user,f.schoolId,{name:"Invalid campus zone",code:`BAD-${randomUUID().slice(0,8)}`,campus_type:"branch",timezone},resourceLoanRequest(f.user))).rejects.toThrow(/valid campus time zone/);
+          // Existing installations could have invalid historical values before
+          // setup began rejecting them. Exercise the read fallback directly.
+          await db.updateTable("institution_campuses").set({timezone}).where("id","=",id).execute();
+        }
         expect((await f.scenes.directory(f.borrower, f.schoolId)).campuses.find(row => row.id === id)?.timezone).toBe(expected);
         expect((await f.scenes.published(f.borrower, f.schoolId, id)).campus.timezone).toBe(expected);
         expect((await f.scenes.workspace(f.user, f.schoolId, id)).campus.timezone).toBe(expected);

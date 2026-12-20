@@ -1,0 +1,20 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/floor-plan-onboarding-lifecycle.integration.test.ts (8 tests | 1 skipped) 3980ms
+   ✓ Floor-plan onboarding to exact asset repair lifecycle on a fresh campus > finds first-party public plans without a search key and saves only an explicitly approved image  536ms
+   ✓ Floor-plan onboarding to exact asset repair lifecycle on a fresh campus > reviews one plan into a native floor and three rooms once, preserves illustration versus inventory, then reports and verifies the exact mapped light  1793ms
+   ✓ Floor-plan onboarding to exact asset repair lifecycle on a fresh campus > refuses foreign/stale parents and later code conflicts atomically without leaving a floor, rooms, source events or a changed draft  534ms
+   ✓ Floor-plan onboarding to exact asset repair lifecycle on a fresh campus > reuses an exact existing floor without creating another floor and refuses to move an already scoped drawing through review  309ms
+[Nest] 88210  - 12/21/2026, 5:21:14 AM    WARN [CampusSceneImportProvider] {"event":"campus_image_analysis_failed","phase":"count_tokens","status":null,"issues":[]}
+[Nest] 88210  - 12/21/2026, 5:21:14 AM    WARN [CampusSceneImportProvider] {"event":"campus_map_ai_unavailable","status":null}
+[Nest] 88210  - 12/21/2026, 5:21:14 AM    WARN [CampusSceneImportProvider] {"event":"campus_map_ai_unavailable","status":403}
+[Nest] 88210  - 12/21/2026, 5:21:14 AM    WARN [CampusSceneImportProvider] {"event":"campus_image_analysis_failed","phase":"finish_MAX_TOKENS","status":null,"issues":[]}
+[Nest] 88210  - 12/21/2026, 5:21:14 AM    WARN [CampusSceneImportProvider] {"event":"campus_image_analysis_failed","phase":"validate_geometry","status":null,"issues":[{"code":"invalid_value","path":["elements",0,"kind"]},{"code":"unrecognized_keys","path":["elements",0]}]}
+ ✓ test/campus-floor-plan-import.test.ts (17 tests) 17ms
+
+ Test Files  2 passed (2)
+      Tests  24 passed | 1 skipped (25)
+   Start at  05:21:09
+   Duration  5.39s (transform 661ms, setup 0ms, collect 1.20s, tests 4.00s, environment 0ms, prepare 39ms)
+

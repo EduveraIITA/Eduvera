@@ -1,0 +1,54 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/campus-operations.integration.test.ts (7 tests) 34436ms
+   ✓ Published campus assets and native repair owner > joins recorded room occupancy and exact resource availability through the authorized owners  1255ms
+   ✓ Published campus assets and native repair owner > allows manager-only aggregate repair oversight without exposing private case identity or detail  1417ms
+   ✓ Published campus assets and native repair owner > scopes repair work before the map bound and retains current waiting/in-progress/verification state exactly once  5136ms
+   ✓ Published campus assets and native repair owner > shares only explicit anonymous status, preserves participant privacy and distinct completion/verification, and never releases native availability  24715ms
+   ✓ Published campus assets and native repair owner > keeps private/unmapped reports private and resolves exact prefill beyond option pagination without accepting a wrong campus/place  644ms
+   ✓ Canonical event location ownership > filters each explicit session campus inside the owning event query before its page bound  680ms
+   ✓ Canonical event location ownership > preserves legacy unmapped sessions, explicitly inherits/overrides/clears places, and publishes exact native/Core footprints with immutable source locations  586ms
+ ✓ test/campus-scene-reviewed-places.integration.test.ts (18 tests | 1 skipped) 7968ms
+   ✓ atomic reviewed canonical places and scene links > accepts the bounded 500-place, 2,000-outline reviewed set without dividing the transaction  6130ms
+ ✓ test/resource-loans.integration.test.ts (15 tests) 7307ms
+   ✓ Resources exact physical custody owner > reserves exact resources and enforces current condition before physical custody  717ms
+   ✓ Resources exact physical custody owner > projects the exact outstanding borrower return and named custodian wait until physical return  457ms
+   ✓ Resources exact physical custody owner > records one current overdue bell notice per deadline and recipient until return or changed terms  596ms
+   ✓ Resources exact physical custody owner > starts from canonical People and topology alone, retains exact commands, and never invents a second catalogue  313ms
+   ✓ Resources exact physical custody owner > keeps a whole kit unavailable on partial or damaged receipt and appends exact corrections without rewriting evidence  384ms
+   ✓ Resources exact physical custody owner > can withdraw an entire mistaken full receipt, but cannot reopen custody after another issue  438ms
+   ✓ Resources exact physical custody owner > keeps reported physical times, due-date history, private claims, current work and explicit resolution separate  559ms
+   ✓ Resources exact physical custody owner > serializes concurrent issue, rolls all native/Core/outbox state back on journal failure, and preserves immutable typed boundaries  525ms
+   ✓ Resources exact physical custody owner > returns bounded option pages and preserves an explicitly selected copy beyond the first page  711ms
+   ✓ Resources exact physical custody owner > refuses orphan native advances, forged refresh evidence, late return quantities and cross-campus source references  531ms
+   ✓ Resources exact physical custody owner > does not infer item availability from a closed claim or inactive topology, and hides private bodies from other resource managers  521ms
+   ✓ Resources exact physical custody owner > projects every current question without per-question identity or redundant native loan lookup  512ms
+   ✓ Resources exact physical custody owner > lets a Resources-only custodian select exact canonical borrowers without granting SIS or academic profiles  432ms
+   ✓ Resources exact physical custody owner > retains an existing borrower follow-up without guessing a replacement when custodian permission is revoked  353ms
+ ✓ test/campus-scenes.integration.test.ts (9 tests) 2686ms
+   ✓ Campus scenes native revision and authority > requires exact active floors under the mapped connector building at owner and SQL boundaries  458ms
+   ✓ Campus scenes native revision and authority > validates exact walking endpoints and floors in both owner and native boundaries  306ms
+   ✓ Campus scenes native revision and authority > links only exact current campus resources and reads their status without inventing an outage from a label  360ms
+   ✓ Campus scenes native revision and authority > persists draft, exact retries, publication and reopen with stable places and private sources  300ms
+   ✓ Campus scenes native revision and authority > keeps member editing, cross-tenant sources and unreviewed publication out  373ms
+[Nest] 86893  - 12/21/2026, 5:16:58 AM    WARN [CampusSceneImportProvider] Campus map providers unavailable; returning the selected boundary only.
+ ✓ test/campus-scene-import.integration.test.ts (6 tests) 1452ms
+   ✓ Campus source proposals and durable cloud allowance > binds TIFF uploads and exact replays to the original bytes while tracing a normalized PNG  424ms
+[Nest] 86900  - 12/21/2026, 5:16:59 AM    WARN [CampusOperationsService] Object(3) {
+  event: 'campus_operation_layer_unavailable',
+  layer: 'events',
+  error_type: 'Error'
+}
+[Nest] 86900  - 12/21/2026, 5:16:59 AM    WARN [CampusOperationsService] Object(3) {
+  event: 'campus_operation_layer_unavailable',
+  layer: 'assets',
+  error_type: 'Error'
+}
+ ✓ test/campus-operations-projection.test.ts (3 tests) 4ms
+
+ Test Files  6 passed (6)
+      Tests  57 passed | 1 skipped (58)
+   Start at  05:16:01
+   Duration  57.71s (transform 1.13s, setup 0ms, collect 3.12s, tests 53.85s, environment 0ms, prepare 148ms)
+

@@ -185,6 +185,7 @@ function EvidenceMarker({ placement, camera, viewport, size, font, color, surfac
 function EvidenceSymbol({ marker, color }: { marker: SceneEvidenceMarker; color: string }) {
   const props = { color, style: 'stroke' as const, strokeWidth: 1.6, strokeCap: 'round' as const, strokeJoin: 'round' as const };
   if (marker.tone) return <Group><Path path="M 0 -6 L 7 6 H -7 Z" {...props} /><Path path="M 0 -2 V 1 M 0 3.5 v .1" {...props} /></Group>;
+  if (marker.recordedOccupancy) return <Group><Path path="M -7 5 V -5 M -7 2 H 7 V 5 M -5 2 V -1 H -1 V 2 M -1 0 H 5 Q 7 0 7 2" {...props}/></Group>;
   if (marker.dimension === 'expected') return <Group><Circle r={6} {...props} /><Path path="M 0 -3.5 V 0 L 2.5 1.5" {...props} /></Group>;
   if (marker.dimension === 'observed') return <Group><Path path="M -7 0 Q 0 -9 7 0 Q 0 9 -7 0 Z" {...props} /><Circle r={2} {...props} /></Group>;
   if (marker.dimension === 'accepted') return <Group><RoundedRect x={-6} y={-6} width={12} height={12} r={2} {...props} /><Path path="m -3 0 2 2 4 -4" {...props} /></Group>;

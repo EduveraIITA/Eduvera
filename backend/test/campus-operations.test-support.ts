@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
 import type { DatabaseService } from '../src/database/database.service.js';
 import { CampusPersonalService } from '../src/campus-view/campus-personal.service.js';
+import { accommodationServices } from './accommodation.test-support.js';
+import { resourceLoanServices } from './resource-loans.test-support.js';
 import { CampusOperationsService } from '../src/campus-view/campus-operations.service.js';
 import { CampusViewRepository } from '../src/campus-view/campus-view.repository.js';
 import { WorkspaceRepository } from '../src/workspace/workspace.repository.js';
@@ -31,7 +33,7 @@ export function campusOperationsServices(database: DatabaseService) {
     new WorkspaceRepository(database, new ResponsibilityProjectionService(teaching.core)), teaching.context,
     teaching.planning, facilities, new ScopedExecutionClock(new ExecutionDataPlaneScope(), new SystemWallClock()), teaching.core, scene.scenes);
   return { ...scene, facilities, events, personal,
-    operations: new CampusOperationsService(personal, scene.scenes, facilities, events, repository) };
+    operations: new CampusOperationsService(personal, scene.scenes, facilities, events, repository, accommodationServices(database).accommodation,resourceLoanServices(database).resources) };
 }
 
 export async function createCampusOperationsFixture(database: DatabaseService) {

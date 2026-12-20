@@ -528,38 +528,66 @@
     {
       "phase": 7,
       "title": "Virtual Campus",
-      "status": "in_progress",
+      "status": "verified",
       "findings": [
         {
           "id": "7.1",
           "finding": "Live activity, repair and resource indicators",
-          "status": "pending",
-          "evidence": []
+          "status": "verified",
+          "evidence": [
+            "phase7/map-integration-final.log",
+            "phase7/phone-dark-overview.png",
+            "phase7/phone-dark-layers.png"
+          ],
+          "resolution": "Published live class/event and repair markers retain existing owner access. Resource state now comes from the canonical physical custody and condition projection, correctly reflecting unavailable equipment and preserving private inspection detail."
         },
         {
           "id": "7.2",
           "finding": "Authorized occupancy",
-          "status": "pending",
-          "evidence": []
+          "status": "verified",
+          "evidence": [
+            "phase7/map-integration-final.log",
+            "phase7/phone-dark-occupancy.png",
+            "phase7/desktop-light-occupancy.png",
+            "phase7/phone-dark-interior.png",
+            "phase7/browser.json"
+          ],
+          "resolution": "Accommodation manager-only observed room occupancy uses recorded move-ins without move-outs. Exact room/aggregate building ratio, distinct symbol, private authorized inspector links; ordinary members receive no occupancy counts or private room identities."
         },
         {
           "id": "7.3",
           "finding": "Interiors and wayfinding",
-          "status": "pending",
-          "evidence": []
+          "status": "verified",
+          "evidence": [
+            "phase7/editor-walking-suggestions.png",
+            "phase7/editor-browser.json",
+            "phase7/phone-dark-directions.png",
+            "phase7/desktop-light-directions.png",
+            "phase7/desktop-light-interior.png",
+            "phase7/map-http.log",
+            "phase7/interior-tests.log",
+            "phase7/final-mobile-suite.log"
+          ],
+          "resolution": "Editable walking-route suggestions reuse existing path geometry, nearby exact same-floor linked places and manual review; no crossings, step-free guarantees or fabricated floor transitions. Existing authorized floor-plan discovery/import, editable review and published room interiors retained. Verified a gate-to-building route of 87 drawing metres, and exact interior floor navigation."
         },
         {
           "id": "7.4",
           "finding": "Direct operational destination links",
-          "status": "pending",
-          "evidence": []
+          "status": "verified",
+          "evidence": [
+            "phase7/map-integration-final.log",
+            "phase7/phone-dark-accommodation-link.png",
+            "phase7/desktop-light-accommodation-link.png",
+            "phase7/browser.json"
+          ],
+          "resolution": "Exact current resource and accommodation room destinations linked to their owning screens. Existing activity and repair links retained; aggregate anonymous maintenance records never invent private target IDs."
         }
       ]
     },
     {
       "phase": 8,
       "title": "Final acceptance and deployment",
-      "status": "pending",
+      "status": "in_progress",
       "findings": [
         {
           "id": "8.1",

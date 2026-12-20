@@ -6,7 +6,9 @@ import type { Database } from '../src/database/types.js';
 import type { DatabaseService } from '../src/database/database.service.js';
 import { requireIsolatedTestDatabaseUrl } from './test-database.js';
 import { createCampusOperationsFixture } from './campus-operations.test-support.js';
-import { resourceLoanRequest } from './resource-loans.test-support.js';
+import { accommodationServices } from './accommodation.test-support.js';
+import { ResourceReservationsService } from '../src/resource-loans/resource-reservations.service.js';
+import { resourceLoanRequest, resourceLoanServices } from './resource-loans.test-support.js';
 
 const enabled = process.env.TEST_DATABASE_ISOLATED === 'true';
 types.setTypeParser(1082, value => value);
@@ -17,6 +19,29 @@ afterAll(() => db.destroy());
 const command = (revision: number) => ({ command_id: randomUUID(), expected_revision: revision });
 
 describe.skipIf(!enabled)('Published campus assets and native repair owner', () => {
+  it('joins recorded room occupancy and exact resource availability through the authorized owners',async()=>{
+    const f=await createCampusOperationsFixture(db),{accommodation}=accommodationServices(db);
+    const reservations=new ResourceReservationsService(db,resourceLoanServices(db).access,f.core,f.core,f.core);
+    await f.run(async()=>{
+      const space=await f.topology.createSpace(f.user,f.schoolId,{campus_id:f.campusId,name:'Residential suite',code:'RES-PRIVATE',kind:'residential_room'},resourceLoanRequest(f.user));
+      const type=await accommodation.saveRoomType(f.user,f.schoolId,{...command(0),name:'Single unit',allocation_mode:'whole_room',default_capacity:1});
+      const room=await accommodation.saveRoom(f.user,f.schoolId,{...command(0),space_id:space.id,room_type_id:type.id,sleeping_capacity:1,allocation_mode:'whole_room'});
+      const stay=await accommodation.offer(f.user,f.schoolId,{...command(0),resident_person_id:f.borrowerPersonId,coordinator_person_id:f.custodianPersonId,recorder_person_id:f.custodianPersonId,room_id:room.id,starts_at:new Date(Date.parse(f.now)-60000).toISOString(),ends_at:new Date(Date.parse(f.now)+3600000).toISOString(),access_mode:'no_tracked_item',arrangement_basis:'coordinator_allocation'});
+      await accommodation.act(f.user,f.schoolId,stay.id,{...command(1),action:'move_in',observed_at:f.now,method:'in_person'});
+      await reservations.record(f.user,f.schoolId,f.holdingId,{...command(0),id:randomUUID(),action:'inspect',condition:'damaged',note:'Private condition details'});
+      const manager=await f.operations.view(f.user,f.schoolId,{campus_id:f.campusId});
+      expect(manager.occupancy_status).toBe('current');
+      expect(manager.occupancy).toEqual([{room_id:room.id,space_id:space.id,label:'Residential suite',capacity:1,occupied:1,target_path:`/areas/accommodation?room_id=${room.id}`}]);
+      expect(manager.assets).toContainEqual(expect.objectContaining({holding_id:f.holdingId,native_state:'unavailable',resource_path:`/areas/resources?view=items&holding_id=${f.holdingId}`}));
+      expect(JSON.stringify(manager.occupancy)).not.toContain(f.borrowerPersonId);
+      const member=await f.operations.view(f.borrower,f.schoolId,{campus_id:f.campusId});
+      expect(member.occupancy).toBeUndefined();expect(member.occupancy_status).toBe('restricted');
+      expect(member.places.some(row=>row.id===space.id)).toBe(false);
+      expect(member.assets.find(row=>row.holding_id===f.holdingId)).toMatchObject({native_state:'unavailable'});
+      expect(member.assets.find(row=>row.holding_id===f.holdingId)?.resource_path).toBeUndefined();
+      expect(JSON.stringify(member)).not.toContain('Private condition details');
+    });
+  },90000);
   it('allows manager-only aggregate repair oversight without exposing private case identity or detail',async()=>{
     const f=await createCampusOperationsFixture(db);
     await f.run(async()=>{

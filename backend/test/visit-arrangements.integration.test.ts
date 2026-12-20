@@ -72,7 +72,7 @@ describe.skipIf(!enabled)("Arranged visits remain separate from identity, author
   it("connects individually recorded checkpoint visitors to the exact arranged visit without inventing group attendance",async()=>{
     const f=await fixture();
     await f.run(async()=>{
-      const arranged=await f.visits.create(f.user,f.schoolId,f.input()), gate=new GateService(db,{enqueueUserEvent:async()=>undefined} as unknown as SchoolEventService,f.core);
+      const arranged=await f.visits.create(f.user,f.schoolId,f.input()), gate=new GateService(db,{enqueueUserEvent:()=>Promise.resolve(undefined)} as unknown as SchoolEventService,f.core);
       const input={request_id:randomUUID(),name:"Synthetic visitor",phone:"1234567890",purpose:"Campus tour",category:"guest",host_user_id:"",visit_id:arranged.visit.id};
       const visitor=await gate.visitor(f.user,f.schoolId,input);
       expect(visitor).toMatchObject({visit_id:arranged.visit.id,state:"inside"});

@@ -38,7 +38,7 @@ export function sceneEvidenceAnchor(element:CampusSceneElement):CampusScenePoint
 
 /** Use the same text and screen-space geometry for display, collision and hit testing. */
 export function sceneEvidenceBadge(marker:SceneEvidenceMarker,measure:(text:string)=>number=text=>text.length*8) {
-  const load=marker.plannedLoad;
+  const load=marker.recordedOccupancy ? {expectedCount:marker.recordedOccupancy.occupied,capacity:marker.recordedOccupancy.capacity}:marker.plannedLoad;
   const ratio=!marker.tone&&!marker.plannedCapacityPressure&&load
     &&Number.isSafeInteger(load.expectedCount)&&load.expectedCount>=0&&Number.isSafeInteger(load.capacity)&&load.capacity>0;
   const count=marker.tone&&marker.issueCount!==undefined?marker.issueCount:marker.count;

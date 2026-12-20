@@ -39,7 +39,7 @@ export function CampusMarkerRecords({records,onNavigate}:{records:readonly Scene
   const result=nativeCampusPage(records,page);
   return <View style={{gap:4}}>
     {result.rows.map(record=><Row variant="plain" separator key={record.id} title={record.title} detail={record.detail??record.sourceLabel}
-      status={({expected:'Expected plan',observed:'Observed point',accepted:'Accepted record',unknown:'Needs review'}as const)[record.dimension]+(record.temporal==='historical'?' · Historical':'')}
+      status={record.recordedOccupancy?'Recorded occupancy':({expected:'Expected plan',observed:'Observed point',accepted:'Accepted record',unknown:'Needs review'}as const)[record.dimension]+(record.temporal==='historical'?' · Historical':'')}
       statusTone={record.dimension==='unknown'?'warning':'muted'} onPress={record.targetPath&&campusSourceHref(record.targetPath)?()=>onNavigate(record.targetPath!):undefined}/>)}
     {!result.total?<DomainText>No records are available for this marker.</DomainText>:null}
     <DomainPages page={result.page} hasMore={result.hasMore} onChange={setPage}/>
@@ -54,6 +54,7 @@ export function CampusMemberLayer({ data, layer, onSelectPlace, onNavigate, mapp
     ? row.layer === 'maintenance' || row.state === 'in_progress' || row.state === 'upcoming' && Date.parse(row.starts_at ?? '') <= Date.parse(data.as_of) + 24 * 3600_000
     : row.layer === layer) ?? [];
   const actual = Math.min(page, Math.max(1, Math.ceil(items.length / 8)));
+  const occupancyCount=layer==='live'?data?.occupancy?.length??0:0;
   const managedCount = layer === 'live' || layer === 'maintenance' ? data?.managed_issues?.reduce((sum, row) => sum + row.open_reports, 0) ?? 0 : 0;
   return <View style={{gap:8}}>
     {!data ? readState==='loading'?<DomainText>Loading activity records…</DomainText>:<Notice message="Current layer records are unavailable. The published layout remains usable." /> : <>
@@ -63,7 +64,8 @@ export function CampusMemberLayer({ data, layer, onSelectPlace, onNavigate, mapp
           status={item.dimension === 'expected' ? 'Expected plan' : 'Accepted work record'} onPress={campusSourceHref(item.target_path) ? () => onNavigate(item.target_path) : undefined} />
         {item.space_id && mappedPlaceIds.has(item.space_id) ? <ControlButton title="Show recorded place" alignStart onPress={() => onSelectPlace(item.space_id!)} /> : null}
       </View>)}
-      {!items.length && !managedCount ? <DomainText>{layer === 'live' ? 'No current or upcoming authorized activity records in this view.' : 'No authorized records in this layer.'}</DomainText> : null}
+      {occupancyCount?<DomainText>Recorded occupancy is available for {occupancyCount} residential {occupancyCount===1?'room':'rooms'}. Select a marker to open its accommodation record.</DomainText>:null}
+      {!items.length && !managedCount && !occupancyCount ? <DomainText>{layer === 'live' ? 'No current or upcoming authorized activity records in this view.' : 'No authorized records in this layer.'}</DomainText> : null}
       {Object.entries(data.layer_status ?? {}).filter(([key, value]) => value.state === 'unavailable' && (layer === 'live' || key === layer || layer === 'maintenance' && key === 'assets'))
         .map(([key, value]) => <Notice key={key} tone="warning" message={value.detail ?? `${key} updates could not load.`} />)}
       <DomainPages page={actual} hasMore={actual * 8 < items.length} onChange={setPage} />

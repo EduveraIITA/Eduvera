@@ -9224,3 +9224,22 @@ passed, including an actual accepted condition check and verified reload;
 screenshots and logs are in [Phase 6](../artifacts/implementation-completeness/phase6/).
 Safeguarding search and case counts are limited to existing authorized
 subjects and assigned cases. Closed evidence is retained.
+
+
+### Implementation completeness phase 7 — Virtual Campus
+
+Published map activity remains a projection of the same owning DT domains.
+The Resources owner supplies actual availability without borrower or private
+condition details. Accommodation supplies residential occupancy only within
+current management authority, with exact room records and a clear distinction
+between recorded occupancy and scheduled classroom load. The editor can suggest
+walking links from drawn paths and nearby canonical entrances; suggestions
+remain in an unreviewed draft until administrator review. The existing floor
+plan source discovery, trace and editable review remain available.
+
+57 integration cases passed with one conditional skip, and 30 additional
+map HTTP/provider cases passed with four configured-world skips. A fresh disposable database also passed 24 interior source/admission/lifecycle cases with one configured-world skip. The mobile
+suite passed 2,493 tests. Sixteen browser checks and the editor check
+captured actual phone and desktop map views, live occupancy, the exact
+Accommodation destination, interior floor navigation and an 87 metre
+reviewed walking route. Evidence is in [Phase 7](../artifacts/implementation-completeness/phase7/).

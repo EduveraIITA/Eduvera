@@ -307,3 +307,13 @@ test('unlocated private signals and pending protocol records remain inspectable 
   const disabled = campusAdministratorMarkers(scene, snapshot, 'campus', 'none', 'floor-a');
   assert.deepEqual(disabled, { markers: [], groups: [], unlocated: [] });
 });
+
+test('recorded accommodation occupancy is a separate authorized ratio with a direct owning room link',()=>{
+  const data=projection({occupancy_status:'current',occupancy:[{room_id:'residential-record',space_id:'room-a',label:'Residence 1',capacity:2,occupied:1,target_path:'/areas/accommodation?room_id=residential-record'}]});
+  assert.equal(nativeCampusLayersMatch(data,'school','campus',{mode:'live'},publication),true);
+  const current=campusLiveOverview(scene,places,'campus',data,'floor-a');
+  const marker=current.markers.find(row=>row.elementId===roomA.id)!;
+  assert.deepEqual(marker.recordedOccupancy,{occupied:1,capacity:2});
+  assert.equal(marker.issueCount,undefined);assert.match(marker.summary,/1\/2 recorded occupied sleeping places/);
+  assert.equal(current.groups.find(row=>row.elementId===roomA.id)!.records[0]!.targetPath,'/areas/accommodation?room_id=residential-record');
+});
