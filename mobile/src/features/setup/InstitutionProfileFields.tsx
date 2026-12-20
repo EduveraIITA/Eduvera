@@ -43,7 +43,7 @@ export function InstitutionContextFields({
   const knownCountry = !!draft.country_code && isInstitutionCountryCode(draft.country_code);
   const localeOptions = institutionFormatOptions(draft.country_code, draft.locale);
   return <>
-    <Field label="Institution name" placeholder="e.g. Northfield Learning Centre" value={draft.display_name}
+    <Field label="Institution name" placeholder="e.g. Northfield Centre" value={draft.display_name}
       onChangeText={display_name => onChange({ ...draft, display_name })} maxLength={180} editable={!disabled} autoComplete="organization" />
     <CountryChoice value={draft.country_code ?? ''} onChange={country => {
       onChange({ ...draft, country_code: country || null, subdivision_code: null });

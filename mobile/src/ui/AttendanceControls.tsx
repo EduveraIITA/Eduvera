@@ -55,5 +55,5 @@ const styles = StyleSheet.create({
   dateLabel: { flex: 1, minWidth: 100, minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 4 }, dateText: { flexShrink: 1, fontSize: 15, lineHeight: 21, fontWeight: '700' },
   dateActions: { flexDirection: 'row', alignItems: 'center', gap: 8 }, today: { minWidth: 44, minHeight: 44, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center' },
   search: { minHeight: 50, minWidth: 0, borderWidth: 1, borderRadius: themeRadii.radiusControl, flexDirection: 'row', alignItems: 'center', paddingLeft: 12, paddingRight: 3, gap: 6 },
-  searchInput: { flex: 1, minWidth: 0, minHeight: 48, paddingVertical: 10, fontSize: 16 },
+  searchInput: { flex: 1, minWidth: 0, minHeight: 48, paddingVertical: 10, fontSize: 16, letterSpacing: 0 },
 });

@@ -66,7 +66,7 @@ export function AcademicSubjectAppearance({ icon, color, disabled, onIcon, onCol
           </Pressable>;
         })}
       </View>
-      <Disclosure title="Custom color"><Field label="Hex color code" value={color} maxLength={7} editable={!disabled} autoCapitalize="characters" onChangeText={onColor} /></Disclosure>
+      <Disclosure title="Custom color"><Field label="Hex color code" placeholder="e.g. #3B82F6" value={color} maxLength={7} editable={!disabled} autoCapitalize="characters" onChangeText={onColor} /></Disclosure>
     </View>
   </>;
 }

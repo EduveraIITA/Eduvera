@@ -376,7 +376,7 @@ function AcademicCatalogueEditor({ href, onNavigate, kind, initial, latest, writ
           setError('');
         }} /> : null}
       {kind === 'terms' || kind === 'classes' ? <Field label="Academic year" value={String(values.academic_year)} placeholder="e.g. 2026 or 2026-27" maxLength={9} editable={!blocked && !basis} onChangeText={value => set('academic_year', value)} /> : null}
-      {kind === 'calendars' ? <Field label="Calendar name" placeholder="e.g. Engineering undergraduate" value={String(values.name)}
+      {kind === 'calendars' ? <Field label="Calendar name" placeholder="e.g. Undergraduate" value={String(values.name)}
         maxLength={120} editable={!blocked} onChangeText={value => set('name', value)} /> : null}
       {kind === 'terms' && calendar ? basis
         ? <Facts items={[{ label: 'Period type', value: academicPeriodKinds[(basis as Term).period_kind ?? 'teaching'] }]} />
@@ -417,7 +417,7 @@ function AcademicCatalogueEditor({ href, onNavigate, kind, initial, latest, writ
           options={[{ value: '', label: 'No fixed room' }, ...rooms.map(room => ({ value: room.id, label: campusPlaceLabel(room, campusSetup.spaces) }))]}
           onChange={id => { setRoomChoice(id); setReview(null); setError(''); }} /> : null}
       </> : null}</> : null}
-      {kind === 'subjects' ? <><Field label={`${subject} code`} value={String(values.code)} maxLength={16} editable={!blocked} autoCapitalize="characters" onChangeText={value => set('code', value)} /><Field label={`${subject} name`} value={String(values.name)} maxLength={100} editable={!blocked} onChangeText={value => set('name', value)} /><Field label="Short name" value={String(values.short_name)} maxLength={40} editable={!blocked} onChangeText={value => set('short_name', value)} /><AcademicSubjectAppearance icon={String(values.icon)} color={String(values.color)} disabled={blocked} onIcon={value => set('icon', value)} onColor={value => set('color', value)} /></> : null}
+      {kind === 'subjects' ? <><Field label={`${subject} code`} value={String(values.code)} maxLength={16} editable={!blocked} autoCapitalize="characters" onChangeText={value => set('code', value)} /><Field label={`${subject} name`} value={String(values.name)} maxLength={100} editable={!blocked} onChangeText={value => set('name', value)} /><Field label="Short name" placeholder="e.g. NLC" value={String(values.short_name)} maxLength={40} editable={!blocked} onChangeText={value => set('short_name', value)} /><AcademicSubjectAppearance icon={String(values.icon)} color={String(values.color)} disabled={blocked} onIcon={value => set('icon', value)} onColor={value => set('color', value)} /></> : null}
       {basis && kind !== 'calendars' ? <Disclosure title={`Counted records · ${linked.total}`}><Facts items={linked.details.map(item => ({ label: item.label, value: String(item.count) }))} /><Notice message={`${academicCatalogueUsageScope(kind)} This record keeps its identity. Connected schedules and histories use updated details immediately.`} /></Disclosure> : null}
       {requiresReview ? <Field label="Reason for change" placeholder="e.g. Correcting an entry" value={reason} onChangeText={value => { setReason(value); setReview(null); }} multiline maxLength={240} editable={!blocked} /> : null}
       <Button title={requiresReview ? 'Review linked changes' : basis ? 'Save changes' : `Save ${recordLabel}`} disabled={blocked} busy={writer.busy} onPress={prepare} />

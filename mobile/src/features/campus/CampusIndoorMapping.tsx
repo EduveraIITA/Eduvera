@@ -315,7 +315,7 @@ function IndoorFloor({building,floor,selector,...props}: Props & {
       onPoint={pin?placePoint:undefined} drawingPoints={pin&&corner?[corner]:undefined} />}
     guidance={<>
       {!editing?selector:null}
-      {!pin&&!floor?<Field label="Floor name" value={name} onChangeText={setName} maxLength={160} editable={!props.disabled}/>:null}
+      {!pin&&!floor?<Field label="Floor name" placeholder="e.g. Ground floor" value={name} onChangeText={setName} maxLength={160} editable={!props.disabled}/>:null}
       {feedback?<Notice tone="warning" message={feedback}/>:null}
       {warnings.map((warning,index)=><Notice key={index} message={warning}/>)}
       {pin&&!pin.itemId?<Notice message={corner?`Tap the opposite corner of ${tapTarget?.name??'the room'}.`:'Tap the first of two opposite room corners.'}/>:null}
@@ -323,7 +323,7 @@ function IndoorFloor({building,floor,selector,...props}: Props & {
       {!pin && selectedElement?.kind === 'fixture' ? resourcePicker(selectedElement) : null}
     </>}
     editorGuidance={pin?undefined:manualRoom?<>
-      <Field label="Room name" value={manualRoom.name} onChangeText={value=>setManualRoom({...manualRoom,name:value})}
+      <Field label="Room name" placeholder="e.g. Room 101" value={manualRoom.name} onChangeText={value=>setManualRoom({...manualRoom,name:value})}
         onSubmitEditing={beginRoomDrawing} autoFocus returnKeyType="go" maxLength={160} editable={!props.disabled&&!props.busy}/>
       <Button title="Draw on map" disabled={props.disabled||props.busy||manualRoom.name.trim().length<2} onPress={beginRoomDrawing}/>
       <Button title="Cancel new room" kind="secondary" disabled={props.busy} onPress={cancelDrawing}/>

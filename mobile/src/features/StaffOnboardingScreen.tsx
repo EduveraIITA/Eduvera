@@ -129,7 +129,7 @@ export function StaffOnboardingScreen({ href, schoolId, readPaused, onNavigate }
       ]} onChange={value => setIntent(value as typeof intent)} />
       {intent === 'new' ? <>
         <Field label="First name" value={first} maxLength={100} editable={!locked} onChangeText={value => { setFirst(value); setDistinct(false); }} />
-        <Field label="Last name (optional)" value={last} maxLength={100} editable={!locked} onChangeText={value => { setLast(value); setDistinct(false); }} />
+        <Field label="Last name (optional)" placeholder="e.g. Mehta" value={last} maxLength={100} editable={!locked} onChangeText={value => { setLast(value); setDistinct(false); }} />
         {/already exists/.test(writer.error) ? <LabeledSwitch label="I checked existing people. This is a different person." value={distinct} disabled={locked} onChange={setDistinct} /> : null}
       </> : <>
         <SearchField label="Find an existing person" value={search} placeholder="Person name" disabled={locked} onChangeText={setSearch}
@@ -149,8 +149,8 @@ export function StaffOnboardingScreen({ href, schoolId, readPaused, onNavigate }
       </>}
     </Section>
     <Section title="Work profile">
-      <Field label="Staff code" value={code} onChangeText={setCode} maxLength={40} editable={!locked} />
-      <Field label="Designation" value={designation} onChangeText={setDesignation} maxLength={120} editable={!locked} />
+      <Field label="Staff code" placeholder="e.g. ST-001" value={code} onChangeText={setCode} maxLength={40} editable={!locked} />
+      <Field label="Designation" placeholder="e.g. Lecturer" value={designation} onChangeText={setDesignation} maxLength={120} editable={!locked} />
       <WorkDepartmentField schoolId={schoolId} value={department} onChange={setDepartment} disabled={locked} />
       <ChoiceMenu showLabel label="Staff kind" value={kind} disabled={locked} onChange={setKind}
         options={[{ value: 'teaching', label: 'Teaching' }, { value: 'non_teaching', label: 'Non-teaching' }]} />

@@ -46,7 +46,7 @@ export function DiningWeeklyEditor({root,service,initial,draft,timezone,write,ac
    if(value==='daily'&&!daily)setDays(everyDay(day));
    setRepeat(value==='daily'?'daily':'weekly');
   }}/>
-  <Field label="Menu label" value={label} onChangeText={setLabel} maxLength={100} editable={!locked}/>
+  <Field label="Menu label" placeholder="e.g. Lunch menu" value={label} onChangeText={setLabel} maxLength={100} editable={!locked}/>
   <TemporalField locale={locale} label="First date" mode="date" value={from} onChange={setFrom} disabled={locked}/>
   {daily?<DomainText>These details apply every day.</DomainText>:<>
    <Section title="Repeat on"><View style={{flexDirection:'row',flexWrap:'wrap',gap:6}}>

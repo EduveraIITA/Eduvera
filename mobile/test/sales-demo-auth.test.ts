@@ -126,7 +126,7 @@ test('mounted sales flow waits for a PIN, exposes unavailable slots, signs selec
   const previous = { window: globalThis.window, document: globalThis.document, IS_REACT_ACT_ENVIRONMENT: (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT };
   Object.assign(globalThis, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true });
   const { createRoot } = require('react-dom/client');
-  let pinField: { value: string; onChangeText(value: string): void; secureTextEntry: boolean; autoComplete: string } | undefined;
+  let pinField: { value: string; onChangeText(value: string): void; secureTextEntry: boolean; autoComplete: string; style?: { letterSpacing?: number } } | undefined;
   const reached: SalesDemoSelection[] = [], pins: string[] = [];
   let background: ((status: string) => void) | undefined;
   let configReads = 0, manual = 0;
@@ -156,7 +156,7 @@ test('mounted sales flow waits for a PIN, exposes unavailable slots, signs selec
   const click = async (title: string) => { const node = button(title); assert.ok(node, title); assert.equal(node.disabled, false); await act(async () => node.click()); };
   try {
     await act(async () => root.render(React.createElement(Flow, props)));
-    assert.equal(configReads, 1); assert.equal(pinField?.secureTextEntry, true); assert.equal(pinField?.autoComplete, 'off');
+    assert.equal(configReads, 1); assert.equal(pinField?.secureTextEntry, true); assert.equal(pinField?.autoComplete, 'off'); assert.equal(pinField?.style?.letterSpacing ?? 0, 0);
     assert.equal(button('Continue')?.disabled, true);
     for (const remaining of [2, 1]) {
       refusal = new ApiError('Invalid PIN', 401, {error:{fields:{attempts_remaining:remaining}}});

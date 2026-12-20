@@ -99,7 +99,7 @@ export function CampusIndoorPlanDiscovery({schoolId,campusId,building,floor,spac
           if(action.name==='open_floor_plan_source')void Linking.openURL(candidate.url).catch(()=>setError('This public plan link could not be opened.'));
         }}/>
       </>:result&&!pending?<Notice message={result.status==='unavailable'?(result.reason??'Public plan search is unavailable.'):'No matching public plan was found. You can describe this floor below.'}/>:null}
-      <Field label="Official campus website (optional)" value={site} onChangeText={setSite} maxLength={240} editable={!disabled&&!pending} autoCapitalize="none"/>
+      <Field label="Official campus website (optional)" placeholder="https://example.com" value={site} onChangeText={setSite} maxLength={240} editable={!disabled&&!pending} autoCapitalize="none"/>
       <Button title="Find a public floor plan" kind="secondary" disabled={disabled||pending||!buildingPlace?.revision||!!floor&&!floor.revision} onPress={()=>void find(site.trim())}/>
       <Button title="Use an authorized plan file" kind="secondary" disabled={disabled} onPress={onImportPlan}/>
     </Section>

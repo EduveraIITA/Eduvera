@@ -328,7 +328,7 @@ function AcademicClosures({ data, initialCampus, onCampusChange, onReview, disab
       <Facts items={[{ label: 'Applies to', value: scopeName }, { label: 'Closure', value: removing.label },
         { label: 'Date', value: workspaceDateLabel(removing.date, { locale }) }]} />
       <Notice message="Teaching can resume if no other closure applies and attendance permits the change." />
-      <Field placeholder="e.g. The building has reopened" label="Reason" value={reason}
+      <Field placeholder="e.g. Building reopened" label="Reason" value={reason}
         onChangeText={setReason} maxLength={500} multiline editable={!disabled} />
       <Button title="Remove closure" kind="danger" disabled={disabled || reason.trim().length < 3} busy={busy}
         onPress={() => void run({
@@ -358,7 +358,7 @@ function AcademicClosures({ data, initialCampus, onCampusChange, onReview, disab
         { value: 'emergency_closure', label: 'Emergency closure' },
       ]} disabled={disabled} onChange={setKind} />
       <Field placeholder="e.g. Local holiday" label="Closure name" value={label} onChangeText={setLabel} maxLength={160} editable={!disabled} />
-      <Field placeholder="e.g. Planned electrical maintenance" label="Reason" value={reason}
+      <Field placeholder="e.g. Electrical maintenance" label="Reason" value={reason}
         onChangeText={setReason} maxLength={500} multiline editable={!disabled} />
       {error ? <Notice tone="danger" message={error} /> : null}
       <Button title="Review closure" disabled={disabled || !term || (site?.active === false)} onPress={confirmReview} />

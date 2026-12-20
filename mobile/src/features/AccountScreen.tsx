@@ -132,7 +132,7 @@ function CampusMemberships({ onNavigate, selecting }: Pick<Props, 'onNavigate'> 
       <Text style={{ color: colors.muted, fontSize: 15, lineHeight: 23 }}>A new workspace starts with its own people, records and access.</Text>
       <Text style={{ color: colors.muted }}>{capacity.data.count} of {capacity.data.limit} created</Text>
       {adding ? <>
-        <Field label="Workspace name" value={name} onChangeText={setName} maxLength={180} editable={!busy && !attempt.current} />
+        <Field label="Workspace name" placeholder="e.g. Northfield Campus" value={name} onChangeText={setName} maxLength={180} editable={!busy && !attempt.current} />
         <Button title={attempt.current ? 'Retry workspace setup' : 'Create workspace'} busy={busy}
           disabled={name.trim().length < 2} onPress={() => void create(attempt.current ?? { id: randomUUID(), name: name.trim() })} />
         {!attempt.current ? <Button title="Cancel" kind="secondary" disabled={busy} onPress={() => { setAdding(false); setName(''); }} /> : null}

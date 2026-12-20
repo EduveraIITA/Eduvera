@@ -208,7 +208,7 @@ const styles = StyleSheet.create({
   content: { gap: 12 },
   title: { fontSize: 32, lineHeight: 39, fontWeight: '700', letterSpacing: -0.8, marginTop: 8 },
   description: { fontSize: 16, lineHeight: 24 },
-  pinField: { fontSize: 24, minHeight: 64, letterSpacing: 12, textAlign: 'center' },
+  pinField: { fontSize: 24, minHeight: 64, textAlign: 'center' },
   tiles: { gap: 10 },
   tile: { flexDirection: 'row', gap: 16, alignItems: 'center', minHeight: 76, padding: 16, borderRadius: 20 },
   list: { borderRadius: 20, overflow: 'hidden', paddingHorizontal: 16 },

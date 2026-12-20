@@ -69,7 +69,7 @@ export function AcademicClassMatrix({ data, calendar, campusSetup, pending, lock
       <Field label="Grades" value={grades} onChangeText={setGrades} multiline maxLength={1800} placeholder="1, 2, 3" editable={!locked} />
       <Field label="Sections" value={sections} onChangeText={setSections} multiline maxLength={1800} placeholder="A, B, C" editable={!locked} />
       <Notice message="Separate entries with commas or new lines. Each grade gets every listed section." />
-      <Field label="Board (optional)" value={board} onChangeText={setBoard} maxLength={100} editable={!locked} />
+      <Field label="Board (optional)" placeholder="e.g. CBSE or IB" value={board} onChangeText={setBoard} maxLength={100} editable={!locked} />
       {campuses.length ? <ChoiceMenu showLabel label="Campus" disabled={locked} value={selectedCampus?.id ?? ''}
         options={[...(campuses.length > 1 ? [{ label: 'Choose later', value: '' }] : []), ...campuses.map(campus => ({ label: campus.name, value: campus.id }))]}
         onChange={setCampusId} /> : null}

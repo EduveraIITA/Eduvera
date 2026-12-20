@@ -91,7 +91,7 @@ function ScheduleForm({href,schoolId,detail,workspace,confirm,refresh}:Props&{de
         <ChoiceMenu showLabel wrapSelectedLabel label="Room or hall" value={draft.space} options={(workspace.references?.spaces??[]).map(examRoomChoice)} onChange={space=>change({space})} disabled={locked}/>
         {selectedRoom?.av_notes ? <Notice message={selectedRoom.av_notes} /> : null}
 <TemporalField label={`New date and time · ${revisedZone}`} mode="datetime" precision="minute" timeZone={revisedZone} value={draft.scheduled} onChange={scheduled=>change({scheduled})} disabled={locked||!selectedRoom} minimumDate={new Date(now)}/>
-        <Field label="Duration in minutes" value={draft.duration} onChangeText={duration=>change({duration})} keyboardType="number-pad" maxLength={4} editable={!locked}/>
+        <Field label="Duration in minutes" placeholder="e.g. 60" value={draft.duration} onChangeText={duration=>change({duration})} keyboardType="number-pad" maxLength={4} editable={!locked}/>
         <Disclosure title={`Invigilators · ${draft.invigilators.length}`}><Notice message="Changing the time or room asks each affected invigilator to confirm again."/>
           {(workspace.references?.staff??[]).map(person=><View key={person.id} style={{flexDirection:'row',alignItems:'center',gap:12,minHeight:44}}><Switch accessibilityLabel={`Invigilator: ${person.first_name} ${person.last_name}`} disabled={locked} value={draft.invigilators.includes(person.id)}
             onValueChange={selected=>change({invigilators:selected?[...draft.invigilators,person.id]:draft.invigilators.filter(id=>id!==person.id)})}/><Text style={{flex:1,color:colors.ink,fontSize:16}}>{person.first_name} {person.last_name}</Text></View>)}</Disclosure>

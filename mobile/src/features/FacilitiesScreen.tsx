@@ -230,7 +230,7 @@ function RepairSettings({ root, settings, write, privateWrite, onReview, onBusy 
       <Field label="Notify the coordinator after (minutes)" value={escalation} placeholder="For example, 30" onChangeText={value => { setEscalation(value); setError(''); }} keyboardType="number-pad" editable={!locked} maxLength={4} />
       <DomainText>Alerts apply while an urgent repair is waiting to be accepted. The coordinator gets a separate alert when someone else handles the repair. Repairs shared outside the app follow their own access rules.</DomainText>
     </Disclosure> : null}
-    <Field label="Emergency contact · optional" value={contact} onChangeText={setContact} editable={!locked} maxLength={300} placeholder="Campus security number or instructions" />
+    <Field label="Emergency contact · optional" value={contact} onChangeText={setContact} editable={!locked} maxLength={300} placeholder="Security contact or notes" />
     {error ? <Notice tone="warning" message={error} /> : null}
     <Button title={settings.configured ? 'Save repair setup' : 'Start handling repair reports'} busy={saving || privateWrite.busy} disabled={locked || changed || !handler || mode === 'named' && !verifier || worker?.id === handler.id} onPress={() => void save()} />
   </>;

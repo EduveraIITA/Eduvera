@@ -173,10 +173,10 @@ function ServiceForm({ root, initial, write }: { root: string; initial?: DiningS
       setPicking(null);
     }} />;
   return <Section title={initial ? 'Edit service' : 'Start one service'}>
-    <Field label="Service name" value={name} onChangeText={setName} editable={!write.locked} placeholder="Canteen, lunch club, hostel mess…" maxLength={100} />
+    <Field label="Service name" value={name} onChangeText={setName} editable={!write.locked} placeholder="e.g. Canteen or hostel mess" maxLength={100} />
     {!initial ? <LabeledSwitch label="Use an existing system as a reference" value={Boolean(reference)} onChange={setReference} disabled={write.locked} /> : null}
     <Button title={`Responsible · ${responsible?.label ?? 'Choose a person'}`} kind="secondary" disabled={write.locked} onPress={() => setPicking('people')} /><Button title={`Usual place · ${place?.label ?? 'Optional'}`} kind="secondary" disabled={write.locked} onPress={() => setPicking('spaces')} />
-    {reference ? <><Field label="Existing system name" value={sourceLabel} onChangeText={setSourceLabel} placeholder="e.g. Dining portal" editable={!write.locked} maxLength={160} /><Field label="HTTPS link · optional" value={sourceUrl} onChangeText={setSourceUrl} placeholder="e.g. https://example.com/dining" editable={!write.locked} keyboardType="url" maxLength={1500} /><DomainText>This is a reference, with no API connection or live sync.</DomainText></> : null}
+    {reference ? <><Field label="Existing system name" value={sourceLabel} onChangeText={setSourceLabel} placeholder="e.g. Dining portal" editable={!write.locked} maxLength={160} /><Field label="HTTPS link · optional" value={sourceUrl} onChangeText={setSourceUrl} placeholder="https://example.com/menu" editable={!write.locked} keyboardType="url" maxLength={1500} /><DomainText>This is a reference, with no API connection or live sync.</DomainText></> : null}
     {initial ? <><LabeledSwitch label="Available for new dates" value={active} onChange={setActive} disabled={write.locked} /><Field label="Reason" value={reason} onChangeText={setReason} editable={!write.locked} multiline maxLength={1000} /></> : null}
     {options.error ? <Notice tone="danger" message="Current choices could not load. Refresh before saving." /> : null}{error ? <Notice tone="danger" message={error} /> : null}
     <Button title="Save service" busy={write.busy} disabled={write.locked || options.isPending || Boolean(options.error) || !responsible || name.trim().length < 2 || reference && !sourceLabel.trim() || Boolean(initial && reason.trim().length < 3)} onPress={save} />
@@ -223,7 +223,7 @@ function SessionForm({ root, service, write, accepted }: { root: string; service
       options={[{ value: 'once', label: 'Once' }, { value: 'daily', label: 'Daily' }, { value: 'weekly', label: 'Weekly' }]}
       disabled={write.locked || !start || !end || !timezone || !service.allowed_actions.includes('create_plan')}
       onChange={value => { if (value === 'weekly' || value === 'daily') setWeekly(value); }} />
-    <Field label="Date label" value={label} onChangeText={setLabel} maxLength={100} editable={!write.locked} />
+    <Field label="Date label" placeholder="e.g. Foundation Day" value={label} onChangeText={setLabel} maxLength={100} editable={!write.locked} />
     <ControlButton title={`Serving place · ${place?.label ?? 'Optional'}`} disabled={write.locked} onPress={() => setPicking('spaces')} />
     {place ? <ControlButton title="No serving place" disabled={write.locked} onPress={() => setPlace(null)} /> : null}
     {picking ? <DiningChoices root={root} kind={picking} context={{ service_id: service.id }} write={write}
