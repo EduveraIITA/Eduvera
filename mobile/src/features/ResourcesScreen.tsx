@@ -1,3 +1,7 @@
+import { Alert } from '../ui/Alert';
+import * as Crypto from 'expo-crypto';
+import { SetupCommandStatus,useSetupCommand } from './SetupCommand';
+import { OperationsTimeField } from './OperationsTimeField';
 import { useInstitutionCalendarPreferences } from '../lib/use-institution-calendar-preferences';
 import { resourceReceiptDetail, resourceReceiptTitle } from '../lib/resource-history-presentation';
 import { confirmsEquipmentDetails } from '../lib/equipment-details';
@@ -10,7 +14,7 @@ import { Text, View, type ScrollView } from 'react-native';
 import { TemporalField } from '../ui/TemporalField';
 import { RecordedZonedTimeField } from '../ui/ZonedTimeField';
 import { useQueryClient } from '@tanstack/react-query';
-import type { ResourceCondition, ResourceLoanDetail, ResourceOptions, ResourcesPage, ResourceView } from '../../../packages/contracts/src/wire/features/resources/resourceApi';
+import type { ResourceCondition, ResourceItem, ResourceLoanDetail, ResourceOptions, ResourcesPage, ResourceView } from '../../../packages/contracts/src/wire/features/resources/resourceApi';
 import type { StayDetail, StayRecord } from '../../../packages/contracts/src/wire/features/accommodation/accommodationApi';
 import type { InstitutionSetup } from '../../../packages/contracts/src/institution';
 import { useSession } from '../auth/SessionProvider';
@@ -181,8 +185,44 @@ function ResourceItemDetail({ href, root, id, locked, onNavigate }: DomainScreen
       { label: 'Tracking', value: pooled ? 'Pooled stock' : 'Exact copy' },
       ...(pooled ? [{ label: 'Borrowing', value: 'Individual copies only' }] : []),
     ]} />
+    <ControlButton title="Edit equipment details" disabled={locked} onPress={()=>onNavigate(`/more/setup/institution/campus?section=equipment&campus_id=${item.campus_id}&holding_id=${item.id}`)}/>
+    {!pooled&&item.state!=='retired'?<ResourceItemPlans root={root} item={item} disabled={locked}/>:null}
     {activeLoanHref ? <ControlButton title="View active loan" disabled={locked} onPress={() => onNavigate(activeLoanHref)} /> : null}
     {issueHref ? <Button title="Issue this item" disabled={locked} onPress={() => onNavigate(issueHref)} /> : null}
+  </Section>;
+}
+type ItemPlanData={reservations:Array<{id:string;borrower:string;purpose:string;starts_at:string;ends_at:string;active:boolean;revision:number}>;checks:Array<{id:string;condition:ResourceCondition;note:string;observed_at:string}>};
+function ResourceItemPlans({root,item,disabled}:{root:string;item:ResourceItem;disabled:boolean}) {
+  const school=useSession().schoolId!,writer=useSetupCommand(school,`resource-plans:${item.id}`),clock=useOperationClock(`resource-plans:${item.id}`),query=useApi<ItemPlanData>(`${root}/items/${item.id}/plans`);
+  const [mode,setMode]=useState<'reserve'|'inspect'|null>(null),[search,setSearch]=useState(''),[borrower,setBorrower]=useState(''),[starts,setStarts]=useState(''),[ends,setEnds]=useState(''),[purpose,setPurpose]=useState(''),[condition,setCondition]=useState<ResourceCondition>('usable'),[note,setNote]=useState(''),[error,setError]=useState('');
+  const people=useApi<ResourceOptions>(mode==='reserve'?`${root}/options?${new URLSearchParams({search,holding_id:item.id})}`:null),locked=disabled||writer.locked;
+  const time=(value:string)=>resourceDueLabel(value,item.timezone);
+  function startReserve(){const now=Date.parse(clock.now);if(Number.isFinite(now)){setStarts(new Date(now+15*60000).toISOString());setEnds(new Date(now+75*60000).toISOString());}setMode('reserve');}
+  function send(action:'reserve'|'inspect'|'cancel',id=Crypto.randomUUID(),revision=0){
+    setError('');
+    if(action==='reserve'&&(!borrower||!purpose.trim()||Date.parse(ends)<=Date.parse(starts))){setError('Choose a borrower, purpose and valid interval.');return;}
+    if(action==='inspect'&&note.trim().length<3){setError('Record the condition evidence.');return;}
+    const body={action,id,expected_revision:revision,command_id:Crypto.randomUUID(),...(action==='reserve'?{borrower_person_id:borrower,starts_at:new Date(starts).toISOString(),ends_at:new Date(ends).toISOString(),purpose:purpose.trim()}:action==='inspect'?{condition,note:note.trim()}:{})};
+    void writer.run({operation:'resourceItemPlan',resource:item.id,method:'POST',body}).then(result=>{if(result){setMode(null);setPurpose('');setNote('');void query.refetch();}});
+  }
+  return <Section title="Reservations and condition"><SetupCommandStatus writer={writer}/>
+    {query.isPending?<Loading/>:query.isError?<Empty title="Resource plans unavailable" onRetry={()=>void query.refetch()}/>:<>
+      {query.data?.reservations.map(value=><Row key={value.id} title={value.borrower} detail={`${value.purpose}\n${time(value.starts_at)} – ${time(value.ends_at)}`} status={!value.active?'Cancelled':Date.parse(value.ends_at)<=Date.parse(clock.now)?'Ended':'Reserved'}>
+        {value.active&&Date.parse(value.ends_at)>Date.parse(clock.now)?<ControlButton title="Cancel reservation" disabled={locked} onPress={()=>Alert.alert('Cancel this reservation?','This releases the reserved interval.',[{text:'Keep reservation',style:'cancel'},{text:'Cancel reservation',onPress:()=>send('cancel',value.id,value.revision)}])}/>:null}</Row>)}
+      {query.data?.checks.length?<Disclosure title="Condition history">{query.data.checks.map(value=><Row key={value.id} title={workspaceStatusLabel(value.condition)} detail={`${value.note} · ${time(value.observed_at)}`}/>)}</Disclosure>:null}
+      <ControlButton title="Reserve this copy" disabled={locked} onPress={startReserve}/>
+      <ControlButton title="Record condition check" disabled={locked||!!item.active_loan_id} onPress={()=>setMode('inspect')}/>
+    </>}
+    {mode==='reserve'?<><SearchField label="Find borrower" value={search} onChangeText={setSearch} placeholder="Name"/>
+      <ChoiceMenu label="Borrower" value={borrower} options={[{value:'',label:'Choose person'},...(people.data?.people??[]).map(person=>({value:person.id,label:person.label}))]} onChange={setBorrower} disabled={locked}/>
+      <OperationsTimeField label="Reserved from" now={clock.now} value={starts} onChange={setStarts} disabled={locked}/>
+      <OperationsTimeField label="Reserved until" now={clock.now} value={ends} onChange={setEnds} disabled={locked}/>
+      <Field label="Purpose" placeholder="e.g. Workshop" value={purpose} onChangeText={setPurpose} editable={!locked} maxLength={300}/>
+      <Button title="Save reservation" disabled={locked||!borrower||purpose.trim().length<3||!starts||!ends} onPress={()=>send('reserve')}/></>:mode==='inspect'?<>
+      <ChoiceMenu label="Observed condition" value={condition} options={[{value:'usable',label:'Usable'},{value:'damaged',label:'Damaged'},{value:'held',label:'Held for assessment'}]} onChange={v=>setCondition(v as ResourceCondition)} disabled={locked}/>
+      <Field label="Inspection notes" placeholder="e.g. Screen and power cable checked" value={note} onChangeText={setNote} editable={!locked} maxLength={500}/>
+      <Button title="Record condition" disabled={locked||note.trim().length<3} onPress={()=>send('inspect')}/></>:null}
+    {mode?<ControlButton title="Close form" disabled={writer.busy} onPress={()=>setMode(null)}/>:null}{error?<Notice message={error} tone="danger"/>:null}
   </Section>;
 }
 function ResourceList({ root, params, onNavigate, write }: DomainScreenProps & {

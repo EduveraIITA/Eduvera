@@ -34,6 +34,9 @@ export class AccommodationController {
   ) {
     return this.accommodation.room(req.authUser, school, z.uuid().parse(id));
   }
+  @Post("rooms/:id/blocks") @HttpCode(200) block(@Req() req:AuthenticatedRequest,@Param("schoolId") school:string,@Param("id") id:string) {
+    return this.accommodation.saveRoomBlock(req.authUser,school,z.uuid().parse(id),req.body);
+  }
   @Post("room-types") @HttpCode(200) saveType(
     @Req() req: AuthenticatedRequest,
     @Param("schoolId") school: string,
@@ -93,6 +96,10 @@ export class AccommodationController {
       z.uuid().parse(id),
       req.body,
     );
+  }
+  @Post("stays/:id/transfer") @HttpCode(200) transfer(
+    @Req() req:AuthenticatedRequest,@Param("schoolId") school:string,@Param("id") id:string) {
+    return this.accommodation.transfer(req.authUser,school,z.uuid().parse(id),req.body);
   }
   @Post("stays/:id/access-loans") @HttpCode(200) link(
     @Req() req: AuthenticatedRequest,

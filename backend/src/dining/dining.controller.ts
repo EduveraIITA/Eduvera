@@ -5,14 +5,23 @@ import {
   Req,
   Param,
   Query,
-  HttpCode,
+  HttpCode, Optional,
 } from "@nestjs/common";
 import { z } from "zod";
 import type { AuthenticatedRequest } from "../common/request.js";
+import { DiningParticipationService } from "./dining-participation.service.js";
 import { DiningService } from "./dining.service.js";
 @Controller("api/v1/schools/:schoolId/dining")
 export class DiningController {
-  constructor(private readonly dining: DiningService) {}
+  constructor(private readonly dining: DiningService,@Optional() private readonly participation?:DiningParticipationService) {}
+  @Get("participation/:kind/:id") participationRead(@Req() req:AuthenticatedRequest,@Param("schoolId") school:string,
+    @Param("kind") kind:string,@Param("id") id:string,@Query("search") search?:string,@Query("person_id") person?:string) {
+    return this.participation!.read(req.authUser,z.uuid().parse(school),z.enum(["service","session"]).parse(kind),z.uuid().parse(id),search,person);
+  }
+  @Post("participation/:kind/:id") @HttpCode(200) participationRecord(@Req() req:AuthenticatedRequest,@Param("schoolId") school:string,
+    @Param("kind") kind:string,@Param("id") id:string) {
+    return this.participation!.record(req.authUser,z.uuid().parse(school),z.enum(["service","session"]).parse(kind),z.uuid().parse(id),req.body);
+  }
   @Post("plans/:id/recover") @HttpCode(200) recoverPlan(
     @Req() r: AuthenticatedRequest,
     @Param("schoolId") s: string,

@@ -31,7 +31,7 @@ interface Person {id:string;name:string;avatar_url:string;admission_number:strin
 interface GateStaff {id:string;name:string;avatar_url:string;staff_code:string;designation:string;department:string;direction:'in'|'out'|null;last_movement_at:Date|null;revision:number}
 interface GateActivity {id:string;kind:'student'|'staff'|'visitor';person_id:string;name:string;avatar_url:string|null;detail:string;direction:'in'|'out';occurred_at:Date;state:string|null;corrected_at:Date|null;is_latest:boolean;outing_return:{id:string;revision:number}|null;visitor_revision:number|null;pickup_exit:GatePickupExitReview|null}
 interface Pass {id:string;student_id:string;plan_id:string|null;plan_revision:number|null;guardian_bound:boolean;created_by:string;kind:'student'|'pickup';expires_at:Date;used_at:Date|null;revoked_at:Date|null}
-interface VisitorRecord {id:string;school_id:string;name:string;phone:string;purpose:string;host_user_id:string|null;photo_key:string|null;photo_type:string|null;photo_hash:string|null;category:string;recorded_by:string;decided_by:string|null;state:string;revision:number;request_id:string|null;created_at:Date;expires_at:Date;decided_at:Date|null;checked_in_at:Date|null;checked_out_at:Date|null;decision_revision:number|null;host_name?:string;school_name?:string;decided_by_label?:string|null}
+interface VisitorRecord {id:string;visit_id?:string|null;school_id:string;name:string;phone:string;purpose:string;host_user_id:string|null;photo_key:string|null;photo_type:string|null;photo_hash:string|null;category:string;recorded_by:string;decided_by:string|null;state:string;revision:number;request_id:string|null;created_at:Date;expires_at:Date;decided_at:Date|null;checked_in_at:Date|null;checked_out_at:Date|null;decision_revision:number|null;host_name?:string;school_name?:string;decided_by_label?:string|null}
 export interface VisitorApprovalWorkRecord {
  id:string;
  school_id:string;
@@ -61,7 +61,7 @@ function visitorView(v:VisitorRecord, at=executionNow()) {
   decided_at: v.decided_at,
   decided_by_label: v.decided_by_label ?? null,
  } : null;
- return {id:v.id,school_id:v.school_id,name:v.name,phone:v.phone,purpose:v.purpose,host_user_id:v.host_user_id,
+ return {id:v.id,school_id:v.school_id,visit_id:v.visit_id??null,name:v.name,phone:v.phone,purpose:v.purpose,host_user_id:v.host_user_id,
   photo_url:v.photo_key?`/api/v1/gate/schools/${v.school_id}/visitors/${v.id}/photo/`:null,category:v.category,host_name:v.host_name,school_name:v.school_name,revision:v.revision,created_at:v.created_at,expires_at:v.expires_at,
   decided_at:v.decided_at,checked_in_at:v.checked_in_at,checked_out_at:v.checked_out_at,approval,
   state:['pending','approved'].includes(v.state)&&expired?'expired':v.state};
@@ -427,7 +427,12 @@ export class GateService {
     JOIN gate_visitors visitor ON visitor.school_id=correction.school_id AND visitor.id=correction.visitor_id
     WHERE correction.school_id=${school}::uuid
   ) SELECT * FROM rows ORDER BY occurred_at DESC,id DESC LIMIT 50`.execute(this.db)).rows;
-  return {office:office??null,visitors:visitors.map(visitor=>visitorView(visitor)),focused_visitor:focusedVisitor?visitorView(focusedVisitor):null,hosts:hosts.map(h=>({id:h.id,name:`${h.first_name} ${h.last_name}`.trim() || 'Campus host'})),pending,activity,
+  const scheduled_visits=(await sql<{id:string;title:string;starts_at:Date;ends_at:Date}>`SELECT v.id,v.title,v.starts_at,v.ends_at
+    FROM gate_visit_arrangements v JOIN schools s ON s.id=v.school_id WHERE v.school_id=${school}::uuid AND v.state='confirmed'
+      AND v.starts_at < ((((${executionNow()}::timestamptz AT TIME ZONE s.timezone)::date+1)::timestamp) AT TIME ZONE s.timezone)
+      AND v.ends_at >= (((${executionNow()}::timestamptz AT TIME ZONE s.timezone)::date::timestamp) AT TIME ZONE s.timezone)
+    ORDER BY v.starts_at,v.id LIMIT 100`.execute(this.db)).rows;
+  return {office:office??null,scheduled_visits,visitors:visitors.map(visitor=>visitorView(visitor)),focused_visitor:focusedVisitor?visitorView(focusedVisitor):null,hosts:hosts.map(h=>({id:h.id,name:`${h.first_name} ${h.last_name}`.trim() || 'Campus host'})),pending,activity,
    visitor_counts:{all,active,pending,approved,inside,closed},
    visitor_pagination:{page,page_size:pageSize,total,total_pages,has_previous:page>1,has_next:page<total_pages,filter:selected.visitor_filter}};
  }
@@ -671,13 +676,15 @@ export class GateService {
  }
  async visitor(user:AuthUser,school:string,body:unknown,upload?:VisitorPhotoUpload) {
   await this.access(user,school);
-  const b=z.object({name:z.string().trim().min(2).max(150),phone:z.string().trim().min(6).max(32),purpose:z.string().trim().max(300).optional().default(''),host_user_id:z.preprocess(v=>v===''||v===undefined?null:v,z.uuid().nullable()),category:z.enum(['parent','vendor','delivery','guest']).default('guest'),request_id:z.uuid().optional()}).parse(body);
+  const b=z.object({name:z.string().trim().min(2).max(150),phone:z.string().trim().min(6).max(32),purpose:z.string().trim().max(300).optional().default(''),host_user_id:z.preprocess(v=>v===''||v===undefined?null:v,z.uuid().nullable()),category:z.enum(['parent','vendor','delivery','guest']).default('guest'),visit_id:z.preprocess(v=>v===''||v===undefined?null:v,z.uuid().nullable()),request_id:z.uuid().optional()}).parse(body);
   const photo=validateVisitorPhoto(upload);
   const requestId=b.request_id??randomUUID();
   return this.db.transaction().execute(async tx=>{await this.access(user,school,tx);
    await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`visitor:${school}:${requestId}`},0))`.execute(tx);
    const existing=(await sql<VisitorRecord>`SELECT * FROM gate_visitors WHERE school_id=${school}::uuid AND request_id=${requestId}::uuid`.execute(tx)).rows[0];
-   if(existing){if(existing.recorded_by!==user.id||existing.name!==b.name||existing.phone!==b.phone||existing.purpose!==b.purpose||existing.host_user_id!==b.host_user_id||existing.category!==b.category||existing.photo_hash!==(photo?.hash??null))throw new ConflictException('Request reference already used. Review the visitor list before starting a new request.');return visitorView(existing);}
+   if(existing){if(existing.recorded_by!==user.id||existing.name!==b.name||existing.phone!==b.phone||existing.purpose!==b.purpose||existing.host_user_id!==b.host_user_id||existing.category!==b.category||(existing.visit_id??null)!==b.visit_id||existing.photo_hash!==(photo?.hash??null))throw new ConflictException('Request reference already used. Review the visitor list before starting a new request.');return visitorView(existing);}
+   if(b.visit_id&&!await tx.selectFrom('gate_visit_arrangements').select('id').where('school_id','=',school).where('id','=',b.visit_id).where('state','=','confirmed').forShare().executeTakeFirst())
+    throw new BadRequestException('Choose a current arranged visit for this institution.');
    const host=b.host_user_id?await tx.selectFrom('school_memberships as m').innerJoin('users as u','u.id','m.user_id').select(['u.first_name','u.last_name']).where('m.user_id','=',b.host_user_id).where('m.school_id','=',school).where('m.role','in',['staff','admin']).where('m.is_active','=',true).where('u.is_active','=',true).executeTakeFirst():null;
    if(b.host_user_id&&!host) throw new BadRequestException('Select an active host in this school.');
    const photoKey=photo?randomUUID():null;
@@ -686,8 +693,8 @@ export class GateService {
     await mkdir(directory,{recursive:true});
     await writeFile(join(directory,photoKey),upload.data,{flag:'wx',mode:0o640});
    }
-   const v=(await sql<VisitorRecord>`INSERT INTO gate_visitors(school_id,name,phone,purpose,host_user_id,recorded_by,request_id,category,photo_key,photo_type,photo_hash,state,checked_in_at)
-    VALUES(${school}::uuid,${b.name},${b.phone},${b.purpose},${b.host_user_id}::uuid,${user.id}::uuid,${requestId}::uuid,${b.category},${photoKey}::uuid,${photo?.type??null},${photo?.hash??null},${host?'pending':'inside'},${host?null:executionNow()}) RETURNING *`.execute(tx)).rows[0]!;
+   const v=(await sql<VisitorRecord>`INSERT INTO gate_visitors(school_id,name,phone,purpose,host_user_id,recorded_by,request_id,category,visit_id,photo_key,photo_type,photo_hash,state,checked_in_at)
+    VALUES(${school}::uuid,${b.name},${b.phone},${b.purpose},${b.host_user_id}::uuid,${user.id}::uuid,${requestId}::uuid,${b.category},${b.visit_id}::uuid,${photoKey}::uuid,${photo?.type??null},${photo?.hash??null},${host?'pending':'inside'},${host?null:executionNow()}) RETURNING *`.execute(tx)).rows[0]!;
    if(!host) await this.recordVisitorMovementObservation(tx,v,'in',user.id);
    await this.audit(tx,user,school,host?'visitor_registered':'visitor_direct_entry',v.id);
    await this.visitorChanged(tx,v,host?'requested':'in');

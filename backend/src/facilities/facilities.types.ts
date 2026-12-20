@@ -10,7 +10,7 @@ export interface FacilitiesIntakeRuleTable {
  emergency_contact:string;created_by_person_id:string;created_by_user_id:string;command_id:string;created_at:Date;
 }
 export interface FacilitiesRepairTable {
- id:string;school_id:string;rule_id:string;problem:string;space_id:string|null;holding_id:string|null;location_note:string;asset_impact:FacilitiesAssetImpact|null;
+ id:string;school_id:string;rule_id:string;trade:Generated<string|null>;trade_route_revision:Generated<number|null>;problem:string;space_id:string|null;holding_id:string|null;location_note:string;asset_impact:FacilitiesAssetImpact|null;
  reporter_person_id:string;recorder_person_id:string;coordinator_person_id:string;handler_person_id:string;verifier_person_id:string;urgent:boolean;
  state:FacilitiesState;wait_reason:FacilitiesWaitReason|null;expected_finish_at:Date|null;
  revision:Generated<number>;created_at:Date;updated_at:Date;coordination_receipt:Generated<unknown>;external_assignment_id:Generated<string|null>;

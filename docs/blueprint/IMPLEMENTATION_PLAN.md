@@ -1075,7 +1075,7 @@ Insights period discovery, resources, transport prerequisites and explicit term
 activation. Phase 2 verified People, governance, organization, invitations and fee
 onboarding improvements. Phase 3 verified academic timetable, Calendar, attendance,
 assessment and report workflows. Phase 4 verified communication, announcement
-acknowledgement and notification delivery controls. Phase 5 verified recurring fee structures, reviewed charges, direct verified receipts, refunds, overdue balances and exact PDFs. Phase 6 is underway. Release acceptance remains
+acknowledgement and notification delivery controls. Phase 5 verified recurring fee structures, reviewed charges, direct verified receipts, refunds, overdue balances and exact PDFs. Phase 6 verified connected visits, transport changes, room transfers and blocks, resource reservations, dining participation, maintenance and protected Care lookup. Phase 7 is underway. Release acceptance remains
 pending all eight phases. Maintain owning domain/DT Core paths and existing authority boundaries;
 new Assistant and Simulation product development are outside this scope.
 

@@ -1,13 +1,18 @@
-import { BadRequestException,Controller,Get,Post,Param,Query,Req,Res,HttpCode } from '@nestjs/common';
+import { BadRequestException,Controller,Get,Post,Param,Query,Req,Res,HttpCode,Optional } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
 import { z } from 'zod';
 import type { AuthenticatedRequest } from '../common/request.js';
 import { attachmentContentDisposition } from '../common/attachment-headers.js';
 import type { RepairPhotoUpload } from './facilities-artifacts.js';
+import { FacilitiesMaintenanceService } from './facilities-maintenance.service.js';
 import { FacilitiesService } from './facilities.service.js';
 @Controller('api/v1/schools/:schoolId/facilities')
 export class FacilitiesController {
- constructor(private readonly facilities:FacilitiesService){}
+ constructor(private readonly facilities:FacilitiesService,@Optional() private readonly maintenance?:FacilitiesMaintenanceService){}
+ @Get('maintenance') maintenanceRead(@Req() req:AuthenticatedRequest,@Param('schoolId') school:string){return this.maintenance!.read(req.authUser,school);}
+ @Post('maintenance') @HttpCode(200) maintenanceRecord(@Req() req:AuthenticatedRequest,@Param('schoolId') school:string){return this.maintenance!.record(req.authUser,school,null,req.body);}
+ @Get('repairs/:id/costs') costs(@Req() req:AuthenticatedRequest,@Param('schoolId') school:string,@Param('id') id:string){return this.maintenance!.read(req.authUser,school,z.uuid().parse(id));}
+ @Post('repairs/:id/costs') @HttpCode(200) cost(@Req() req:AuthenticatedRequest,@Param('schoolId') school:string,@Param('id') id:string){return this.maintenance!.record(req.authUser,school,z.uuid().parse(id),req.body);}
  @Get('workspace') workspace(@Req() req:AuthenticatedRequest,@Param('schoolId') school:string,@Query() query:Record<string,string>){return this.facilities.workspace(req.authUser,school,query);}
  @Get('options') options(@Req() req:AuthenticatedRequest,@Param('schoolId') school:string,@Query() query:Record<string,string>){return this.facilities.options(req.authUser,school,query);}
  @Get('settings') settings(@Req() req:AuthenticatedRequest,@Param('schoolId') school:string){return this.facilities.settings(req.authUser,school);}

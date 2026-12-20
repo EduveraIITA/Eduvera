@@ -131,6 +131,8 @@ export class VisitArrangementsService {
       .where('version.school_id', '=', visit.school_id).where('version.visit_id', '=', visit.id).orderBy('version.revision', 'desc').limit(25).execute();
     return {
       visit: (await this.summaries(tx, visit.school_id, [visit]))[0]!,
+      linked_visitors: (await sql<{id:string;name:string;state:string;checked_in_at:Date|null;checked_out_at:Date|null}>`SELECT id,name,state,checked_in_at,checked_out_at
+        FROM gate_visitors WHERE school_id=${visit.school_id}::uuid AND visit_id=${visit.id}::uuid ORDER BY created_at DESC,id LIMIT 100`.execute(tx)).rows,
       can_edit: visit.state === 'confirmed', can_cancel: visit.state === 'confirmed',
       can_record_arrival: visit.state === 'confirmed', can_record_exit: true,
       correctable_movement_id: visit.last_movement_command_id,

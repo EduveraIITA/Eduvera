@@ -11,6 +11,8 @@ import { createSimulationBranch, SimulationBranchDriver } from "../src/database/
 import { SimulationSnapshotStore, type StoredSimulationSnapshot } from "../src/database/simulation-snapshot-store.js";
 import { simulationRequestEnvironment } from "../src/database/simulation-world.service.js";
 import type { Database } from "../src/database/types.js";
+import {GateService} from "../src/gate/gate.service.js";
+import type {SchoolEventService} from "../src/school/school-event.service.js";
 import { VisitArrangementsService } from "../src/gate/visit-arrangements.service.js";
 import { academicScaffoldingCounts } from "./learning-offerings.test-support.js";
 import { createResourceLoanFixture, resourceLoanRequest } from "./resource-loans.test-support.js";
@@ -67,6 +69,20 @@ async function openWorld(store: SimulationSnapshotStore, snapshot: StoredSimulat
 }
 
 describe.skipIf(!enabled)("Arranged visits remain separate from identity, authority and observed movement", () => {
+  it("connects individually recorded checkpoint visitors to the exact arranged visit without inventing group attendance",async()=>{
+    const f=await fixture();
+    await f.run(async()=>{
+      const arranged=await f.visits.create(f.user,f.schoolId,f.input()), gate=new GateService(db,{enqueueUserEvent:async()=>undefined} as unknown as SchoolEventService,f.core);
+      const input={request_id:randomUUID(),name:"Synthetic visitor",phone:"1234567890",purpose:"Campus tour",category:"guest",host_user_id:"",visit_id:arranged.visit.id};
+      const visitor=await gate.visitor(f.user,f.schoolId,input);
+      expect(visitor).toMatchObject({visit_id:arranged.visit.id,state:"inside"});
+      expect(await gate.visitor(f.user,f.schoolId,input)).toMatchObject({id:visitor.id,visit_id:arranged.visit.id});
+      const detail=await f.visits.detail(f.user,f.schoolId,arranged.visit.id);
+      expect(detail.linked_visitors).toMatchObject([{id:visitor.id,name:input.name,state:"inside"}]);
+      expect(detail.visit.last_movement).toBeNull();
+      await expect(gate.visitor(f.user,f.schoolId,{...input,request_id:randomUUID(),visit_id:randomUUID()})).rejects.toThrow(/current arranged visit/);
+    });
+  });
   it("qualifies unpublished meeting places by their campus, parent and code and retains the exact choice", async () => {
     const f = await fixture();
     await f.run(async () => {

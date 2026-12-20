@@ -292,6 +292,8 @@ test('resource item details separate inventory state from borrowing and preserve
       useCampusNavigation: () => ({}), useScreenExitGuard: ({ blocked }: { blocked: boolean }) => { guard.blocked = blocked; },
     },
     '../lib/api': { getApiOrigin: () => 'https://fixture.invalid' },
+    './SetupCommand': { useSetupCommand: () => ({ locked: false }), SetupCommandStatus: Box },
+    '../lib/use-operation-clock': { useOperationClock: () => ({ now: '2026-12-16T08:00:00Z' }) },
     '../lib/query': { useApi: (path: string | null) => path === `${root}/options?holding_id=${item.id}` ? { data: { can_manage: true, holdings: [displayed] } } : {} },
     '../lib/use-operation-context': { useOperationContext: () => () => () => {} },
     '../lib/native-pending-action': { useNativePendingAction: () => ({ busy: false, locked: false }) },
@@ -299,7 +301,7 @@ test('resource item details separate inventory state from borrowing and preserve
     '../lib/workspace-labels': workspaceLabels,
     './resource-records': resourceRecords,
     '../ui/components': { Button: Box, Empty: Box, Page: Box, Section: Box },
-    '../ui/DomainControls': { Facts: ({ items }: { items: { label: string; value: string }[] }) => React.createElement('p', null, ...items.map(({ label, value }) => `${label}: ${value}\n`)) },
+    '../ui/DomainControls': { ControlButton: Box, Facts: ({ items }: { items: { label: string; value: string }[] }) => React.createElement('p', null, ...items.map(({ label, value }) => `${label}: ${value}\n`)) },
     '@tanstack/react-query': { useQueryClient: () => ({}) },
   });
   const render = () => renderToStaticMarkup(React.createElement(ResourcesScreen, { href, onNavigate: () => assert.fail('Render must not navigate') }));

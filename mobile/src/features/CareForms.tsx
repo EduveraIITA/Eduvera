@@ -30,8 +30,8 @@ export function CareIntakePane(props: CarePaneProps) {
   const [search, setSearch] = useState(''), [submittedSearch, setSubmittedSearch] = useState(''), [page, setPage] = useState(1);
   const [selectedLearner, setSelectedLearner] = useState<CareLearner | null>(null);
   const adult = form.care_kind === 'learner_wellbeing';
-  const learnerRequest = careLearnersRequest(schoolId, submittedSearch, page);
-  const learnerQuery = useCareRead(adult ? learnerRequest.path : null, parseCareLearners, available && !!workspace.supports_learner_wellbeing, learnerRequest.body);
+  const learnerRequest = careLearnersRequest(schoolId, submittedSearch, page, undefined, !adult);
+  const learnerQuery = useCareRead(learnerRequest.path, parseCareLearners, available && (!adult || !!workspace.supports_learner_wellbeing), learnerRequest.body);
   const learnerOptions = learnerQuery.value?.learners ?? [];
   const visibleLearners = selectedLearner && !learnerOptions.some(item => item.id === selectedLearner.id) ? [selectedLearner, ...learnerOptions] : learnerOptions;
   const intakeRoutes = careIntakeRoutes(workspace, form.care_kind);
@@ -46,7 +46,7 @@ export function CareIntakePane(props: CarePaneProps) {
     if (locked || !routeConfigured || preparingRef.current) return; preparingRef.current = true; const original = { ...form }; setPreparing(true); setError('');
     try {
       const assertCurrent = controller.capture(), latest = await refreshWorkspace(); assertCurrent();
-      const exactLearner = original.learner_person_id ? careLearnersRequest(schoolId, '', 1, original.learner_person_id) : null;
+      const exactLearner = original.learner_person_id || original.student_id ? careLearnersRequest(schoolId, '', 1, original.learner_person_id || original.student_id, !adult) : null;
       const verifiedLearners = exactLearner ? parseCareLearners(await apiFetch(exactLearner.path, { method: 'POST', body: exactLearner.body })).learners : [];
       assertCurrent();
       const prepared = careIntakeBody(original, latest, schoolId, verifiedLearners);
@@ -61,13 +61,13 @@ export function CareIntakePane(props: CarePaneProps) {
       <Section title="Who and how">{workspace.supports_learner_wellbeing ? <><ChoiceMenu label="Care purpose" showLabel value={form.care_kind} options={careKinds.map(value => ({ value, label: careKindLabel(value) }))} disabled={locked} onChange={value => {
         setForm(previous => ({ ...previous, care_kind: value as CareKind, student_id: '', learner_person_id: '', source_kind: 'staff_observation', concern_category: 'emotional_wellbeing' })); setSelectedLearner(null);
       }} />{adult ? <CareText>For a confirmed adult learner. Use child safeguarding if the person is a minor or their age is uncertain.</CareText> : null}</> : null}
-        {adult ? <>
-          <SearchField label="Find learner" value={search} onChangeText={setSearch} placeholder="Search learner name" onSubmit={() => { setSubmittedSearch(search.trim().slice(0, 150)); setPage(1); }} onClear={() => { setSubmittedSearch(''); setPage(1); }} disabled={locked} busy={learnerQuery.isFetching} />
-          <ChoiceMenu label="Learner · optional" showLabel wrapSelectedLabel value={form.learner_person_id} disabled={locked} options={[{ value: '', label: 'Learner not selected' }, ...visibleLearners.map(learner => ({ value: learner.id, label: `${learner.name} · ${learner.offering_name}` }))]} onChange={value => { set('learner_person_id', value); setSelectedLearner(visibleLearners.find(item => item.id === value) ?? null); }} />
+        {<>
+          <SearchField label={adult ? "Find learner" : "Find student"} value={search} onChangeText={setSearch} placeholder={adult ? "Search learner name" : "Name or admission number"} onSubmit={() => { setSubmittedSearch(search.trim().slice(0, 150)); setPage(1); }} onClear={() => { setSubmittedSearch(''); setPage(1); }} disabled={locked} busy={learnerQuery.isFetching} />
+          <ChoiceMenu label={adult ? "Learner · optional" : "Child or student · optional"} showLabel wrapSelectedLabel value={adult ? form.learner_person_id : form.student_id} disabled={locked} options={[{ value: '', label: adult ? 'Learner not selected' : 'Child not selected' }, ...visibleLearners.map(learner => ({ value: learner.id, label: `${learner.name} · ${learner.offering_name}` }))]} onChange={value => { set(adult ? 'learner_person_id' : 'student_id', value); setSelectedLearner(visibleLearners.find(item => item.id === value) ?? null); }} />
           {learnerQuery.isError ? <Notice tone="warning" message="Current learner choices could not be verified. Refresh or leave the learner unselected." /> : null}
           {learnerQuery.value && (page > 1 || learnerQuery.value.has_more) ? <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}><ControlButton title="Previous" disabled={locked || page <= 1} onPress={() => setPage(previous => previous - 1)} /><CareText>Page {page}</CareText><ControlButton title="Next" disabled={locked || !learnerQuery.value.has_more} onPress={() => setPage(previous => previous + 1)} /></View> : null}
           {learnerQuery.value && learnerOptions.length === 0 ? <CareText>No matching learners in your current scope.</CareText> : null}
-        </> : <ChoiceMenu label="Child or student · optional" showLabel wrapSelectedLabel value={form.student_id} disabled={locked} options={[{ value: '', label: 'Child not selected' }, ...workspace.eligible_students.map(student => ({ value: student.id, label: `${student.name || 'Name unavailable'} · ${student.admission_number}` }))]} onChange={value => set('student_id', value)} />}
+        </>}
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}><View style={{ flex: 1 }}><CareText>The ordinary handler may be involved. This forces the protected alternate route.</CareText></View><Switch accessibilityLabel="The ordinary handler may be involved" disabled={locked} value={form.ordinary_handler_involved} onValueChange={value => setForm(previous => ({ ...previous, ordinary_handler_involved: value, ...(value ? { intake_route: 'alternate' } : {}) }))} /></View>
         <ChoiceMenu label="Recipient route" showLabel value={form.intake_route} disabled={locked || form.ordinary_handler_involved} options={[{ value: 'primary', label: `Primary route · ${intakeRoutes.primary} available` }, { value: 'alternate', label: `Alternate route · ${intakeRoutes.alternate} available` }]} onChange={value => set('intake_route', value)} />
         {!routeConfigured ? <Notice tone="warning" message={careIntakeRouteUnavailable(form.intake_route)} /> : null}

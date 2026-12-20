@@ -10,7 +10,8 @@ export const facilitiesSettings=facilitiesCommand.extend({handler_person_id:uuid
  urgent_acceptance_escalation_minutes:z.number().int().min(5).max(1440).nullable().optional(),
  verifier_person_id:uuid.nullable().default(null),emergency_contact:z.string().trim().max(300).default('')}).strict()
  .refine(value=>(value.verifier_mode==='named')===(value.verifier_person_id!==null),'Choose a verifier only for named verification.');
-export const facilitiesReport=facilitiesCommand.extend({expected_revision:z.literal(0),problem:z.string().trim().min(3).max(2000),
+export const facilitiesTrade=z.enum(['electrical','plumbing','hvac','it','carpentry','grounds','safety','other']);
+export const facilitiesReport=facilitiesCommand.extend({trade:facilitiesTrade.optional(),expected_revision:z.literal(0),problem:z.string().trim().min(3).max(2000),
  space_id:uuid.nullable().default(null),holding_id:uuid.nullable().default(null),location_note:z.string().trim().max(300).default(''),
  reporter_person_id:uuid.optional(),urgent:z.boolean().default(false),asset_impact:z.enum(['not_working','degraded']).nullable().optional()}).strict()
  .refine(value=>Boolean(value.space_id||value.holding_id||value.location_note.length>=3),'Choose a place or resource, or describe the location.')

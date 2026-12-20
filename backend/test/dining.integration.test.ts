@@ -4,6 +4,7 @@ import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { Database } from "../src/database/types.js";
 import type { DatabaseService } from "../src/database/database.service.js";
+import {DiningParticipationService} from "../src/dining/dining-participation.service.js";
 import { createDiningFixture } from "./dining.test-support.js";
 import { resourceLoanRequest } from "./resource-loans.test-support.js";
 import { requireIsolatedTestDatabaseUrl } from "./test-database.js";
@@ -74,6 +75,30 @@ async function detail(f: Fixture, id: string, actor = f.user) {
   return row;
 }
 describe.skipIf(!enabled)("Native Dining commands, facts and recovery", () => {
+  it("connects structured menus, group eligibility, declared diet and named service attendance to canonical sessions",async()=>{
+    const f=await fixture(),participation=new DiningParticipationService(db,f.diningAccess,f.dining,f.core,f.core,f.core);
+    await f.run(async()=>{
+      const source=await draft(f),group=await f.people.createGroup(resourceLoanRequest(f.user),f.schoolId,{idempotency_key:randomUUID(),name:"Meal members",person_ids:[f.borrowerPersonId],starts_on:f.now.slice(0,10),ends_on:null});
+      const meal={...command(),id:randomUUID(),action:"plan",name:"Lunch plan",group_id:group.id,meal_label:"Lunch",valid_from:f.now.slice(0,10),valid_until:null};
+      const saved=await participation.record(f.user,f.schoolId,"service",f.service.id,meal);expect(saved).toMatchObject({id:meal.id,revision:1});
+      expect(await participation.record(f.user,f.schoolId,"service",f.service.id,meal)).toEqual(saved);
+      await participation.record(f.user,f.schoolId,"service",f.service.id,{...command(),id:randomUUID(),action:"dietary",person_id:f.borrowerPersonId,dietary:"Vegetarian",allergens:"Milk"});
+      const menu={...command(),id:randomUUID(),action:"menu",items:[{name:"Rice",course:"Main",dietary:"Vegetarian",allergens:""}]};
+      await participation.record(f.user,f.schoolId,"session",source.id,menu);
+      let current=await f.dining.act(f.user,f.schoolId,source.id,{...command(source.revision),action:"publish"});
+      current=await f.dining.act(f.borrower,f.schoolId,current.id,{...command(current.revision),action:"open"});
+      const operatorRead=await participation.read(f.borrower,f.schoolId,"session",source.id,"",f.borrowerPersonId);
+      expect(operatorRead).toMatchObject({menu:{revision:1,items:menu.items},dietary:{allergens:"Milk"},can_serve:true});
+      const serve={id:randomUUID(),...command(),action:"serve",person_id:f.borrowerPersonId};
+      await expect(participation.record(f.borrower,f.schoolId,"session",source.id,{...serve,id:randomUUID(),command_id:randomUUID(),person_id:f.custodianPersonId})).rejects.toThrow(/eligibility/);
+      const receipt=await participation.record(f.borrower,f.schoolId,"session",source.id,serve);
+      expect(await participation.record(f.borrower,f.schoolId,"session",source.id,serve)).toEqual(receipt);
+      expect(await participation.read(f.borrower,f.schoolId,"session",source.id)).toMatchObject({served_count:1,attendance:[{person_id:f.borrowerPersonId,active:true}]});
+      expect(await detail(f,source.id)).toMatchObject({count_total:null});
+      await participation.record(f.borrower,f.schoolId,"session",source.id,{id:serve.id,...command(1),action:"retract",person_id:serve.person_id});
+      expect(await participation.read(f.borrower,f.schoolId,"session",source.id)).toMatchObject({served_count:0,attendance:[{active:false,revision:2}]});
+    });
+  });
   it("accepts explicitly resolved clock-change instants and gives exact stale-parent proof", async () => {
     const f = await fixture();
     await f.run(async () => {

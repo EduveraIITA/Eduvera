@@ -16,7 +16,7 @@ export interface ArrangedVisit {
 }
 
 export interface VisitDetail {
-  visit: ArrangedVisit; can_edit: boolean; can_cancel: boolean;
+  visit: ArrangedVisit; linked_visitors?:Array<{id:string;name:string;state:string;checked_in_at:string|null;checked_out_at:string|null}>; can_edit: boolean; can_cancel: boolean;
   can_record_arrival: boolean; can_record_exit: boolean;
   correctable_movement_id?: string | null;
   history?: VisitHistory[]; history_has_more?: boolean;

@@ -9203,3 +9203,24 @@ tests passing. The browser created a reviewed recurring collection and recorded
 a received payment, opened and downloaded the exact receipt and invoice PDFs.
 No external money movement was executed. Final deployment verification remains
 in Phase 8.
+
+
+### Implementation completeness phase 6 — campus operations
+
+The existing Gate, Departure, Accommodation, Resources, Dining, Facilities
+and restricted Care owners now support the recorded changes in the
+[acceptance ledger](../artifacts/implementation-completeness/ledger.json).
+All new operational writes use the current native owner and DT Core command
+and event receipts. The room transfer is a transaction of existing movement
+and allocation commands. The accommodation charge link opens ordinary
+reviewed Finance authoring. No independent equipment, meal, repair, person
+or payment ledger was introduced.
+
+129 operations and authenticated HTTP integration tests passed with one
+conditional skip. Route retirement and appended stops were additionally
+verified. All 2,491 existing mobile tests passed after updating the mounted
+fixtures for the new child controls. Nine synthetic mobile browser checks
+passed, including an actual accepted condition check and verified reload;
+screenshots and logs are in [Phase 6](../artifacts/implementation-completeness/phase6/).
+Safeguarding search and case counts are limited to existing authorized
+subjects and assigned cases. Closed evidence is retained.

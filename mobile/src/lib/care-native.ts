@@ -79,9 +79,9 @@ export function parseCareLearners(value: unknown) {
   }, 40));
   return { learners, page: data.page, has_more: data.has_more };
 }
-export function careLearnersRequest(schoolId: string, search = '', page = 1, personId?: string) {
+export function careLearnersRequest(schoolId: string, search = '', page = 1, personId?: string, child = false) {
   if (!positive(page) || search.length > 150 || personId !== undefined && !careUuid(personId)) fail();
-  return { path: `${careRoot(schoolId)}/learners/`, body: JSON.stringify({ search, page, ...(personId ? { person_id: personId } : {}) }) };
+  return { path: `${careRoot(schoolId)}/${child ? 'students' : 'learners'}/`, body: JSON.stringify({ search, page, ...(personId ? { person_id: personId } : {}) }) };
 }
 export function parseCareDetail(value: unknown, caseId: string, schoolId: string, actorId: string): CareCaseDetail {
   const data = row(value), rawCase = row(data.case), access = row(data.access);
@@ -107,7 +107,7 @@ export function careIntakeRouteConfigured(workspace: CareWorkspace, route: strin
 export const careIntakeRouteUnavailable = (route: string) =>
   `${careLabel(route)} has no configured recipient. Use the institution’s approved reporting route.`;
 export function careIntakeBody(form: CareIntake, workspace: CareWorkspace, commandId: string, verifiedLearners: CareLearner[] = []) {
-  const note = form.details.trim(); if (!careUuid(commandId) || note.length < 20 || note.length > 6000 || !among(form.intake_route, routes) || form.ordinary_handler_involved && form.intake_route !== 'alternate' || form.student_id && !workspace.eligible_students.some(student => student.id === form.student_id) || !among(form.source_kind, ['staff_observation', 'child_disclosure', 'guardian_report', 'student_report', 'anonymous', 'other']) || !among(form.urgency, ['urgent', 'priority', 'routine']) || !among(form.concern_category, ['sexual_safety', 'physical_safety', 'emotional_wellbeing', 'neglect', 'bullying', 'cyber_safety', 'other']) || !among(form.safety_state, ['immediate_action_required', 'actions_underway', 'no_immediate_danger', 'unknown'])) fail('Review the current intake details and exact student/recipient route.');
+  const note = form.details.trim(); if (!careUuid(commandId) || note.length < 20 || note.length > 6000 || !among(form.intake_route, routes) || form.ordinary_handler_involved && form.intake_route !== 'alternate' || form.student_id && !workspace.eligible_students.some(student => student.id === form.student_id) && !verifiedLearners.some(student => student.id === form.student_id) || !among(form.source_kind, ['staff_observation', 'child_disclosure', 'guardian_report', 'student_report', 'anonymous', 'other']) || !among(form.urgency, ['urgent', 'priority', 'routine']) || !among(form.concern_category, ['sexual_safety', 'physical_safety', 'emotional_wellbeing', 'neglect', 'bullying', 'cyber_safety', 'other']) || !among(form.safety_state, ['immediate_action_required', 'actions_underway', 'no_immediate_danger', 'unknown'])) fail('Review the current intake details and exact student/recipient route.');
   const adult = form.care_kind === 'learner_wellbeing';
   if (!among(form.care_kind, careKinds) || adult && (!workspace.supports_learner_wellbeing || Boolean(form.student_id) || form.source_kind === 'child_disclosure' || form.concern_category === 'neglect' || Boolean(form.learner_person_id) && !verifiedLearners.some(learner => learner.id === form.learner_person_id)) || !adult && form.learner_person_id) fail('Review the exact current learner and protected care purpose.');
   if (!careIntakeRouteConfigured(workspace, form.intake_route, form.care_kind)) {

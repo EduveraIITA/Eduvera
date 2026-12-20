@@ -1,13 +1,16 @@
-import { Controller,Get,Post,Param,Query,Req,HttpCode,ServiceUnavailableException } from '@nestjs/common';
+import { Controller,Get,Post,Param,Query,Req,HttpCode,ServiceUnavailableException,Optional } from '@nestjs/common';
 import { z } from 'zod';
 import type { AuthenticatedRequest } from '../common/request.js';
+import { ResourceReservationsService } from './resource-reservations.service.js';
 import { ResourceLoansService } from './resource-loans.service.js';
 import { resourceLoanQuestion,resourceLoanQuestionReceipt } from './resource-loans.contracts.js';
 @Controller('api/v1/schools/:schoolId/resources')
 export class ResourceLoansController {
- constructor(private readonly resources:ResourceLoansService) {}
+ constructor(private readonly resources:ResourceLoansService,@Optional() private readonly plans?:ResourceReservationsService) {}
  @Get('workspace') workspace(@Req() req:AuthenticatedRequest,@Param('schoolId') school:string,@Query() query:Record<string,string>){return this.resources.workspace(req.authUser,school,query);}
  @Get('options') options(@Req() req:AuthenticatedRequest,@Param('schoolId') school:string,@Query() query:Record<string,string>){return this.resources.options(req.authUser,school,query);}
+ @Get('items/:id/plans') plansRead(@Req() req:AuthenticatedRequest,@Param('schoolId') school:string,@Param('id') id:string){return this.plans!.read(req.authUser,school,z.uuid().parse(id));}
+ @Post('items/:id/plans') @HttpCode(200) plansRecord(@Req() req:AuthenticatedRequest,@Param('schoolId') school:string,@Param('id') id:string){return this.plans!.record(req.authUser,school,z.uuid().parse(id),req.body);}
  @Post('items') createItem(@Req() req:AuthenticatedRequest,@Param('schoolId') school:string){return this.resources.createItem(req.authUser,school,req.body,req);}
  @Post('loans') issue(@Req() req:AuthenticatedRequest,@Param('schoolId') school:string){return this.resources.issue(req.authUser,school,req.body);}
  @Get('loans/:id') async detail(@Req() req:AuthenticatedRequest,@Param('schoolId') school:string,@Param('id') id:string,@Query('view') view?:string,

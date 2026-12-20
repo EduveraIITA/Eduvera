@@ -358,7 +358,7 @@ export class DiningService {
       person === row.coordinator_person_id || person === row.operator_person_id
     );
   }
-  private async sessionActions(
+  async sessionActions(
     tx: Tx,
     row: Session,
     person: string,

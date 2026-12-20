@@ -1,3 +1,6 @@
+import { normalizeWorkspaceManifest, assertWorkspaceManifestContext } from '../../../packages/contracts/src/workspace-normalizer';
+import { SetupCommandStatus,useSetupCommand } from './SetupCommand';
+import * as Crypto from 'expo-crypto';
 import { useInstitutionCalendarPreferences } from '../lib/use-institution-calendar-preferences';
 import { ResidentialOutingReview } from './ResidentialOutings';
 import { AccommodationAccessChoice } from './AccommodationAccessChoice';
@@ -182,9 +185,30 @@ function RoomView({ root, href, room, change, write, saved }: {href:string;saved
       </View> : null}
       {options.data?.can_manage && room.active ? <ControlButton title="Add named place" disabled={write.locked} onPress={() => setPlace('new')} /> : null}
     </Section> : null}
+    {options.data?.can_manage?<RoomMaintenance room={room} disabled={write.locked}/>:null}
     <InfoDisclosure title="Furnishings and resources">{room.furnishings.length ? room.furnishings.map(item => <Row key={item.id} variant="plain" title={item.label} detail={resourceTagLabel(item.asset_tag) || undefined} status={item.state ? stateLabel(item.state) : undefined} icon="resources" />) : <DomainText>No furnishings are recorded in this view. Room capacity does not imply an inventory.</DomainText>}{room.furnishings_has_more ? <DomainText>More furnishings exist in the owning resource records.</DomainText> : null}</InfoDisclosure>
     <Notice message="A room assignment does not record occupancy or issue a key. Sleeping capacity stays separate from classroom seating capacity." />
   </>;
+}
+function RoomMaintenance({room,disabled}:{room:AccommodationRoom;disabled:boolean}){
+  const school=useSession().schoolId!,writer=useSetupCommand(school,`room-block:${room.id}`),clock=useOperationClock(`room-block:${room.id}`),time=accommodationDisplayTime(room.timezone);
+  const [starts,setStarts]=useState(''),[ends,setEnds]=useState(''),[reason,setReason]=useState(''),[error,setError]=useState('');
+  const locked=disabled||writer.locked;
+  useEffect(()=>{const interval=accommodationInitialInterval(clock.now);if(interval){setStarts(value=>value||interval.starts);setEnds(value=>value||interval.ends);}},[clock.now]);
+  function block(){
+    try{setError('');if(reason.trim().length<3)throw new Error('Enter the maintenance reason.');const interval=accommodationPlannedInterval(starts,ends);
+      void writer.run({operation:'accommodationRoomBlock',resource:room.id,method:'POST',body:{action:'block',command_id:Crypto.randomUUID(),block_id:Crypto.randomUUID(),expected_revision:0,...interval,reason:reason.trim()}}).then(result=>{if(result)setReason('');});
+    }catch(cause){setError(cause instanceof Error?cause.message:'Review the maintenance interval.');}
+  }
+  return <Disclosure title="Maintenance blocks"><SetupCommandStatus writer={writer}/>
+    {room.maintenance_blocks?.length?room.maintenance_blocks.map(value=><Row key={value.id} title={value.reason} detail={`${time.format(value.starts_at)} – ${time.format(value.ends_at)}`}
+      status={!value.active?'Cancelled':Date.parse(value.ends_at)<=Date.parse(clock.now)?'Ended':'Blocked'}>{value.active&&Date.parse(value.ends_at)>Date.parse(clock.now)?<ControlButton title="Remove block" disabled={locked} onPress={()=>Alert.alert('Remove this maintenance block?','The room becomes available for new compatible arrangements.',[{text:'Keep block',style:'cancel'},{text:'Remove block',onPress:()=>void writer.run({operation:'accommodationRoomBlock',resource:room.id,method:'POST',body:{action:'cancel',command_id:Crypto.randomUUID(),block_id:value.id,expected_revision:value.revision,reason:'Maintenance block removed by operator'}})}])}/>:null}</Row>):<DomainText>No maintenance blocks recorded.</DomainText>}
+    <Notice message="Block a vacant room for maintenance. Overlapping stays and offers must be resolved first."/>
+    <OperationsTimeField label="Blocked from" now={clock.now} value={starts} onChange={setStarts} disabled={locked}/>
+    <OperationsTimeField label="Blocked until" now={clock.now} value={ends} onChange={setEnds} disabled={locked}/>
+    <Field label="Maintenance reason" placeholder="e.g. electrical work" value={reason} onChangeText={setReason} editable={!locked} maxLength={500}/>
+    {error?<Notice message={error} tone="danger"/>:null}<Button title="Block room" disabled={locked||reason.trim().length<3||!starts||!ends} onPress={block}/>
+  </Disclosure>;
 }
 function AccommodationChoices({ root, kind, appRequired, resident, context, write, onSelected, onClose }: { root: string; resident?: boolean; kind: 'people' | 'rooms' | 'spaces'; appRequired?: boolean; context?: Record<string, string>; write: RecordedWrite; onSelected: (person: AccommodationRef) => void; onClose: () => void }) {
   const [search, setSearch] = useState(''), [submitted, setSubmitted] = useState(''), [page, setPage] = useState(1),[adding,setAdding]=useState(false),[accepting,setAccepting]=useState(false),[message,setMessage]=useState('');
@@ -291,7 +315,17 @@ function StayOffer({ root, href, saved, initialRoomId, repairId, write }: { root
   </View>{selecting?<AccommodationChoices root={root} kind={selecting==='room'?'rooms':'people'} resident={selecting==='resident'} appRequired={selecting==='coordinator'||selecting==='recorder'} context={repairId?{repair_id:repairId}:undefined} write={write} onClose={()=>setSelecting(null)} onSelected={choose}/>:null}{addRoom?<AccommodationRoomEditor {...{root,href,write,saved}} returnTitle="Back to room arrangement" onClose={()=>setAddRoom(false)} onSaved={id=>{setAddRoom(false);pending.current=true;setPreparing(true);void(async()=>{try{const assertCurrent=capture(),fresh=await apiFetch<AccommodationOptions>(`${root}/options?${new URLSearchParams({room_id:id,...(repairId?{repair_id:repairId}:{})})}`);assertCurrent();const selected=fresh.rooms.find(value=>value.id===id&&value.active);if(!fresh.can_offer||!selected)throw new Error('The room was saved, but current allocation choices did not confirm it. Refresh and select a currently available room.');setRoom({id:selected.id,label:selected.location_label ?? selected.space.label});setPlaceId('');setConfirmed(false);}catch(cause){setClockError(cause instanceof Error?cause.message:'The saved room could not be selected.');}finally{pending.current=false;setPreparing(false);}})();}}/>:null}</>;
 }
 function StayView({ root, stay, write, accepted, readError, onRetry, onNavigate, historyPage, change }: { root: string; stay: StayDetail; write: RecordedWrite; accepted:RecordedCommand|null;readError?:string;onRetry?():void; onNavigate: DomainScreenProps['onNavigate']; historyPage: number; change: (values: Record<string, string | undefined>) => void }) {
-  const { locale } = useInstitutionCalendarPreferences(useSession().schoolId, stay.recovery_only ? undefined : stay.room?.campus_id);
+  const session = useSession();
+  const { locale } = useInstitutionCalendarPreferences(session.schoolId, stay.recovery_only ? undefined : stay.room?.campus_id);
+  const manifest = useApi<unknown>(session.schoolId ? '/api/v1/workspace' : null);
+  let hasFees = false;
+  try {
+    if (manifest.data && !manifest.isError && session.user && session.schoolId) {
+      const current = normalizeWorkspaceManifest(manifest.data);
+      assertWorkspaceManifestContext(current, { actorUserId: session.user.id, institutionId: session.schoolId, environment: session.environment });
+      hasFees = Boolean(current.areas.find(area => area.key === 'fees')?.surfaces.some(surface => surface.key === 'ledger'));
+    }
+  } catch { /* current finance authority is unavailable */ }
   const [action, setAction] = useState<StayAction | 'link_access' | null>(null), [manage, setManage] = useState(false), [details, setDetails] = useState(false);
   const acceptedKey=useRef(accepted?.key);useEffect(()=>{if(accepted?.key&&acceptedKey.current!==accepted.key&&accepted.sourceId===stay.id&&!write.busy&&!write.pending){acceptedKey.current=accepted.key;setAction(null);}},[accepted?.key,write.busy,write.pending]);
   if (stay.recovery_only) return <><Empty title="Accommodation responsibility needs review" message="Private resident and room details are unavailable. Restore the missing responsibility through an authorized handoff." />{stay.allowed_actions.reassign ? <StayActionForm root={root} stay={stay} action="reassign" write={write} readError={readError} onClose={() => setAction(null)} /> : null}</>;
@@ -308,6 +342,8 @@ function StayView({ root, stay, write, accepted, readError, onRetry, onNavigate,
           : { label: 'Planned start', value: time.format(stay.planned_starts_at) },
       { label: 'Planned end', value: time.format(stay.planned_ends_at) },
     ]} />
+    {stay.can_transfer&&!action?<Disclosure title="Transfer room or bed"><StayTransfer root={root} stay={stay} write={write} onComplete={id=>{change({stay_id:id,history_page:undefined});}}/></Disclosure>:null}
+    {hasFees && stay.can_transfer && !action ? <ControlButton title="Record accommodation charge" disabled={write.locked} onPress={() => onNavigate(`/areas/fees/ledger?view=charge&charge_person=${encodeURIComponent(stay.resident.id)}`)} /> : null}
     {stay.proposed_ends_at ? <Notice tone="warning" message={`New end proposed: ${time.format(stay.proposed_ends_at)}. The current arrangement stays until accepted.`} /> : null}
     {stay.overstayed ? <Notice tone="warning" message="No move-out is recorded. The expected end does not make this place empty." /> : null}
     {stay.route_unavailable ? <Notice tone="warning" message="A responsible person cannot receive the next step. An authorized handoff is needed." /> : null}
@@ -333,6 +369,33 @@ function StayView({ root, stay, write, accepted, readError, onRetry, onNavigate,
     {details ? <Section title="Arrangement details"><DomainText>{stay.arrangement_basis === 'coordinator_allocation' ? 'Assigned by coordinator' : 'Resident offer'}{`\nCoordinator · ${stay.coordinator.label}\nMove recorder · ${stay.recorder.label}`}{stay.instructions ? `\n${stay.instructions}` : ''}{stay.origin_space || stay.origin_note ? `\nOriginal location · ${stay.origin_space?.label ?? stay.origin_note}` : ''}{stay.destination_space || stay.destination_note ? `\nActual destination · ${stay.destination_space?.label ?? stay.destination_note}` : ''}</DomainText><Notice message="The room arrangement, resident’s response, move-in or move-out, key handovers and returns, and repair checks are recorded separately." />{stay.access_mode === 'existing_access' && stay.allowed_actions.link_access ? <Button title="Link existing access" kind="secondary" disabled={write.locked} onPress={() => setAction('link_access')} /> : null}</Section> : null}
     <Disclosure title="Stay history" defaultOpen={historyPage > 1}>{stay.history.map(entry => <Row key={entry.id} variant="plain" title={entry.movement_retracted ? 'Move record retracted' : stateLabel(entry.action)} detail={`${entry.actor_label} · Recorded ${time.format(entry.occurred_at)}${entry.observed_at ? `\nObserved ${time.format(entry.observed_at)}${entry.method ? ` · ${stateLabel(entry.method)}` : ''}` : ''}${entry.note ? `\n${entry.note}` : ''}`} />)}<DomainPages page={historyPage} hasMore={historyPage * stay.history_pagination.page_size < stay.history_pagination.total} onChange={page => change({ history_page: String(page) })} /></Disclosure>
   </View></>;
+}
+function StayTransfer({root,stay,write,onComplete}:{root:string;stay:Extract<StayDetail,{recovery_only:false}>;write:RecordedWrite;onComplete(id:string):void}){
+  const school=useSession().schoolId!,writer=useSetupCommand(school,`accommodation-transfer:${stay.id}`),clock=useOperationClock(`accommodation-transfer:${stay.id}`);
+  const [room,setRoom]=useState<AccommodationRef|null>(null),[place,setPlace]=useState(''),[note,setNote]=useState(''),[access,setAccess]=useState<AccessMode>('no_tracked_item'),
+    [picking,setPicking]=useState(false),[confirmed,setConfirmed]=useState(false),[eligibility,setEligibility]=useState(false),[error,setError]=useState('');
+  const options=useApi<AccommodationOptions>(room?`${root}/options?room_id=${encodeURIComponent(room.id)}`:null);
+  const target=options.data?.rooms.find(row=>row.id===room?.id),rules=options.data?.hostel_eligibility??[],locked=write.locked||writer.locked;
+  async function submit(){
+    try{
+      setError('');const observed=await clock.read();
+      if(!target?.timezone||!confirmed||note.trim().length<3||rules.length&&!eligibility||Date.parse(stay.planned_ends_at)<=Date.parse(observed))throw new Error('Choose the reviewed destination and confirm the actual move while the stay is current.');
+      const id=Crypto.randomUUID();
+      const saved=await writer.run({operation:'accommodationTransfer',resource:stay.id,method:'POST',body:{expected_revision:stay.revision,move_out_command_id:Crypto.randomUUID(),close_command_id:Crypto.randomUUID(),new_stay_id:id,move_in_command_id:Crypto.randomUUID(),room_id:target.id,place_id:place||null,observed_at:observed,ends_at:stay.planned_ends_at,expected_room_timezone:target.timezone,note:note.trim(),observed:true,access_mode:access,...(rules.length?{hostel_eligibility_review:rules.map(rule=>({hostel_id:rule.hostel_id,revision:rule.revision}))}:{})}});
+      if(saved)onComplete(id);
+    }catch(cause){setError(cause instanceof Error?cause.message:'Review the room transfer.');}
+  }
+  return <Section title="Destination"><SetupCommandStatus writer={writer}/><Notice message="Use when the resident has actually moved. Existing temporary access must be settled before transfer. The current planned end date is retained."/>
+    <Button title={room?.label??'Choose destination room'} kind="secondary" disabled={locked} onPress={()=>setPicking(true)}/>
+    {picking?<AccommodationChoices root={root} kind="rooms" write={write} onClose={()=>setPicking(false)} onSelected={value=>{setRoom(value);setPlace('');setConfirmed(false);setEligibility(false);setPicking(false);}}/>:null}
+    {target?.allocation_mode==='shared'&&target.places.length?<ChoiceMenu label="Bed" value={place} options={[{value:'',label:'Unnamed place'},...target.places.filter(item=>item.active).map(item=>({value:item.id,label:item.label}))]} disabled={locked} onChange={setPlace}/>:null}
+    <ChoiceMenu label="New access" value={access} options={[{value:'no_tracked_item',label:'No tracked item'},{value:'existing_access',label:'Existing access'},{value:'tracked_required',label:'Temporary item · return required'}]} disabled={locked} onChange={value=>setAccess(value as AccessMode)}/>
+    {rules.map(rule=><Facts key={rule.hostel_id} items={[{label:'Hostel',value:rule.label},{label:'Gender rule',value:rule.gender_rule||'None'},{label:'House rule',value:rule.house_rule||'None'},{label:'Ages',value:`${rule.minimum_age??'Any'} – ${rule.maximum_age??'Any'}`}]}/>)}
+    {rules.length?<LabeledSwitch label="I reviewed the destination hostel eligibility" value={eligibility} onChange={setEligibility} disabled={locked}/>:null}
+    <Field label="Transfer reason" placeholder="e.g. room repairs" value={note} onChangeText={setNote} editable={!locked} maxLength={300}/>
+    <LabeledSwitch label="I observed the move to the new room or bed" value={confirmed} onChange={setConfirmed} disabled={locked}/>
+    {error?<Notice message={error} tone="danger"/>:null}<Button title="Record confirmed transfer" disabled={locked||!target||!confirmed||note.trim().length<3||!!rules.length&&!eligibility} onPress={()=>void submit()}/>
+  </Section>;
 }
 function StayActionForm({ root, stay:latestStay, action, write, readError, onClose }: { root: string; stay: StayDetail; action: StayAction; write: RecordedWrite; readError?:string; onClose: () => void }) {
   const { locale } = useInstitutionCalendarPreferences(useSession().schoolId, latestStay.recovery_only ? undefined : latestStay.room?.campus_id);

@@ -210,28 +210,44 @@ export class RestrictedCareService {
     });
   }
 
+  private studentScope(user: AuthUser, schoolId: string, role: StaffRole) {
+    const at = executionNow();
+    return sql`FROM students student JOIN schools campus ON campus.id=student.school_id
+      LEFT JOIN school_people person ON person.school_id=student.school_id AND person.id=student.person_id
+      LEFT JOIN users student_user ON student_user.id=student.user_id
+      WHERE student.school_id=${schoolId}::uuid AND (
+        ${role}='admin' OR EXISTS (SELECT 1 FROM restricted_care_role_assignments assignment
+          WHERE assignment.school_id=student.school_id AND assignment.user_id=${user.id}::uuid
+            AND assignment.care_kind='child_safeguarding' AND assignment.status='active'
+            AND assignment.valid_from<=(${at}::timestamptz AT TIME ZONE campus.timezone)::date
+            AND (assignment.valid_until IS NULL OR assignment.valid_until>=(${at}::timestamptz AT TIME ZONE campus.timezone)::date))
+        OR EXISTS (SELECT 1 FROM enrollments enrollment WHERE enrollment.student_id=student.id AND enrollment.is_active AND (
+          EXISTS (SELECT 1 FROM class_section_staff_assignments assignment
+            WHERE assignment.school_id=${schoolId}::uuid AND assignment.user_id=${user.id}::uuid
+              AND assignment.class_section_id=enrollment.class_section_id
+              AND assignment.valid_from<=(${at}::timestamptz AT TIME ZONE campus.timezone)::date
+              AND (assignment.valid_until IS NULL OR assignment.valid_until>=(${at}::timestamptz AT TIME ZONE campus.timezone)::date))
+          OR EXISTS (SELECT 1 FROM timetable_slots slot
+            WHERE slot.class_section_id=enrollment.class_section_id AND slot.term_id=enrollment.term_id
+              AND slot.teacher_user_id=${user.id}::uuid))))`;
+  }
+
+  async searchStudents(user: AuthUser, schoolId: string, body: unknown) {
+    const role = await this.membership(user, schoolId);
+    const input = z.object({ search: z.string().trim().max(150).default(""), page: z.number().int().min(1).max(100_000).default(1), person_id: uuid.optional() }).parse(body);
+    const name = sql`COALESCE(NULLIF(trim(concat_ws(' ',person.first_name,person.last_name)),''),NULLIF(trim(concat_ws(' ',student_user.first_name,student_user.last_name)),''),'Name unavailable')`;
+    const rows = (await sql<{ id: string; name: string; offering_name: string }>`
+      SELECT student.id,${name} AS name,student.admission_number AS offering_name
+      ${this.studentScope(user, schoolId, role)}
+      AND (${input.person_id ?? null}::uuid IS NULL OR student.id=${input.person_id ?? null}::uuid)
+      AND strpos(lower(concat_ws(' ',${name},student.admission_number)),lower(${input.search}))>0
+      ORDER BY name,student.id LIMIT 41 OFFSET ${(input.page-1)*40}`.execute(this.db)).rows;
+    return { learners: rows.slice(0,40), page: input.page, has_more: rows.length>40 };
+  }
+
   private async eligibleStudent(user: AuthUser, schoolId: string, studentId: string, role: StaffRole, db: Db) {
-    const row = await sql<{ allowed: boolean }>`SELECT EXISTS(
-      SELECT 1 FROM students student JOIN schools campus ON campus.id=student.school_id
-      WHERE student.id=${studentId}::uuid AND student.school_id=${schoolId}::uuid AND (
-        ${role}='admin' OR EXISTS (
-          SELECT 1 FROM enrollments enrollment
-          WHERE enrollment.student_id=student.id AND enrollment.is_active AND (
-            EXISTS (SELECT 1 FROM class_section_staff_assignments assignment
-              WHERE assignment.school_id=${schoolId}::uuid AND assignment.user_id=${user.id}::uuid
-                AND assignment.class_section_id=enrollment.class_section_id
-                AND assignment.valid_from<=(${executionNow()}::timestamptz AT TIME ZONE campus.timezone)::date
-                AND (assignment.valid_until IS NULL OR assignment.valid_until>=(${executionNow()}::timestamptz AT TIME ZONE campus.timezone)::date))
-            OR EXISTS (SELECT 1 FROM timetable_slots slot
-              WHERE slot.class_section_id=enrollment.class_section_id AND slot.term_id=enrollment.term_id
-                AND slot.teacher_user_id=${user.id}::uuid)
-          )
-        )
-      )
-    ) AS allowed`.execute(db);
-    if (!row.rows[0]?.allowed) {
-      throw new ForbiddenException("Select a currently assigned student, or leave the student unselected and record the identifying information inside the protected intake note.");
-    }
+    const row = await sql`SELECT student.id ${this.studentScope(user,schoolId,role)} AND student.id=${studentId}::uuid`.execute(db);
+    if (!row.rows.length) throw new ForbiddenException("Select a currently authorized student, or leave the student unselected and record the identifying information inside the protected intake note.");
   }
 
   private async supportsLearnerWellbeing(schoolId: string, db: Db) {

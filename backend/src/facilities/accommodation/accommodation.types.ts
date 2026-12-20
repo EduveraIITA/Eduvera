@@ -127,7 +127,7 @@ export interface AccommodationSetupReceiptTable {
   id: string;
   school_id: string;
   source_id: string;
-  kind: "room_type" | "room" | "place";
+  kind: "room_type" | "room" | "place" | "room_block";
   revision: number;
   command_id: string;
   actor_person_id: string;
@@ -152,4 +152,8 @@ export interface AccommodationAccessLoanTable {
   return_required: boolean;
   receipt_revision: number;
   created_at: Date;
+}
+
+export interface AccommodationRoomBlockTable {
+  id:string;school_id:string;room_id:string;starts_at:Date;ends_at:Date;reason:string;active:boolean;revision:number;created_at:Date;updated_at:Date;
 }

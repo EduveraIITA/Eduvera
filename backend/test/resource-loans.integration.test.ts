@@ -7,6 +7,7 @@ import type { DatabaseService } from '../src/database/database.service.js';
 import type { Database } from '../src/database/types.js';
 import { createLiveExecutionEnvironment } from '../src/campus-model-core/execution-environment.runtime.js';
 import { executionEnvironmentStorage } from '../src/campus-model-core/execution-time.runtime.js';
+import { ResourceReservationsService } from "../src/resource-loans/resource-reservations.service.js";
 import { readResourceLoansReadiness } from '../src/resource-loans/resource-loan-readiness.js';
 import { ResourceLoanDueNoticesService } from '../src/resource-loans/resource-loan-due-notices.service.js';
 import { ExecutionDataPlaneScope } from '../src/database/execution-data-plane.js';
@@ -29,6 +30,23 @@ const receive=(f:Fixture,revision:number,parts:Array<{part_id:string;quantity:nu
 const at=<T>(f:Fixture,now:string,fn:()=>Promise<T>)=>executionEnvironmentStorage.run(createLiveExecutionEnvironment({institution_id:f.schoolId,clock:{now:()=>new Date(now),nowIso:()=>now}}),fn);
 
 describe.skipIf(!enabled)('Resources exact physical custody owner',()=>{
+ it('reserves exact resources and enforces current condition before physical custody',async()=>{
+  const f=await createResourceLoanFixture(db),plans=new ResourceReservationsService(db,f.access,f.core,f.core,f.core);
+  await f.run(async()=>{
+    const starts=new Date(Date.parse(f.now)+60000).toISOString(),ends=new Date(Date.parse(f.now)+3600000).toISOString();
+    const reserve={action:"reserve",id:randomUUID(),command_id:randomUUID(),expected_revision:0,borrower_person_id:f.custodianPersonId,starts_at:starts,ends_at:ends,purpose:"Synthetic class reservation"};
+    const saved=await plans.record(f.user,f.schoolId,f.holdingId,reserve);
+    expect(saved).toMatchObject({id:reserve.id,revision:1});
+    expect(await plans.record(f.user,f.schoolId,f.holdingId,reserve)).toEqual(saved);
+    await expect(plans.record(f.user,f.schoolId,f.holdingId,{...reserve,id:randomUUID(),command_id:randomUUID()})).rejects.toThrow(/overlaps/);
+    await expect(f.resources.issue(f.user,f.schoolId,issueInput(f))).rejects.toThrow(/reservation/);
+    await plans.record(f.user,f.schoolId,f.holdingId,{action:"cancel",id:reserve.id,command_id:randomUUID(),expected_revision:1});
+    await plans.record(f.user,f.schoolId,f.holdingId,{action:"inspect",id:randomUUID(),command_id:randomUUID(),expected_revision:0,condition:"damaged",note:"Synthetic damaged item"});
+    await expect(f.resources.issue(f.user,f.schoolId,issueInput(f))).rejects.toThrow(/condition check/);
+    await plans.record(f.user,f.schoolId,f.holdingId,{action:"inspect",id:randomUUID(),command_id:randomUUID(),expected_revision:0,condition:"usable",note:"Synthetic repair checked"});
+    await expect(f.resources.issue(f.user,f.schoolId,issueInput(f))).resolves.toMatchObject({state:"outstanding"});
+  });
+ },60000);
  it('projects the exact outstanding borrower return and named custodian wait until physical return',async()=>{
   const f=await createResourceLoanFixture(db);
   const loan=await f.run(()=>f.resources.issue(f.user,f.schoolId,issueInput(f,{components:[{label:'Charger',quantity:1}]})));

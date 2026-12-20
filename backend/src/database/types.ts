@@ -1222,6 +1222,7 @@ export interface Database extends LearningAssignmentTables, TeachingSessionTable
   facilities_repair_photos: FacilitiesRepairPhotoTable;
   facilities_external_assignments: FacilitiesExternalAssignmentTable;
   accommodation_room_types: AccommodationRoomTypeTable;
+  accommodation_room_blocks: import("../facilities/accommodation/accommodation.types.js").AccommodationRoomBlockTable;
   accommodation_rooms: AccommodationRoomTable;
   accommodation_places: AccommodationPlaceTable;
   accommodation_stays: AccommodationStayTable;

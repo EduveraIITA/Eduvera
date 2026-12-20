@@ -1,0 +1,80 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/facilities.integration.test.ts (14 tests) 12916ms
+   ✓ Facilities native DT repairs > routes a preventive care repair through the existing handler workflow and records cost evidence once  886ms
+   ✓ Facilities native DT repairs > starts with one explicit handler and canonical People without academic scaffolding, with exact retry and command outcomes  715ms
+   ✓ Facilities native DT repairs > times exact urgent repair reminders and escalation, deduplicates overlapping ticks and withdraws accepted work  911ms
+   ✓ Facilities native DT repairs > lists active offline staff and keeps the app repair route with its explicit coordinator  375ms
+   ✓ Facilities native DT repairs > preserves accepted work, concrete delays, estimates, worker completion, failed verification and checked closure as different facts  1447ms
+   ✓ Facilities native DT repairs > supports a passive reporter through assisted intake and named custodian verification without inventing app acceptance  891ms
+   ✓ Facilities native DT repairs > delegates only one repair to a normally accepted member and retains safe transfer confirmation without institution-wide authority  698ms
+   ✓ Facilities native DT repairs > offers minimal orphan recovery but never grants broad managers private healthy repair details or photos  1003ms
+   ✓ Facilities native DT repairs > retains the accountable coordinator after worker delegation and supports exact nonmanager coordination without widening campus access  776ms
+   ✓ Facilities native DT repairs > recovers a revoked coordinator explicitly even while the assigned worker remains active  745ms
+   ✓ Facilities native DT repairs > pages native lists/history while retaining complete Work and batches repeated handler resolution  2726ms
+   ✓ Facilities native DT repairs > reissues the same restored handler only by an explicit assignment, never by a photo or healthy no-op  628ms
+   ✓ Facilities native DT repairs > protects private photos, immutable metadata and exact retries without leaking private source into shared events  624ms
+   ✓ Facilities native DT repairs > rolls native/Core/outbox state back together and rejects forged orphan advances or cross-campus references  486ms
+ ✓ test/transport-lifecycle.integration.test.ts (27 tests) 3015ms
+   ✓ transport lifecycle and privacy > operates a 40-rider to_institution bus across eight geotagged stops  667ms
+   ✓ transport lifecycle and privacy > operates a 40-rider from_institution bus across eight geotagged stops  678ms
+ ✓ test/gate-visitor-approval.integration.test.ts (8 tests) 3498ms
+   ✓ visitor approval delivery and current host authority > carries an exact request from the desk to the host Work inbox and back to the recorded desk result over HTTP  2925ms
+ ✓ test/dining-weekly.integration.test.ts (7 tests) 3216ms
+   ✓ Weekly Dining source and date ownership > shows owned service hours that start on the next local date but are current on the institution day  491ms
+   ✓ Weekly Dining source and date ownership > uses the selected operating day without changing a serving window's local date  353ms
+   ✓ Weekly Dining source and date ownership > expands open-ended plans without read writes, pages fully and retains one-date exceptions through future revision/stop  717ms
+   ✓ Weekly Dining source and date ownership > projects early local time and includes an overnight service from the previous start date  380ms
+   ✓ Weekly Dining source and date ownership > keeps a cancelled unpublished session private and never calls absent counts zero  458ms
+   ✓ Weekly Dining source and date ownership > blocks known unresolved DST publication and models a later timezone-catalogue change with time-free cancellation and resolved replacement  399ms
+   ✓ Weekly Dining source and date ownership > requires current exact authority and explicit orphan recovery, preserving old evidence  415ms
+ ✓ test/accommodation-allocation.integration.test.ts (4 tests) 2693ms
+   ✓ Explicit coordinator room allocation > atomically transfers an observed resident using existing move and allocation receipts  1234ms
+   ✓ Explicit coordinator room allocation > blocks a maintenance interval, rejects conflicting allocation, and restores new availability  425ms
+   ✓ Explicit coordinator room allocation > confirms an allocation without a resident decision or physical claim, then keeps a current occupied stay quiet  665ms
+   ✓ Explicit coordinator room allocation > keeps omitted-basis legacy offer hashes and resident-response requirements intact  367ms
+ ✓ test/dining.integration.test.ts (10 tests) 5643ms
+   ✓ Native Dining commands, facts and recovery > connects structured menus, group eligibility, declared diet and named service attendance to canonical sessions  760ms
+   ✓ Native Dining commands, facts and recovery > accepts explicitly resolved clock-change instants and gives exact stale-parent proof  316ms
+   ✓ Native Dining commands, facts and recovery > preserves the canonical campus and human agents through publish/run/cumulative correction/end  653ms
+   ✓ Native Dining commands, facts and recovery > pins immutable menu publication and permits only explicit reasoned visible changes  449ms
+   ✓ Native Dining commands, facts and recovery > serializes competing counts, exact retries and corrections without adding cumulative totals  509ms
+   ✓ Native Dining commands, facts and recovery > uses explicit exact-source shortage handling, private evidence and same-report reopening  656ms
+   ✓ Native Dining commands, facts and recovery > supports independent menu/operation ownership without copied provider facts or fake remote actions  948ms
+   ✓ Native Dining commands, facts and recovery > rejects foreign canonical IDs, passive workers and secret-bearing reference links  423ms
+   ✓ Native Dining commands, facts and recovery > keeps expired assignment routes disabled until an explicit same-person reissue  389ms
+   ✓ Native Dining commands, facts and recovery > keeps exact count pointers and private reports source-qualified even for campus managers  537ms
+ ✓ test/gate.integration.test.ts (13 tests) 1305ms
+   ✓ gate lifecycle, account provisioning and current authority > lists each active host account once across campus memberships without merging equal names  306ms
+ ✓ test/resource-loans.integration.test.ts (15 tests) 7286ms
+   ✓ Resources exact physical custody owner > reserves exact resources and enforces current condition before physical custody  727ms
+   ✓ Resources exact physical custody owner > projects the exact outstanding borrower return and named custodian wait until physical return  435ms
+   ✓ Resources exact physical custody owner > records one current overdue bell notice per deadline and recipient until return or changed terms  568ms
+   ✓ Resources exact physical custody owner > starts from canonical People and topology alone, retains exact commands, and never invents a second catalogue  314ms
+   ✓ Resources exact physical custody owner > keeps a whole kit unavailable on partial or damaged receipt and appends exact corrections without rewriting evidence  377ms
+   ✓ Resources exact physical custody owner > can withdraw an entire mistaken full receipt, but cannot reopen custody after another issue  420ms
+   ✓ Resources exact physical custody owner > keeps reported physical times, due-date history, private claims, current work and explicit resolution separate  556ms
+   ✓ Resources exact physical custody owner > serializes concurrent issue, rolls all native/Core/outbox state back on journal failure, and preserves immutable typed boundaries  520ms
+   ✓ Resources exact physical custody owner > returns bounded option pages and preserves an explicitly selected copy beyond the first page  723ms
+   ✓ Resources exact physical custody owner > refuses orphan native advances, forged refresh evidence, late return quantities and cross-campus source references  569ms
+   ✓ Resources exact physical custody owner > does not infer item availability from a closed claim or inactive topology, and hides private bodies from other resource managers  506ms
+   ✓ Resources exact physical custody owner > projects every current question without per-question identity or redundant native loan lookup  502ms
+   ✓ Resources exact physical custody owner > lets a Resources-only custodian select exact canonical borrowers without granting SIS or academic profiles  465ms
+   ✓ Resources exact physical custody owner > retains an existing borrower follow-up without guessing a replacement when custodian permission is revoked  355ms
+ ✓ test/visit-arrangements.integration.test.ts (12 tests | 1 skipped) 3984ms
+   ✓ Arranged visits remain separate from identity, authority and observed movement > connects individually recorded checkpoint visitors to the exact arranged visit without inventing group attendance  432ms
+   ✓ Arranged visits remain separate from identity, authority and observed movement > keeps both selected people beyond a full directory page with their current account state  372ms
+   ✓ Arranged visits remain separate from identity, authority and observed movement > retains an explicit entire-campus destination, exact history and replay without creating a synthetic room  417ms
+   ✓ Arranged visits remain separate from identity, authority and observed movement > uses an explicit current Person, never a name match, and refuses stale or foreign identity/place references  452ms
+   ✓ Arranged visits remain separate from identity, authority and observed movement > retains exact edits, rejects stale races and leaves cancellation distinct from departure  393ms
+   ✓ Arranged visits remain separate from identity, authority and observed movement > corrects only the latest exact headcount and retains the original observation and history  436ms
+   ✓ Arranged visits remain separate from identity, authority and observed movement > records what was actually observed, including departure first and extra guests, without inventing missing arrivals or rewriting counts  491ms
+ ✓ test/transport-route.integration.test.ts (1 test) 358ms
+   ✓ exact transport route operation > edits, retires and restores an unused route while preserving stops and exact acceptance  357ms
+
+ Test Files  10 passed (10)
+      Tests  110 passed | 1 skipped (111)
+   Start at  04:55:12
+   Duration  48.37s (transform 1.21s, setup 0ms, collect 3.34s, tests 43.91s, environment 1ms, prepare 198ms)
+

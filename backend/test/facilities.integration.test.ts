@@ -1,3 +1,4 @@
+import {FacilitiesMaintenanceService} from "../src/facilities/facilities-maintenance.service.js";
 import { randomUUID } from 'node:crypto';
 import { mkdtemp,rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -27,6 +28,25 @@ const setup=(f:Fixture,extra:Record<string,unknown>={})=>f.facilities.saveSettin
 const report=(f:Fixture,extra:Record<string,unknown>={})=>({...command(0),problem:'Fictional water leak by window',location_note:'Fictional hostel room seventeen',...extra});
 const act=(f:Fixture,id:string,revision:number,action:string,extra:Record<string,unknown>={})=>f.facilities.act(f.user,f.schoolId,id,{...command(revision),action,...extra});
 describe.skipIf(!enabled)('Facilities native DT repairs',()=>{
+ it('routes a preventive care repair through the existing handler workflow and records cost evidence once',async()=>{
+  const f=await createFacilitiesFixture(db),maintenance=new FacilitiesMaintenanceService(db,f.facilities.access,f.facilities,f.core,f.core,f.core);
+  await f.run(async()=>{
+   await setup(f);
+   const route={...command(0),id:randomUUID(),action:"route",trade:"electrical",handler_person_id:f.borrowerPersonId};
+   await expect(maintenance.record(f.user,f.schoolId,null,route)).resolves.toMatchObject({revision:1});
+   const plan={...command(0),id:randomUUID(),action:"plan",title:"Equipment inspection",instructions:"Synthetic scheduled inspection",holding_id:f.holdingId,space_id:null,trade:"electrical",interval_days:30,next_due_on:f.now.slice(0,10)};
+   await maintenance.record(f.user,f.schoolId,null,plan);
+   const generate={...command(1),id:plan.id,action:"generate",repair_id:randomUUID()};
+   const saved=await maintenance.record(f.user,f.schoolId,null,generate);
+   expect(saved).toMatchObject({repair_id:generate.repair_id,revision:2});
+   expect(await maintenance.record(f.user,f.schoolId,null,generate)).toEqual(saved);
+   expect(await f.facilities.detail(f.borrower,f.schoolId,generate.repair_id)).toMatchObject({handler:{id:f.borrowerPersonId},coordinator:{id:f.custodianPersonId},item:{id:f.holdingId}});
+   const cost={...command(0),id:randomUUID(),action:"cost",description:"Replacement fuse",quantity:2,amount_minor:5000,currency:"INR",reference:"Synthetic receipt"};
+   const receipt=await maintenance.record(f.borrower,f.schoolId,generate.repair_id,cost);
+   expect(await maintenance.record(f.borrower,f.schoolId,generate.repair_id,cost)).toEqual(receipt);
+   expect(await maintenance.read(f.user,f.schoolId,generate.repair_id)).toMatchObject({costs:[{id:cost.id,amount_minor:5000,quantity:2}]});
+  });
+ },60000);
  it('starts with one explicit handler and canonical People without academic scaffolding, with exact retry and command outcomes',async()=>{
   const f=await createFacilitiesFixture(db);await f.run(async()=>{
    expect(await f.facilities.settings(f.user,f.schoolId)).toMatchObject({configured:false,revision:0});

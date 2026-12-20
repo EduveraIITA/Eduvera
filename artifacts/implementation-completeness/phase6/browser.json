@@ -1,0 +1,51 @@
+{
+  "checks": [
+    {
+      "name": "resource",
+      "status": "passed",
+      "text": "Resources\n2\nResource item\nCamera kit\nAvailability\nAvailable\nAsset tag\nCAM-10c7df\nLocation\nOperations Training Campus\nTracking\nExact copy\nEdit equipment details\nReservations and condition\nMeera Practice Fixture\nPhotography workshop\n20 Dec 2026 · 11:44 PM · UTC – 21 Dec 2026 · 12:44 AM · UTC\nReserved\nCancel reservation\nCondition history\nReserve this copy\nRecord condition check\nIssue this item\nToday\n4\nWork\nAreas\nMore"
+    },
+    {
+      "name": "repair-cost",
+      "status": "passed",
+      "text": "Repairs\n2\nQuarterly camera inspection — Check lens and cable\nStatus\nReported\nPlace or item\nCamera kit\nResponsible\nOwner Practice Fixture\nChecks repair\nOwner Practice Fixture\nCoordinator\nOwner Practice Fixture\nRepair actions\nAccept responsibility\nChange responsibility\nTechnician access\nInvite technician\nParts and recorded costs\nReplacement cable\n1 · Demo invoice\n₹350.00\nPart or work description\nQuantity\nTotal cost\nCurrency code\nReference\nRecord cost\nPrivate repair photos\nNo uploaded photos yet.\nPrivate JPEG or PNG · up to 5 MiB. Check that the photo contains only what this repair needs.\nChoose photo from Files\nTake a photo\nRepair history\nReport details\nToday\n4\nWork\nAreas\nMore"
+    },
+    {
+      "name": "maintenance",
+      "status": "passed",
+      "text": "Areas\n2\nRepairs & maintenance\nPreventive maintenance and routing\nMaintenance schedules\nQuarterly camera inspection\nCamera kit · Every 90 days\nScheduled\nEdit schedule\nView last repair\nEnd schedule\nAdd maintenance schedule\nTrade routing\nElectrical\nOwner Practice Fixture\nSet trade handler\n1 open\nReport problem\nMy repairs\nAll repairs\nQuarterly camera inspection — Check lens and cable\nCamera kit\nReported\nOwner Practice Fixture\nRepair settings\nToday\n4\nWork\nAreas\nMore"
+    },
+    {
+      "name": "dining-service",
+      "status": "passed",
+      "text": "Dining\n2\nCampus lunch\nMeal plans and eligibility\nA meal plan grants service eligibility to a current group, or to all people. Without plans the service is open to everyone.\nCampus lunch plan\nEveryone · Lunch\nActive\nEdit plan\nEnd plan\nAdd meal plan\nRecord dietary requirements\nStatus\nActive\nPlace\nOperations Training Campus › Campus dining hall (MEAL)\nCoordinator\nOwner Practice Fixture\nMenus\nThatCampus\nServing\nThatCampus\nPlan menu & date\nEdit service\nDated service records\nLunch\n21 Dec 2026 · 4:58 AM · Operations Training Campus › Campus dining hall (MEAL)\nPublished\nDining history\nToday\n4\nWork\nAreas\nMore"
+    },
+    {
+      "name": "dining-menu",
+      "status": "passed",
+      "text": "Dining\n2\nServing session\nLunch · Campus lunch\n20 Dec 2026 · 11:28 PM – 21 Dec 2026 · 12:29 AM\nTime zone · UTC\nOperations Training Campus › Campus dining hall (MEAL)\nOperator · Owner Practice Fixture\nPublished\nMenu items\nRice and seasonal vegetables\nMain · Vegetarian\nEdit structured menu\nRecorded serving total\nNot recorded\nCumulative meals handed over. This does not identify diners or create charges.\nServing actions\nPublish changes\nOpen serving\nCancel service\nChange operator\nMenu\nRice and vegetables\nShortages & problems\nReport shortage\nDining history\nToday\n4\nWork\nAreas\nMore"
+    },
+    {
+      "name": "room-block",
+      "status": "passed",
+      "text": "Accommodation\n2\nEast Residence 102\nRoom use\nActive residential use\nLocation\nOperations Training Campus › East Residence 102 (ER102)\nType\nSingle room\nSleeping capacity\n1\nOccupancy\nNo move-in recorded\nAllocation\nWhole room · exclusive\nOne stay reserves this room exclusively.\nAssign this room\nEdit room use\nMaintenance blocks\nElectrical inspection\n20 Dec 2026 · 11:28 PM – 21 Dec 2026 · 1:29 AM\nBlocked\nRemove block\nBlock a vacant room for maintenance. Overlapping stays and offers must be resolved first.\nBlocked from · Asia/Kolkata\nBlocked until · Asia/Kolkata\nMaintenance reason\nBlock room\nFurnishings and resources\nA room assignment does not record occupancy or issue a key. Sleeping capacity stays separate from classroom seating capacity.\nToday\n4\nWork\nAreas\nMore"
+    },
+    {
+      "name": "room-transfer",
+      "status": "passed",
+      "text": "Accommodation\n2\nMeera Practice Fixture\nDevice time · Asia/Kolkata\nStatus\nOccupied\nRoom\nOperations Training Campus › East Residence 101 (ER101)\nMove-in recorded\n21 Dec 2026 · 4:59 AM\nPlanned end\n21 Dec 2026 · 7:39 AM\nTransfer room or bed\nRecord accommodation charge\nManage stay\nArrangement details\nStay history\nToday\n4\nWork\nAreas\nMore"
+    },
+    {
+      "name": "care-search",
+      "status": "passed",
+      "text": "Care\n2\nRecord a concern\nYour campus\nImmediate danger? Contact emergency services where help is needed. Do not wait for this form or an in-app response. Follow your institution’s approved emergency procedure.\nRecord what was seen, heard or disclosed. Do not investigate, confront an alleged person or promise secrecy.\nWho and how\nChild or student · optional\nChild not selected\nThe ordinary handler may be involved. This forces the protected alternate route.\nRecipient route\nHow it came to you\nConcern category\nOperational urgency\nImmediate safety at the time of recording\nProtected intake note\nFactual intake note\nThis draft stays only in this active Care session. No protected note is placed in device recovery storage.\nRecord concern\nProtected record\nThis workspace records restricted operational evidence. It does not determine whether reporting is legally required and must not delay immediate external help. Case closure does not delete evidence or prove statutory compliance.\nToday\n4\nWork\nAreas\nMore"
+    },
+    {
+      "name": "resource-condition-saved",
+      "status": "passed",
+      "text": "Resources\n2\nResource item\nCamera kit\nAvailability\nAvailable\nAsset tag\nCAM-10c7df\nLocation\nOperations Training Campus\nTracking\nExact copy\nEdit equipment details\nReservations and condition\nChanges saved.\nMeera Practice Fixture\nPhotography workshop\n20 Dec 2026 · 11:44 PM · UTC – 21 Dec 2026 · 12:44 AM · UTC\nReserved\nCancel reservation\nCondition history\nUsable\nBrowser inspection: lens checked · 20 Dec 2026 · 11:33 PM · UTC\nUsable\nLens and power cable checked · 20 Dec 2026 · 11:29 PM · UTC\nReserve this copy\nRecord condition check\nIssue this item\nToday\n4\nWork\nAreas\nMore"
+    }
+  ],
+  "errors": [],
+  "status": "passed"
+}

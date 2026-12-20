@@ -676,6 +676,7 @@ export class AccommodationService {
       repair: await this.repairSummary(tx, user, stay),
       access_mode: stay.access_mode,
       ...access,
+      can_transfer: canCoordinate && coordinator && recorder && stay.state==="accepted" && Boolean(stay.actual_move_in_at) && !stay.actual_move_out_at && route && access.access_settled,
       can_issue_access: (coordinator || recorder) && stay.state === "accepted" && !stay.actual_move_out_at &&
         stay.access_mode === "tracked_required" && !access.pending_access_loan &&
         await this.loans.canIssueForAccommodation(tx, user, stay.school_id),
@@ -779,7 +780,9 @@ export class AccommodationService {
   async room(user: AuthUser, school: string, id: string) {
     return this.db.transaction().setIsolationLevel("repeatable read").execute(async (tx) => {
       await this.access.manager(tx, user, school);
-      const room = await this.roomDto(tx, await this.roomIn(tx, school, id), true);
+      const base = await this.roomDto(tx, await this.roomIn(tx, school, id), true);
+      const maintenance_blocks=await tx.selectFrom("accommodation_room_blocks").selectAll().where("school_id","=",school).where("room_id","=",id).orderBy("starts_at","desc").limit(50).execute();
+      const room={...base,maintenance_blocks};
       if (room.allocation_mode !== "shared" || !room.places.length) return room;
 
       const now = executionNow();
@@ -1147,7 +1150,7 @@ export class AccommodationService {
     school: string,
     person: string,
     source: string,
-    kind: "room_type" | "room" | "place",
+    kind: "room_type" | "room" | "place" | "room_block",
     revision: number,
     command: string,
     values: Partial<Selectable<AccommodationSetupReceiptTable>>,
@@ -1178,6 +1181,44 @@ export class AccommodationService {
       .returningAll()
       .executeTakeFirstOrThrow();
   }
+  async saveRoomBlock(user:AuthUser,school:string,roomId:string,raw:unknown) {
+    const input=z.discriminatedUnion("action",[
+      z.strictObject({action:z.literal("block"),command_id:z.uuid(),block_id:z.uuid(),expected_revision:z.literal(0),starts_at:z.iso.datetime({offset:true}),ends_at:z.iso.datetime({offset:true}),reason:z.string().trim().min(3).max(500)}),
+      z.strictObject({action:z.literal("cancel"),command_id:z.uuid(),block_id:z.uuid(),expected_revision:z.number().int().positive(),reason:z.string().trim().min(3).max(500)})
+    ]).parse(raw);
+    return this.db.transaction().execute(async tx=>{
+      const actor=await this.access.manager(tx,user,school);
+      await this.lock(tx,school);
+      await this.roomIn(tx,school,roomId,true);
+      const previous=await tx.selectFrom("accommodation_room_blocks").selectAll().where("school_id","=",school).where("id","=",input.block_id).forUpdate().executeTakeFirst();
+      if(previous&&previous.room_id!==roomId)fail("Review the exact room block.");
+      const prepared=await this.model.prepare(tx,user,actor,{id:input.block_id,school_id:school,revision:previous?.revision??0},"setup.room_block",{...input,room_id:roomId},"accommodation.manage",{scope:school});
+      const result={school_id:school,id:input.block_id,room_id:roomId,command_id:input.command_id,revision:input.expected_revision+1,active:input.action==="block"};
+      if(prepared.replay)return result;
+      const at=executionNow();
+      if(input.action==="block"){
+        const starts=new Date(input.starts_at),ends=new Date(input.ends_at);
+        if(ends<=starts||ends<=at)fail("Choose a current or future maintenance interval.");
+        if((await sql`SELECT 1 FROM accommodation_stays WHERE school_id=${school}::uuid AND room_id=${roomId}::uuid AND state IN('accepted','offered')
+          AND actual_move_out_at IS NULL AND tstzrange(planned_starts_at,greatest(planned_ends_at,proposed_ends_at),'[)') && tstzrange(${starts}::timestamptz,${ends}::timestamptz,'[)')
+          UNION ALL SELECT 1 FROM accommodation_room_blocks WHERE school_id=${school}::uuid AND room_id=${roomId}::uuid AND active
+             AND tstzrange(starts_at,ends_at,'[)') && tstzrange(${starts}::timestamptz,${ends}::timestamptz,'[)') LIMIT 1`.execute(tx)).rows.length)
+          fail("The interval overlaps a stay, offer or existing maintenance block.");
+        if((await sql`SELECT 1 FROM accommodation_stays WHERE school_id=${school}::uuid AND room_id=${roomId}::uuid AND actual_move_in_at IS NOT NULL AND actual_move_out_at IS NULL AND ${starts}::timestamptz<=${at} LIMIT 1`.execute(tx)).rows.length)
+          fail("Record the actual resident's transfer or move-out before blocking the occupied room.");
+        await tx.insertInto("accommodation_room_blocks").values({id:input.block_id,school_id:school,room_id:roomId,starts_at:starts,ends_at:ends,reason:input.reason,
+          active:true,revision:1,created_at:at,updated_at:at}).execute();
+      }else{
+        if(!previous?.active)fail("This maintenance block is no longer active.");
+        await tx.updateTable("accommodation_room_blocks").set({active:false,revision:result.revision,updated_at:at}).where("school_id","=",school).where("id","=",input.block_id).execute();
+      }
+      const receipt=await this.setupReceipt(tx,user,school,actor.person_id,input.block_id,"room_block",result.revision,prepared.prepared.command_id,
+        {room_id:roomId,active:result.active,reason:input.reason,recorded_at:at});
+      await this.model.finishSetup(tx,user,receipt,prepared.prepared);
+      return result;
+    }).catch(nativeError);
+  }
+
   async saveRoomType(user: AuthUser, school: string, raw: unknown) {
     const input = accommodationType.parse(raw);
     return this.db
@@ -1578,12 +1619,10 @@ export class AccommodationService {
       .executeTakeFirstOrThrow();
   }
   async offer(user: AuthUser, school: string, raw: unknown) {
-    const input = accommodationOffer.parse(raw),
-      allocated = input.arrangement_basis === "coordinator_allocation",
-      action = allocated ? "allocated" : "offered";
-    return this.db
-      .transaction()
-      .execute(async (tx) => {
+    return this.db.transaction().execute(tx=>this.offerIn(tx,user,school,accommodationOffer.parse(raw))).catch(nativeError);
+  }
+  private async offerIn(tx:Tx,user:AuthUser,school:string,input:z.infer<typeof accommodationOffer>) {
+    const allocated=input.arrangement_basis==="coordinator_allocation",action=allocated?"allocated":"offered";
         const actor = await this.access.manager(tx, user, school);
         await this.lock(tx, school);
         const existing = await tx
@@ -1734,8 +1773,6 @@ export class AccommodationService {
             { onlyPending: true, source: "accepted_accommodation_arrangement" },
           );
         return this.result(tx, user, await this.stay(tx, school, stay.id));
-      })
-      .catch(nativeError);
   }
   private async result(tx: Tx, user: AuthUser, stay: Stay) {
     const actor = await this.access.campus(tx, user, stay.school_id);
@@ -1744,10 +1781,9 @@ export class AccommodationService {
     return this.detailIn(tx, user, stay);
   }
   async act(user: AuthUser, school: string, id: string, raw: unknown) {
-    const input = accommodationAction.parse(raw);
-    return this.db
-      .transaction()
-      .execute(async (tx) => {
+    return this.db.transaction().execute(tx=>this.actIn(tx,user,school,id,accommodationAction.parse(raw))).catch(nativeError);
+  }
+  private async actIn(tx:Tx,user:AuthUser,school:string,id:string,input:z.infer<typeof accommodationAction>) {
         await this.lock(tx, school);
         let stay = await this.stay(tx, school, id, true);
         const permission = await this.readable(tx, user, stay),
@@ -2178,8 +2214,39 @@ export class AccommodationService {
             { onlyPending: true, source: "accepted_accommodation_arrangement" },
           );
         return this.result(tx, user, await this.stay(tx, school, id));
-      })
-      .catch(nativeError);
+  }
+
+  /** A physical room transfer is an atomic close and new allocation/move, using
+   * the exact existing stay commands and their individual evidence. */
+  async transfer(user:AuthUser,school:string,id:string,raw:unknown) {
+    const input=z.strictObject({
+      expected_revision:z.number().int().positive(),move_out_command_id:z.uuid(),close_command_id:z.uuid(),new_stay_id:z.uuid(),move_in_command_id:z.uuid(),
+      room_id:z.uuid(),place_id:z.uuid().nullable(),observed_at:z.iso.datetime({offset:true}),ends_at:z.iso.datetime({offset:true}),
+      expected_room_timezone:z.string().min(1).max(80),note:z.string().trim().min(3).max(300),observed:z.literal(true),
+      access_mode:z.enum(["no_tracked_item","existing_access","tracked_required"]),
+      hostel_eligibility_review:z.array(z.strictObject({hostel_id:z.uuid(),revision:z.number().int().positive()})).optional()
+    }).parse(raw);
+    if(new Set([id,input.move_out_command_id,input.close_command_id,input.new_stay_id,input.move_in_command_id]).size!==5)
+      fail("Use distinct command identities for this transfer.");
+    return this.db.transaction().execute(async tx=>{
+      await this.lock(tx,school);
+      const actor=await this.access.manager(tx,user,school),old=await this.stay(tx,school,id,true);
+      if(actor.person_id!==old.coordinator_person_id||actor.person_id!==old.recorder_person_id)
+        throw new ForbiddenException("The coordinator and move recorder must both be the current operator for an atomic transfer.");
+      if(old.room_id===input.room_id&&old.place_id===input.place_id)fail("Choose a different room or bed.");
+      const destination=await this.roomIn(tx,school,input.room_id,true),
+        oldRoom=await this.roomIn(tx,school,old.room_id,true);
+      const action=(body:unknown)=>accommodationAction.parse(body);
+      await this.actIn(tx,user,school,id,action({command_id:input.move_out_command_id,expected_revision:input.expected_revision,
+        action:"move_out",note:input.note,observed_at:input.observed_at,destination_space_id:destination.space_id,destination_note:input.note}));
+      await this.actIn(tx,user,school,id,action({command_id:input.close_command_id,expected_revision:input.expected_revision+1,action:"close",note:input.note}));
+      await this.offerIn(tx,user,school,accommodationOffer.parse({command_id:input.new_stay_id,expected_revision:0,arrangement_basis:"coordinator_allocation",
+        resident_person_id:old.resident_person_id,room_id:input.room_id,place_id:input.place_id,coordinator_person_id:old.coordinator_person_id,recorder_person_id:old.recorder_person_id,
+        expected_room_timezone:input.expected_room_timezone,hostel_eligibility_review:input.hostel_eligibility_review,origin_space_id:oldRoom.space_id,origin_note:input.note,
+        starts_at:input.observed_at,ends_at:input.ends_at,instructions:old.instructions,access_mode:input.access_mode}));
+      await this.actIn(tx,user,school,input.new_stay_id,action({command_id:input.move_in_command_id,expected_revision:1,action:"move_in",note:input.note,observed_at:input.observed_at}));
+      return {school_id:school,id:input.new_stay_id,previous_stay_id:id,revision:2,move_in_command_id:input.move_in_command_id};
+    }).catch(nativeError);
   }
   async linkAccess(user: AuthUser, school: string, id: string, raw: unknown) {
     const input = accommodationLoan.parse(raw);

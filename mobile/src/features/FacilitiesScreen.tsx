@@ -1,3 +1,4 @@
+import { FacilitiesMaintenance,RepairCosts,maintenanceTrades,tradeLabel } from './FacilitiesMaintenance';
 import { useInstitutionCalendarPreferences } from '../lib/use-institution-calendar-preferences';
 import { equipmentIcon } from '../lib/equipment-details';
 import { useTheme } from '../ui/theme';
@@ -333,7 +334,7 @@ function RepairsList({ root, href, params, change, destination, write }: {
       <Empty title="Repairs could not be loaded" message={query.error?.message} onRetry={() => { void query.refetch(); }} />
       {campusId ? <ControlButton title="Show all campuses" disabled={write.locked} onPress={() => change({ ...campus.selectCampus(''), page: undefined })} /> : null}
     </> : <>
-    <CampusFilter campuses={data.campuses} value={campusId} disabled={write.locked} onChange={id => change({ ...campus.selectCampus(id), page: undefined })} />
+    <CampusFilter campuses={data.campuses} value={campusId} disabled={write.locked} onChange={id => change({ ...campus.selectCampus(id), page: undefined })} />{data.can_manage?<FacilitiesMaintenance root={root} disabled={write.locked} onRepair={repairId=>change({repair_id:repairId})}/>:null}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
       <View style={{ flex: 1, minWidth: 160 }}><DomainText>{data.totals.open} open{data.totals.awaiting_verification ? ` · ${data.totals.awaiting_verification} ready to check` : ''}</DomainText></View>
       {data.can_report ? <ControlButton title="Report problem" kind="primary" disabled={write.locked} onPress={() => change(openReport)} /> : null}
@@ -377,7 +378,7 @@ function ReportRepairContext({ href, ...props }: ReportRepairProps & { href: str
 function ReportRepair({ root, settings, write, photo, onPhoto, href, prefill: resolvedPrefill, contextWarning: resolvedWarning }: ReportRepairProps & { href: string; prefill: FacilitiesReportPrefill | null; contextWarning: string }) {
   // A later background read must not replace someone's editable report draft.
   const [{ prefill, contextWarning }] = useState(() => ({ prefill: resolvedPrefill, contextWarning: resolvedWarning }));
-  const [location, setLocation] = useState(''), [problem, setProblem] = useState(''), [urgent, setUrgent] = useState(false);
+  const [location, setLocation] = useState(''), [problem, setProblem] = useState(''), [urgent, setUrgent] = useState(false),[trade,setTrade]=useState('');
   const [choosingPhoto, setChoosingPhoto] = useState(false);
   const navigation = useCampusNavigation(href);
   const [choose, setChoose] = useState<'places' | 'holdings' | 'people' | null>(null), [selected, setSelected] = useState<({ kind: 'places' | 'holdings' } & FacilitiesChoice) | null>(() => prefill?.holding ? { ...prefill.holding, kind: 'holdings' } : prefill?.place ? { ...prefill.place, kind: 'places' } : null), [linkedPlace, setLinkedPlace] = useState<FacilitiesChoice | null>(() => prefill?.holding ? prefill.place : null), [reporter, setReporter] = useState<FacilitiesChoice | null>(null), [sending, setSending] = useState(false);
@@ -397,14 +398,14 @@ function ReportRepair({ root, settings, write, photo, onPhoto, href, prefill: re
   const send = async () => {
     if (write.locked || choosingPhoto || !settings.configured || pending.current) return;
     pending.current = true; setSending(true); setError('');
-    try { const assertCurrent = capture(), current = await currentSettings(assertCurrent, settingsKey); assertCurrent(); const body = facilitiesReportBody(current, { problem, location, urgent, selected, place: linkedPlace, reporter, impact: selected?.mapStatus ? impact : null }); await write.run({ path: `${root}/repairs`, body }); }
+    try { const assertCurrent = capture(), current = await currentSettings(assertCurrent, settingsKey); assertCurrent(); const body = facilitiesReportBody(current, { problem, location, urgent, selected, place: linkedPlace, reporter, impact: selected?.mapStatus ? impact : null }); await write.run({ path: `${root}/repairs`, body:{...body,...(trade?{trade}:{})} }); }
     catch (cause) { setError(repairError(cause)); } finally { pending.current = false; setSending(false); }
   };
   return <>
     {!settings.configured ? <><Notice tone="warning" message="Choose who receives repair reports before sending your first report." />{settings.can_manage ? <Button title="Set up repair reports" kind="secondary" onPress={() => navigation.onNavigate(domainHref('/areas/facilities', new URL(href, 'https://thatcampus.invalid').searchParams, { action: 'settings' }))} /> : <DomainText>Ask your campus administrator to set up repair reporting.</DomainText>}</> : null}
     {contextWarning ? <Notice tone="warning" message={contextWarning} /> : null}
     {settings.handler?.label ? <Notice message={`Reports go to ${settings.handler.label}.`} /> : null}
-    <Field label="Where?" value={location} onChangeText={setLocation} editable={!write.locked && !sending} placeholder="e.g. Main building, Room 101" maxLength={300} />
+    <ChoiceMenu label="Trade · optional" value={trade} options={[{value:'',label:'General repair'},...maintenanceTrades.map(value=>({value,label:tradeLabel(value)}))]} disabled={write.locked} onChange={setTrade}/><Field label="Where?" value={location} onChangeText={setLocation} editable={!write.locked && !sending} placeholder="e.g. Main building, Room 101" maxLength={300} />
     {selected ? <Row title={selected.label} detail={linkedPlace?.label} status="Linked to this report" /> : null}
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
       <Button title="Choose a place" kind="secondary" disabled={write.locked || sending} onPress={() => setChoose('places')} />
@@ -580,7 +581,7 @@ function RepairContent({ root, repair, write, lastAccepted, href, onNavigate, hi
       <Button title="Cancel" kind="secondary" disabled={write.locked || preparingAction || assigning || back.disabled} onPress={back.onPress} />
     </Section>}
     <View style={action ? { display: 'none' } : undefined}><FacilitiesExternalAccess root={root} repair={repair} write={write} lastAccepted={lastAccepted} href={href} onNavigate={onNavigate} onEditing={setExternalEditing} /></View>
-    {!repair.recovery_only ? <>{photos}
+    {!repair.recovery_only ? <>{!repair.external_view?<RepairCosts root={root} id={repair.id} disabled={write.locked}/>:null}{photos}
     <Disclosure title="Repair history" defaultOpen={historyPage > 1}>{repair.history.map(item => <Row key={item.id} variant="plain" title={facilitiesRepairHistoryLabel(item)} detail={`${item.actor_label} · ${domainDate(item.recorded_at, undefined, locale)}${item.note ? `\n${item.note}` : ''}${item.action === 'updated' && item.expected_finish_at ? `\nExpected finish · ${repairEstimateLabel(item.expected_finish_at,item.expected_finish_timezone, locale)}` : ''}`} status={stateLabel[item.state] ?? item.state} />)}
       <DomainPages page={historyPage} hasMore={Boolean(repair.history_has_more)} disabled={write.locked} onChange={onHistoryPage} />
     </Disclosure>

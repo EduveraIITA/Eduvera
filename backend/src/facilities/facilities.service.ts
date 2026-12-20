@@ -259,7 +259,7 @@ export class FacilitiesService {
   return this.db.transaction().execute(tx=>this.applyReport(tx,user,school,input));
  }
 
- private async applyReport(tx:Tx,user:AuthUser,school:string,input:ReportInput,intakeRevision?:number){
+ async applyReport(tx:Tx,user:AuthUser,school:string,input:ReportInput,intakeRevision?:number){
   const actor=await this.access.campus(tx,user,school);await this.ordinary(tx,user,school);await sql`SELECT pg_advisory_xact_lock(hashtextextended(${`facilities:${school}:${input.command_id}`},0))`.execute(tx);
   const existing=await tx.selectFrom('facilities_repairs').selectAll().where('school_id','=',school).where('id','=',input.command_id).executeTakeFirst();
   // Intake-rule updates take an exclusive lock on the same school row.
@@ -270,7 +270,10 @@ export class FacilitiesService {
   const reporter=input.reporter_person_id??actor.person_id;if(reporter!==actor.person_id)await this.access.manager(tx,user,school);
   const prepared=await this.model.prepare(tx,user,actor,{id:input.command_id,school_id:school,revision:existing?.revision??0,rule_id:rule.id},'reported',input,'facilities.report',{reporter_person_id:reporter,recorder_person_id:actor.person_id,assisted:reporter!==actor.person_id,rule_id:rule.id});
   if(prepared.replay){if(!existing)throw new ConflictException('The accepted repair source is unavailable.');return this.detailIn(tx,user,existing);}
-  await this.validateLocation(tx,school,input);await this.person(tx,school,reporter);const recipient=await this.endpoint(tx,school,rule.handler_person_id),verifier=rule.verifier_mode==='handler'?rule.handler_person_id:rule.verifier_mode==='named'?rule.verifier_person_id!:reporter;
+  await this.validateLocation(tx,school,input);await this.person(tx,school,reporter);
+  const tradeRoute=input.trade?(await sql<{handler_person_id:string;revision:number}>`SELECT handler_person_id,revision FROM facilities_trade_routes WHERE school_id=${school}::uuid AND trade=${input.trade} FOR SHARE`.execute(tx)).rows[0]:undefined;
+  const handler=tradeRoute?.handler_person_id??rule.handler_person_id,recipient=await this.endpoint(tx,school,handler),
+    verifier=rule.verifier_mode==='handler'?handler:rule.verifier_mode==='named'?rule.verifier_person_id!:reporter;
   // Passive reporters remain valid. Their exact verification route stays visibly
   // unresolved until an authorized explicit verifier replacement, never guessed.
   if(rule.verifier_mode!=='reporter')await this.endpoint(tx,school,verifier);const at=executionNow();
@@ -279,9 +282,15 @@ export class FacilitiesService {
    await this.ordinary(tx,user,school);
    if(current.agent_id!==actor.agent_id||current.person_id!==actor.person_id)throw new ForbiddenException('The current repair reporter changed. Review the report again.');
   }
-  const repair=await tx.insertInto('facilities_repairs').values({id:input.command_id,school_id:school,rule_id:rule.id,problem:input.problem,space_id:input.space_id,holding_id:input.holding_id,location_note:input.location_note,asset_impact:input.asset_impact??null,reporter_person_id:reporter,recorder_person_id:actor.person_id,coordinator_person_id:rule.handler_person_id,handler_person_id:rule.handler_person_id,verifier_person_id:verifier,urgent:input.urgent,state:'reported',wait_reason:null,expected_finish_at:null,created_at:at,updated_at:at}).returningAll().executeTakeFirstOrThrow();
+  const repair=await tx.insertInto('facilities_repairs').values({id:input.command_id,school_id:school,rule_id:rule.id,problem:input.problem,space_id:input.space_id,holding_id:input.holding_id,location_note:input.location_note,asset_impact:input.asset_impact??null,reporter_person_id:reporter,recorder_person_id:actor.person_id,coordinator_person_id:rule.handler_person_id,handler_person_id:handler,trade:input.trade??null,trade_route_revision:tradeRoute?.revision??null,verifier_person_id:verifier,urgent:input.urgent,state:'reported',wait_reason:null,expected_finish_at:null,created_at:at,updated_at:at}).returningAll().executeTakeFirstOrThrow();
   const receipt=await this.receipt(tx,user,repair,actor.person_id,prepared.prepared.command_id,'reported','');await this.model.finish(tx,user,repair,receipt,prepared.prepared,'facilities.report',recipient,await this.audience(tx,repair));
   await retainOperatingDestination(tx,user,school,'facilities',facilitiesHref(repair.id),{source:'accepted_facilities_report',onlyPending:true});return this.detailIn(tx,user,await this.repair(tx,school,repair.id));
+ }
+ async maintenanceCostAuthority(tx:Tx,user:AuthUser,school:string,id:string,write=false){
+  const repair=await this.repair(tx,school,id,write),permission=await this.readable(tx,user,repair);
+  const current=permission.actor.person_id,canRecord=!permission.external_only&&[repair.coordinator_person_id,repair.handler_person_id].includes(current)&&repair.state!=='closed';
+  if(permission.external_only||!permission.participant&&!permission.manager||write&&!canRecord)throw new ForbiddenException('Only the current internal repair team can record work costs.');
+  return {actor:permission.actor,canRecord};
  }
  private async receipt(tx:Tx,user:AuthUser,repair:Repair,person:string,command:string,action:FacilitiesAction,note:string,previousHandler:string|null=null,previousVerifier:string|null=null,previousCoordinator:string|null=null,reopenKind:'further_work'|'record_amendment'|null=null,reviewedZone?:string){
   const estimateTimezone = reviewedZone ?? await this.estimateTimezone(tx,repair,repair.revision-1);
