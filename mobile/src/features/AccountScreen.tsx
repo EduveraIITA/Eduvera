@@ -75,7 +75,7 @@ function CampusMemberships({ onNavigate, selecting }: Pick<Props, 'onNavigate'> 
   const live = session.environment.mode === 'live' && !session.environment.unavailable && !session.publicDemo;
   const setup = useMoreToolAccess('institution', !selecting && !session.setupRequired && !session.publicDemo);
   const canOpenCampuses = !setup.environment.unavailable && !setup.query.isError
-    && setup.resolved?.item.href === '/more/setup/institution';
+    && (setup.resolved?.item.href === '/more/setup/institution' || live && session.memberships.length > 1);
   const capacity = useApi<{ count: number; limit: number }>(live && !selecting ? endpoint : null);
   useScreenExitGuard({ blocked: busy, dirty: adding && !!name.trim() && !attempt.current,
     draftSignature: name, title: 'Leave the new workspace form?', message: 'Your unsubmitted workspace name will be discarded.' });

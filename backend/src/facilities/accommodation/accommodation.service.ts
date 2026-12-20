@@ -2400,9 +2400,13 @@ export class AccommodationService {
     try { return await this.db.transaction().execute(async tx => {
       const actor = await this.access.campus(tx,user,school), manager = await this.access.manages(tx,user,school), at = executionNow();
       const rows=(await sql<{ id:string;planned_starts_at:Date;planned_ends_at:Date;room_timezone:string|null;
-        actual_move_in_at:Date|null;room_label:string;resident_label:string;resident_person_id:string }>`
+        actual_move_in_at:Date|null;move_in_recorded_at:Date|null;room_label:string;resident_label:string;resident_person_id:string }>`
         SELECT stay.id,stay.planned_starts_at,stay.planned_ends_at,stay.room_timezone,stay.actual_move_in_at,
-          space.name room_label,trim(concat_ws(' ',resident.first_name,resident.last_name)) resident_label,stay.resident_person_id
+          space.name room_label,trim(concat_ws(' ',resident.first_name,resident.last_name)) resident_label,stay.resident_person_id,
+          (SELECT receipt.recorded_at FROM accommodation_receipts receipt
+            WHERE receipt.school_id=stay.school_id AND receipt.stay_id=stay.id AND receipt.action='moved_in'
+              AND receipt.actor_user_id=${user.id}::uuid AND receipt.actual_move_in_at=stay.actual_move_in_at
+            ORDER BY receipt.revision DESC LIMIT 1) move_in_recorded_at
         FROM accommodation_stays stay JOIN accommodation_rooms room ON room.school_id=stay.school_id AND room.id=stay.room_id
           JOIN campus_spaces space ON space.school_id=room.school_id AND space.id=room.space_id
           JOIN school_people resident ON resident.school_id=stay.school_id AND resident.id=stay.resident_person_id
@@ -2412,7 +2416,7 @@ export class AccommodationService {
           AND (stay.planned_starts_at AT TIME ZONE ${timeZone})::date<=${through}::date
           AND stay.planned_ends_at>${at} ORDER BY stay.planned_starts_at,stay.id`.execute(tx)).rows;
       return rows.map(row=>({id:row.id,planned_starts_at:iso(row.planned_starts_at)!,planned_ends_at:iso(row.planned_ends_at)!,
-        room_timezone:row.room_timezone,actual_move_in_at:iso(row.actual_move_in_at),room_label:row.room_label,
+        room_timezone:row.room_timezone,actual_move_in_at:iso(row.actual_move_in_at),move_in_recorded_at:iso(row.move_in_recorded_at),room_label:row.room_label,
         resident_label:row.resident_person_id===actor.person_id?null:row.resident_label,href:accommodationHref(row.id)}));
     }); } catch (error) { if (error instanceof ForbiddenException) return []; throw error; }
   }

@@ -190,6 +190,7 @@ export function InstitutionProfileEditor({ source, href, first }: { source: Acti
       </>}
       <ControlButton title="Save for later" disabled={busy} onPress={() => { void save('save_draft', 'later'); }} />
       <ControlButton title="Skip optional setup" disabled={busy} onPress={() => { void save('skip', 'start'); }} />
+      <ControlButton title="Sign out" disabled={busy} onPress={() => { void session.logout().catch(() => {}); }} />
     </> : <Button title="Save institution settings" disabled={!dirty} busy={busy} onPress={() => { void save('complete', 'settings'); }} /> : null}
   </Page>;
 }

@@ -1,5 +1,6 @@
 export function normalizeApiOrigin(value: string, development = false): string {
-  const url = new URL(value.trim());
+  let url: URL;
+  try { url = new URL(value.trim()); } catch { throw new Error("Enter a valid server address, for example https://app2.thatcampus.com."); }
   if (url.username || url.password || url.search || url.hash || !['', '/'].includes(url.pathname)) {
     throw new Error('Enter the server address without a path, password or query.');
   }

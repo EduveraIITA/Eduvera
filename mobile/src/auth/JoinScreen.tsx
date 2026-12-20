@@ -117,7 +117,8 @@ function InvitationForm({ fragment }: { fragment: string }) {
         <Field label="Email" placeholder="name@example.com" value={email} onChangeText={setEmail} keyboardType="email-address" autoComplete="email" maxLength={254} editable={!busy} />
         <Field label="Invitation code" placeholder="Enter invitation code" value={token} onChangeText={setToken} autoCapitalize="none" autoComplete="one-time-code" maxLength={100} editable={!busy} />
       </>}
-      <Button title="Continue" busy={busy} disabled={!email.trim() || !invitationToken.test(token.trim())} onPress={() => { void inspect(); }} />
+      <Notice message="Enter the six-digit code or the full invitation code provided by your campus." />
+      <Button title="Continue" busy={busy} disabled={!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim()) || !invitationToken.test(token.trim())} onPress={() => { void inspect(); }} />
       <ControlButton title="Sign in" disabled={busy} onPress={() => router.push('/login')} />
     </Section> : <>
       <Facts items={[{ label: 'Invited email', value: email }, { label: 'Campus', value: details.campus.name }]} />

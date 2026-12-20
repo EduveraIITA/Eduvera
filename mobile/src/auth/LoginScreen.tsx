@@ -35,6 +35,7 @@ export function LoginScreen({ resetToken, resetContinuation, initialMode = 'logi
   const [message, setMessage] = useState('');
   const [messageTone, setMessageTone] = useState<'success' | 'warning' | 'danger'>('danger');
   const [serverOpen, setServerOpen] = useState(false);
+  const [passwordVisible, setPasswordVisible] = useState(false);
   const [server, setServer] = useState(getApiOrigin());
   const [pinBusy, setPinBusy] = useState(false);
   const [manualDemo, setManualDemo] = useState<{ key: string; reason: 'manual' | 'unavailable' } | null>(null);
@@ -51,7 +52,7 @@ export function LoginScreen({ resetToken, resetContinuation, initialMode = 'logi
   const salesEntryBlocked = salesDemo && (mode !== 'login' || Boolean(resetToken || resetContinuation) || hasReturnTarget);
   const pinEntryKey = JSON.stringify([getApiOrigin(), session.scopeKey, pathname, session.status]);
   const manualChoice = manualDemo?.key === pinEntryKey ? manualDemo.reason : null;
-  const pinEligible = salesDemoEntryOrigin(getApiOrigin(), __DEV__) && session.status === 'anonymous' && !sessionError
+  const pinEligible = salesDemoEntryOrigin(getApiOrigin()) && session.status === 'anonymous' && !sessionError
     && initialMode === 'login' && mode === 'login' && !challenge && !resetToken && !resetContinuation && !hasReturnTarget
     && (pathname === '/' || pathname === '/login');
   const showPin = pinEligible && !manualChoice;
@@ -106,7 +107,11 @@ export function LoginScreen({ resetToken, resetContinuation, initialMode = 'logi
       } else setChallenge(await login(identifier, password));
     } catch (error) {
       if (recoverySent && recoveryState.current.identity === sourceIdentity && (!(error instanceof ApiError) || error.status >= 500 || error.status === 408)) setRecoveryUnknown(true);
-      try { assertRecovery?.(); if (mounted.current) setMessage(error instanceof Error ? error.message : 'We could not complete this request.'); } catch { /* A departed account/form never receives a proof result. */ }
+      try { assertRecovery?.(); if (mounted.current) {
+        const fields = error instanceof ApiError && error.details && typeof error.details === 'object' ? (error.details as { error?: { fields?: { password?: unknown } } }).error?.fields : undefined;
+        const rules = Array.isArray(fields?.password) ? fields.password.filter((rule): rule is string => typeof rule === 'string') : [];
+        setMessage([error instanceof Error ? error.message : 'We could not complete this request.', ...rules].join('\n'));
+      } } catch { /* A departed account/form never receives a proof result. */ }
     }
     finally { running.current = false; if (mounted.current) setBusy(false); }
   }
@@ -124,7 +129,7 @@ export function LoginScreen({ resetToken, resetContinuation, initialMode = 'logi
     } catch (cause) { if (mounted.current && presentation.current.focused) setMessage(cause instanceof Error ? cause.message : 'Google sign-in could not be confirmed. Start again.'); }
     finally { running.current = false; if (mounted.current) setBusy(false); }
   }
-  function changeMode(next: Mode) { if (running.current || salesDemo && next !== 'login') return; setMode(next); setMessage(''); setPassword(''); setConfirmation(''); setRecoveryUnknown(false); setResetDone(false); setChallenge(null); setCode(''); }
+  function changeMode(next: Mode) { if (running.current || salesDemo && next !== 'login') return; setMode(next); setServerOpen(false); setPasswordVisible(false); setMessage(''); setPassword(''); setConfirmation(''); setRecoveryUnknown(false); setResetDone(false); setChallenge(null); setCode(''); }
   function leaveAccountForm() {
     if (mode === 'reset') signInAfterReset();
     else if (initialMode === 'recovery') router.replace('/login');
@@ -187,7 +192,8 @@ export function LoginScreen({ resetToken, resetContinuation, initialMode = 'logi
         {mode !== 'login' || challenge ? <Text style={[styles.description, { color: colors.muted }]}>{resetDone ? 'Previous sessions are signed out. Sign in with your new password.' : resetEmailRequested ? message : challenge ? 'Enter the code from your authenticator or a recovery code.' : mode === 'register' ? 'Start with what your campus needs today.' : mode === 'recovery' ? 'Enter your account email to receive a reset link.' : mode === 'reset' ? 'Choose a password for your ThatCampus account.' : ''}</Text> : null}
         {resetDone || resetEmailRequested ? null : challenge ? <Field label="Verification or recovery code" placeholder="Enter your code" value={code} onChangeText={setCode} textContentType="oneTimeCode" editable={!busy} /> : <>
           {mode !== 'reset' ? <Field key={`identifier-${signInServer?.selected ?? 'default'}`} label={mode === 'login' ? 'Email or username' : 'Email'} placeholder={mode === 'login' ? 'name@example.com' : 'name@example.com'} value={identifier} onChangeText={value => { if (!running.current) setIdentifier(value); }} keyboardType="email-address" textContentType={salesDemo ? 'none' : 'username'} autoComplete={salesDemo ? 'off' : 'username'} editable={!busy} /> : null}
-          {mode !== 'recovery' ? <Field key={`password-${signInServer?.selected ?? 'default'}`} label={mode === 'reset' ? 'New password' : 'Password'} placeholder={mode === 'login' ? 'Enter password' : 'Choose a password'} value={password} onChangeText={value => { if (!running.current) setPassword(value); }} secureTextEntry textContentType={salesDemo ? 'none' : mode === 'login' ? 'password' : 'newPassword'} autoComplete={salesDemo ? 'off' : mode === 'login' ? 'current-password' : 'new-password'} editable={!busy && !recoveryUnknown} maxLength={128} onSubmitEditing={() => { if (mode !== 'reset' && identifier && password) void submit(); }} /> : null}
+          {mode !== 'recovery' ? <Field key={`password-${signInServer?.selected ?? 'default'}`} label={mode === 'reset' ? 'New password' : 'Password'} placeholder={mode === 'login' ? 'Enter password' : 'Choose a password'} value={password} onChangeText={value => { if (!running.current) setPassword(value); }} secureTextEntry={!passwordVisible} textContentType={salesDemo ? 'none' : mode === 'login' ? 'password' : 'newPassword'} autoComplete={salesDemo ? 'off' : mode === 'login' ? 'current-password' : 'new-password'} editable={!busy && !recoveryUnknown} maxLength={128} onSubmitEditing={() => { if (mode !== 'reset' && identifier && password) void submit(); }} /> : null}
+          {mode !== 'recovery' ? <Pressable accessibilityRole="button" accessibilityLabel={passwordVisible ? 'Hide password' : 'Show password'} onPress={() => setPasswordVisible(value => !value)} style={styles.link}><Text style={{ color: colors.link }}>{passwordVisible ? 'Hide password' : 'Show password'}</Text></Pressable> : null}
           {mode === 'reset' ? <><Text style={{ color: colors.muted,fontSize: 14,lineHeight: 21 }}>Use at least 12 characters with upper- and lowercase letters, a number and a symbol. Resetting signs out previous sessions.</Text><Field label="Confirm password" placeholder="Re-enter your password" value={confirmation} onChangeText={setConfirmation} secureTextEntry textContentType="newPassword" autoComplete="new-password" maxLength={128} editable={!busy && !recoveryUnknown} onSubmitEditing={() => { if (canSavePassword) void submit(); }} /></> : null}
         </>}
         {sessionError ? <><Notice message={sessionError} tone="warning" /><Button title="Retry sign-out" kind="secondary" busy={busy} onPress={() => { setBusy(true); void logout().finally(() => setBusy(false)); }} /></> : null}
@@ -204,7 +210,7 @@ export function LoginScreen({ resetToken, resetContinuation, initialMode = 'logi
         {(challenge || mode !== 'login') && !resetDone ? <Glass style={styles.switcher}><Pressable accessibilityRole="button" disabled={busy} style={styles.link} onPress={leaveAccountForm}><Text style={[styles.linkText, { color: colors.ink }]}>{mode === 'recovery' && session.status === 'authenticated' ? 'Back to ThatCampus' : 'Back to sign in'}</Text></Pressable></Glass> : null}
         {pinEligible && manualChoice === 'manual' ? <Pressable accessibilityRole="button" disabled={busy} style={styles.link}
           onPress={() => { setIdentifier(''); setPassword(''); setMessage(''); setManualDemo(null); }}><Text style={[styles.linkText, { color: colors.link }]}>Use sales PIN</Text></Pressable> : null}
-        {__DEV__ && !signInServer ? <><Pressable accessibilityRole="button" disabled={busy} style={styles.link} onPress={() => setServerOpen(!serverOpen)}><Text style={{ color: colors.muted, fontSize: 13 }}>Development server</Text></Pressable>{serverOpen ? <><Field label="API server address" value={server} onChangeText={setServer} keyboardType="url" editable={!busy} /><Button title="Use this server" kind="secondary" disabled={busy} onPress={() => { try { setApiOrigin(server); setServerOpen(false); setMessageTone('success'); setMessage('Server address updated.'); } catch (error) { setMessageTone('danger'); setMessage(String(error)); } }} /></> : null}</> : null}
+        {__DEV__ && !signInServer ? <><Pressable accessibilityRole="button" disabled={busy} style={styles.link} onPress={() => setServerOpen(!serverOpen)}><Text style={{ color: colors.muted, fontSize: 13 }}>Development server</Text></Pressable>{serverOpen ? <><Field label="API server address" value={server} onChangeText={setServer} keyboardType="url" editable={!busy} /><Button title="Use this server" kind="secondary" disabled={busy} onPress={() => { try { setApiOrigin(server); setServerOpen(false); setMessageTone('success'); setMessage('Server address updated.'); } catch (error) { setMessageTone('danger'); setMessage(error instanceof Error ? error.message : 'Enter a valid server address.'); } }} /></> : null}</> : null}
         </>}
         {Platform.OS === 'web' && salesDemo && !challenge && !pinBusy && !busy ? <Link href={`${CAMPUS_WEB_ORIGIN}/login` as never} asChild>
           <Pressable accessibilityRole="link" style={styles.link}><Text style={[styles.linkText, { color: colors.muted }]}>Back to ThatCampus</Text></Pressable>

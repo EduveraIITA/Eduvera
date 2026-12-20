@@ -753,7 +753,7 @@ export class CampusEventsService {
       ORDER BY name,student.id
     `.execute(this.db)).rows : [];
     const staff = role === "admin" ? (await sql<{ user_id: string; name: string }>`
-      SELECT DISTINCT membership.user_id,concat_ws(' ',account.first_name,account.last_name) AS name
+      SELECT DISTINCT membership.user_id,COALESCE(NULLIF(btrim(concat_ws(' ',account.first_name,account.last_name)),''), NULLIF(account.username,''), 'Campus staff') AS name
       FROM school_memberships membership JOIN users account ON account.id=membership.user_id AND account.is_active
       WHERE membership.school_id=${schoolId}::uuid AND membership.role IN ('staff','admin') AND membership.is_active
       ORDER BY name,membership.user_id
@@ -1060,7 +1060,7 @@ export class CampusEventsService {
         ))
     `.execute(db)).rows[0]!;
     const staff = (await sql<{ user_id: string; name: string; role: "organizer" | "duty_staff" | "attendance_taker" }>`
-      SELECT staff.user_id,concat_ws(' ',account.first_name,account.last_name) AS name,staff.role
+      SELECT staff.user_id,COALESCE(NULLIF(btrim(concat_ws(' ',account.first_name,account.last_name)),''), NULLIF(account.username,''), 'Campus staff') AS name,staff.role
       FROM campus_event_staff staff JOIN users account ON account.id=staff.user_id
       WHERE staff.event_id=${event.id}::uuid ORDER BY name,staff.role,staff.user_id
     `.execute(db)).rows;
@@ -1378,8 +1378,9 @@ export class CampusEventsService {
         OR (${event.audience_mode}='students' AND EXISTS(SELECT 1 FROM campus_event_selected_students audience
           WHERE audience.event_id=${event.id}::uuid AND audience.student_id=student.id))
       )
-        AND enrollment.enrolled_on<=(${event.starts_at}::timestamptz AT TIME ZONE school.timezone)::date
-        AND (${event.starts_at}::timestamptz AT TIME ZONE school.timezone)::date BETWEEN term.starts_on AND term.ends_on
+        AND enrollment.enrolled_on<=(${event.starts_at}::timestamptz AT TIME ZONE COALESCE(${event.operating_timezone},school.timezone))::date
+        AND (enrollment.inactive_from IS NULL OR enrollment.inactive_from>(${event.starts_at}::timestamptz AT TIME ZONE COALESCE(${event.operating_timezone},school.timezone))::date)
+        AND (${event.starts_at}::timestamptz AT TIME ZONE COALESCE(${event.operating_timezone},school.timezone))::date BETWEEN term.starts_on AND term.ends_on
       ORDER BY student.id
     `.execute(db)).rows.map((row) => row.student_id);
   }
@@ -1524,7 +1525,7 @@ export class CampusEventsService {
         const sessionCount = Number((await sql<{ value: string }>`SELECT count(*)::text AS value FROM campus_event_sessions WHERE event_id=${event.id}::uuid`.execute(db)).rows[0]?.value ?? 0);
         if (!sessionCount) throw new BadRequestException("Add at least one event session before publishing.");
         const students = await this.rosterStudentIds(db, event, legacyTest);
-        if (!students.length) throw new BadRequestException("The selected audience has no active enrolled students.");
+        if (!students.length) throw new BadRequestException("No student in the selected audience has an active enrollment covering the event date. Check the teaching period, enrollment dates and audience.");
         if (event.audience_mode === "students") {
           const selectedCount = Number((await sql<{ value: string }>`SELECT count(*)::text AS value
             FROM campus_event_selected_students WHERE event_id=${event.id}::uuid`.execute(db)).rows[0]?.value ?? 0);

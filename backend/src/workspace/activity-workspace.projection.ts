@@ -20,7 +20,7 @@ export class ActivityWorkspaceProjection {
     @Inject(HUMAN_AGENT_IDENTITY_PORT) private readonly identities: HumanAgentIdentityPort) {}
 
   async load(user: AuthUser, snapshot: WorkspaceRepositorySnapshot, at: Date, date: string, ...[, campusId]: [navigationOnly?: boolean, campusId?: string]): Promise<{
-    assignments: ResponsibilityAssignmentProjection[]; now: WorkspaceRecord[]; next: WorkspaceRecord[]; work: WorkspaceWorkRecord[];
+    assignments: ResponsibilityAssignmentProjection[]; now: WorkspaceRecord[]; next: WorkspaceRecord[]; work: WorkspaceWorkRecord[]; completed?: WorkspaceRecord[];
   }> {
     const schoolId = snapshot.institution.id;
     const actor = await this.db.transaction().execute((tx) => this.identities.resolveAccountEndpoint(tx, { school_id: schoolId, user_id: user.id, at: at.toISOString() }));
@@ -118,20 +118,33 @@ export class ActivityWorkspaceProjection {
         authority_source_ref: actor.person_id, fallback_agent_id: null, source_domain: "timetable", source_record_id: actor.person_id,
         source_revision: 1, revision: 1, projection_source: "canonical" });
     }
-    const now: WorkspaceRecord[] = [], next: WorkspaceRecord[] = [];
+    const now: WorkspaceRecord[] = [], next: WorkspaceRecord[] = [], completed: WorkspaceRecord[] = [];
+    const completedRegisters = new Map<string, { register_id: string; submitted_at: Date }>();
     const existingOccurrences = new Map<string, string | null>();
     if (participantOccurrences.length) {
       const ids = participantOccurrences.map(occurrence => occurrence.id);
-      const records = (await sql<{ id: string; register_id: string | null }>`SELECT occurrence.id,register.id AS register_id
+      const records = (await sql<{ id: string; register_id: string | null; submitted_by: string | null; submitted_at: Date | null; state: string | null }>`SELECT occurrence.id,register.id AS register_id, register.submitted_by, register.submitted_at, register.state
         FROM schedule_activity_occurrences occurrence LEFT JOIN activity_attendance_registers register
           ON register.school_id=occurrence.school_id AND register.occurrence_id=occurrence.id
         WHERE occurrence.school_id=${schoolId}::uuid AND occurrence.id=ANY(${sql.val(ids)}::uuid[])`.execute(this.db)).rows;
-      for (const record of records) existingOccurrences.set(record.id, record.register_id);
+      for (const record of records) {
+        existingOccurrences.set(record.id, record.register_id);
+        if (record.register_id && record.submitted_by === user.id && record.submitted_at && ['submitted', 'locked'].includes(record.state ?? '')) {
+          completedRegisters.set(record.id, { register_id: record.register_id, submitted_at: record.submitted_at });
+        }
+      }
     }
     const campusByOccurrence = campusId ? await resolveActivityCampuses(this.db, schoolId, participantOccurrences) : undefined;
     for (const occurrence of participantOccurrences) {
       const located = campusByOccurrence?.get(occurrence.id);
       if (located && located !== campusId) continue;
+      const submitted = completedRegisters.get(occurrence.id);
+      if (submitted && (authority?.record || authority?.review)) completed.push({
+        id: `activity-attendance-submitted:${submitted.register_id}`, title: `Attendance recorded · ${occurrence.title}`,
+        status_label: "Submitted", starts_at: new Date(submitted.submitted_at).toISOString(), source_label: "Attendance", tone: "success",
+        href: `/areas/attendance/registers?${new URLSearchParams({ date: occurrence.local_date, register_id: submitted.register_id })}`,
+        action_label: "Open register",
+      });
       if (Date.parse(occurrence.ends_at) <= at.getTime()) continue;
       const current = Date.parse(occurrence.starts_at) <= at.getTime();
       const canRecord = occurrence.recorder_person_id === actor.person_id && authority?.record;
@@ -166,6 +179,6 @@ export class ActivityWorkspaceProjection {
       };
       (current ? now : next).push(record);
     }
-    return { assignments: records.assignments, now, next: upcomingWorkspaceRecords(next), work };
+    return { assignments: records.assignments, now, next: upcomingWorkspaceRecords(next), work, completed };
   }
 }

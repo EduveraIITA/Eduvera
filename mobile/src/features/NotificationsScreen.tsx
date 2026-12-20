@@ -141,9 +141,9 @@ function NotificationList({ onNavigate }: Props) {
         <Text style={{ color: colors.muted, fontSize: 14, lineHeight: 21 }}>Choose which routine updates appear in your bell. Safety alerts, required acknowledgements and assigned work stay available.</Text>
         {readOnlyPreferences ? <Notice message="Preferences in this finished Simulation are read-only." /> : null}
         {preferences.isPending ? <Loading /> : !confirmed ? <Empty title="Preferences could not load" onRetry={() => void preferences.refetch()} />
-          : routineNotificationCategories.map(category => <View key={category} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48 }}>
-            <Text style={{ color: colors.ink, flex: 1, fontSize: 16, lineHeight: 24 }}>{preferenceLabel[category]}</Text>
-            <Switch accessibilityLabel={preferenceLabel[category]} value={!confirmed.muted_categories.includes(category)}
+          : routineNotificationCategories.map(category => <View key={category} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 48, minWidth: 0, alignSelf: 'stretch' }}>
+            <Text style={{ color: colors.ink, flex: 1, minWidth: 0, flexShrink: 1, fontSize: 16, lineHeight: 24 }}>{preferenceLabel[category]}</Text>
+            <Switch style={{ flexShrink: 0 }} accessibilityLabel={preferenceLabel[category]} value={!confirmed.muted_categories.includes(category)}
               disabled={readOnlyPreferences || preferencesBusy || markingRead || preferences.isFetching}
               onValueChange={visible => void savePreference(category,visible)} />
           </View>)}
