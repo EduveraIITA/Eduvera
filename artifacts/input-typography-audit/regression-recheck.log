@@ -1,0 +1,41 @@
+✔ browser bootstrap permits cookie session reads while all campus data stays blocked (66.569125ms)
+✔ cookie transport owns credentials and namespace headers while retaining command identity (1.562209ms)
+✔ browser auth and Simulation control-plane reads carry cookies without a domain namespace (1.7995ms)
+✔ unsafe requests read the current signed CSRF cookie; safe methods never forward an override (1.258667ms)
+✔ missing CSRF blocks unsafe I/O even with a caller token, except the exact browser logout endpoint (1.844125ms)
+✔ browser origin is pinned and native bearer bindings and endpoints are rejected before transport (0.305333ms)
+✔ a bad public browser sign-in or account ceremony never expires the current binding (0.712459ms)
+✔ a current protected 401 preserves its HTTP refusal and leaves the expired cookie binding blocked (0.256792ms)
+✔ obsolete cookie auth 200 cannot reveal old data or expire a newly confirmed account (0.439375ms)
+✔ obsolete cookie auth 401 cannot reveal old data or expire a newly confirmed account (0.287333ms)
+✔ a cookie auth body is rechecked after reading, before its stale 401 callback can run (1.4545ms)
+✔ current domain environment conflict blocks campus traffic and requests verification once (0.524958ms)
+✔ an obsolete domain 409 cannot block or invoke callbacks for the newly confirmed world (0.561042ms)
+✔ ordinary revision conflicts and auth or Simulation control-plane 409s do not trigger world recovery (0.747833ms)
+✔ unavailable and locally signed-out cookie states block data but keep account recovery available (0.772417ms)
+✔ blocking aborts domain requests while an outstanding cookie-setting response settles with an obsolete JS result (0.241333ms)
+✔ cookie downloads need confirmed authentication, retain world headers, and clean temporary bytes (1.263083ms)
+✔ cookie binding changes during download availability or byte writing prevent presentation (1.521334ms)
+✔ cookie downloads preserve byte limits and refuse omitted Simulation source content before temporary storage (2.016417ms)
+✔ cookie transport bounds JSON and refuses proxy HTML, redirects and non-API destinations (3.043166ms)
+✔ important date validation appears next to Review and preserves the exact authorised publication (287.375041ms)
+✔ event register avoids a duplicate only for an enabled selector that represents the status (46858.0605ms)
+✔ missing browser cookie is refreshed once without dispatching an unprotected PIN (17.144208ms)
+✔ sales PIN entry is exact-origin or loopback-development only, with four ASCII digits (0.154833ms)
+✔ sales PIN catalogue rejects expired, duplicate and unavailable-account wire data and binds exact selection echo (0.71575ms)
+✔ browser uses CSRF-protected sales ceremonies and the normal authenticated session verification (1.823125ms)
+✔ PIN refusal is an anonymous ceremony, wrong echo never installs a session, and customer origin refuses the action (1.34725ms)
+✔ mounted sales flow waits for a PIN, exposes unavailable slots, signs selected account only and clears departed grants (46508.263833ms)
+✔ shared inputs explicitly reset native placeholder and value tracking (1.005333ms)
+✔ search keyboard submission cannot bypass a busy, disabled or too-short search action (0.319209ms)
+✔ localized search actions clear the draft and submitted query once without submitting again (0.638ms)
+onLayout relies on ResizeObserver which is not supported by your browser. Please include a polyfill, e.g., https://github.com/que-etc/resize-observer-polyfill.
+✔ feedback request labels selectors, exposes selection state on web, and enforces the parameter limit (13749.291084ms)
+ℹ tests 32
+ℹ suites 0
+ℹ pass 32
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 64709.609417

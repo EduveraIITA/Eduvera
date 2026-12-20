@@ -1,0 +1,14 @@
+{
+  "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "release": "6c5fab65b00c79f3c42179d30167367fc3887789",
+  "status": "route-unconfirmed",
+  "writes": [
+    "/api/v1/auth/sales-demo/unlock/",
+    "/api/v1/auth/sales-demo/login/"
+  ],
+  "errors": [],
+  "authGuidanceRedirect": false,
+  "landed": "/login",
+  "captureError": "page.screenshot: Timeout 7000ms exceeded.",
+  "logout": 204
+}

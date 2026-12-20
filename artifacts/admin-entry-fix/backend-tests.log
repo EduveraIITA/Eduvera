@@ -1,0 +1,12 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/whole-campus-guidance.integration.test.ts (10 tests | 1 skipped) 1259ms
+   ✓ native whole-campus starting guidance > enabling or opening guidance preserves an accepted exact assignment source  611ms
+ ✓ test/whole-campus-guidance.contracts.test.ts (20 tests) 4ms
+
+ Test Files  2 passed (2)
+      Tests  29 passed | 1 skipped (30)
+   Start at  19:19:22
+   Duration  234.40s (transform 51.68s, setup 0ms, collect 202.53s, tests 1.26s, environment 0ms, prepare 14.49s)
+

@@ -1,0 +1,21 @@
+{
+  "localIntegration": {
+    "passed": 29,
+    "skipped": 1,
+    "skippedReason": "optional Simulation target not supplied; local isolated database was removed after tests"
+  },
+  "mobileEntryTestsPassed": 16,
+  "conformanceRevision": 708,
+  "customerRelease": "6282f2ccf646f61addac67ee7ab5438d0f3b310f",
+  "salesRelease": "6c5fab65b00c79f3c42179d30167367fc3887789",
+  "localPreview": {
+    "port": 8082,
+    "httpStatus": 200,
+    "backendReadiness": {
+      "status": "ready",
+      "database": "ok",
+      "events": "ok"
+    }
+  },
+  "reportedCause": "Auth profile repeatedly issued whole_campus guidance_resume when status was ready; shared routing consumed it on every sign-in."
+}

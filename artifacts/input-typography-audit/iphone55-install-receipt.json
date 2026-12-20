@@ -1,0 +1,23 @@
+{
+  "status": "passed",
+  "verifiedAt": "2026-12-20T13:41:22.277913+00:00",
+  "deviceModel": "iPhone 15",
+  "bundleIdentifier": "app.thatcampus.mobile",
+  "previousInstalledBuild": "54",
+  "installedBuild": "55",
+  "mobileSourceRelease": "b4ed0d51ca9372757d2b633c3029f0066e6345f8",
+  "bundleSha256": "04cbc011a436aeb7afbaebc49f72cfdd1766eba76e13fa787c517f50bd1da458",
+  "releaseBuildSucceeded": true,
+  "codeSignatureVerified": true,
+  "installationMethod": "In-place CoreDevice upgrade",
+  "dataResetPerformed": false,
+  "launchSucceeded": true,
+  "compiledHints": [
+    "name@example.com",
+    "Enter password",
+    "e.g. Helpfulness of examples",
+    "e.g. Asha",
+    "Name, code or role"
+  ],
+  "physicalScreenScreenshotAfterInstall": false
+}
