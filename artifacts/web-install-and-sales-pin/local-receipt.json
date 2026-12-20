@@ -1,0 +1,32 @@
+{
+  "status": "local-passed",
+  "source": {
+    "customer": "eb948b491cdeaf24f92ec33011711330965d7552",
+    "sales": "10d2bbe76893138d537356923a3bc9324878093d"
+  },
+  "reportedFailures": {
+    "touchIcon": "public HTML advertised only unavailable /favicon.ico; PNG touch icon and manifest endpoints returned 404",
+    "pin": "at reported time CSRF bootstrap GET returned 200; no sales unlock POST received"
+  },
+  "freshWebKit": {
+    "pinUnlockStatus": 200,
+    "catalogue": [
+      "Coaching centre",
+      "School",
+      "Engineering institute"
+    ]
+  },
+  "isolatedBlockedCookie": {
+    "csrfReads": 2,
+    "pinPosts": 0
+  },
+  "focusedMobileTestsPassed": 107,
+  "backendBrandAndAssetTestsPassed": 9,
+  "mobileTypecheckPassed": true,
+  "conformancePassed": true,
+  "localWebExportPassed": true,
+  "localPreviewIconRequestsPassed": true,
+  "customerCiRun": 50619080004,
+  "salesCloudBuild": "90f5e355-b23e-4eaf-8b82-63d684a2962e",
+  "limitation": "Affected iPhone cookie settings not verified; fresh WebKit did not reproduce original refusal."
+}

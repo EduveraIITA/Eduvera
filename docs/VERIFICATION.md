@@ -7,6 +7,43 @@ cleanup itself did not run product tests, change data, deploy code or certify a
 device. Use the [contract map](blueprint/README.md) for the owning requirements and
 the [implementation plan](blueprint/IMPLEMENTATION_PLAN.md) for current priorities.
 
+## Web home-screen artwork and sales PIN recovery
+
+On 20 December 2026 the active Expo web document linked a missing favicon and
+omitted the supplied touch icon and install manifest. The public endpoints for
+these assets returned 404. The active web bundle now packages the approved
+180, 192 and 512 pixel artwork, root fallback touch icon, favicon and standalone
+manifest. The [local receipt](../artifacts/web-install-and-sales-pin/local-receipt.json)
+records the production web export, local preview HTTP checks, 107 focused mobile
+tests, nine backend branding/static-asset tests, typecheck and conformance.
+
+The reported PIN failure reached the CSRF bootstrap endpoint, but the service
+received no PIN POST. A fresh iPhone-sized WebKit session unlocked all three
+slots. Missing-cookie recovery now refreshes the CSRF bootstrap once before
+retrying the pre-dispatch refusal. The [isolated browser receipt](../artifacts/web-install-and-sales-pin/blocked-cookie-receipt.json)
+confirms that persistent cookie refusal shows an actionable message with zero
+PIN submissions. The PIN security checks and backend attempt limits are unchanged.
+The affected physical browser's cookie settings were unavailable for verification.
+
+The dedicated sales release [passed candidate checks](../artifacts/web-install-and-sales-pin/sales-candidate-checks.json)
+and [was promoted](../artifacts/web-install-and-sales-pin/sales-promotion.json)
+to all traffic on `10d2bbe76893138d537356923a3bc9324878093d`. Public asset reads
+matched the approved PNG bytes and the [live WebKit PIN check](../artifacts/web-install-and-sales-pin/sales-public-webkit.log)
+confirmed the three demo choices. A subsequent [three-demo WebKit receipt](../artifacts/web-install-and-sales-pin/sales-three-demo-webkit.json)
+confirmed each director/principal sign-in through the ordinary PIN selection,
+authenticated session/profile and logout. The initial browser navigation wait
+was inconclusive; this receipt covers authentication and sign-out.
+
+The [customer release](../artifacts/web-install-and-sales-pin/customer-deployment/release.json)
+passed [CI](https://github.com/EduveraIITA/Eduvera/actions/runs/50619080004),
+including 626 fast backend, 37 additional backend, 369 PostgreSQL, 2,468 mobile
+and 45 release guard tests. The [public asset receipt](../artifacts/web-install-and-sales-pin/customer-public-assets.json)
+confirms the exact deployed release `eb948b491cdeaf24f92ec33011711330965d7552`,
+healthy readiness, the actual home-screen icon and manifest metadata, and all
+five PNG URLs matching the packaged artwork. This web release needs no native
+app installation. The Add to Home Screen sheet on the affected physical phone
+was unavailable for repeat verification.
+
 ## College role workflow completion
 
 The 20 December 2026 follow-up adds genuine higher-education Finance delegation,

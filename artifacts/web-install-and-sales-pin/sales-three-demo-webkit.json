@@ -1,0 +1,29 @@
+{
+  "checkedAt": "2026-12-20T11:46:56.180Z",
+  "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "checks": [
+    {
+      "name": "Coaching centre",
+      "account": "Director",
+      "pinAndSelection": "passed",
+      "session": "authenticated",
+      "logout": 204
+    },
+    {
+      "name": "School",
+      "account": "Principal",
+      "pinAndSelection": "passed",
+      "session": "authenticated",
+      "logout": 204
+    },
+    {
+      "name": "Engineering institute",
+      "account": "Institute director · All campuses",
+      "pinAndSelection": "passed",
+      "session": "authenticated",
+      "logout": 204
+    }
+  ],
+  "forbiddenWrites": [],
+  "status": "passed"
+}

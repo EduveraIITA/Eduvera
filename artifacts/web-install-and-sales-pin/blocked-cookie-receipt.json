@@ -1,0 +1,9 @@
+{
+  "checkedAt": "2026-12-20T11:28:30.109Z",
+  "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "fixture": "isolated compiled-web browser with deliberately unavailable cookie",
+  "csrfReads": 2,
+  "pinPosts": 0,
+  "status": "passed",
+  "message": "Browser cookie recovery retries once, explains persistent refusal and never transmits the PIN without CSRF."
+}
