@@ -1,0 +1,23 @@
+request GET /api/v1/auth/session/
+response 200 /api/v1/auth/session/
+request GET /api/v1/auth/sales-demo-config/
+response 200 /api/v1/auth/sales-demo-config/
+request GET /api/v1/auth/csrf/
+response 200 /api/v1/auth/csrf/
+request POST /api/v1/auth/sales-demo/unlock/
+response 200 /api/v1/auth/sales-demo/unlock/
+screen Choose a demo
+Choose the institution you want to demonstrate.
+Coaching centre
+School
+Engineering institute
+Start over
+Use account credentials
+Back to ThatCampus
+cookie names [
+  {
+    name: 'csrftoken',
+    path: '/',
+    domain: 'thatcampus-sales-demo-367469594690.asia-south1.run.app'
+  }
+]

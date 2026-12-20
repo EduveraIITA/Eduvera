@@ -1,0 +1,13 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/public-branding.test.ts (5 tests) 988ms
+   ✓ public ThatCampus branding > serves the supplied transparent email wordmark without a built SPA and preserves immutable old email URLs  555ms
+ ✓ test/web-assets.test.ts (4 tests) 888ms
+   ✓ packaged universal web delivery > serves Expo JavaScript, CanvasKit WASM, fonts and retained public icons with their actual MIME types  857ms
+
+ Test Files  2 passed (2)
+      Tests  9 passed (9)
+   Start at  16:56:06
+   Duration  7.70s (transform 270ms, setup 0ms, collect 4.79s, tests 1.88s, environment 0ms, prepare 581ms)
+
