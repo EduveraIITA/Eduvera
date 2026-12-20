@@ -1,0 +1,10 @@
+{
+  "status": "passed",
+  "verifiedAt": "2026-12-20T09:17:02.291820+00:00",
+  "salesRelease": "bd09346f08a7fe47476c11dd52bb1dd0bcf24a22",
+  "salesReady": true,
+  "salesPinEnabled": true,
+  "customerRelease": "d73ff19debf3a6c2cfedc5dc2ca7d96cdcc36e75",
+  "customerUnchanged": true,
+  "customerReady": true
+}

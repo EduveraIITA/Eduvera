@@ -1,0 +1,432 @@
+{
+  "origin": "https://institute-candidate---thatcampus-sales-demo-g4mo4unk4a-el.a.run.app",
+  "startedAt": "2026-12-20T08:57:44.152Z",
+  "roles": [
+    {
+      "role": "owner",
+      "passed": true,
+      "pinSelection": true,
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "in-out",
+        "assessments",
+        "events",
+        "messages",
+        "departure",
+        "reports",
+        "insights",
+        "people",
+        "fees",
+        "resources",
+        "facilities",
+        "accommodation",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "today": {
+        "now": 1,
+        "priority_ids": 8,
+        "next": 693,
+        "limitations": 0,
+        "completed_automatically": 0
+      },
+      "work": {
+        "needs_me": 16,
+        "waiting": 0
+      }
+    },
+    {
+      "role": "admin",
+      "passed": true,
+      "pinSelection": true,
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "in-out",
+        "assessments",
+        "events",
+        "messages",
+        "departure",
+        "reports",
+        "insights",
+        "people",
+        "fees",
+        "resources",
+        "facilities",
+        "accommodation",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "today": {
+        "now": 1,
+        "priority_ids": 1,
+        "next": 691,
+        "limitations": 0,
+        "completed_automatically": 0
+      },
+      "work": {
+        "needs_me": 3,
+        "waiting": 0
+      }
+    },
+    {
+      "role": "teacher",
+      "passed": true,
+      "pinSelection": true,
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "assessments",
+        "messages",
+        "insights",
+        "resources",
+        "facilities",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "today": {
+        "now": 1,
+        "priority_ids": 2,
+        "next": 31,
+        "limitations": 0,
+        "completed_automatically": 2
+      },
+      "work": {
+        "needs_me": 43,
+        "waiting": 3
+      }
+    },
+    {
+      "role": "student",
+      "passed": false,
+      "pinSelection": true,
+      "areas": [
+        "timetable",
+        "calendar",
+        "assessments",
+        "messages",
+        "reports",
+        "resources",
+        "facilities",
+        "accommodation",
+        "dining"
+      ],
+      "today": {
+        "now": 0,
+        "priority_ids": 1,
+        "next": 24,
+        "limitations": 0,
+        "completed_automatically": 0
+      },
+      "work": {
+        "needs_me": 8,
+        "waiting": 2
+      }
+    }
+  ],
+  "checks": [
+    {
+      "method": "GET",
+      "path": "/releasez",
+      "status": 200,
+      "durationMs": 276
+    },
+    {
+      "method": "GET",
+      "path": "/readyz",
+      "status": 200,
+      "durationMs": 156
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/auth/sales-demo-config/",
+      "status": 200,
+      "durationMs": 66
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 401,
+      "durationMs": 68
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/sales-demo/unlock/",
+      "status": 200,
+      "durationMs": 276
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/sales-demo/login/",
+      "status": 200,
+      "durationMs": 247
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 1981
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 91
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/sales-demo/login/",
+      "status": 200,
+      "durationMs": 455
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 1631
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 89
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/sales-demo/login/",
+      "status": 200,
+      "durationMs": 250
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 10574
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/campus-scenes/5d99e6ea-21ca-4444-a370-9154714f1034/published/",
+      "status": 200,
+      "durationMs": 355
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/campus-view/operations?campus_id=5d99e6ea-21ca-4444-a370-9154714f1034",
+      "status": 200,
+      "durationMs": 15068
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/campus-scenes/f42f7fbd-46d7-401f-9e31-97cad6a17905/published/",
+      "status": 200,
+      "durationMs": 146
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/campus-view/operations?campus_id=f42f7fbd-46d7-401f-9e31-97cad6a17905",
+      "status": 200,
+      "durationMs": 14032
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/campus-scenes/1a37f7f0-cea5-4431-9bed-8644daba91ad/published/",
+      "status": 200,
+      "durationMs": 157
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/campus-view/operations?campus_id=1a37f7f0-cea5-4431-9bed-8644daba91ad",
+      "status": 200,
+      "durationMs": 31092
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/learning/offerings/programmes/?include_intake=1",
+      "status": 200,
+      "durationMs": 283
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/governance/workspace/",
+      "status": 200,
+      "durationMs": 238
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/fees/?limit=100",
+      "status": 200,
+      "durationMs": 1706
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/institution-setup/",
+      "status": 403,
+      "durationMs": 74
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/institution-setup/",
+      "status": 403,
+      "durationMs": 185
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 90
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/sales-demo/login/",
+      "status": 200,
+      "durationMs": 731
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 24281
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/assessments/104afc1d-bc60-52a0-8809-f1a8eadb66ef/sitting/",
+      "status": 200,
+      "durationMs": 430
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 162
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/sales-demo/login/",
+      "status": 200,
+      "durationMs": 761
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 17489
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/learning/offerings/3a219b22-13d1-42ce-ba6a-bedc8458a658/",
+      "status": 200,
+      "durationMs": 292
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/assessments/343c0ac8-c508-5b09-8f56-9a3e42ec8953/",
+      "status": 200,
+      "durationMs": 412
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/learning/assignments/?offering_id=3a219b22-13d1-42ce-ba6a-bedc8458a658",
+      "status": 200,
+      "durationMs": 280
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/resources/loans/86f5eb8b-f40c-4640-a0e9-7e55c44194a2",
+      "status": 200,
+      "durationMs": 292
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 189
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/sales-demo/login/",
+      "status": 200,
+      "durationMs": 738
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 15094
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/learning/offerings/3a219b22-13d1-42ce-ba6a-bedc8458a658/",
+      "status": 200,
+      "durationMs": 397
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/academic-reports/mine/?person_id=0d2f3c62-cbdb-4ac3-81ca-cd56a40ce2fa",
+      "status": 200,
+      "durationMs": 266
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/assessments/mine/?person_id=0d2f3c62-cbdb-4ac3-81ca-cd56a40ce2fa",
+      "status": 200,
+      "durationMs": 302
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/academic-reports/mine/?person_id=a752ed39-f1e9-4213-a6fc-fb6719f136ca",
+      "status": 403,
+      "durationMs": 177
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/learning/offerings/0795748c-6877-4621-a34f-32423789d7b9/",
+      "status": 403,
+      "durationMs": 277
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 195
+    }
+  ],
+  "pin": [
+    {
+      "check": "all three exact catalogues available",
+      "counts": [
+        {
+          "id": "coaching",
+          "accounts": 8
+        },
+        {
+          "id": "school",
+          "accounts": 8
+        },
+        {
+          "id": "engineering",
+          "accounts": 17
+        }
+      ]
+    },
+    {
+      "check": "retained demonstration owner",
+      "slot": "coaching",
+      "exactScope": true
+    },
+    {
+      "check": "retained demonstration owner",
+      "slot": "school",
+      "exactScope": true
+    }
+  ],
+  "status": "failed",
+  "failure": "The operation was aborted due to timeout",
+  "finishedAt": "2026-12-20T09:01:36.831Z"
+}

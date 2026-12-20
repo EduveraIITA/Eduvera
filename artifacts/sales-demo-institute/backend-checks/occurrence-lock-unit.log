@@ -1,0 +1,10 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/campus-catalogue-release.TjrERu/backend
+
+ ✓ test/activity-occurrence-source.test.ts (4 tests) 5ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  13:45:42
+   Duration  1.45s (transform 305ms, setup 0ms, collect 1.21s, tests 5ms, environment 0ms, prepare 125ms)
+

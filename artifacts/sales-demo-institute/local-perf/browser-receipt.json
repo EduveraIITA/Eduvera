@@ -1,0 +1,838 @@
+{
+  "origin": "http://localhost:8086",
+  "expectedRelease": null,
+  "coverage": "complete-three-campus-walkthrough",
+  "startedAt": "2026-12-20T09:07:45.955Z",
+  "screens": [
+    {
+      "name": "owner-today",
+      "route": "/today",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": []
+    },
+    {
+      "name": "owner-work",
+      "route": "/work",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": []
+    },
+    {
+      "name": "TN-desktop-campus",
+      "route": "/more/virtual-campus?campus_id=5d99e6ea-21ca-4444-a370-9154714f1034",
+      "width": 1280,
+      "height": 800,
+      "overflow": 0,
+      "canvas": [
+        {
+          "width": 1280,
+          "height": 680
+        }
+      ]
+    },
+    {
+      "name": "TN-mobile-campus",
+      "route": "/more/virtual-campus?campus_id=5d99e6ea-21ca-4444-a370-9154714f1034",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 732
+        }
+      ]
+    },
+    {
+      "name": "TN-building",
+      "route": "/more/virtual-campus?campus_id=5d99e6ea-21ca-4444-a370-9154714f1034&map_context=5d99e6ea-21ca-4444-a370-9154714f1034%3Alive%3Alive%3A8df0e834-9660-4815-a322-d501bf677346&map_panel=place&map_search=Engineering+and+applied+sciences+block&map_place=place-lab-block&map_space=d5264a70-d922-42a9-b8ff-22937f9b01f4&campus_view=place&campus_focus=explore",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 366
+        }
+      ]
+    },
+    {
+      "name": "TN-floor-picker",
+      "route": "/more/virtual-campus?campus_id=5d99e6ea-21ca-4444-a370-9154714f1034&map_context=5d99e6ea-21ca-4444-a370-9154714f1034%3Alive%3Alive%3A8df0e834-9660-4815-a322-d501bf677346&map_panel=place&map_search=Engineering+and+applied+sciences+block&map_place=place-lab-block&map_space=d5264a70-d922-42a9-b8ff-22937f9b01f4&campus_view=place&campus_focus=explore",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 366
+        }
+      ]
+    },
+    {
+      "name": "TN-laboratory-floor",
+      "route": "/more/virtual-campus?campus_id=5d99e6ea-21ca-4444-a370-9154714f1034&map_context=5d99e6ea-21ca-4444-a370-9154714f1034%3Alive%3Alive%3A8df0e834-9660-4815-a322-d501bf677346&map_panel=place&map_search=Engineering+and+applied+sciences+block&map_place=place-lab-block&map_space=9f94e6bf-a0c9-4351-95c6-d8ed0ec6b703&campus_view=place&campus_focus=explore&map_inside=place-lab-block&map_view_floor=9f94e6bf-a0c9-4351-95c6-d8ed0ec6b703",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 476
+        }
+      ]
+    },
+    {
+      "name": "TN-laboratory-room",
+      "route": "/more/virtual-campus?campus_id=5d99e6ea-21ca-4444-a370-9154714f1034&map_context=5d99e6ea-21ca-4444-a370-9154714f1034%3Alive%3Alive%3A8df0e834-9660-4815-a322-d501bf677346&map_panel=place&map_search=Engineering+and+applied+sciences+block&map_place=place-cs-lab&map_space=a585e584-dbab-4d74-afb4-972de3048f5c&campus_view=place&campus_focus=explore&map_inside=place-lab-block&map_view_floor=9f94e6bf-a0c9-4351-95c6-d8ed0ec6b703",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 476
+        }
+      ]
+    },
+    {
+      "name": "TN-equipment",
+      "route": "/more/virtual-campus?campus_id=5d99e6ea-21ca-4444-a370-9154714f1034&map_context=5d99e6ea-21ca-4444-a370-9154714f1034%3Alive%3Alive%3A8df0e834-9660-4815-a322-d501bf677346&map_panel=place&map_search=Engineering+and+applied+sciences+block&map_place=resource-5ddc42b3-4d00-4004-83c1-b47fea4cdc82&map_space=a585e584-dbab-4d74-afb4-972de3048f5c&campus_view=place&campus_focus=explore&map_inside=place-lab-block&map_view_floor=9f94e6bf-a0c9-4351-95c6-d8ed0ec6b703&campus_asset=resource-5ddc42b3-4d00-4004-83c1-b47fea4cdc82&campus_asset_context=8df0e834-9660-4815-a322-d501bf677346%3A00d45b8f-a574-4444-9bf8-f7ac36d2c52a%3A5d99e6ea-21ca-4444-a370-9154714f1034%3Alive%3Alive%3A8df0e834-9660-4815-a322-d501bf677346%3A5d99e6ea-21ca-4444-a370-9154714f1034%3A2",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 476
+        }
+      ]
+    },
+    {
+      "name": "TN-exact-report",
+      "route": "/areas/facilities?action=report&holding_id=5ddc42b3-4d00-4004-83c1-b47fea4cdc82&space_id=a585e584-dbab-4d74-afb4-972de3048f5c",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 430
+        }
+      ]
+    },
+    {
+      "name": "JK-desktop-campus",
+      "route": "/more/virtual-campus?campus_id=f42f7fbd-46d7-401f-9e31-97cad6a17905",
+      "width": 1280,
+      "height": 800,
+      "overflow": 0,
+      "canvas": [
+        {
+          "width": 1280,
+          "height": 680
+        }
+      ]
+    },
+    {
+      "name": "JK-mobile-campus",
+      "route": "/more/virtual-campus?campus_id=f42f7fbd-46d7-401f-9e31-97cad6a17905",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 732
+        }
+      ]
+    },
+    {
+      "name": "JK-building",
+      "route": "/more/virtual-campus?campus_id=f42f7fbd-46d7-401f-9e31-97cad6a17905&map_context=f42f7fbd-46d7-401f-9e31-97cad6a17905%3Alive%3Alive%3A8df0e834-9660-4815-a322-d501bf677346&map_panel=place&map_search=Engineering+and+applied+sciences+block&map_place=place-lab-block&map_space=712e93eb-cb03-4fd7-8121-a1099b0f3f7a&campus_view=place&campus_focus=explore",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 366
+        }
+      ]
+    },
+    {
+      "name": "JK-floor-picker",
+      "route": "/more/virtual-campus?campus_id=f42f7fbd-46d7-401f-9e31-97cad6a17905&map_context=f42f7fbd-46d7-401f-9e31-97cad6a17905%3Alive%3Alive%3A8df0e834-9660-4815-a322-d501bf677346&map_panel=place&map_search=Engineering+and+applied+sciences+block&map_place=place-lab-block&map_space=712e93eb-cb03-4fd7-8121-a1099b0f3f7a&campus_view=place&campus_focus=explore",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 366
+        }
+      ]
+    },
+    {
+      "name": "JK-laboratory-floor",
+      "route": "/more/virtual-campus?campus_id=f42f7fbd-46d7-401f-9e31-97cad6a17905&map_context=f42f7fbd-46d7-401f-9e31-97cad6a17905%3Alive%3Alive%3A8df0e834-9660-4815-a322-d501bf677346&map_panel=place&map_search=Engineering+and+applied+sciences+block&map_place=place-lab-block&map_space=2773ef6a-2177-44a9-9fbb-b42d720b34cc&campus_view=place&campus_focus=explore&map_inside=place-lab-block&map_view_floor=2773ef6a-2177-44a9-9fbb-b42d720b34cc",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 476
+        }
+      ]
+    },
+    {
+      "name": "JK-laboratory-room",
+      "route": "/more/virtual-campus?campus_id=f42f7fbd-46d7-401f-9e31-97cad6a17905&map_context=f42f7fbd-46d7-401f-9e31-97cad6a17905%3Alive%3Alive%3A8df0e834-9660-4815-a322-d501bf677346&map_panel=place&map_search=Engineering+and+applied+sciences+block&map_place=place-cs-lab&map_space=ba6ecffa-ec67-4cb3-a5b6-ecf83a469e79&campus_view=place&campus_focus=explore&map_inside=place-lab-block&map_view_floor=2773ef6a-2177-44a9-9fbb-b42d720b34cc",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 476
+        }
+      ]
+    },
+    {
+      "name": "JK-equipment",
+      "route": "/more/virtual-campus?campus_id=f42f7fbd-46d7-401f-9e31-97cad6a17905&map_context=f42f7fbd-46d7-401f-9e31-97cad6a17905%3Alive%3Alive%3A8df0e834-9660-4815-a322-d501bf677346&map_panel=place&map_search=Engineering+and+applied+sciences+block&map_place=resource-ec7eb77e-455f-42da-be63-bb29f6bcd9ad&map_space=ba6ecffa-ec67-4cb3-a5b6-ecf83a469e79&campus_view=place&campus_focus=explore&map_inside=place-lab-block&map_view_floor=2773ef6a-2177-44a9-9fbb-b42d720b34cc&campus_asset=resource-ec7eb77e-455f-42da-be63-bb29f6bcd9ad&campus_asset_context=8df0e834-9660-4815-a322-d501bf677346%3A00d45b8f-a574-4444-9bf8-f7ac36d2c52a%3Af42f7fbd-46d7-401f-9e31-97cad6a17905%3Alive%3Alive%3A8df0e834-9660-4815-a322-d501bf677346%3Af42f7fbd-46d7-401f-9e31-97cad6a17905%3A2",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 476
+        }
+      ]
+    },
+    {
+      "name": "JK-exact-report",
+      "route": "/areas/facilities?action=report&holding_id=ec7eb77e-455f-42da-be63-bb29f6bcd9ad&space_id=ba6ecffa-ec67-4cb3-a5b6-ecf83a469e79",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 430
+        }
+      ]
+    },
+    {
+      "name": "UP-desktop-campus",
+      "route": "/more/virtual-campus?campus_id=1a37f7f0-cea5-4431-9bed-8644daba91ad",
+      "width": 1280,
+      "height": 800,
+      "overflow": 0,
+      "canvas": [
+        {
+          "width": 1280,
+          "height": 680
+        }
+      ]
+    },
+    {
+      "name": "UP-mobile-campus",
+      "route": "/more/virtual-campus?campus_id=1a37f7f0-cea5-4431-9bed-8644daba91ad",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 732
+        }
+      ]
+    },
+    {
+      "name": "UP-building",
+      "route": "/more/virtual-campus?campus_id=1a37f7f0-cea5-4431-9bed-8644daba91ad&map_context=1a37f7f0-cea5-4431-9bed-8644daba91ad%3Alive%3Alive%3A8df0e834-9660-4815-a322-d501bf677346&map_panel=place&map_search=Engineering+and+applied+sciences+block&map_place=place-lab-block&map_space=ef62e948-b7de-4912-96bf-c0db4c3196d7&campus_view=place&campus_focus=explore",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 366
+        }
+      ]
+    },
+    {
+      "name": "UP-floor-picker",
+      "route": "/more/virtual-campus?campus_id=1a37f7f0-cea5-4431-9bed-8644daba91ad&map_context=1a37f7f0-cea5-4431-9bed-8644daba91ad%3Alive%3Alive%3A8df0e834-9660-4815-a322-d501bf677346&map_panel=place&map_search=Engineering+and+applied+sciences+block&map_place=place-lab-block&map_space=ef62e948-b7de-4912-96bf-c0db4c3196d7&campus_view=place&campus_focus=explore",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 366
+        }
+      ]
+    },
+    {
+      "name": "UP-laboratory-floor",
+      "route": "/more/virtual-campus?campus_id=1a37f7f0-cea5-4431-9bed-8644daba91ad&map_context=1a37f7f0-cea5-4431-9bed-8644daba91ad%3Alive%3Alive%3A8df0e834-9660-4815-a322-d501bf677346&map_panel=place&map_search=Engineering+and+applied+sciences+block&map_place=place-lab-block&map_space=ceb82381-bd4c-4db9-b2a7-3baaca9de5c5&campus_view=place&campus_focus=explore&map_inside=place-lab-block&map_view_floor=ceb82381-bd4c-4db9-b2a7-3baaca9de5c5",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 476
+        }
+      ]
+    },
+    {
+      "name": "UP-laboratory-room",
+      "route": "/more/virtual-campus?campus_id=1a37f7f0-cea5-4431-9bed-8644daba91ad&map_context=1a37f7f0-cea5-4431-9bed-8644daba91ad%3Alive%3Alive%3A8df0e834-9660-4815-a322-d501bf677346&map_panel=place&map_search=Engineering+and+applied+sciences+block&map_place=place-cs-lab&map_space=034c0a48-204e-46b9-9f29-eb56d156457c&campus_view=place&campus_focus=explore&map_inside=place-lab-block&map_view_floor=ceb82381-bd4c-4db9-b2a7-3baaca9de5c5",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 476
+        }
+      ]
+    },
+    {
+      "name": "UP-equipment",
+      "route": "/more/virtual-campus?campus_id=1a37f7f0-cea5-4431-9bed-8644daba91ad&map_context=1a37f7f0-cea5-4431-9bed-8644daba91ad%3Alive%3Alive%3A8df0e834-9660-4815-a322-d501bf677346&map_panel=place&map_search=Engineering+and+applied+sciences+block&map_place=resource-690a1484-f690-4926-b457-6dc3116186bd&map_space=034c0a48-204e-46b9-9f29-eb56d156457c&campus_view=place&campus_focus=explore&map_inside=place-lab-block&map_view_floor=ceb82381-bd4c-4db9-b2a7-3baaca9de5c5&campus_asset=resource-690a1484-f690-4926-b457-6dc3116186bd&campus_asset_context=8df0e834-9660-4815-a322-d501bf677346%3A00d45b8f-a574-4444-9bf8-f7ac36d2c52a%3A1a37f7f0-cea5-4431-9bed-8644daba91ad%3Alive%3Alive%3A8df0e834-9660-4815-a322-d501bf677346%3A1a37f7f0-cea5-4431-9bed-8644daba91ad%3A2",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 476
+        }
+      ]
+    },
+    {
+      "name": "UP-exact-report",
+      "route": "/areas/facilities?action=report&holding_id=690a1484-f690-4926-b457-6dc3116186bd&space_id=034c0a48-204e-46b9-9f29-eb56d156457c",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 430
+        }
+      ]
+    },
+    {
+      "name": "TN-student-today",
+      "route": "/today",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": []
+    },
+    {
+      "name": "TN-student-results",
+      "route": "/areas/reports/progress?scope=mine&person_id=0d2f3c62-cbdb-4ac3-81ca-cd56a40ce2fa",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": []
+    },
+    {
+      "name": "TN-student-campus",
+      "route": "/more/virtual-campus?campus_id=5d99e6ea-21ca-4444-a370-9154714f1034",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 732
+        }
+      ]
+    },
+    {
+      "name": "TN-teacher-work",
+      "route": "/work",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": []
+    },
+    {
+      "name": "TN-teacher-marking",
+      "route": "/areas/assessments/assigned?assessment=343c0ac8-c508-5b09-8f56-9a3e42ec8953",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": []
+    },
+    {
+      "name": "JK-student-today",
+      "route": "/today",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": []
+    },
+    {
+      "name": "JK-student-results",
+      "route": "/areas/reports/progress?scope=mine&person_id=cc3b0a68-3cce-40e8-bb65-8f9ed6e10a7c",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": []
+    },
+    {
+      "name": "JK-student-campus",
+      "route": "/more/virtual-campus?campus_id=f42f7fbd-46d7-401f-9e31-97cad6a17905",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 732
+        }
+      ]
+    },
+    {
+      "name": "JK-teacher-work",
+      "route": "/work",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": []
+    },
+    {
+      "name": "JK-teacher-marking",
+      "route": "/areas/assessments/assigned?assessment=77009665-5588-5ba4-8674-0ccddb8c90e5",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": []
+    },
+    {
+      "name": "UP-student-today",
+      "route": "/today",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": []
+    },
+    {
+      "name": "UP-student-results",
+      "route": "/areas/reports/progress?scope=mine&person_id=e78e7faf-8e65-4f3c-9788-70fc0bc90840",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": []
+    },
+    {
+      "name": "UP-student-campus",
+      "route": "/more/virtual-campus?campus_id=1a37f7f0-cea5-4431-9bed-8644daba91ad",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 732
+        }
+      ]
+    },
+    {
+      "name": "UP-teacher-work",
+      "route": "/work",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": []
+    },
+    {
+      "name": "UP-teacher-marking",
+      "route": "/areas/assessments/assigned?assessment=65ecd649-99bc-517c-9388-2e026095d8af",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": []
+    }
+  ],
+  "checks": [
+    {
+      "role": "owner",
+      "check": "exact sign in and workspace",
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "in-out",
+        "assessments",
+        "events",
+        "messages",
+        "departure",
+        "reports",
+        "insights",
+        "people",
+        "fees",
+        "resources",
+        "facilities",
+        "accommodation",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "today": {
+        "now": 1,
+        "priority_ids": 8,
+        "next": 693,
+        "limitations": 0,
+        "completed_automatically": 0
+      },
+      "work": {
+        "needs_me": 16,
+        "waiting": 0
+      }
+    },
+    {
+      "role": "owner",
+      "campus": "TN",
+      "check": "exact published map and live source",
+      "publication": {
+        "id": "5d99e6ea-21ca-4444-a370-9154714f1034",
+        "version": 2
+      },
+      "assets": 163,
+      "managedIssues": 4
+    },
+    {
+      "role": "owner",
+      "campus": "TN",
+      "check": "exact published map and live source",
+      "publication": {
+        "id": "5d99e6ea-21ca-4444-a370-9154714f1034",
+        "version": 2
+      },
+      "assets": 163,
+      "managedIssues": 4
+    },
+    {
+      "campus": "TN",
+      "check": "building, floor, room, equipment and exact report handoff",
+      "holdingId": "5ddc42b3-4d00-4004-83c1-b47fea4cdc82",
+      "passed": true
+    },
+    {
+      "role": "owner",
+      "campus": "JK",
+      "check": "exact published map and live source",
+      "publication": {
+        "id": "f42f7fbd-46d7-401f-9e31-97cad6a17905",
+        "version": 2
+      },
+      "assets": 171,
+      "managedIssues": 4
+    },
+    {
+      "role": "owner",
+      "campus": "JK",
+      "check": "exact published map and live source",
+      "publication": {
+        "id": "f42f7fbd-46d7-401f-9e31-97cad6a17905",
+        "version": 2
+      },
+      "assets": 171,
+      "managedIssues": 4
+    },
+    {
+      "campus": "JK",
+      "check": "building, floor, room, equipment and exact report handoff",
+      "holdingId": "ec7eb77e-455f-42da-be63-bb29f6bcd9ad",
+      "passed": true
+    },
+    {
+      "role": "owner",
+      "campus": "UP",
+      "check": "exact published map and live source",
+      "publication": {
+        "id": "1a37f7f0-cea5-4431-9bed-8644daba91ad",
+        "version": 2
+      },
+      "assets": 163,
+      "managedIssues": 4
+    },
+    {
+      "role": "owner",
+      "campus": "UP",
+      "check": "exact published map and live source",
+      "publication": {
+        "id": "1a37f7f0-cea5-4431-9bed-8644daba91ad",
+        "version": 2
+      },
+      "assets": 163,
+      "managedIssues": 4
+    },
+    {
+      "campus": "UP",
+      "check": "building, floor, room, equipment and exact report handoff",
+      "holdingId": "690a1484-f690-4926-b457-6dc3116186bd",
+      "passed": true
+    },
+    {
+      "role": "student",
+      "check": "exact sign in and workspace",
+      "areas": [
+        "timetable",
+        "calendar",
+        "assessments",
+        "messages",
+        "reports",
+        "resources",
+        "facilities",
+        "accommodation",
+        "dining"
+      ],
+      "today": {
+        "now": 0,
+        "priority_ids": 1,
+        "next": 24,
+        "limitations": 0,
+        "completed_automatically": 0
+      },
+      "work": {
+        "needs_me": 8,
+        "waiting": 2
+      }
+    },
+    {
+      "role": "student",
+      "campus": "TN",
+      "check": "exact published map and live source",
+      "publication": {
+        "id": "5d99e6ea-21ca-4444-a370-9154714f1034",
+        "version": 2
+      },
+      "assets": 163,
+      "managedIssues": 0
+    },
+    {
+      "role": "teacher",
+      "check": "exact sign in and workspace",
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "assessments",
+        "messages",
+        "insights",
+        "resources",
+        "facilities",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "today": {
+        "now": 1,
+        "priority_ids": 2,
+        "next": 31,
+        "limitations": 0,
+        "completed_automatically": 2
+      },
+      "work": {
+        "needs_me": 43,
+        "waiting": 3
+      }
+    },
+    {
+      "campus": "TN",
+      "check": "student results and teacher marking accessible through workspace",
+      "passed": true
+    },
+    {
+      "role": "jk_student",
+      "check": "exact sign in and workspace",
+      "areas": [
+        "timetable",
+        "calendar",
+        "assessments",
+        "messages",
+        "reports",
+        "resources",
+        "facilities",
+        "accommodation",
+        "dining"
+      ],
+      "today": {
+        "now": 0,
+        "priority_ids": 1,
+        "next": 24,
+        "limitations": 0,
+        "completed_automatically": 0
+      },
+      "work": {
+        "needs_me": 8,
+        "waiting": 2
+      }
+    },
+    {
+      "role": "jk_student",
+      "campus": "JK",
+      "check": "exact published map and live source",
+      "publication": {
+        "id": "f42f7fbd-46d7-401f-9e31-97cad6a17905",
+        "version": 2
+      },
+      "assets": 171,
+      "managedIssues": 0
+    },
+    {
+      "role": "jk_teacher",
+      "check": "exact sign in and workspace",
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "assessments",
+        "messages",
+        "insights",
+        "resources",
+        "facilities",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "today": {
+        "now": 1,
+        "priority_ids": 2,
+        "next": 30,
+        "limitations": 0,
+        "completed_automatically": 1
+      },
+      "work": {
+        "needs_me": 44,
+        "waiting": 4
+      }
+    },
+    {
+      "campus": "JK",
+      "check": "student results and teacher marking accessible through workspace",
+      "passed": true
+    },
+    {
+      "role": "up_student",
+      "check": "exact sign in and workspace",
+      "areas": [
+        "timetable",
+        "calendar",
+        "assessments",
+        "messages",
+        "reports",
+        "resources",
+        "facilities",
+        "accommodation",
+        "dining"
+      ],
+      "today": {
+        "now": 0,
+        "priority_ids": 1,
+        "next": 24,
+        "limitations": 0,
+        "completed_automatically": 0
+      },
+      "work": {
+        "needs_me": 8,
+        "waiting": 2
+      }
+    },
+    {
+      "role": "up_student",
+      "campus": "UP",
+      "check": "exact published map and live source",
+      "publication": {
+        "id": "1a37f7f0-cea5-4431-9bed-8644daba91ad",
+        "version": 2
+      },
+      "assets": 163,
+      "managedIssues": 0
+    },
+    {
+      "role": "up_teacher",
+      "check": "exact sign in and workspace",
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "assessments",
+        "messages",
+        "insights",
+        "resources",
+        "facilities",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "today": {
+        "now": 1,
+        "priority_ids": 2,
+        "next": 30,
+        "limitations": 0,
+        "completed_automatically": 1
+      },
+      "work": {
+        "needs_me": 44,
+        "waiting": 4
+      }
+    },
+    {
+      "campus": "UP",
+      "check": "student results and teacher marking accessible through workspace",
+      "passed": true
+    }
+  ],
+  "errors": [],
+  "apiErrors": [],
+  "unexpectedOrigins": [],
+  "unexpectedMutations": [],
+  "logouts": [
+    {
+      "role": "owner",
+      "status": 204
+    },
+    {
+      "role": "student",
+      "status": 204
+    },
+    {
+      "role": "teacher",
+      "status": 204
+    },
+    {
+      "role": "jk_student",
+      "status": 204
+    },
+    {
+      "role": "jk_teacher",
+      "status": 204
+    },
+    {
+      "role": "up_student",
+      "status": 204
+    },
+    {
+      "role": "up_teacher",
+      "status": 204
+    }
+  ],
+  "status": "passed",
+  "finishedAt": "2026-12-20T09:09:11.879Z"
+}

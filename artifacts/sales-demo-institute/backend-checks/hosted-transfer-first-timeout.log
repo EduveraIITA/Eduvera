@@ -1,0 +1,35 @@
+Read 423596 school-owned rows in 186 tables; scope proved.
+/Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/node_modules/pg/lib/client.js:694
+          Error.captureStackTrace(err)
+                ^
+
+error: canceling statement due to statement timeout
+    at /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/node_modules/pg/lib/client.js:694:17
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async file:///Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/scripts/sales-demo-school/append-fixture.mjs:576:21 {
+  length: 586,
+  severity: 'ERROR',
+  code: '57014',
+  detail: undefined,
+  hint: undefined,
+  position: undefined,
+  internalPosition: undefined,
+  internalQuery: undefined,
+  where: 'SQL function "campus_model_current_account_endpoints" during startup\n' +
+    'SQL function "campus_model_account_person_is_active" statement 1\n' +
+    'SQL function "campus_asset_event_recipient_valid" statement 1\n' +
+    'SQL function "event_user_is_authorized_before_exam_amendments" statement 1\n' +
+    'SQL function "event_user_is_authorized_before_offering_academics" statement 1\n' +
+    'SQL function "event_user_is_authorized_before_learner_notices" statement 1\n' +
+    'SQL function "event_user_is_authorized" statement 1',
+  schema: undefined,
+  table: undefined,
+  column: undefined,
+  dataType: undefined,
+  constraint: undefined,
+  file: 'postgres.c',
+  line: '3454',
+  routine: 'ProcessInterrupts'
+}
+
+Node.js v24.16.0

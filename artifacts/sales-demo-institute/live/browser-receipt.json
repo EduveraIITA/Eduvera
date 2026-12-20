@@ -1,0 +1,400 @@
+{
+  "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "expectedRelease": "bd09346f08a7fe47476c11dd52bb1dd0bcf24a22",
+  "coverage": "hosted-representative-smoke",
+  "startedAt": "2026-12-20T09:16:38.162Z",
+  "screens": [
+    {
+      "name": "sales-pin-entry",
+      "route": "/login",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": []
+    },
+    {
+      "name": "three-demo-chooser",
+      "route": "/login",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": []
+    },
+    {
+      "name": "engineering-account-chooser",
+      "route": "/login",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": []
+    },
+    {
+      "name": "owner-today",
+      "route": "/today",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": []
+    },
+    {
+      "name": "owner-work",
+      "route": "/work",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": []
+    },
+    {
+      "name": "TN-desktop-campus",
+      "route": "/more/virtual-campus?campus_id=5d99e6ea-21ca-4444-a370-9154714f1034",
+      "width": 1280,
+      "height": 800,
+      "overflow": 0,
+      "canvas": [
+        {
+          "width": 1280,
+          "height": 680
+        }
+      ]
+    },
+    {
+      "name": "TN-mobile-campus",
+      "route": "/more/virtual-campus?campus_id=5d99e6ea-21ca-4444-a370-9154714f1034",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 732
+        }
+      ]
+    },
+    {
+      "name": "TN-building",
+      "route": "/more/virtual-campus?campus_id=5d99e6ea-21ca-4444-a370-9154714f1034&map_context=5d99e6ea-21ca-4444-a370-9154714f1034%3Alive%3Alive%3A8df0e834-9660-4815-a322-d501bf677346&map_panel=place&map_search=Engineering+and+applied+sciences+block&map_place=place-lab-block&map_space=d5264a70-d922-42a9-b8ff-22937f9b01f4&campus_view=place&campus_focus=explore",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 366
+        }
+      ]
+    },
+    {
+      "name": "TN-floor-picker",
+      "route": "/more/virtual-campus?campus_id=5d99e6ea-21ca-4444-a370-9154714f1034&map_context=5d99e6ea-21ca-4444-a370-9154714f1034%3Alive%3Alive%3A8df0e834-9660-4815-a322-d501bf677346&map_panel=place&map_search=Engineering+and+applied+sciences+block&map_place=place-lab-block&map_space=d5264a70-d922-42a9-b8ff-22937f9b01f4&campus_view=place&campus_focus=explore",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 366
+        }
+      ]
+    },
+    {
+      "name": "TN-laboratory-floor",
+      "route": "/more/virtual-campus?campus_id=5d99e6ea-21ca-4444-a370-9154714f1034&map_context=5d99e6ea-21ca-4444-a370-9154714f1034%3Alive%3Alive%3A8df0e834-9660-4815-a322-d501bf677346&map_panel=place&map_search=Engineering+and+applied+sciences+block&map_place=place-lab-block&map_space=9f94e6bf-a0c9-4351-95c6-d8ed0ec6b703&campus_view=place&campus_focus=explore&map_inside=place-lab-block&map_view_floor=9f94e6bf-a0c9-4351-95c6-d8ed0ec6b703",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 476
+        }
+      ]
+    },
+    {
+      "name": "TN-laboratory-room",
+      "route": "/more/virtual-campus?campus_id=5d99e6ea-21ca-4444-a370-9154714f1034&map_context=5d99e6ea-21ca-4444-a370-9154714f1034%3Alive%3Alive%3A8df0e834-9660-4815-a322-d501bf677346&map_panel=place&map_search=Engineering+and+applied+sciences+block&map_place=place-cs-lab&map_space=a585e584-dbab-4d74-afb4-972de3048f5c&campus_view=place&campus_focus=explore&map_inside=place-lab-block&map_view_floor=9f94e6bf-a0c9-4351-95c6-d8ed0ec6b703",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 476
+        }
+      ]
+    },
+    {
+      "name": "TN-equipment",
+      "route": "/more/virtual-campus?campus_id=5d99e6ea-21ca-4444-a370-9154714f1034&map_context=5d99e6ea-21ca-4444-a370-9154714f1034%3Alive%3Alive%3A8df0e834-9660-4815-a322-d501bf677346&map_panel=place&map_search=Engineering+and+applied+sciences+block&map_place=resource-5ddc42b3-4d00-4004-83c1-b47fea4cdc82&map_space=a585e584-dbab-4d74-afb4-972de3048f5c&campus_view=place&campus_focus=explore&map_inside=place-lab-block&map_view_floor=9f94e6bf-a0c9-4351-95c6-d8ed0ec6b703&campus_asset=resource-5ddc42b3-4d00-4004-83c1-b47fea4cdc82&campus_asset_context=8df0e834-9660-4815-a322-d501bf677346%3A00d45b8f-a574-4444-9bf8-f7ac36d2c52a%3A5d99e6ea-21ca-4444-a370-9154714f1034%3Alive%3Alive%3A8df0e834-9660-4815-a322-d501bf677346%3A5d99e6ea-21ca-4444-a370-9154714f1034%3A2",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 476
+        }
+      ]
+    },
+    {
+      "name": "TN-exact-report",
+      "route": "/areas/facilities?action=report&holding_id=5ddc42b3-4d00-4004-83c1-b47fea4cdc82&space_id=a585e584-dbab-4d74-afb4-972de3048f5c",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 430
+        }
+      ]
+    },
+    {
+      "name": "JK-desktop-campus",
+      "route": "/more/virtual-campus?campus_id=f42f7fbd-46d7-401f-9e31-97cad6a17905",
+      "width": 1280,
+      "height": 800,
+      "overflow": 0,
+      "canvas": [
+        {
+          "width": 1280,
+          "height": 680
+        }
+      ]
+    },
+    {
+      "name": "UP-desktop-campus",
+      "route": "/more/virtual-campus?campus_id=1a37f7f0-cea5-4431-9bed-8644daba91ad",
+      "width": 1280,
+      "height": 800,
+      "overflow": 0,
+      "canvas": [
+        {
+          "width": 1280,
+          "height": 680
+        }
+      ]
+    },
+    {
+      "name": "TN-student-today",
+      "route": "/today",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": []
+    },
+    {
+      "name": "TN-student-results",
+      "route": "/areas/reports/progress?scope=mine&person_id=0d2f3c62-cbdb-4ac3-81ca-cd56a40ce2fa",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": []
+    },
+    {
+      "name": "TN-student-campus",
+      "route": "/more/virtual-campus?campus_id=5d99e6ea-21ca-4444-a370-9154714f1034",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": [
+        {
+          "width": 393,
+          "height": 732
+        }
+      ]
+    },
+    {
+      "name": "TN-teacher-work",
+      "route": "/work",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": []
+    },
+    {
+      "name": "TN-teacher-marking",
+      "route": "/areas/assessments/assigned?assessment=343c0ac8-c508-5b09-8f56-9a3e42ec8953",
+      "width": 393,
+      "height": 852,
+      "overflow": 0,
+      "canvas": []
+    }
+  ],
+  "checks": [
+    {
+      "role": "owner",
+      "check": "exact sign in and workspace",
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "in-out",
+        "assessments",
+        "events",
+        "messages",
+        "departure",
+        "reports",
+        "insights",
+        "people",
+        "fees",
+        "resources",
+        "facilities",
+        "accommodation",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "today": {
+        "now": 1,
+        "priority_ids": 8,
+        "next": 693,
+        "limitations": 0,
+        "completed_automatically": 0
+      },
+      "work": {
+        "needs_me": 16,
+        "waiting": 0
+      }
+    },
+    {
+      "role": "owner",
+      "campus": "TN",
+      "check": "exact published map and live source",
+      "publication": {
+        "id": "5d99e6ea-21ca-4444-a370-9154714f1034",
+        "version": 2
+      },
+      "assets": 163,
+      "managedIssues": 4
+    },
+    {
+      "role": "owner",
+      "campus": "TN",
+      "check": "exact published map and live source",
+      "publication": {
+        "id": "5d99e6ea-21ca-4444-a370-9154714f1034",
+        "version": 2
+      },
+      "assets": 163,
+      "managedIssues": 4
+    },
+    {
+      "campus": "TN",
+      "check": "building, floor, room, equipment and exact report handoff",
+      "holdingId": "5ddc42b3-4d00-4004-83c1-b47fea4cdc82",
+      "passed": true
+    },
+    {
+      "role": "owner",
+      "campus": "JK",
+      "check": "exact published map and live source",
+      "publication": {
+        "id": "f42f7fbd-46d7-401f-9e31-97cad6a17905",
+        "version": 2
+      },
+      "assets": 171,
+      "managedIssues": 4
+    },
+    {
+      "role": "owner",
+      "campus": "UP",
+      "check": "exact published map and live source",
+      "publication": {
+        "id": "1a37f7f0-cea5-4431-9bed-8644daba91ad",
+        "version": 2
+      },
+      "assets": 163,
+      "managedIssues": 4
+    },
+    {
+      "role": "student",
+      "check": "exact sign in and workspace",
+      "areas": [
+        "timetable",
+        "calendar",
+        "assessments",
+        "messages",
+        "reports",
+        "resources",
+        "facilities",
+        "accommodation",
+        "dining"
+      ],
+      "today": {
+        "now": 0,
+        "priority_ids": 1,
+        "next": 24,
+        "limitations": 0,
+        "completed_automatically": 0
+      },
+      "work": {
+        "needs_me": 8,
+        "waiting": 2
+      }
+    },
+    {
+      "role": "student",
+      "campus": "TN",
+      "check": "exact published map and live source",
+      "publication": {
+        "id": "5d99e6ea-21ca-4444-a370-9154714f1034",
+        "version": 2
+      },
+      "assets": 163,
+      "managedIssues": 0
+    },
+    {
+      "role": "teacher",
+      "check": "exact sign in and workspace",
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "assessments",
+        "messages",
+        "insights",
+        "resources",
+        "facilities",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "today": {
+        "now": 1,
+        "priority_ids": 2,
+        "next": 31,
+        "limitations": 0,
+        "completed_automatically": 2
+      },
+      "work": {
+        "needs_me": 43,
+        "waiting": 3
+      }
+    },
+    {
+      "campus": "TN",
+      "check": "student results and teacher marking accessible through workspace",
+      "passed": true
+    }
+  ],
+  "errors": [],
+  "apiErrors": [],
+  "unexpectedOrigins": [],
+  "unexpectedMutations": [],
+  "logouts": [
+    {
+      "role": "owner",
+      "status": 204
+    },
+    {
+      "role": "student",
+      "status": 204
+    },
+    {
+      "role": "teacher",
+      "status": 204
+    }
+  ],
+  "status": "passed",
+  "finishedAt": "2026-12-20T09:18:10.020Z"
+}

@@ -1,0 +1,13 @@
+Read 423596 school-owned rows in 186 tables; scope proved.
+Staged 25/186 tables
+Staged 50/186 tables
+Staged 75/186 tables
+Staged 100/186 tables
+Staged 125/186 tables
+Staged 150/186 tables
+Staged 175/186 tables
+Staged 186/186 tables
+Inserted, validated constraints and refreshed imported-table statistics
+Exact source and recipient verdicts matched
+Destination runtime-timezone verdicts matched
+{"source":"thatcampus_sales_demo_test_1797752889","target":"thatcampus_sales_demo_ready","schoolId":"8df0e834-9660-4815-a322-d501bf677346","rows":423596,"tables":186,"existingTargetTablesVerified":450,"settled":true,"receiptPath":"/Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/sales-demo-institute/hosted-append-receipt.json"}

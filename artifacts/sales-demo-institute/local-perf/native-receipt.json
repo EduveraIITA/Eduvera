@@ -1,0 +1,2414 @@
+{
+  "origin": "http://localhost:8086",
+  "startedAt": "2026-12-20T09:07:45.645Z",
+  "roles": [
+    {
+      "role": "owner",
+      "passed": true,
+      "directLogin": true,
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "in-out",
+        "assessments",
+        "events",
+        "messages",
+        "departure",
+        "reports",
+        "insights",
+        "people",
+        "fees",
+        "resources",
+        "facilities",
+        "accommodation",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "today": {
+        "now": 1,
+        "priority_ids": 8,
+        "next": 693,
+        "limitations": 0,
+        "completed_automatically": 0
+      },
+      "work": {
+        "needs_me": 16,
+        "waiting": 0
+      }
+    },
+    {
+      "role": "admin",
+      "passed": true,
+      "directLogin": true,
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "in-out",
+        "assessments",
+        "events",
+        "messages",
+        "departure",
+        "reports",
+        "insights",
+        "people",
+        "fees",
+        "resources",
+        "facilities",
+        "accommodation",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "today": {
+        "now": 1,
+        "priority_ids": 1,
+        "next": 691,
+        "limitations": 0,
+        "completed_automatically": 0
+      },
+      "work": {
+        "needs_me": 3,
+        "waiting": 0
+      }
+    },
+    {
+      "role": "teacher",
+      "passed": true,
+      "directLogin": true,
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "assessments",
+        "messages",
+        "insights",
+        "resources",
+        "facilities",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "today": {
+        "now": 1,
+        "priority_ids": 2,
+        "next": 31,
+        "limitations": 0,
+        "completed_automatically": 2
+      },
+      "work": {
+        "needs_me": 43,
+        "waiting": 3
+      }
+    },
+    {
+      "role": "student",
+      "passed": true,
+      "directLogin": true,
+      "areas": [
+        "timetable",
+        "calendar",
+        "assessments",
+        "messages",
+        "reports",
+        "resources",
+        "facilities",
+        "accommodation",
+        "dining"
+      ],
+      "today": {
+        "now": 0,
+        "priority_ids": 1,
+        "next": 24,
+        "limitations": 0,
+        "completed_automatically": 0
+      },
+      "work": {
+        "needs_me": 8,
+        "waiting": 2
+      }
+    },
+    {
+      "role": "reception",
+      "passed": true,
+      "directLogin": true,
+      "areas": [
+        "timetable",
+        "calendar",
+        "in-out",
+        "messages",
+        "facilities",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "today": {
+        "now": 1,
+        "priority_ids": 0,
+        "next": 9,
+        "limitations": 0,
+        "completed_automatically": 0
+      },
+      "work": {
+        "needs_me": 2,
+        "waiting": 0
+      }
+    },
+    {
+      "role": "ops",
+      "passed": true,
+      "directLogin": true,
+      "areas": [
+        "timetable",
+        "calendar",
+        "in-out",
+        "messages",
+        "resources",
+        "facilities",
+        "accommodation",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "today": {
+        "now": 2,
+        "priority_ids": 5,
+        "next": 24,
+        "limitations": 0,
+        "completed_automatically": 1
+      },
+      "work": {
+        "needs_me": 7,
+        "waiting": 5
+      }
+    },
+    {
+      "role": "counsellor",
+      "passed": true,
+      "directLogin": true,
+      "areas": [
+        "timetable",
+        "calendar",
+        "messages",
+        "people",
+        "facilities",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "today": {
+        "now": 1,
+        "priority_ids": 0,
+        "next": 3,
+        "limitations": 0,
+        "completed_automatically": 0
+      },
+      "work": {
+        "needs_me": 4,
+        "waiting": 0
+      }
+    },
+    {
+      "role": "accounts",
+      "passed": true,
+      "directLogin": true,
+      "areas": [
+        "calendar",
+        "messages",
+        "fees",
+        "facilities",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "today": {
+        "now": 1,
+        "priority_ids": 0,
+        "next": 2,
+        "limitations": 0,
+        "completed_automatically": 0
+      },
+      "work": {
+        "needs_me": 2,
+        "waiting": 6
+      }
+    },
+    {
+      "role": "warden",
+      "passed": true,
+      "directLogin": true,
+      "areas": [
+        "calendar",
+        "messages",
+        "resources",
+        "facilities",
+        "accommodation",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "today": {
+        "now": 1,
+        "priority_ids": 1,
+        "next": 3,
+        "limitations": 0,
+        "completed_automatically": 0
+      },
+      "work": {
+        "needs_me": 3,
+        "waiting": 1
+      }
+    },
+    {
+      "role": "jk_admin",
+      "passed": true,
+      "directLogin": true,
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "assessments",
+        "messages",
+        "insights",
+        "facilities",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "today": {
+        "now": 1,
+        "priority_ids": 1,
+        "next": 10,
+        "limitations": 0,
+        "completed_automatically": 0
+      },
+      "work": {
+        "needs_me": 3,
+        "waiting": 0
+      }
+    },
+    {
+      "role": "jk_teacher",
+      "passed": true,
+      "directLogin": true,
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "assessments",
+        "messages",
+        "insights",
+        "resources",
+        "facilities",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "today": {
+        "now": 1,
+        "priority_ids": 2,
+        "next": 30,
+        "limitations": 0,
+        "completed_automatically": 1
+      },
+      "work": {
+        "needs_me": 44,
+        "waiting": 4
+      }
+    },
+    {
+      "role": "jk_student",
+      "passed": true,
+      "directLogin": true,
+      "areas": [
+        "timetable",
+        "calendar",
+        "assessments",
+        "messages",
+        "reports",
+        "resources",
+        "facilities",
+        "accommodation",
+        "dining"
+      ],
+      "today": {
+        "now": 0,
+        "priority_ids": 1,
+        "next": 24,
+        "limitations": 0,
+        "completed_automatically": 0
+      },
+      "work": {
+        "needs_me": 8,
+        "waiting": 2
+      }
+    },
+    {
+      "role": "jk_ops",
+      "passed": true,
+      "directLogin": true,
+      "areas": [
+        "timetable",
+        "calendar",
+        "in-out",
+        "messages",
+        "resources",
+        "facilities",
+        "accommodation",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "today": {
+        "now": 2,
+        "priority_ids": 6,
+        "next": 24,
+        "limitations": 0,
+        "completed_automatically": 1
+      },
+      "work": {
+        "needs_me": 8,
+        "waiting": 6
+      }
+    },
+    {
+      "role": "up_admin",
+      "passed": true,
+      "directLogin": true,
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "assessments",
+        "messages",
+        "insights",
+        "facilities",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "today": {
+        "now": 1,
+        "priority_ids": 1,
+        "next": 10,
+        "limitations": 0,
+        "completed_automatically": 0
+      },
+      "work": {
+        "needs_me": 3,
+        "waiting": 0
+      }
+    },
+    {
+      "role": "up_teacher",
+      "passed": true,
+      "directLogin": true,
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "assessments",
+        "messages",
+        "insights",
+        "resources",
+        "facilities",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "today": {
+        "now": 1,
+        "priority_ids": 2,
+        "next": 30,
+        "limitations": 0,
+        "completed_automatically": 1
+      },
+      "work": {
+        "needs_me": 44,
+        "waiting": 4
+      }
+    },
+    {
+      "role": "up_student",
+      "passed": true,
+      "directLogin": true,
+      "areas": [
+        "timetable",
+        "calendar",
+        "assessments",
+        "messages",
+        "reports",
+        "resources",
+        "facilities",
+        "accommodation",
+        "dining"
+      ],
+      "today": {
+        "now": 0,
+        "priority_ids": 1,
+        "next": 24,
+        "limitations": 0,
+        "completed_automatically": 0
+      },
+      "work": {
+        "needs_me": 8,
+        "waiting": 2
+      }
+    },
+    {
+      "role": "up_ops",
+      "passed": true,
+      "directLogin": true,
+      "areas": [
+        "timetable",
+        "calendar",
+        "in-out",
+        "messages",
+        "resources",
+        "facilities",
+        "accommodation",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "today": {
+        "now": 2,
+        "priority_ids": 6,
+        "next": 24,
+        "limitations": 0,
+        "completed_automatically": 1
+      },
+      "work": {
+        "needs_me": 8,
+        "waiting": 6
+      }
+    },
+    {
+      "role": "tn_faculty01",
+      "passed": true,
+      "directLogin": true,
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "assessments",
+        "messages",
+        "insights",
+        "facilities",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "today": {
+        "now": 1,
+        "priority_ids": 0,
+        "next": 28,
+        "limitations": 0,
+        "completed_automatically": 0
+      },
+      "work": {
+        "needs_me": 47,
+        "waiting": 0
+      }
+    },
+    {
+      "role": "tn_faculty02",
+      "passed": true,
+      "directLogin": true,
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "assessments",
+        "messages",
+        "insights",
+        "facilities",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "today": {
+        "now": 1,
+        "priority_ids": 0,
+        "next": 24,
+        "limitations": 0,
+        "completed_automatically": 0
+      },
+      "work": {
+        "needs_me": 40,
+        "waiting": 0
+      }
+    },
+    {
+      "role": "tn_faculty03",
+      "passed": true,
+      "directLogin": true,
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "assessments",
+        "messages",
+        "insights",
+        "facilities",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "today": {
+        "now": 1,
+        "priority_ids": 0,
+        "next": 26,
+        "limitations": 0,
+        "completed_automatically": 0
+      },
+      "work": {
+        "needs_me": 43,
+        "waiting": 0
+      }
+    },
+    {
+      "role": "tn_faculty04",
+      "passed": true,
+      "directLogin": true,
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "assessments",
+        "messages",
+        "insights",
+        "facilities",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "today": {
+        "now": 1,
+        "priority_ids": 0,
+        "next": 28,
+        "limitations": 0,
+        "completed_automatically": 0
+      },
+      "work": {
+        "needs_me": 47,
+        "waiting": 0
+      }
+    },
+    {
+      "role": "tn_faculty05",
+      "passed": true,
+      "directLogin": true,
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "assessments",
+        "messages",
+        "insights",
+        "facilities",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "today": {
+        "now": 1,
+        "priority_ids": 0,
+        "next": 24,
+        "limitations": 0,
+        "completed_automatically": 0
+      },
+      "work": {
+        "needs_me": 40,
+        "waiting": 0
+      }
+    },
+    {
+      "role": "tn_faculty06",
+      "passed": true,
+      "directLogin": true,
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "assessments",
+        "messages",
+        "insights",
+        "facilities",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "today": {
+        "now": 1,
+        "priority_ids": 0,
+        "next": 26,
+        "limitations": 0,
+        "completed_automatically": 0
+      },
+      "work": {
+        "needs_me": 43,
+        "waiting": 0
+      }
+    },
+    {
+      "role": "tn_faculty07",
+      "passed": true,
+      "directLogin": true,
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "assessments",
+        "messages",
+        "insights",
+        "facilities",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "today": {
+        "now": 1,
+        "priority_ids": 0,
+        "next": 28,
+        "limitations": 0,
+        "completed_automatically": 0
+      },
+      "work": {
+        "needs_me": 47,
+        "waiting": 0
+      }
+    },
+    {
+      "role": "tn_faculty08",
+      "passed": true,
+      "directLogin": true,
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "assessments",
+        "messages",
+        "insights",
+        "facilities",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "today": {
+        "now": 1,
+        "priority_ids": 0,
+        "next": 24,
+        "limitations": 0,
+        "completed_automatically": 0
+      },
+      "work": {
+        "needs_me": 40,
+        "waiting": 0
+      }
+    },
+    {
+      "role": "jk_faculty01",
+      "passed": true,
+      "directLogin": true,
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "assessments",
+        "messages",
+        "insights",
+        "facilities",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "today": {
+        "now": 1,
+        "priority_ids": 0,
+        "next": 28,
+        "limitations": 0,
+        "completed_automatically": 0
+      },
+      "work": {
+        "needs_me": 47,
+        "waiting": 0
+      }
+    },
+    {
+      "role": "jk_faculty02",
+      "passed": true,
+      "directLogin": true,
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "assessments",
+        "messages",
+        "insights",
+        "facilities",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "today": {
+        "now": 1,
+        "priority_ids": 0,
+        "next": 24,
+        "limitations": 0,
+        "completed_automatically": 0
+      },
+      "work": {
+        "needs_me": 40,
+        "waiting": 0
+      }
+    },
+    {
+      "role": "jk_faculty03",
+      "passed": true,
+      "directLogin": true,
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "assessments",
+        "messages",
+        "insights",
+        "facilities",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "today": {
+        "now": 1,
+        "priority_ids": 0,
+        "next": 26,
+        "limitations": 0,
+        "completed_automatically": 0
+      },
+      "work": {
+        "needs_me": 43,
+        "waiting": 0
+      }
+    },
+    {
+      "role": "jk_faculty04",
+      "passed": true,
+      "directLogin": true,
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "assessments",
+        "messages",
+        "insights",
+        "facilities",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "today": {
+        "now": 1,
+        "priority_ids": 0,
+        "next": 28,
+        "limitations": 0,
+        "completed_automatically": 0
+      },
+      "work": {
+        "needs_me": 47,
+        "waiting": 0
+      }
+    },
+    {
+      "role": "jk_faculty05",
+      "passed": true,
+      "directLogin": true,
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "assessments",
+        "messages",
+        "insights",
+        "facilities",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "today": {
+        "now": 1,
+        "priority_ids": 0,
+        "next": 24,
+        "limitations": 0,
+        "completed_automatically": 0
+      },
+      "work": {
+        "needs_me": 40,
+        "waiting": 0
+      }
+    },
+    {
+      "role": "jk_faculty06",
+      "passed": true,
+      "directLogin": true,
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "assessments",
+        "messages",
+        "insights",
+        "facilities",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "today": {
+        "now": 1,
+        "priority_ids": 0,
+        "next": 26,
+        "limitations": 0,
+        "completed_automatically": 0
+      },
+      "work": {
+        "needs_me": 43,
+        "waiting": 0
+      }
+    },
+    {
+      "role": "jk_faculty07",
+      "passed": true,
+      "directLogin": true,
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "assessments",
+        "messages",
+        "insights",
+        "facilities",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "today": {
+        "now": 1,
+        "priority_ids": 0,
+        "next": 28,
+        "limitations": 0,
+        "completed_automatically": 0
+      },
+      "work": {
+        "needs_me": 47,
+        "waiting": 0
+      }
+    },
+    {
+      "role": "jk_faculty08",
+      "passed": true,
+      "directLogin": true,
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "assessments",
+        "messages",
+        "insights",
+        "facilities",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "today": {
+        "now": 1,
+        "priority_ids": 0,
+        "next": 24,
+        "limitations": 0,
+        "completed_automatically": 0
+      },
+      "work": {
+        "needs_me": 40,
+        "waiting": 0
+      }
+    },
+    {
+      "role": "up_faculty01",
+      "passed": true,
+      "directLogin": true,
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "assessments",
+        "messages",
+        "insights",
+        "facilities",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "today": {
+        "now": 1,
+        "priority_ids": 0,
+        "next": 28,
+        "limitations": 0,
+        "completed_automatically": 0
+      },
+      "work": {
+        "needs_me": 47,
+        "waiting": 0
+      }
+    },
+    {
+      "role": "up_faculty02",
+      "passed": true,
+      "directLogin": true,
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "assessments",
+        "messages",
+        "insights",
+        "facilities",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "today": {
+        "now": 1,
+        "priority_ids": 0,
+        "next": 24,
+        "limitations": 0,
+        "completed_automatically": 0
+      },
+      "work": {
+        "needs_me": 40,
+        "waiting": 0
+      }
+    },
+    {
+      "role": "up_faculty03",
+      "passed": true,
+      "directLogin": true,
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "assessments",
+        "messages",
+        "insights",
+        "facilities",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "today": {
+        "now": 1,
+        "priority_ids": 0,
+        "next": 26,
+        "limitations": 0,
+        "completed_automatically": 0
+      },
+      "work": {
+        "needs_me": 43,
+        "waiting": 0
+      }
+    },
+    {
+      "role": "up_faculty04",
+      "passed": true,
+      "directLogin": true,
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "assessments",
+        "messages",
+        "insights",
+        "facilities",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "today": {
+        "now": 1,
+        "priority_ids": 0,
+        "next": 28,
+        "limitations": 0,
+        "completed_automatically": 0
+      },
+      "work": {
+        "needs_me": 47,
+        "waiting": 0
+      }
+    },
+    {
+      "role": "up_faculty05",
+      "passed": true,
+      "directLogin": true,
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "assessments",
+        "messages",
+        "insights",
+        "facilities",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "today": {
+        "now": 1,
+        "priority_ids": 0,
+        "next": 24,
+        "limitations": 0,
+        "completed_automatically": 0
+      },
+      "work": {
+        "needs_me": 40,
+        "waiting": 0
+      }
+    },
+    {
+      "role": "up_faculty06",
+      "passed": true,
+      "directLogin": true,
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "assessments",
+        "messages",
+        "insights",
+        "facilities",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "today": {
+        "now": 1,
+        "priority_ids": 0,
+        "next": 26,
+        "limitations": 0,
+        "completed_automatically": 0
+      },
+      "work": {
+        "needs_me": 43,
+        "waiting": 0
+      }
+    },
+    {
+      "role": "up_faculty07",
+      "passed": true,
+      "directLogin": true,
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "assessments",
+        "messages",
+        "insights",
+        "facilities",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "today": {
+        "now": 1,
+        "priority_ids": 0,
+        "next": 28,
+        "limitations": 0,
+        "completed_automatically": 0
+      },
+      "work": {
+        "needs_me": 47,
+        "waiting": 0
+      }
+    },
+    {
+      "role": "up_faculty08",
+      "passed": true,
+      "directLogin": true,
+      "areas": [
+        "attendance",
+        "timetable",
+        "calendar",
+        "assessments",
+        "messages",
+        "insights",
+        "facilities",
+        "dining",
+        "responsibilities",
+        "care"
+      ],
+      "today": {
+        "now": 1,
+        "priority_ids": 0,
+        "next": 24,
+        "limitations": 0,
+        "completed_automatically": 0
+      },
+      "work": {
+        "needs_me": 40,
+        "waiting": 0
+      }
+    }
+  ],
+  "checks": [
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 401,
+      "durationMs": 21
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 69
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 1052
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/campus-scenes/5d99e6ea-21ca-4444-a370-9154714f1034/published/",
+      "status": 200,
+      "durationMs": 36
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/campus-view/operations?campus_id=5d99e6ea-21ca-4444-a370-9154714f1034",
+      "status": 200,
+      "durationMs": 374
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/campus-scenes/f42f7fbd-46d7-401f-9e31-97cad6a17905/published/",
+      "status": 200,
+      "durationMs": 18
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/campus-view/operations?campus_id=f42f7fbd-46d7-401f-9e31-97cad6a17905",
+      "status": 200,
+      "durationMs": 308
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/campus-scenes/1a37f7f0-cea5-4431-9bed-8644daba91ad/published/",
+      "status": 200,
+      "durationMs": 28
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/campus-view/operations?campus_id=1a37f7f0-cea5-4431-9bed-8644daba91ad",
+      "status": 200,
+      "durationMs": 380
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/learning/offerings/programmes/?include_intake=1",
+      "status": 200,
+      "durationMs": 30
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/governance/workspace/",
+      "status": 200,
+      "durationMs": 15
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/fees/?limit=100",
+      "status": 200,
+      "durationMs": 714
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/institution-setup/",
+      "status": 403,
+      "durationMs": 25
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/833b2ac4-befe-458c-96ab-9001469981d1/institution-setup/",
+      "status": 403,
+      "durationMs": 14
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 44
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 163
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 2169
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/assessments/104afc1d-bc60-52a0-8809-f1a8eadb66ef/sitting/",
+      "status": 200,
+      "durationMs": 47
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 3
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 315
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 373
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/learning/offerings/3a219b22-13d1-42ce-ba6a-bedc8458a658/",
+      "status": 200,
+      "durationMs": 21
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/assessments/343c0ac8-c508-5b09-8f56-9a3e42ec8953/",
+      "status": 200,
+      "durationMs": 29
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/learning/assignments/?offering_id=3a219b22-13d1-42ce-ba6a-bedc8458a658",
+      "status": 200,
+      "durationMs": 16
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/resources/loans/86f5eb8b-f40c-4640-a0e9-7e55c44194a2",
+      "status": 200,
+      "durationMs": 15
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 6
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 72
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 267
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/learning/offerings/3a219b22-13d1-42ce-ba6a-bedc8458a658/",
+      "status": 200,
+      "durationMs": 16
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/academic-reports/mine/?person_id=0d2f3c62-cbdb-4ac3-81ca-cd56a40ce2fa",
+      "status": 200,
+      "durationMs": 80
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/assessments/mine/?person_id=0d2f3c62-cbdb-4ac3-81ca-cd56a40ce2fa",
+      "status": 200,
+      "durationMs": 36
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/academic-reports/mine/?person_id=a752ed39-f1e9-4213-a6fc-fb6719f136ca",
+      "status": 403,
+      "durationMs": 10
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/learning/offerings/0795748c-6877-4621-a34f-32423789d7b9/",
+      "status": 403,
+      "durationMs": 11
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/campus-view/mine?campus_id=5d99e6ea-21ca-4444-a370-9154714f1034",
+      "status": 200,
+      "durationMs": 792
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/campus-view/operations?campus_id=5d99e6ea-21ca-4444-a370-9154714f1034",
+      "status": 200,
+      "durationMs": 883
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/facilities/repairs/02bb1c6f-040a-4d04-ab73-dcfb7643b41b",
+      "status": 200,
+      "durationMs": 215
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/facilities/repairs/e3711444-e1bc-4c24-8cc3-f9cc6e50d583",
+      "status": 403,
+      "durationMs": 15
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/resources/loans/b64c9de0-e954-4ab5-8cae-f164198b1e9b",
+      "status": 200,
+      "durationMs": 10
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/facilities/accommodation/stays/1f2cb5d2-1866-46b9-b147-a92288189613",
+      "status": 200,
+      "durationMs": 51
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/restricted-care/cases/94010a3c-88f4-43b4-9750-82b9eda518f3/",
+      "status": 403,
+      "durationMs": 3
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 10
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 53
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 330
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/gate/schools/8df0e834-9660-4815-a322-d501bf677346/visit-arrangements/e2eb561f-4ff0-4cb9-b381-62b2dd88c240/",
+      "status": 200,
+      "durationMs": 31
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 3
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 54
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 973
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/facilities/repairs/e3711444-e1bc-4c24-8cc3-f9cc6e50d583",
+      "status": 200,
+      "durationMs": 23
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/facilities/repairs/9deb16c6-0476-49c8-b532-8f896f344225",
+      "status": 200,
+      "durationMs": 43
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/facilities/repairs/4543e7e5-c681-4c5c-95b5-da66f5fd6733",
+      "status": 200,
+      "durationMs": 22
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/facilities/repairs/02bb1c6f-040a-4d04-ab73-dcfb7643b41b",
+      "status": 200,
+      "durationMs": 52
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/facilities/repairs/aed183ad-7318-4687-80cd-599c79dd86ba",
+      "status": 200,
+      "durationMs": 20
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/resources/loans/7bedd936-942e-4b4d-9c42-28e63faf5f06",
+      "status": 200,
+      "durationMs": 16
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 4
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 77
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 451
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/restricted-care/cases/94010a3c-88f4-43b4-9750-82b9eda518f3/",
+      "status": 200,
+      "durationMs": 11
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 3
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 46
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 257
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/fees/?limit=100",
+      "status": 200,
+      "durationMs": 39
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 2
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 48
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 426
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/facilities/accommodation/stays/1f2cb5d2-1866-46b9-b147-a92288189613",
+      "status": 200,
+      "durationMs": 52
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 5
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 60
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 361
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/assessments/b3b09e9c-2692-5505-8b12-f26bad91fadd/sitting/",
+      "status": 200,
+      "durationMs": 16
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 3
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 52
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 364
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/learning/offerings/0795748c-6877-4621-a34f-32423789d7b9/",
+      "status": 200,
+      "durationMs": 10
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/assessments/77009665-5588-5ba4-8674-0ccddb8c90e5/",
+      "status": 200,
+      "durationMs": 14
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/learning/assignments/?offering_id=0795748c-6877-4621-a34f-32423789d7b9",
+      "status": 200,
+      "durationMs": 8
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/resources/loans/b3ec23fa-301a-4561-98a2-08be3f411bae",
+      "status": 200,
+      "durationMs": 12
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 2
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 47
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 182
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/learning/offerings/0795748c-6877-4621-a34f-32423789d7b9/",
+      "status": 200,
+      "durationMs": 8
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/academic-reports/mine/?person_id=cc3b0a68-3cce-40e8-bb65-8f9ed6e10a7c",
+      "status": 200,
+      "durationMs": 8
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/assessments/mine/?person_id=cc3b0a68-3cce-40e8-bb65-8f9ed6e10a7c",
+      "status": 200,
+      "durationMs": 10
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/academic-reports/mine/?person_id=44597cfe-8755-4d7b-8df6-878634f762cf",
+      "status": 403,
+      "durationMs": 4
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/learning/offerings/3a219b22-13d1-42ce-ba6a-bedc8458a658/",
+      "status": 403,
+      "durationMs": 5
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/campus-view/mine?campus_id=f42f7fbd-46d7-401f-9e31-97cad6a17905",
+      "status": 200,
+      "durationMs": 364
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/campus-view/operations?campus_id=f42f7fbd-46d7-401f-9e31-97cad6a17905",
+      "status": 200,
+      "durationMs": 431
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/facilities/repairs/9aaa3ae2-242a-41cf-ba7b-39962fc47c5d",
+      "status": 200,
+      "durationMs": 22
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/facilities/repairs/8cc7426e-c68f-433b-8fc6-562a70b6937e",
+      "status": 403,
+      "durationMs": 17
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/resources/loans/7f041ce0-4fdb-4f12-9e9e-c127525892d8",
+      "status": 200,
+      "durationMs": 10
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/facilities/accommodation/stays/b7e2f66c-de3a-41cc-8a43-a084876731d1",
+      "status": 200,
+      "durationMs": 85
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/restricted-care/cases/94010a3c-88f4-43b4-9750-82b9eda518f3/",
+      "status": 403,
+      "durationMs": 4
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 1
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 51
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 930
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/facilities/repairs/8cc7426e-c68f-433b-8fc6-562a70b6937e",
+      "status": 200,
+      "durationMs": 54
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/facilities/repairs/98c78616-7d61-485d-813f-9d4f55a1ea02",
+      "status": 200,
+      "durationMs": 62
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/facilities/repairs/b1c8ab87-9bb0-4cd0-a059-f6219bef5bd5",
+      "status": 200,
+      "durationMs": 42
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/facilities/repairs/9aaa3ae2-242a-41cf-ba7b-39962fc47c5d",
+      "status": 200,
+      "durationMs": 38
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/facilities/repairs/f87916e6-9a7f-4a43-85e7-890256a3ac3b",
+      "status": 200,
+      "durationMs": 66
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/resources/loans/bf7b50c3-db0b-4e91-bc21-04dac0416045",
+      "status": 200,
+      "durationMs": 35
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 4
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 57
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 563
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/assessments/60f91ab9-6f7b-52ec-85be-01faeb6d88e6/sitting/",
+      "status": 200,
+      "durationMs": 20
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 4
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 50
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 337
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/learning/offerings/b799e301-7b4b-4d12-a187-61b97976e576/",
+      "status": 200,
+      "durationMs": 15
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/assessments/65ecd649-99bc-517c-9388-2e026095d8af/",
+      "status": 200,
+      "durationMs": 17
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/learning/assignments/?offering_id=b799e301-7b4b-4d12-a187-61b97976e576",
+      "status": 200,
+      "durationMs": 9
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/resources/loans/9f4b7b6e-d09b-430c-8c8a-03b10b8d4a68",
+      "status": 200,
+      "durationMs": 12
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 2
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 48
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 321
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/learning/offerings/b799e301-7b4b-4d12-a187-61b97976e576/",
+      "status": 200,
+      "durationMs": 13
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/academic-reports/mine/?person_id=e78e7faf-8e65-4f3c-9788-70fc0bc90840",
+      "status": 200,
+      "durationMs": 14
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/assessments/mine/?person_id=e78e7faf-8e65-4f3c-9788-70fc0bc90840",
+      "status": 200,
+      "durationMs": 18
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/academic-reports/mine/?person_id=9cf1b709-79a7-46a7-aedf-4f580361ff69",
+      "status": 403,
+      "durationMs": 8
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/learning/offerings/3a219b22-13d1-42ce-ba6a-bedc8458a658/",
+      "status": 403,
+      "durationMs": 11
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/campus-view/mine?campus_id=1a37f7f0-cea5-4431-9bed-8644daba91ad",
+      "status": 200,
+      "durationMs": 523
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/campus-view/operations?campus_id=1a37f7f0-cea5-4431-9bed-8644daba91ad",
+      "status": 200,
+      "durationMs": 649
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/facilities/repairs/6a8c1d5f-7767-43ec-806a-de396d982473",
+      "status": 200,
+      "durationMs": 25
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/facilities/repairs/e29a32f3-915d-4dd5-a527-f75240b2a453",
+      "status": 403,
+      "durationMs": 18
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/resources/loans/110b86ed-056d-4b3c-8c7b-395a2d4ae7cf",
+      "status": 200,
+      "durationMs": 13
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/facilities/accommodation/stays/3d95c2fc-c546-4eac-883d-e11d11526e26",
+      "status": 200,
+      "durationMs": 43
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/restricted-care/cases/94010a3c-88f4-43b4-9750-82b9eda518f3/",
+      "status": 403,
+      "durationMs": 5
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 3
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 51
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 489
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/facilities/repairs/e29a32f3-915d-4dd5-a527-f75240b2a453",
+      "status": 200,
+      "durationMs": 27
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/facilities/repairs/867f6230-37ed-4319-a333-50d73604a360",
+      "status": 200,
+      "durationMs": 23
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/facilities/repairs/8723384a-02f6-4d90-b3be-1f6672ce1173",
+      "status": 200,
+      "durationMs": 30
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/facilities/repairs/6a8c1d5f-7767-43ec-806a-de396d982473",
+      "status": 200,
+      "durationMs": 21
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/facilities/repairs/a09d3cbb-b2dd-451a-beb2-10a836d29971",
+      "status": 200,
+      "durationMs": 19
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/resources/loans/c3e04163-4a80-40b8-8cd7-d16b89588487",
+      "status": 200,
+      "durationMs": 13
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 2
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 53
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 453
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 3
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 50
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 418
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 3
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 48
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 409
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 3
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 47
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 411
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 3
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 56
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 303
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 3
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 48
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 304
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 3
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 48
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 283
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 4
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 50
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 312
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 3
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 46
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 304
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 4
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 52
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 268
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 2
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 46
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 345
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 5
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 55
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 259
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 4
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 50
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 326
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 4
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 54
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 298
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 3
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 52
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 563
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 4
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 45
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 321
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 4
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 78
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 425
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 29
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 109
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 728
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 3
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 248
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 376
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 3
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 49
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 419
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 5
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 52
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 375
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 3
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 50
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 378
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 4
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 50
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 276
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 2
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "durationMs": 50
+    },
+    {
+      "method": "GET",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "durationMs": 310
+    },
+    {
+      "method": "POST",
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "durationMs": 3
+    }
+  ],
+  "pin": [],
+  "status": "passed",
+  "finishedAt": "2026-12-20T09:08:13.434Z"
+}

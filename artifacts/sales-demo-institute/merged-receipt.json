@@ -1,0 +1,36 @@
+{
+  "database": "thatcampus_sales_demo_test_1797674519",
+  "checks": [
+    {
+      "slot": "coaching",
+      "role": "owner",
+      "exactScope": true
+    },
+    {
+      "slot": "school",
+      "role": "owner",
+      "exactScope": true
+    },
+    {
+      "slot": "engineering",
+      "role": "owner",
+      "exactScope": true
+    },
+    {
+      "slot": "engineering",
+      "role": "student",
+      "exactScope": true
+    },
+    {
+      "slot": "engineering",
+      "role": "jk_student",
+      "exactScope": true
+    },
+    {
+      "slot": "engineering",
+      "role": "up_student",
+      "exactScope": true
+    }
+  ],
+  "status": "passed"
+}

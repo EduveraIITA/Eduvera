@@ -1,0 +1,57 @@
+{
+  "settings": {
+    "approved": true,
+    "recipients": [
+      "436294f2-a1dd-4900-b7d8-dc75b5fc8a75",
+      "ff1ef882-59bd-4d36-8792-07c48c84ed1c",
+      "d01297e3-ab29-4e58-87dc-599f04e5b047"
+    ]
+  },
+  "receipts": [
+    {
+      "campus": "TN",
+      "assessmentId": "104afc1d-bc60-52a0-8809-f1a8eadb66ef",
+      "sittingId": "0c3aef43-360b-4be6-9e65-4d10a1225070",
+      "state": "ready",
+      "candidates": 30,
+      "day": "2026-12-27"
+    },
+    {
+      "campus": "TN",
+      "assessmentId": "343c0ac8-c508-5b09-8f56-9a3e42ec8953",
+      "state": "marking",
+      "recorded": 5,
+      "remaining": 25
+    },
+    {
+      "campus": "JK",
+      "assessmentId": "b3b09e9c-2692-5505-8b12-f26bad91fadd",
+      "sittingId": "014682ac-3c43-4750-8c2f-bc3dcebb2c0c",
+      "state": "ready",
+      "candidates": 30,
+      "day": "2026-12-27"
+    },
+    {
+      "campus": "JK",
+      "assessmentId": "77009665-5588-5ba4-8674-0ccddb8c90e5",
+      "state": "marking",
+      "recorded": 5,
+      "remaining": 25
+    },
+    {
+      "campus": "UP",
+      "assessmentId": "60f91ab9-6f7b-52ec-85be-01faeb6d88e6",
+      "sittingId": "9242cc79-738b-403c-be9c-92e838d0ecf7",
+      "state": "ready",
+      "candidates": 30,
+      "day": "2026-12-27"
+    },
+    {
+      "campus": "UP",
+      "assessmentId": "65ecd649-99bc-517c-9388-2e026095d8af",
+      "state": "marking",
+      "recorded": 5,
+      "remaining": 25
+    }
+  ]
+}

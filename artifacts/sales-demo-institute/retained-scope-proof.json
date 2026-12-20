@@ -1,0 +1,33 @@
+{
+  "repairProof": {
+    "repairs": 15,
+    "exact": 15
+  },
+  "accommodationProof": {
+    "receipts": 180,
+    "exact": 180
+  },
+  "custodyProof": {
+    "links": 3,
+    "exact": 3
+  },
+  "gradingProof": {
+    "mappings": 180,
+    "exact": 180
+  },
+  "feeBatchProof": {
+    "items": 1134,
+    "accepted": 1134
+  },
+  "sharedAssetProof": {
+    "reports": 9,
+    "published": 9
+  },
+  "personBindingProof": {
+    "bindings": 3,
+    "accepted": 3
+  },
+  "status": "passed",
+  "donor": "thatcampus_sales_demo_test_1797752889",
+  "rehearsal": "thatcampus_sales_demo_test_1797674519"
+}

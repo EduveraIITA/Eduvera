@@ -1,0 +1,482 @@
+{
+  "gradingPolicyId": "ce68468d-1195-4faa-b326-6f69fea655f5",
+  "assessments": 180,
+  "publishedAssessments": 180,
+  "publishedReports": 36,
+  "learners": 1080,
+  "cycles": {
+    "TN": "97b19d51-a57d-48f7-89ee-47d29ef0bdde",
+    "JK": "c173d1d8-e989-4ccf-827e-04b7299767e1",
+    "UP": "6ea77c85-d887-4a04-889e-d478a9190040"
+  },
+  "reportProgress": [
+    {
+      "intakeId": "57f44d1b-3062-49d8-bfd8-99a2c6f908ab",
+      "schemeId": "85782da7-7daa-54a8-ab6d-8fe149cf0d0b",
+      "status": "published",
+      "mapping": [
+        "3a219b22-13d1-42ce-ba6a-bedc8458a658",
+        "52f048b5-5752-40c8-ba9a-877f41b24ae5",
+        "b9a20608-56e1-493c-a8ca-ed442cee84aa",
+        "77186d3f-ecf1-494d-bb94-d97431f268a5",
+        "2fd85cc5-6b81-46ea-a27b-028650c2cb62"
+      ],
+      "batchId": "84cb8f3d-f54a-4a8a-ba96-6a2a4d10b028"
+    },
+    {
+      "intakeId": "24f87120-def7-452c-a73e-134612dd807c",
+      "schemeId": "6923d548-d7fb-5ddf-8e9a-7752f118a638",
+      "status": "published",
+      "mapping": [
+        "bcdadfd3-8311-4027-95c0-c02e19d893fb",
+        "6ff82b94-4e38-487d-aac6-1cd0511bd1ee",
+        "f25ec6e1-0f10-4137-ba6f-4f128ef23a5a",
+        "67d5f9f9-4d56-4622-b96b-7f954bff12f8",
+        "62bee919-0491-41b9-91a6-f51f039545c3"
+      ],
+      "batchId": "aff23213-0c1b-4a90-8191-9bc956cf8ef2"
+    },
+    {
+      "intakeId": "b66bf6bd-0bbd-4f5e-ae8f-4a0d5d18cf0a",
+      "schemeId": "bf88eeae-4b4d-53e1-8447-9b03bd8618f6",
+      "status": "published",
+      "mapping": [
+        "7f86876f-1361-42eb-bfb1-f39728ab6edd",
+        "ffd9d067-a531-40aa-8efd-6a2289e02d92",
+        "3383bd1c-936f-4c77-8781-9ab2c78bf72e",
+        "4cd7a0f2-223f-448f-9478-608f18fe3302",
+        "175ee819-2908-4570-875d-2a91d4db609b"
+      ],
+      "batchId": "d25316e5-c71c-4287-9267-6acec457aef9"
+    },
+    {
+      "intakeId": "b1f5f84f-29be-4e41-88ef-4df3293c8f30",
+      "schemeId": "d7ae9b17-f724-5a3e-94e6-244d06b16835",
+      "status": "published",
+      "mapping": [
+        "380f2cb6-931b-49ac-ae4d-c3871bc53dd6",
+        "a7860169-347a-460f-bfff-4826e635e1f4",
+        "7d0dd638-371e-4ff2-8b16-f910ad3f5df8",
+        "f08fc56f-a2ff-4140-8bae-6cdd0ffaf114",
+        "4657b003-66f2-4042-a626-b69c0d3dddbb"
+      ],
+      "batchId": "09f77018-ee51-490e-a997-4e40becf4b55"
+    },
+    {
+      "intakeId": "a995f715-5613-4aa4-ad19-3a4366cf3fe7",
+      "schemeId": "87515fbc-3a5d-59a2-96ca-7912187b07cb",
+      "status": "published",
+      "mapping": [
+        "977aad25-93bc-4402-a803-49ee5cc576a5",
+        "0ce55c10-4ad2-4730-8f74-79f8f9c0d0a1",
+        "3754fe99-8267-4b1a-a9bb-20365185b94c",
+        "56f55808-4197-4ec2-921b-f9aadd4ade77",
+        "0f2da6fc-7101-473e-84c0-042d0593fcd2"
+      ],
+      "batchId": "297680d2-6cfe-4323-b564-6dbcf10ba78d"
+    },
+    {
+      "intakeId": "648a767f-c5b1-449f-ae3a-27b3e58b87e5",
+      "schemeId": "1fefa79d-657d-57f0-9264-3beb2677cb14",
+      "status": "published",
+      "mapping": [
+        "4bbcdece-8e77-4c2e-8c6b-9d01328edf55",
+        "d78f7326-f323-4c1a-bfed-e905f81530e5",
+        "0a15d3ed-f4f9-4469-a0ed-90c9acc08b1f",
+        "9d597e49-5997-4b25-8c51-b2f288b88cfc",
+        "c498bcab-45e5-4e2c-a480-69e05445fd75"
+      ],
+      "batchId": "8ff77f55-5a67-4909-a408-0f38b3ad7609"
+    },
+    {
+      "intakeId": "862b52af-01e7-4f00-89e4-489df2bc9158",
+      "schemeId": "fd5f18e8-0ee5-50c9-9e86-8a6a8d16e560",
+      "status": "published",
+      "mapping": [
+        "80531546-4f28-480a-88d3-110fb3106a0a",
+        "0837616f-dcc6-4a58-ba29-97320799f52a",
+        "c9d33498-49e1-430f-965f-5b04d6cc1da2",
+        "3d477914-9dd5-446f-8701-da8db7f5280a",
+        "62eed1dd-1e68-46f5-bdc5-f128d44a4c59"
+      ],
+      "batchId": "fc18a441-5412-44c0-b6ef-0f783a624c0a"
+    },
+    {
+      "intakeId": "0c277ed2-9738-41d4-8d5b-f16dc5dce103",
+      "schemeId": "a6f4d3f3-6e28-51ec-809c-bde15dd5fff2",
+      "status": "published",
+      "mapping": [
+        "91e03343-76dd-4061-8677-6a6ebaa81586",
+        "0bbcd2dc-b043-422c-aca7-c833ed5c249f",
+        "2e260538-8306-4511-8a08-eba21f98b90a",
+        "17c02f81-d1da-461c-9e6e-3a48a9bc851e",
+        "92c07562-23d8-4ccf-bd8d-bdb35a14a2f9"
+      ],
+      "batchId": "1d7edcf6-2694-4c25-8cae-51331e33f63a"
+    },
+    {
+      "intakeId": "50bd26ef-8a6e-4714-93ca-3872ce6806ee",
+      "schemeId": "4cf53a4b-acf1-5948-a7e1-5178ef927ce5",
+      "status": "published",
+      "mapping": [
+        "e68e6a86-68a7-4252-b378-e223dde0cb9d",
+        "f18a8a1b-79cc-455a-8ce7-e8e85a7762e0",
+        "b0f6ad44-77fe-4289-84e1-c10308808c11",
+        "c228823e-cbcf-44a0-95d7-eba0bdb481b3",
+        "411f00e9-7839-4c07-8718-98ae96cceb34"
+      ],
+      "batchId": "1a97fb49-d146-42e4-ad56-985881a1b323"
+    },
+    {
+      "intakeId": "f45f9bcf-1640-4446-87d7-36a39cbdde46",
+      "schemeId": "51eabf2c-2ec3-55fe-a5bf-37b95caed2f6",
+      "status": "published",
+      "mapping": [
+        "2e325c1f-ee70-4ed6-a724-9eb68b16bd15",
+        "b4af44ba-774f-4622-9a70-21b31f155db3",
+        "0ff309fe-a01c-45db-85dc-9e823f457a54",
+        "aae1e7fe-e769-4a2f-83ae-1041dca4d21d",
+        "772ef532-1996-4487-bb77-e7990c7c4d22"
+      ],
+      "batchId": "03c0021d-564a-4e06-a76a-69648217d04f"
+    },
+    {
+      "intakeId": "e4432df4-a425-4d9c-93e9-6cdcbb4f8d0b",
+      "schemeId": "b30cf4a9-afae-5799-bf78-49a73f86302b",
+      "status": "published",
+      "mapping": [
+        "b7114bc1-42e0-4017-a956-5421f045ed64",
+        "e0d82ce3-e5ca-4025-8fed-6b2c10d5e0d5",
+        "b49da655-3f3e-4ede-9f47-d241fafc542e",
+        "0b20cb93-d496-44d5-8b6f-9230fe1b090e",
+        "5cba8c9c-9e7a-468e-86a7-b24b32d914bb"
+      ],
+      "batchId": "ac2701f1-1fca-447c-964a-9ebb8cc06bf8"
+    },
+    {
+      "intakeId": "2ec1a731-6914-463d-b25c-bd963af6e163",
+      "schemeId": "5996e896-d4dc-5932-b175-5a4ba5a88208",
+      "status": "published",
+      "mapping": [
+        "d5642deb-00c0-491d-9f1d-78850d3b7d1e",
+        "99d2d8c0-a47b-40f6-adde-f7d86d9a642d",
+        "d1b1441f-d1a3-4946-beba-1b8e56ca7f5a",
+        "8eb72b53-adfb-467d-b54f-193187efb134",
+        "eecc0cc4-f27f-4856-a67b-306fd195c3ce"
+      ],
+      "batchId": "1077ee43-9ef8-44fb-8506-beb1668e197e"
+    },
+    {
+      "intakeId": "ad9719bd-fd68-46e1-9867-8e4ea3efe5df",
+      "schemeId": "979c377a-6bf1-5378-bf5d-06149aeb8167",
+      "status": "published",
+      "mapping": [
+        "0795748c-6877-4621-a34f-32423789d7b9",
+        "1da7dc94-1521-4b7f-b2a9-42cb41834795",
+        "b9b0fc1c-3ccb-454f-ae5a-acba2ea2c7a2",
+        "05c695bf-9938-493f-b401-577ca6e7bec5",
+        "50855576-4391-4112-b855-98b76fbb9e10"
+      ],
+      "batchId": "c4903827-af9c-435c-ba3d-ac520e5b721d"
+    },
+    {
+      "intakeId": "553f9bb2-fddb-4ed1-b280-30d04bdfce6f",
+      "schemeId": "7f3d6721-8651-50d9-aa7e-38be127c2b22",
+      "status": "published",
+      "mapping": [
+        "e356fd76-85da-4d03-8b29-19fef226c01b",
+        "c69c1fb2-ee5e-448f-9305-d6d24a4bd62e",
+        "fa67d533-8b81-44b9-b510-bbe8379c1071",
+        "86f0e000-f0f1-4736-a912-e7573b01605e",
+        "880d9395-0ca1-420a-8350-e2c63ce42a55"
+      ],
+      "batchId": "bc1281e4-41fe-4629-9ea7-1f01c4d1570d"
+    },
+    {
+      "intakeId": "819313f6-ff30-4055-8a64-2c24c8442de4",
+      "schemeId": "15994544-7a02-5786-8646-bfb3ee632e93",
+      "status": "published",
+      "mapping": [
+        "6e30b268-0af5-42f7-8050-ce8776898ef3",
+        "e757f54b-542f-45b4-a7b9-14bcad70872a",
+        "0325dc2d-b2ad-49e5-92c6-5ebcf3cd768b",
+        "12078d94-5257-4290-bd2a-684750da8c40",
+        "2573c5ee-b3e0-48dd-a482-45a00ac703ba"
+      ],
+      "batchId": "6ca5d587-443f-4891-9147-991e960cd947"
+    },
+    {
+      "intakeId": "299c4e9f-18c1-4cc1-bf48-120d3a3b6739",
+      "schemeId": "9f3bff39-6b5b-5b4f-b42b-07c3af34d0b8",
+      "status": "published",
+      "mapping": [
+        "77f9fc14-3b73-4705-b0e6-5f0aeacebcac",
+        "fc59a82c-1783-4a98-a846-78f976a5f12a",
+        "85852e76-be55-4ec5-b762-5eb6aa00ff9f",
+        "8fc698e3-defb-4e74-b333-68a58e7b4cf1",
+        "dd542a96-43bf-4fda-8e00-d6b9c87aa217"
+      ],
+      "batchId": "0bea19c0-5696-48dd-92b8-afb3e11b8a75"
+    },
+    {
+      "intakeId": "8d322bc4-65a2-4e7b-832c-57503e24562b",
+      "schemeId": "527673e4-f78b-5880-9d3a-49693ffe894e",
+      "status": "published",
+      "mapping": [
+        "b408e55f-2bb7-44f2-be91-249b22fde9b2",
+        "293d7e0b-43c9-484a-ad95-86744df61d47",
+        "2a0a63db-7301-4b66-a8e2-52a52c9d95ea",
+        "34298fd4-f785-4a71-bcd6-1361d2f4b49d",
+        "3ff242e6-534c-43db-9df0-e1d4bc9d287c"
+      ],
+      "batchId": "d3e23a2f-4e5e-4ae5-9c5b-5bba324f2dec"
+    },
+    {
+      "intakeId": "88dafd70-3783-464a-8dd2-f9bc0cc77603",
+      "schemeId": "4a3ece50-beac-5d58-adb4-624922e0376b",
+      "status": "published",
+      "mapping": [
+        "57f1e86b-3c76-4863-8408-682b3f7fd283",
+        "7c11dbee-5093-442f-8f51-e100130ce18d",
+        "440bef9c-ae1f-45b1-968f-457ca056e7ec",
+        "add0e4ce-38d3-4da2-8916-b7fca0e7b19e",
+        "3aba5253-638c-431a-9a09-ccb8ab20a171"
+      ],
+      "batchId": "fa1264a3-c625-4185-a9ef-7d3feb5fb3ec"
+    },
+    {
+      "intakeId": "08d347a5-40de-473d-be46-00ad4aa3a8c3",
+      "schemeId": "3e769e8c-fa06-5a04-b74f-4537a389e22a",
+      "status": "published",
+      "mapping": [
+        "bcf90398-b76a-487d-9d8c-b8fa6ca9f7fc",
+        "281d16fc-f9fe-4f76-bcd5-b7b0477d5b99",
+        "6a1b2e9f-b470-426c-acd1-483447f5eb46",
+        "ae8aa87f-cf32-4d79-afa0-ac1cc5cdb542",
+        "ab5f9dd8-bdaf-4b0d-a277-3ee33e211a12"
+      ],
+      "batchId": "8f72d894-12fd-4334-a9eb-813507a61283"
+    },
+    {
+      "intakeId": "cb12d677-1197-4d57-9497-45cb232450c9",
+      "schemeId": "82633439-338b-58e6-a88a-44a0b48376c4",
+      "status": "published",
+      "mapping": [
+        "7056fb5f-b13f-49fc-af01-7ffcbad60ab1",
+        "4d11a04c-c8ce-4822-8707-b139f4f2f7f0",
+        "f8320f0f-d242-4c15-a332-58b9ca4e7ccd",
+        "a88f19fe-8cc8-4dbc-bf83-4a9c653f19c8",
+        "8b8c7f29-51f2-4dfd-907c-b356e95f1533"
+      ],
+      "batchId": "d2d9e5a6-3ddf-4b2e-a85d-c235be81bf6e"
+    },
+    {
+      "intakeId": "42428b85-a99e-4e70-a86b-afb36d1d6cfd",
+      "schemeId": "91000e2f-e57b-57be-a6eb-312984bc22b4",
+      "status": "published",
+      "mapping": [
+        "c3b2e33c-f832-4418-b50b-216adf17ed78",
+        "1f80f35a-9d90-4e8a-9c1d-ccc8ed621154",
+        "7413905c-8786-444a-ac73-951017fcca07",
+        "4629dad1-17c3-4088-aa22-aebbed85aa76",
+        "f159113a-56fe-4698-b074-10b0cb1fa01e"
+      ],
+      "batchId": "78eeca8b-1220-4f4f-a073-2d3b57d16cb4"
+    },
+    {
+      "intakeId": "954bcb35-7e03-48f3-a4cd-717ab76c6b9a",
+      "schemeId": "5cfcf7b1-1cab-5e63-9c46-c69d054f7b62",
+      "status": "published",
+      "mapping": [
+        "a55e408f-74c6-4aa0-abc7-d9ffa0dc4b40",
+        "c46e680d-a4be-442c-9db6-a51a9a89ba65",
+        "b3d33643-767f-4561-b3ed-83c0ed183caf",
+        "6b2c81b0-ecd6-4481-bb58-aa7799bb8a44",
+        "abb7ca70-96be-410c-800d-90f2fca48e2f"
+      ],
+      "batchId": "c0118691-7338-4b8e-90ea-4491d65b8bc5"
+    },
+    {
+      "intakeId": "cb21af20-3ad3-4b0a-86c2-799148425af0",
+      "schemeId": "b2b2b240-a689-5eb9-9015-02b48c1387b2",
+      "status": "published",
+      "mapping": [
+        "f55d0aa1-23ee-48ad-8da8-5bfb1956a6f1",
+        "46c865d1-6b99-4aaf-bce0-98b320d1c97d",
+        "3f3d899a-9115-4343-b92b-b0074576734f",
+        "c794821f-9035-4403-bdb3-f0de80ccb6b8",
+        "b61322ad-7f2e-4a78-b05a-b237cc6917df"
+      ],
+      "batchId": "15d7162e-137e-4ca2-875a-a5807a3b2452"
+    },
+    {
+      "intakeId": "8d5a5627-a00f-4605-ad24-8963d685e166",
+      "schemeId": "f0597745-e43c-5d47-b30a-3c615835fb31",
+      "status": "published",
+      "mapping": [
+        "ec785ea1-8696-42e7-b44c-4f3779800acf",
+        "97c08db2-9117-4472-ad4f-284f6a5eaa10",
+        "85751ca9-5c78-4800-8786-8a17ab9a89dc",
+        "08308b3a-3e38-442e-a5cd-4d924e7ba048",
+        "f46713ac-2fc3-45b4-b86d-0ab8b3fadcf0"
+      ],
+      "batchId": "b10a9279-973f-41f7-bcc2-da23aeb4c4ed"
+    },
+    {
+      "intakeId": "ac87317b-84b5-413f-92f0-1da0e2304bcb",
+      "schemeId": "8ebba05b-66ca-5a19-9824-439a1d4d05cb",
+      "status": "published",
+      "mapping": [
+        "b799e301-7b4b-4d12-a187-61b97976e576",
+        "895c44a0-8942-4447-a441-6c46dfde0669",
+        "3ce1fa51-b55b-4fc9-9c84-1f9fc0a5372f",
+        "d2528819-eed8-4e73-87fc-be05ba107ce1",
+        "1442110a-105e-429e-b130-3489a59e833d"
+      ],
+      "batchId": "cff6517a-9872-4772-b552-b707e48e3906"
+    },
+    {
+      "intakeId": "ce91514d-79e2-467a-91cb-86d236216184",
+      "schemeId": "401452e0-f2df-5229-8c70-91de35b8f7f1",
+      "status": "published",
+      "mapping": [
+        "1d4a4ef1-57c6-4539-a85d-0d768aa96330",
+        "f27f67ca-79df-4f14-b9e4-4e1a886f9926",
+        "135a1d6d-639a-4fa5-aa1a-f52e94a900c6",
+        "6c645674-cf2b-4712-b49c-b1498c863a43",
+        "f36c26a4-edea-4260-b1dd-e0d7e25c0bba"
+      ],
+      "batchId": "eea8988a-5851-4ab3-828a-28ffecc36ab2"
+    },
+    {
+      "intakeId": "cd32ecc7-d576-4625-8900-585235802c2b",
+      "schemeId": "43a5790f-fb5f-5237-a997-572b0f68d1fd",
+      "status": "published",
+      "mapping": [
+        "4bf811af-fa27-4f55-a586-5c01a52cd7f6",
+        "ccb6c0fa-c6c0-4136-9926-19c1d47fc4fa",
+        "5eda0e9b-3043-4257-a8d9-5be3b0b4640d",
+        "a53579e7-cddd-4529-a37c-acc32aa5849c",
+        "83e2f289-f832-4aae-b85d-c9c4e05cf679"
+      ],
+      "batchId": "398bf1d7-58e7-4aab-a483-46787e997091"
+    },
+    {
+      "intakeId": "2af4ed62-aa52-4f8e-9cbe-ec3aec929716",
+      "schemeId": "6ad714e4-b0c6-531d-a87a-f9610e5c1f09",
+      "status": "published",
+      "mapping": [
+        "55d65384-2f40-48b3-83df-9960015e61c8",
+        "2712f3e1-6d1a-4dea-a5e7-9fed0dc2bf6e",
+        "a5afbe27-3333-4d59-893b-f3ba7708b130",
+        "7f410a7b-36b5-44e8-8911-1ef9ba35ba66",
+        "99b06000-2927-49da-a1c9-7684452b2c9d"
+      ],
+      "batchId": "f5f0414b-27b1-425d-879a-68cd7dc5c29c"
+    },
+    {
+      "intakeId": "b116289d-a484-49ed-8f2b-0c7f41aecf83",
+      "schemeId": "07c33f80-eae0-5731-aada-02f358250273",
+      "status": "published",
+      "mapping": [
+        "b597b6fc-9ec7-451a-bf7e-ad5c02316a2d",
+        "604efa40-e097-4758-b6fd-e4164205112b",
+        "8583e5f6-fa07-44fd-93bf-68b89b0dd72a",
+        "242c05ae-cc90-4a7a-8a97-e5bfd4b0f48a",
+        "2d27d566-ad23-4c8a-815a-80bce746063e"
+      ],
+      "batchId": "a4980966-0bc2-42c1-b618-ec8bdfd44180"
+    },
+    {
+      "intakeId": "f39ef673-f1d7-4c2f-9fc4-37a9309b2710",
+      "schemeId": "9eaf0e33-dfd4-5475-aa5a-ff70e4b9db38",
+      "status": "published",
+      "mapping": [
+        "d4d61eac-4aa5-4fb8-a4f8-f67c855b3778",
+        "816d526e-0fc3-4a37-b8ac-388f65d9f3f3",
+        "6bed23dc-6fe1-47d3-8a91-674c01330b18",
+        "115462af-42eb-4f84-9512-da7c6bcea48f",
+        "3fa679c8-1db7-46cb-89ac-689cf000e728"
+      ],
+      "batchId": "f39866af-5dac-4546-a02b-225f6e639b10"
+    },
+    {
+      "intakeId": "2f7977d0-20ab-4f9c-9a49-43972c163081",
+      "schemeId": "e5e57341-e530-535e-aa90-f4a237d3e8e1",
+      "status": "published",
+      "mapping": [
+        "8d252e32-2d90-42b1-9f3b-f5eac9dc4534",
+        "843675e9-da3e-4c6b-88d2-3a25c0b0edd0",
+        "3f70f0e4-1872-4737-a80f-811c803b33c8",
+        "60958b60-fb8f-4de6-b822-febf0dce80ea",
+        "ae3f0877-d377-4f29-9fbc-4c1f9df63fce"
+      ],
+      "batchId": "e0758597-7f0f-4410-afe3-1f9af32e9033"
+    },
+    {
+      "intakeId": "6f8176e3-4f2b-450f-816b-1c65978878e3",
+      "schemeId": "a6ad5a5f-2d8a-538e-b0f9-fd4407c51697",
+      "status": "published",
+      "mapping": [
+        "fb123f83-3398-4664-85a1-386770687cd2",
+        "212e84c0-8f72-4a70-bcc4-f3e138326a41",
+        "1d921832-22e8-4533-a288-538e7ce4383f",
+        "5dc9072e-b1f8-497b-88c7-719d4b14bded",
+        "bdb86a09-1dc2-49dc-9715-3a3f858b34ca"
+      ],
+      "batchId": "0293bb18-c28f-46a6-9f29-2db2b6580060"
+    },
+    {
+      "intakeId": "139e7b95-d67c-4ac5-868b-ceaf6d3d5e0a",
+      "schemeId": "d81344ec-5781-5c89-9c11-5246a2afb4e8",
+      "status": "published",
+      "mapping": [
+        "9c524702-021e-4f26-8830-142f26113097",
+        "e7a377e9-5832-46ea-898b-14cf128a6bbe",
+        "422b5d6a-be43-4514-9fdb-8e4a2ec93f91",
+        "b047e1db-2f07-4400-b737-a9746187f24c",
+        "46fe4099-e46d-4585-b8a0-1afe81191936"
+      ],
+      "batchId": "ff522117-c3d2-4fd9-b713-8b8f126a5425"
+    },
+    {
+      "intakeId": "ec459e5c-80e3-458e-99d1-bcd2a436ced5",
+      "schemeId": "4cc7092c-a58b-5636-8b5a-7d1e28555483",
+      "status": "published",
+      "mapping": [
+        "8cd1d3e5-d8f8-4f7b-b7c5-944e120d85d1",
+        "6046f3f8-2539-41b9-ba8b-7773e246c410",
+        "3c89e9ad-7019-48a9-86cb-015c3693367f",
+        "397e29a3-026b-46d7-ae97-b70e5559c7c4",
+        "e12deff4-fef7-41d7-a9ee-0b3d4b28dc62"
+      ],
+      "batchId": "6aa7a24b-2811-4e2b-98d7-84d77d307854"
+    },
+    {
+      "intakeId": "95949b07-7c0f-4fa5-8309-68b07f556a1e",
+      "schemeId": "368b4f17-5f73-569b-b8fc-51be30e57795",
+      "status": "published",
+      "mapping": [
+        "e872d95a-e68e-49ee-ba66-0a62a56cd0d0",
+        "e9d0ee68-364d-4240-86f1-e7937bf00cb7",
+        "46171d6a-177f-4039-8a37-089ee349528f",
+        "6900e1ee-f79a-400c-b7c4-eeb658c93884",
+        "2d47c337-6f3d-4d53-abcb-1fd20c333d0e"
+      ],
+      "batchId": "e0dc39de-e84a-4156-91da-bc9e0461f03c"
+    },
+    {
+      "intakeId": "6f8e911f-cb1f-4271-b0a2-260935c79aed",
+      "schemeId": "1756a71b-26fe-58c0-92c0-71fe1594ac9f",
+      "status": "published",
+      "mapping": [
+        "46c61814-ce71-42f8-bccc-c08db8fbe3d4",
+        "576c25e1-9094-4d05-88ce-c9a404ffb76a",
+        "21632a8f-81c7-455a-af7e-bfdfddd201eb",
+        "74510a78-269f-4e4a-a477-4b0031943c6e",
+        "f903bbf3-4dd0-495e-b46b-2bbea97d981e"
+      ],
+      "batchId": "fdbe8996-f19d-4f3f-8d33-b07b03f3e8b3"
+    }
+  ]
+}

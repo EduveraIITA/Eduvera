@@ -1,0 +1,179 @@
+{
+  "status": "passed",
+  "campuses": [
+    {
+      "campus": "TN",
+      "campusId": "5d99e6ea-21ca-4444-a370-9154714f1034",
+      "version": 2,
+      "layoutHash": "0e3c0a4d05bf67e7bc2df796392a27f407e2fff700c5d1dca5a043a75b870762",
+      "elements": 1489,
+      "places": 59,
+      "individual": 163,
+      "holdings": 254,
+      "units": 3428,
+      "inventoryReceipts": [
+        {
+          "code": "CS-LAB",
+          "holdings": 25,
+          "units": 63
+        },
+        {
+          "code": "ECE-LAB",
+          "holdings": 25,
+          "units": 63
+        },
+        {
+          "code": "MECH-LAB",
+          "holdings": 9,
+          "units": 58
+        },
+        {
+          "code": "COMPUTING-LAB",
+          "holdings": 25,
+          "units": 63
+        },
+        {
+          "code": "LECT-01",
+          "holdings": 4,
+          "units": 62
+        },
+        {
+          "code": "LIBRARY",
+          "holdings": 20,
+          "units": 1658
+        },
+        {
+          "code": "HOSTEL-01",
+          "holdings": 2,
+          "units": 8
+        },
+        {
+          "code": "DINING",
+          "holdings": 5,
+          "units": 171
+        }
+      ],
+      "walkingDestinations": 58,
+      "walkingPaths": 67,
+      "connectors": 13,
+      "memberAccessVerified": true,
+      "operationalAssets": 163
+    },
+    {
+      "campus": "JK",
+      "campusId": "f42f7fbd-46d7-401f-9e31-97cad6a17905",
+      "version": 2,
+      "layoutHash": "96c0ed824d6ab7b2fe90adf8b5d26cf35f793c1f2cf862efd51eeaa936e4838d",
+      "elements": 1493,
+      "places": 59,
+      "individual": 171,
+      "holdings": 262,
+      "units": 3436,
+      "inventoryReceipts": [
+        {
+          "code": "CS-LAB",
+          "holdings": 23,
+          "units": 61
+        },
+        {
+          "code": "ECE-LAB",
+          "holdings": 24,
+          "units": 62
+        },
+        {
+          "code": "MECH-LAB",
+          "holdings": 9,
+          "units": 58
+        },
+        {
+          "code": "COMPUTING-LAB",
+          "holdings": 23,
+          "units": 61
+        },
+        {
+          "code": "LECT-01",
+          "holdings": 4,
+          "units": 62
+        },
+        {
+          "code": "LIBRARY",
+          "holdings": 20,
+          "units": 1658
+        },
+        {
+          "code": "HOSTEL-01",
+          "holdings": 3,
+          "units": 9
+        },
+        {
+          "code": "DINING",
+          "holdings": 5,
+          "units": 171
+        }
+      ],
+      "walkingDestinations": 58,
+      "walkingPaths": 67,
+      "connectors": 13,
+      "memberAccessVerified": true,
+      "operationalAssets": 171
+    },
+    {
+      "campus": "UP",
+      "campusId": "1a37f7f0-cea5-4431-9bed-8644daba91ad",
+      "version": 2,
+      "layoutHash": "e2d7ffa4ded8bbe32d8e43e5d098d26f4939889f8613940735566f97be09d389",
+      "elements": 1489,
+      "places": 59,
+      "individual": 163,
+      "holdings": 254,
+      "units": 3428,
+      "inventoryReceipts": [
+        {
+          "code": "CS-LAB",
+          "holdings": 25,
+          "units": 63
+        },
+        {
+          "code": "ECE-LAB",
+          "holdings": 25,
+          "units": 63
+        },
+        {
+          "code": "MECH-LAB",
+          "holdings": 9,
+          "units": 58
+        },
+        {
+          "code": "COMPUTING-LAB",
+          "holdings": 25,
+          "units": 63
+        },
+        {
+          "code": "LECT-01",
+          "holdings": 4,
+          "units": 62
+        },
+        {
+          "code": "LIBRARY",
+          "holdings": 20,
+          "units": 1658
+        },
+        {
+          "code": "HOSTEL-01",
+          "holdings": 2,
+          "units": 8
+        },
+        {
+          "code": "DINING",
+          "holdings": 5,
+          "units": 171
+        }
+      ],
+      "walkingDestinations": 58,
+      "walkingPaths": 67,
+      "connectors": 13,
+      "memberAccessVerified": true,
+      "operationalAssets": 163
+    }
+  ]
+}

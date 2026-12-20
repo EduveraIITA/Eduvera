@@ -1,0 +1,28 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/campus-catalogue-release.TjrERu/backend
+
+ ✓ test/unified-activity-planning.integration.test.ts (23 tests) 11718ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > keeps a class’s exact teaching roster when the same class is also selected as a group  1634ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > publishes no-account overnight activity, replays commands, rejects person conflicts and preserves cancelled history  497ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > prepares a dated replacement and publishes atomically without changing the earlier plan or occurrence  644ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > uses the same person conflict engine against the existing academic effective timetable  736ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > does not erase an ongoing overnight occurrence when a dated change starts the following day  595ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > publishes disjoint temporary windows on a resumed recurring base without overlapping or erasing earlier lineage  806ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > routes the original academic editor through the gateway and the shared cross-purpose conflict engine  2712ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > uses finite stable pages for planning history without hiding the total  512ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > filters retained cancelled occurrences before calendar totals and stable page boundaries  551ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > checks a full weekly cycle when a frozen group member joins beyond the persisted month  305ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > supersedes a retained far-future expectation without erasing its original publication basis  458ms
+ ✓ test/campus-operations.integration.test.ts (6 tests) 10643ms
+   ✓ Published campus assets and native repair owner > allows manager-only aggregate repair oversight without exposing private case identity or detail  1119ms
+   ✓ Published campus assets and native repair owner > scopes repair work before the map bound and retains current waiting/in-progress/verification state exactly once  3837ms
+   ✓ Published campus assets and native repair owner > shares only explicit anonymous status, preserves participant privacy and distinct completion/verification, and never releases native availability  3757ms
+   ✓ Published campus assets and native repair owner > keeps private/unmapped reports private and resolves exact prefill beyond option pagination without accepting a wrong campus/place  630ms
+   ✓ Canonical event location ownership > filters each explicit session campus inside the owning event query before its page bound  645ms
+   ✓ Canonical event location ownership > preserves legacy unmapped sessions, explicitly inherits/overrides/clears places, and publishes exact native/Core footprints with immutable source locations  655ms
+
+ Test Files  2 passed (2)
+      Tests  29 passed (29)
+   Start at  14:35:06
+   Duration  24.84s (transform 942ms, setup 0ms, collect 2.20s, tests 22.36s, environment 0ms, prepare 64ms)
+

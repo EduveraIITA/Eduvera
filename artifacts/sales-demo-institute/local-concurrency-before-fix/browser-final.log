@@ -1,0 +1,59 @@
+Captured owner-today
+Captured owner-work
+Captured TN-desktop-campus
+Captured TN-mobile-campus
+Captured TN-building
+Captured TN-floor-picker
+Captured TN-laboratory-floor
+Captured TN-laboratory-room
+Captured TN-equipment
+Captured TN-exact-report
+Captured JK-desktop-campus
+Captured JK-mobile-campus
+Captured JK-building
+Captured JK-floor-picker
+Captured JK-laboratory-floor
+Captured JK-laboratory-room
+Captured JK-equipment
+Captured JK-exact-report
+Captured UP-desktop-campus
+Captured UP-mobile-campus
+Captured UP-building
+Captured UP-floor-picker
+Captured UP-laboratory-floor
+Captured UP-laboratory-room
+Captured UP-equipment
+Captured UP-exact-report
+Captured TN-student-today
+Captured TN-student-results
+Captured TN-student-campus
+Captured TN-teacher-work
+Captured TN-teacher-marking
+Captured JK-student-today
+Captured JK-student-results
+Captured JK-student-campus
+Captured JK-teacher-work
+Captured JK-teacher-marking
+Captured UP-student-today
+Captured UP-student-results
+Captured UP-student-campus
+Captured UP-teacher-work
+Captured UP-teacher-marking
+AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
++ actual - expected
+
++ [
++   {
++     path: '/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/campus-view/mine?campus_id=5d99e6ea-21ca-4444-a370-9154714f1034',
++     role: 'student',
++     status: 500
++   },
++   {
++     path: '/api/v1/schools/8df0e834-9660-4815-a322-d501bf677346/campus-view/mine?campus_id=f42f7fbd-46d7-401f-9e31-97cad6a17905',
++     role: 'jk_student',
++     status: 500
++   }
++ ]
+- []
+
+    at file:///Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/scripts/sales-demo-institute/verify-browser.mjs:114:45

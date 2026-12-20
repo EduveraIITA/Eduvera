@@ -1,0 +1,9 @@
+{
+  "status": "passed",
+  "buildId": "3a3c4815-dc34-4e00-99d4-c9c223c3ebc4",
+  "release": "1fa0d1b4378157a5eb0f199a93db32cbd8d9c9f4",
+  "immutableImage": "asia-south1-docker.pkg.dev/eduera-511111/thatcampus-dt/app@sha256:b54434b851048fc2924af5835bd0c134819a2fa85f7656c1f34d47644f705667",
+  "source": "full pinned application build",
+  "priorFailedBuildId": "728a4704-8810-40b9-b6a2-6f359c3e66ee",
+  "priorFailure": "build context omitted deployment web verifier"
+}

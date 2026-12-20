@@ -410,6 +410,161 @@ entry now enforces matching disposable URLs whenever either environment denotes
 passed. The first failed test run is retained as historical evidence; the correctly
 bound fresh test run passed. No additional Simulation expansion is claimed.
 
+## Sales demonstration fixture: Meridian Institute of Engineering & Technology
+
+The 20 December 2026 fictional engineering institution has three active campuses:
+Coimbatore (Tamil Nadu), Srinagar (Jammu and Kashmir), and Lucknow (Uttar Pradesh).
+Each campus has 360 adult learners, twelve intake groups, and its own academic
+calendar. The 1,080 learners are enrolled as canonical people in three four-year
+B.Tech programmes (Computer Science and Engineering, Electronics and Communication
+Engineering, Mechanical Engineering). There are 76 active staff and 41 verified
+accounts, including 17 designated sales chooser roles and 24 additional teaching
+accounts. The 2026–27 odd semester uses a realistic 18-credit weekly structure
+with four theory courses and one practical per intake. This is fictional
+showcase data. The educational structure draws on the [AICTE model curriculum](https://aicte-qa.aicte-india.org/sites/default/files/Final_Mechanical%20Engg.pdf#page=17),
+[Anna University academic regulation](https://www.annauniv.edu/pdf/B.E%20-%20B.Tech%20Academic%20Regulations%202023%20%28Revision%201%2C%202024%29.pdf#page=7)
+and [NIT Srinagar UG manual](https://www.filetrack.nitsri.ac.in/uploaded_files/UG_MANUAL.pdf#page=15).
+It carries no claim of actual affiliation, accreditation or regulatory compliance.
+See the [foundation receipt](../artifacts/sales-demo-institute/foundation-receipt.json).
+No legacy school class or student identity was created for an adult college learner.
+
+### Connected academic and operational records
+
+- [Academic](../artifacts/sales-demo-institute/academics-receipt.json),
+  [attendance](../artifacts/sales-demo-institute/attendance-receipt.json),
+  [results](../artifacts/sales-demo-institute/results-receipt.json),
+  [assignment](../artifacts/sales-demo-institute/assignments-receipt.json) and
+  [assessment work](../artifacts/sales-demo-institute/assessment-work-receipt.json)
+  receipts verify 60 catalogue subjects, 180 published course offerings, 5,400
+  course enrollments, 648 weekly sessions (720 contact hours), 186 attendance
+  registers with 5,580 marks, 180 published continuous assessments, 36 SGPA report
+  batches covering all 1,080 learners, and 186 published assignments. Six attendance
+  registers await review. Each campus has an independently accepted exam sitting
+  for 30 candidates and a formative assessment with marking in progress. The
+  bounded attendance history covers sampled December teaching dates.
+- [Operations](../artifacts/sales-demo-institute/operations-receipt.json) and
+  [agenda](../artifacts/sales-demo-institute/agenda-receipt.json) receipts verify
+  31 resource types, 770 holdings representing 10,292 units, twelve loans in
+  different states, fifteen repair cases across five lifecycle stages, nine
+  visits, 36 four-bed hostel rooms, 90 stay records, daily and weekly dining,
+  campus activities, four calendar dates, three staff notices and independently
+  reviewed staff leave with approved and pending examples. Two restricted-care
+  intakes are visible only to their authorized counsellor.
+- The [finance receipt](../artifacts/sales-demo-institute/finance-receipt.json)
+  verifies 1,134 synthetic INR invoices and 45 independently reviewed offline
+  payments, with paid, partial and outstanding examples. Online collection is
+  disabled. Adult learner self-payer access remains gated by a verified adopted
+  fee authority. The current institution profile exposes no such eligible
+  decision route, so the three learners correctly receive a refusal. The
+  college's policy pack has no applicable published policy families, the legacy
+  notice learner audience requires school enrollment, and protected care supports
+  school-student or unlinked intake. These are retained product coverage gaps;
+  native course assignments and activity participation support adult learners.
+- Three [published virtual campuses](../artifacts/sales-demo-institute/layout-receipt.json)
+  retain 177 canonical places, 497 exactly mapped individual holdings, 201 walking
+  paths, 39 vertical connectors and 4,471 editable elements. The environments use
+  campus-specific site arrangements, materials, trees, sports grounds, landscaped
+  walkways, interiors and actual authorized operational markers. See rendered
+  [Coimbatore](../artifacts/sales-demo-institute/local-final/TN-desktop-campus.png),
+  [Srinagar](../artifacts/sales-demo-institute/local-final/JK-desktop-campus.png)
+  and [Lucknow](../artifacts/sales-demo-institute/local-final/UP-desktop-campus.png),
+  and a [laboratory room](../artifacts/sales-demo-institute/local-final/TN-laboratory-room.png).
+
+### Local verification and release preparation
+
+The [initial concurrent read proof](../artifacts/sales-demo-institute/local-concurrency-before-fix/browser-receipt.json)
+found PostgreSQL deadlocks during overlapping timetable occurrence materialization.
+The scheduling service now acquires the existing institution schedule lock before
+retaining occurrences and projections. Its source-scoping tests passed (4/4),
+and the real PostgreSQL unified planning suite passed (23/23), with the
+[backend build and conformance check](../artifacts/sales-demo-institute/backend-checks/backend-build.log)
+passing. This changes no product permissions, roster logic or simulation feature.
+
+The [post-fix native receipt](../artifacts/sales-demo-institute/local-final/native-receipt.json)
+records 41/41 account passes and 208 requests, including simultaneous personal and
+operational map calls, exact student result/loan/stay access, staff role-specific
+work and denied cross-tenant/unrelated learner access. The
+[post-fix browser receipt](../artifacts/sales-demo-institute/local-final/browser-receipt.json)
+records 41 rendered screens, 22 checks, zero unexpected API errors or origins, no
+unauthorized mutations and zero horizontal overflow. The ordinary worker
+[settled 10,148 events](../artifacts/sales-demo-institute/ordinary-worker-receipt.json)
+with no pending events, dead letters or active seed sessions. The locally sealed
+snapshot remains private; its digest is recorded in the
+[snapshot receipt](../artifacts/sales-demo-institute/settled-snapshot.json).
+The [atomic transfer rehearsal](../artifacts/sales-demo-institute/append-rehearsal-receipt.json)
+verified 423,596 donor rows across 186 tables and preserved hashes of all 450
+existing destination tables. Only destination-global allocation identifiers and
+reserved delivery cursors are transported into fresh, disjoint ranges; inverse
+hashes recover the original donor content and exact retained references. The
+[retained scope checks](../artifacts/sales-demo-institute/retained-scope-proof.json)
+verify the original member-invitation, course, fee, accommodation, custody,
+repair and published-asset links. The rehearsal preserved all 10,148 event-source
+verdicts and 2,234 recipient verdicts. Twenty historical recipient verdicts were
+no longer current in both snapshots and remained refused. A pre-statistics merged
+read exceeded the local API timeout; after ordinary database statistics refresh,
+the [merged runtime checks](../artifacts/sales-demo-institute/merged-receipt.json)
+passed the exact coaching owner, school owner, engineering owner and all three
+engineering student identities with their own result and map reads. The [hosted transfer](../artifacts/sales-demo-institute/hosted-append-receipt.json)
+committed the exact 423,596 rows with the same 450-table preservation and native
+verdict hashes, including the destination's runtime timezone. Its first attempt
+rolled back on a recipient-verification statement timeout. Updating bulk-load
+planner statistics and evaluating the same full recipient set by source module
+produced the successful transfer. No business data from either existing demo
+changed during the append.
+
+The [initial zero-traffic candidate](../artifacts/sales-demo-institute/initial-candidate/native-receipt.json)
+passed director, administrator and faculty checks and the two retained demo
+owners, but concurrent student map reads timed out. This exposed repeated
+per-occurrence roster expansion. The scheduling owner now retrieves captured
+rosters in bounded batches with exact effective dates, including empty captured
+rosters. The map reads published expectations and rechecks each exact retained
+teaching session against the same owning authority, materializing only that
+session's own plan when required. [Unit tests](../artifacts/sales-demo-institute/backend-checks/batched-roster-and-personal-map-unit.log)
+passed 23/23 and [real PostgreSQL tests](../artifacts/sales-demo-institute/backend-checks/performance-owning-domain-integration.log)
+passed 29/29. The [merged performance check](../artifacts/sales-demo-institute/merged-performance-receipt.json)
+measured the director's three maps together in 843 ms and each student's concurrent
+map endpoints in 383–392 ms on local data. The post-fix [full native regression](../artifacts/sales-demo-institute/local-perf/native-receipt.json)
+passed all 41 accounts, with a maximum measured request of 2.169 s while the
+browser was active. The [post-performance browser walkthrough](../artifacts/sales-demo-institute/local-perf/browser-receipt.json)
+passed all 41 screens and 22 checks against the merged fixture, with no
+unexpected API errors, origins, mutations or overflow.
+
+### Published engineering sales demo
+
+The final [cloud build](../artifacts/sales-demo-institute/deployment/build.json)
+passed and the [zero-traffic candidate](../artifacts/sales-demo-institute/deployment/candidate-config.json)
+verified the exact three-slot catalogue, retaining the existing PIN secret and
+runtime configuration. The [candidate native run](../artifacts/sales-demo-institute/candidate/native-receipt.json)
+passed all 17 engineering PIN account choices and the two retained demo owners.
+The first fast account tour correctly reached the shared ten-per-minute selection
+limit; its [429 receipt](../artifacts/sales-demo-institute/candidate-rate-limited/native-receipt.json)
+and [paced remainder](../artifacts/sales-demo-institute/candidate-remainder/native-receipt.json)
+are retained separately. No rate or permission limit was changed. The final
+candidate's maximum assessed request was 4.727 seconds.
+
+[Production sales promotion](../artifacts/sales-demo-institute/deployment/promotion.json)
+put `thatcampus-sales-demo-institute-bd09346f08a7` at 100% traffic, immutable release
+`bd09346f08a7fe47476c11dd52bb1dd0bcf24a22`, with the temporary candidate tag removed.
+[Public health](../artifacts/sales-demo-institute/deployment/public-health.json)
+confirms the sales release and PIN config are ready and the customer service
+remains on its previous release. The [public native smoke](../artifacts/sales-demo-institute/hosted-native/native-receipt.json)
+verified the institute director, all three campus students, accounts officer,
+hostel warden and the two retained demo owners. Its maximum assessed request
+was 3.701 seconds. The [public browser walkthrough](../artifacts/sales-demo-institute/live/browser-receipt.json)
+passed 20 screens, 10 checks and 3 signed-out sessions, with zero unexpected API
+errors, origins, mutations or horizontal overflow. It exercised the three-demo
+PIN selector, the engineering account chooser, director workspace, all three
+published campus maps, a mapped laboratory and exact repair handoff, student
+results and faculty marking. See the live [chooser](../artifacts/sales-demo-institute/live/three-demo-chooser.png),
+[Coimbatore](../artifacts/sales-demo-institute/live/TN-desktop-campus.png),
+[Srinagar](../artifacts/sales-demo-institute/live/JK-desktop-campus.png),
+[Lucknow](../artifacts/sales-demo-institute/live/UP-desktop-campus.png) and
+[student progress](../artifacts/sales-demo-institute/live/TN-student-results.png).
+The ordinary iPhone build's dynamic sales catalogue consumes the new slot;
+no native installation or physical-device walkthrough was performed in this
+fixture cycle. The remaining adult finance, notice, protected-care and college
+policy coverage gaps described above are open.
+
 ## Sales demonstration fixture: Nirvaan Grove School
 
 The 19 December 2026 fictional school is a Pune day school with ten sections in
@@ -418,9 +573,10 @@ and eight exact synthetic login accounts. The principal, vice principal, teacher
 student, guardian, operations manager, reception and counsellor have distinct
 membership and authority. See the [foundation receipt](../artifacts/sales-demo-school/foundation-receipt.json)
 and [identity and role checks](../artifacts/sales-demo-school/role-verification.json).
-The existing coaching demo remains active, and Engineering institute remains
-Coming soon. Actual school accreditation, regulation compliance, people and fees
-are fictional.
+The existing coaching demo remained active at the school release. The
+[engineering fixture](#sales-demonstration-fixture-meridian-institute-of-engineering--technology)
+was subsequently provisioned. Actual school accreditation, regulation compliance,
+people and fees are fictional.
 
 ### Connected records and workflows
 

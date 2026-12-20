@@ -1,0 +1,684 @@
+{
+  "currency": "INR",
+  "invoices": 1134,
+  "billedPaise": 4671000000,
+  "receivedPaise": 60750000,
+  "outstandingPaise": 4610250000,
+  "batches": [
+    {
+      "campus": "TN",
+      "batch": "12990d70-dd6b-4bfd-a252-2938cd80ee1e",
+      "people": 30,
+      "amount": 4250000
+    },
+    {
+      "campus": "TN",
+      "batch": "058cde53-0cc0-48b1-a645-5cbdce77c1c7",
+      "people": 30,
+      "amount": 4250000
+    },
+    {
+      "campus": "TN",
+      "batch": "1f0c3ddd-d3ab-4986-acce-324c126a4953",
+      "people": 30,
+      "amount": 4250000
+    },
+    {
+      "campus": "TN",
+      "batch": "cb33b44f-ebee-4f9f-a90a-4fd0f202baa5",
+      "people": 30,
+      "amount": 4250000
+    },
+    {
+      "campus": "TN",
+      "batch": "1157b055-e3f1-4f74-a7fa-c3aa28f27f3b",
+      "people": 30,
+      "amount": 4250000
+    },
+    {
+      "campus": "TN",
+      "batch": "732ef13d-ad14-4425-a71a-eb4d7896cf99",
+      "people": 30,
+      "amount": 4250000
+    },
+    {
+      "campus": "TN",
+      "batch": "eefdadcb-5f4e-42d1-aef7-191c63d50cc2",
+      "people": 30,
+      "amount": 4250000
+    },
+    {
+      "campus": "TN",
+      "batch": "e2c3d79b-f80a-4bd6-ad44-3914046b1f53",
+      "people": 30,
+      "amount": 4250000
+    },
+    {
+      "campus": "TN",
+      "batch": "294d70b1-4ad0-4111-a260-47b6f971776b",
+      "people": 30,
+      "amount": 4250000
+    },
+    {
+      "campus": "TN",
+      "batch": "451bc548-d361-464e-aff2-e9f468dfa3dc",
+      "people": 30,
+      "amount": 4250000
+    },
+    {
+      "campus": "TN",
+      "batch": "c379ed72-f108-4dd3-a33f-9c38b1797fde",
+      "people": 30,
+      "amount": 4250000
+    },
+    {
+      "campus": "TN",
+      "batch": "0611c51f-219e-4ea1-ae42-deb65e826b64",
+      "people": 30,
+      "amount": 4250000
+    },
+    {
+      "campus": "TN",
+      "batch": "ac9276f0-e15e-408d-aa1b-0adf987a6ec4",
+      "people": 18,
+      "amount": 1500000
+    },
+    {
+      "campus": "JK",
+      "batch": "b964fd5e-755b-4ab6-ade9-98f79452584f",
+      "people": 30,
+      "amount": 4250000
+    },
+    {
+      "campus": "JK",
+      "batch": "f94658b5-6da6-404f-a363-74cf025e7516",
+      "people": 30,
+      "amount": 4250000
+    },
+    {
+      "campus": "JK",
+      "batch": "e3b1ad9a-405a-400b-abd9-112958bc4c4f",
+      "people": 30,
+      "amount": 4250000
+    },
+    {
+      "campus": "JK",
+      "batch": "f5da4673-8866-4619-a383-4854a1d650c8",
+      "people": 30,
+      "amount": 4250000
+    },
+    {
+      "campus": "JK",
+      "batch": "82e2a764-f137-4983-aaba-9e36eef630bc",
+      "people": 30,
+      "amount": 4250000
+    },
+    {
+      "campus": "JK",
+      "batch": "e8ba25f6-56f5-49dd-a9ca-5c5e4081a1f8",
+      "people": 30,
+      "amount": 4250000
+    },
+    {
+      "campus": "JK",
+      "batch": "e45f2357-3de6-4a93-ac49-26a1ae5cf6bd",
+      "people": 30,
+      "amount": 4250000
+    },
+    {
+      "campus": "JK",
+      "batch": "0088131f-b501-4626-a21a-6e54799aa865",
+      "people": 30,
+      "amount": 4250000
+    },
+    {
+      "campus": "JK",
+      "batch": "5a76bf55-d9fc-4302-a111-4eeb4d585966",
+      "people": 30,
+      "amount": 4250000
+    },
+    {
+      "campus": "JK",
+      "batch": "6bbf906f-0805-4e41-a093-07a6eb9dd7ce",
+      "people": 30,
+      "amount": 4250000
+    },
+    {
+      "campus": "JK",
+      "batch": "653d73ef-10c5-4db1-a43f-ffa8ebff7533",
+      "people": 30,
+      "amount": 4250000
+    },
+    {
+      "campus": "JK",
+      "batch": "47b46c84-d69a-4a23-a2c7-e044be08cf93",
+      "people": 30,
+      "amount": 4250000
+    },
+    {
+      "campus": "JK",
+      "batch": "0e38c3bf-f5fe-454a-ac45-4bd3324453a6",
+      "people": 18,
+      "amount": 1500000
+    },
+    {
+      "campus": "UP",
+      "batch": "2df9cd80-c447-4eb3-a6ce-9f64a814f45f",
+      "people": 30,
+      "amount": 4250000
+    },
+    {
+      "campus": "UP",
+      "batch": "28b85e6f-7d49-4ef8-a1b8-e1c5f2d08047",
+      "people": 30,
+      "amount": 4250000
+    },
+    {
+      "campus": "UP",
+      "batch": "c1d4aa42-b81f-4545-a455-4e18c225adb1",
+      "people": 30,
+      "amount": 4250000
+    },
+    {
+      "campus": "UP",
+      "batch": "6fdf264b-2cb3-4a6d-a1fd-e67c72b726f7",
+      "people": 30,
+      "amount": 4250000
+    },
+    {
+      "campus": "UP",
+      "batch": "e8b22b4b-c788-46a2-a6ed-0d00003dbe6a",
+      "people": 30,
+      "amount": 4250000
+    },
+    {
+      "campus": "UP",
+      "batch": "21dbc31e-59e8-44fb-a72e-d2d48b9091b7",
+      "people": 30,
+      "amount": 4250000
+    },
+    {
+      "campus": "UP",
+      "batch": "1e08e002-7fc4-482f-a43c-bffdef53cc9e",
+      "people": 30,
+      "amount": 4250000
+    },
+    {
+      "campus": "UP",
+      "batch": "06c7747a-471d-449c-a495-3a3c89b7ca96",
+      "people": 30,
+      "amount": 4250000
+    },
+    {
+      "campus": "UP",
+      "batch": "56167396-ba47-48a6-a33f-e81529a5e512",
+      "people": 30,
+      "amount": 4250000
+    },
+    {
+      "campus": "UP",
+      "batch": "7730c453-fb69-4153-a15c-27e6d32c3d68",
+      "people": 30,
+      "amount": 4250000
+    },
+    {
+      "campus": "UP",
+      "batch": "d6d2819d-9a1d-4a4f-a846-d26a4bff5f4a",
+      "people": 30,
+      "amount": 4250000
+    },
+    {
+      "campus": "UP",
+      "batch": "4553fc0b-f1da-495d-a9f4-73faff70e039",
+      "people": 30,
+      "amount": 4250000
+    },
+    {
+      "campus": "UP",
+      "batch": "12af06a1-625d-438e-a6fc-a71c6a8c7740",
+      "people": 18,
+      "amount": 1500000
+    }
+  ],
+  "payments": [
+    {
+      "campus": "TN",
+      "rows": [
+        {
+          "invoiceId": "63f70063-edf4-5444-b0e6-378574f4cb43",
+          "personId": "0d2f3c62-cbdb-4ac3-81ca-cd56a40ce2fa",
+          "reviewId": "4926f737-8a21-4e12-a201-0cd74f271269",
+          "paymentId": "837b164d-d80c-4ff7-beb5-4e6d1950808c",
+          "state": "partially_paid",
+          "amount": 750000
+        },
+        {
+          "invoiceId": "6c362cc3-2b0d-5ace-a14e-4838eff23d88",
+          "personId": "278a5e93-d21c-45d4-9175-2bf7e24445e0",
+          "reviewId": "dc9f22ce-114b-4838-a0e5-f1df3a67a614",
+          "paymentId": "fcbfabba-33ae-470b-b774-7f6023400d75",
+          "state": "paid",
+          "amount": 1500000
+        },
+        {
+          "invoiceId": "b9dd5677-9155-5dd0-91ba-dea161ef7c2d",
+          "personId": "2b913263-2f87-431c-ab59-4a87646aca45",
+          "reviewId": "55355816-bd99-4c13-a300-3e7b1979bd66",
+          "paymentId": "3833b7a2-8cba-470f-89de-4906955e06fd",
+          "state": "paid",
+          "amount": 1500000
+        },
+        {
+          "invoiceId": "6e2e22a1-32ec-503b-babf-74d3534a3fa4",
+          "personId": "39991358-12f2-498b-97e3-402c06e1d6af",
+          "reviewId": "d9e1ad82-cb46-40f4-a79d-1ec7ac3b6888",
+          "paymentId": "83752f60-553b-4ef5-a71d-a271f9852409",
+          "state": "paid",
+          "amount": 1500000
+        },
+        {
+          "invoiceId": "c330e9ff-ce97-53ba-9501-0036fc4416c7",
+          "personId": "4daaf75a-ebc0-4973-8cf8-07827cf708d6",
+          "reviewId": "01852f59-7780-4077-a512-800392bd5cad",
+          "paymentId": "a6195078-169a-42b2-978b-3ad6f018b9e5",
+          "state": "paid",
+          "amount": 1500000
+        },
+        {
+          "invoiceId": "045f0f39-b406-5a87-b629-0efece480b1e",
+          "personId": "5c443776-997c-426a-97ac-18c44d667263",
+          "reviewId": "b26dfc91-ed50-47bb-aeaa-38ea68549147",
+          "paymentId": "8bfad209-2ddd-45f7-b852-f19374854dec",
+          "state": "paid",
+          "amount": 1500000
+        },
+        {
+          "invoiceId": "09e46095-74af-5dce-a0b9-078bf37776f9",
+          "personId": "80538fe4-f90c-422a-8d55-6a070632a44a",
+          "reviewId": "d8d89b50-353e-418e-a3fc-8898896b8250",
+          "paymentId": "cbd5a7a3-0282-4731-9cd7-1b7765754f7f",
+          "state": "paid",
+          "amount": 1500000
+        },
+        {
+          "invoiceId": "59e84124-6bcf-5c07-8fcf-6e9c475f595c",
+          "personId": "88451eaf-e537-468f-86e7-8ab61fd53bfd",
+          "reviewId": "4fb28efa-0565-4c99-adf9-c2a724b3fda8",
+          "paymentId": "fd7f9f74-c3e7-42eb-924d-a77c280dcd1f",
+          "state": "paid",
+          "amount": 1500000
+        },
+        {
+          "invoiceId": "177d8318-1feb-53ea-85e1-6b66cd50ac6b",
+          "personId": "93535d7f-d2dc-4509-aa36-e345518ff060",
+          "reviewId": "dd92ef5d-6fa3-4ed1-acf3-62cd76c7751e",
+          "paymentId": "8b729632-8fd6-4f88-834b-18a67c887244",
+          "state": "paid",
+          "amount": 1500000
+        },
+        {
+          "invoiceId": "02dc73c9-c498-54e9-a762-8afb707785e7",
+          "personId": "97e786b0-6fc7-4b93-b2ba-886456fb4816",
+          "reviewId": "b31cadd8-9103-481b-a508-221ae3eb7e0e",
+          "paymentId": "537aee38-b9ba-4f42-8300-3376b84dd820",
+          "state": "paid",
+          "amount": 1500000
+        },
+        {
+          "invoiceId": "4b5e3e2a-75a7-57f7-86d7-f5324cc25b70",
+          "personId": "9c1903c2-9c5d-4acb-87de-e0ee417f018a",
+          "reviewId": "84a75395-19ca-4c41-a209-e9166c33ba19",
+          "paymentId": "76828b10-cc57-4774-99b1-4d0c03b00a13",
+          "state": "paid",
+          "amount": 1500000
+        },
+        {
+          "invoiceId": "cf84c512-2295-5efe-923d-46f6ef8f47c4",
+          "personId": "9da45188-2c01-45d6-b6c9-f10e566dcc9f",
+          "reviewId": "ce60f82b-fb44-4ea0-aa05-ad16306ab6d7",
+          "paymentId": "5998a8c5-3bf5-4d1c-a7cb-7a18a1745bf6",
+          "state": "paid",
+          "amount": 1500000
+        },
+        {
+          "invoiceId": "dc74b272-58bd-58e8-bf01-39f9bc1444b0",
+          "personId": "a752ed39-f1e9-4213-a6fc-fb6719f136ca",
+          "reviewId": "841b9d65-f940-475f-a8a9-5f70ba53ef1d",
+          "paymentId": "bac4da0b-3cf8-4dbd-9950-b955a31bbfe6",
+          "state": "paid",
+          "amount": 1500000
+        },
+        {
+          "invoiceId": "bb47dc69-a2b8-543c-9606-cc9be4550445",
+          "personId": "ba27ed97-ce87-4484-a2e5-461870d86780",
+          "reviewId": "bcf4d33f-68ba-4cf5-a24d-832680fccebf",
+          "paymentId": "5888a4c6-99f1-49df-aef2-64aa799f4528",
+          "state": "partially_paid",
+          "amount": 750000
+        },
+        {
+          "invoiceId": "32ce202d-a25e-59fb-80d1-09fb14be1cef",
+          "personId": "bbafd4ee-d7b5-4e3a-80f1-3fa34dd5bc17",
+          "reviewId": "a26badb7-8f90-4069-a254-671c83abe207",
+          "paymentId": "e2bf07e3-b9be-4c04-af24-5b0fedd07935",
+          "state": "partially_paid",
+          "amount": 750000
+        },
+        {
+          "invoiceId": "91831b7e-b06d-575c-a196-8e222210203b",
+          "personId": "ccb2a768-ea45-41fe-ac7f-24d20facf4d2",
+          "reviewId": "04b4c3c0-edc4-4a6f-abec-d5fe4c1cf85b",
+          "state": "pending",
+          "amount": 0
+        },
+        {
+          "invoiceId": "6971f92d-214a-50c0-84eb-2f9293eb35d4",
+          "personId": "e64bb5d2-94de-4c1c-9eb7-5c4ee5850ee7",
+          "reviewId": "2093fc3b-6635-41fb-aad9-e888f834467f",
+          "state": "pending",
+          "amount": 0
+        }
+      ],
+      "received": 20250000
+    },
+    {
+      "campus": "JK",
+      "rows": [
+        {
+          "invoiceId": "b9f42652-ebbe-5358-8b4c-f2cb816c55ef",
+          "personId": "cc3b0a68-3cce-40e8-bb65-8f9ed6e10a7c",
+          "reviewId": "0dcddd73-ce6e-4f5a-a1cc-aa1e1dc9667c",
+          "paymentId": "ac345465-bf35-493b-b521-027c35f1d5e9",
+          "state": "partially_paid",
+          "amount": 750000
+        },
+        {
+          "invoiceId": "620a3a85-6537-5a8d-ad9e-13e11bf69529",
+          "personId": "1aac523e-9c1d-439a-b4b7-33413d3597f9",
+          "reviewId": "8d71bc97-c2e1-4027-a2c0-4d313ccf86a6",
+          "paymentId": "96674b29-af84-48eb-8a25-03cd31e3d74a",
+          "state": "paid",
+          "amount": 1500000
+        },
+        {
+          "invoiceId": "3fe63f53-1b75-57e0-a89a-6d649867d3fb",
+          "personId": "1c509914-4162-432f-b6bc-17160cce8736",
+          "reviewId": "9e148da5-cf36-43cc-a618-75895c227169",
+          "paymentId": "4a2cf57c-4bce-4b61-abff-4501462339ba",
+          "state": "paid",
+          "amount": 1500000
+        },
+        {
+          "invoiceId": "2b62c96d-1ad9-59fc-a9cc-77ecad1a1768",
+          "personId": "1ceb8348-e6ec-45f3-8a28-2972943a4b65",
+          "reviewId": "ab0f3a2a-4fe2-4eea-a18f-86124e59db54",
+          "paymentId": "a8877449-57e5-4023-b37c-385a12b90092",
+          "state": "paid",
+          "amount": 1500000
+        },
+        {
+          "invoiceId": "0bc40f05-6c4c-5ea8-b827-a7ca01e2976a",
+          "personId": "2536c4af-cd0b-441f-a23d-58af660bc6b8",
+          "reviewId": "d5f23d95-f659-41ce-aec4-cd6d0caebbe4",
+          "paymentId": "24c36270-fcd6-4e2f-a702-430fd1fae97c",
+          "state": "paid",
+          "amount": 1500000
+        },
+        {
+          "invoiceId": "8518a633-3c3c-5fa1-9922-e84e7bf45e9d",
+          "personId": "44597cfe-8755-4d7b-8df6-878634f762cf",
+          "reviewId": "b8ed8816-b4db-4841-aec2-ff6705366152",
+          "paymentId": "14ceaf68-a63f-4529-9b17-d04f81c3ed9d",
+          "state": "paid",
+          "amount": 1500000
+        },
+        {
+          "invoiceId": "e01a1f28-40bb-554e-bc19-567d149a9148",
+          "personId": "535be40f-619b-4c89-963d-8498534b1b72",
+          "reviewId": "6f540f8f-fb68-40e8-a08f-873b1bf063f0",
+          "paymentId": "e66e765d-1013-4022-aa90-5ab48c80482c",
+          "state": "paid",
+          "amount": 1500000
+        },
+        {
+          "invoiceId": "8c91e3be-5f18-515d-8c29-91861a69edd3",
+          "personId": "5cac0b2f-bb74-4960-83f6-f1c59799a678",
+          "reviewId": "84177cf0-93fd-4c91-aab5-b710ed18fdf2",
+          "paymentId": "86e157ba-c2c3-4956-83cb-cdf7d3ddd885",
+          "state": "paid",
+          "amount": 1500000
+        },
+        {
+          "invoiceId": "71c63b75-5f9d-5e9d-a6f6-08a9885bc857",
+          "personId": "615e35b4-827f-4a25-a83d-37cdb6d99c20",
+          "reviewId": "86085a86-57c4-48b7-a5ed-2fd4f387b8b1",
+          "paymentId": "0e9b5d46-e666-4bb2-a619-40ce79bda600",
+          "state": "paid",
+          "amount": 1500000
+        },
+        {
+          "invoiceId": "26398e6c-f0ff-514e-ad9e-a8d2b9f01d4b",
+          "personId": "63dd59da-da2e-450c-a904-06e7a97b7534",
+          "reviewId": "ebb0f4c1-1ff6-49e5-a54e-b3f06e780271",
+          "paymentId": "8e725e40-4bd5-47eb-951e-87b23b1a3e64",
+          "state": "paid",
+          "amount": 1500000
+        },
+        {
+          "invoiceId": "7badd987-4742-5af2-8f82-78146246b3a3",
+          "personId": "7f85ff10-2c7a-4d42-8b90-b8103f896234",
+          "reviewId": "f34933c8-fc42-4a6d-a75f-f24335579904",
+          "paymentId": "c519e084-9342-4552-938f-86d554ddfc52",
+          "state": "paid",
+          "amount": 1500000
+        },
+        {
+          "invoiceId": "94561c73-23eb-543a-a79c-54278f9bf242",
+          "personId": "85e26342-9474-4ce9-9d9b-e96a63a762d8",
+          "reviewId": "3fb9d9dc-da27-4347-ae9e-b7ed2418f59e",
+          "paymentId": "23a42fa8-5545-4590-844d-0949a3402eb0",
+          "state": "paid",
+          "amount": 1500000
+        },
+        {
+          "invoiceId": "9e46a165-73b4-52aa-b77a-258f5149fe20",
+          "personId": "9cb822e8-af6e-4837-8cf7-71ed2f273383",
+          "reviewId": "679a478f-02e2-42b4-af7f-99062fd58084",
+          "paymentId": "b83a28f5-953b-4476-ba35-37871004494a",
+          "state": "paid",
+          "amount": 1500000
+        },
+        {
+          "invoiceId": "394329b6-8a71-542c-a5bc-8bfaf74c15de",
+          "personId": "a96f3dda-e877-4219-abc5-c4686a634bae",
+          "reviewId": "0bc22381-1860-40d9-a6a3-4754636f4a5e",
+          "paymentId": "aa1016bb-0add-40bc-8e93-06247cf6ef8c",
+          "state": "partially_paid",
+          "amount": 750000
+        },
+        {
+          "invoiceId": "6cd8b536-c14b-5a4f-a787-e454ea3aee2e",
+          "personId": "b14fce7e-1f12-469f-81e5-7414e17ccaf3",
+          "reviewId": "ad1eb56c-b0b1-4dd0-a7b0-cd3d281b54ba",
+          "paymentId": "63345098-c295-48f3-98a5-9a7262743648",
+          "state": "partially_paid",
+          "amount": 750000
+        },
+        {
+          "invoiceId": "28113102-9af0-5f63-a3bb-be637f4a64eb",
+          "personId": "b1e0ab4f-19a4-4ce9-aa1c-dbe39ff95ee5",
+          "reviewId": "7fdd30e1-8288-4eb6-a14e-e19a448dc9f4",
+          "state": "pending",
+          "amount": 0
+        },
+        {
+          "invoiceId": "bb550618-8dc8-5a54-ba38-d20f4060ad36",
+          "personId": "d260c561-d01e-4e96-87ae-f6e4f6e129b0",
+          "reviewId": "76df6d36-1cac-4e55-a579-1a04a9242450",
+          "state": "pending",
+          "amount": 0
+        }
+      ],
+      "received": 20250000
+    },
+    {
+      "campus": "UP",
+      "rows": [
+        {
+          "invoiceId": "33af78c1-e0c4-5bee-82a4-5f8d71e4b71f",
+          "personId": "e78e7faf-8e65-4f3c-9788-70fc0bc90840",
+          "reviewId": "09f4f1c6-0da6-42cc-a469-238a06ac1588",
+          "paymentId": "691b490d-e3c3-4975-b263-c6d97715d8e6",
+          "state": "partially_paid",
+          "amount": 750000
+        },
+        {
+          "invoiceId": "f5b47563-6a17-5755-ab02-4acfd95c20a9",
+          "personId": "0c4846d7-567c-4543-98e5-b3de10511c59",
+          "reviewId": "c8b79975-6fd1-4b4e-a3c9-74bdf622ba01",
+          "paymentId": "b5e84b8e-1be5-48c3-b3b3-6dc90efa1fb4",
+          "state": "paid",
+          "amount": 1500000
+        },
+        {
+          "invoiceId": "946486c6-977b-5ebc-9de2-efaa178752e8",
+          "personId": "29c3d1e6-30ca-4823-bf02-10ff0e8e33b6",
+          "reviewId": "c9328cf9-bbb3-43dd-a593-f2697658c555",
+          "paymentId": "26948c9e-9ff9-4980-9e5b-23ebd726622f",
+          "state": "paid",
+          "amount": 1500000
+        },
+        {
+          "invoiceId": "b0b6c464-a163-547a-acdf-0a30cb52e7b8",
+          "personId": "2a6e0265-5864-4dc2-8ba0-f9b7547ada50",
+          "reviewId": "cf4ef0c3-060b-44a9-a5d0-e603da23b6a8",
+          "paymentId": "d8590ceb-b036-4828-bb4d-24e1d17ac905",
+          "state": "paid",
+          "amount": 1500000
+        },
+        {
+          "invoiceId": "0f42446f-25db-5452-9261-3cacf4a0064d",
+          "personId": "46e87960-596c-4672-a938-2fdc4d17cc64",
+          "reviewId": "7e91b465-e1e5-4bb9-adb8-9b4b589f825a",
+          "paymentId": "43b918cf-18b5-4b16-91a6-346bed4ecb83",
+          "state": "paid",
+          "amount": 1500000
+        },
+        {
+          "invoiceId": "feb76979-c3e0-5296-8d6a-7e5d702e6f36",
+          "personId": "5a6c1163-e3a9-407b-8845-a7c959584612",
+          "reviewId": "b6015884-2eb9-4a9b-a09e-279cbc39a8f4",
+          "paymentId": "cc7af1de-70d1-4047-af9e-2011d4941daf",
+          "state": "paid",
+          "amount": 1500000
+        },
+        {
+          "invoiceId": "e09428e1-41a5-5fae-b994-702269ea21a9",
+          "personId": "604cbbc9-8710-482e-bff5-9cad9860bd68",
+          "reviewId": "f2514a93-6e6d-4ad7-a272-6b4a82e61aeb",
+          "paymentId": "3c0eee6c-b445-4737-b3b6-fd018691031e",
+          "state": "paid",
+          "amount": 1500000
+        },
+        {
+          "invoiceId": "4ecdfa45-6774-55f6-a13f-6e6d43bd8b7a",
+          "personId": "60b63a43-af66-472e-9a36-bad8bc15d476",
+          "reviewId": "4480978a-d36d-4b14-ab6b-ad6ecee719b5",
+          "paymentId": "0ff2b8dc-92ad-4ee1-aa02-c4859c84abb5",
+          "state": "paid",
+          "amount": 1500000
+        },
+        {
+          "invoiceId": "35e034d6-abe8-57fe-b771-ce88ebf65570",
+          "personId": "72f8849c-dee9-4758-b279-0109259d7fcf",
+          "reviewId": "37038d96-78ae-41cf-a5ca-4c86621aabe9",
+          "paymentId": "89850145-de74-47a1-ab8e-20046cb19479",
+          "state": "paid",
+          "amount": 1500000
+        },
+        {
+          "invoiceId": "f127b5f3-063d-5e73-8b48-1fbe1fb57107",
+          "personId": "95915ee1-3b91-49ea-8ea4-d61b8656872c",
+          "reviewId": "7d01ae4a-29e3-483b-a1d7-709016f280b8",
+          "paymentId": "471e66ca-ad76-4645-b93e-8199dc5bbf79",
+          "state": "paid",
+          "amount": 1500000
+        },
+        {
+          "invoiceId": "913ce7c7-c139-5c82-a304-0d651ceeb5cf",
+          "personId": "968ad731-3912-4697-aced-f1156b0446bc",
+          "reviewId": "ea0f4ad6-33c1-4d6c-ae75-57043085c496",
+          "paymentId": "3ba385ce-85ed-4e85-a5be-2c3f5f97d08e",
+          "state": "paid",
+          "amount": 1500000
+        },
+        {
+          "invoiceId": "77891734-4079-54fa-8d2f-a4f3b2633fba",
+          "personId": "9cf1b709-79a7-46a7-aedf-4f580361ff69",
+          "reviewId": "01f2f39a-3676-44ad-ad01-e8f22506ca9a",
+          "paymentId": "40e0fb4b-9577-486c-8c62-8796685f334f",
+          "state": "paid",
+          "amount": 1500000
+        },
+        {
+          "invoiceId": "60a997f2-55aa-584f-bda3-9258ad99da90",
+          "personId": "a61e0bdc-46f0-4ce6-9ee6-58fa79b2d48c",
+          "reviewId": "644bbd6d-fa25-4c06-ab4b-605eba310d7b",
+          "paymentId": "9721d8fb-6f2f-4db1-9604-9f3e5cbf59d4",
+          "state": "paid",
+          "amount": 1500000
+        },
+        {
+          "invoiceId": "ed0c65ed-2fa9-5947-9943-28a6383cb2ba",
+          "personId": "b6d5bf9c-012d-4fdf-bccd-46ac614f6f7f",
+          "reviewId": "01c453f3-6ae0-41a2-a535-4b3df8954979",
+          "paymentId": "2408665f-9cf3-4009-9947-719393ee5472",
+          "state": "partially_paid",
+          "amount": 750000
+        },
+        {
+          "invoiceId": "76cc380c-ce14-598c-a957-6b252172ea9b",
+          "personId": "b77bb35a-91f6-419a-9117-c7781007e02e",
+          "reviewId": "1becad8d-26c1-4b4d-ab0c-590aee128b8b",
+          "paymentId": "04ac4e7d-e1f8-4c52-98df-003c4d3d6b5c",
+          "state": "partially_paid",
+          "amount": 750000
+        },
+        {
+          "invoiceId": "8593ef84-9eeb-53d6-b10b-0e7038fe3937",
+          "personId": "d019eabe-a3eb-4686-90dd-07095db81cf6",
+          "reviewId": "4b3ae881-3833-4c7c-a276-84567340e164",
+          "state": "pending",
+          "amount": 0
+        },
+        {
+          "invoiceId": "5ac65dc3-5249-52f4-9701-3483844f5dd5",
+          "personId": "d4b69082-3031-4fdf-8102-f502ed507a78",
+          "reviewId": "41fd8b2a-2a15-41db-a995-37221e27a52b",
+          "state": "pending",
+          "amount": 0
+        }
+      ],
+      "received": 20250000
+    }
+  ],
+  "privacy": {
+    "roleChecks": [
+      {
+        "campus": "TN",
+        "selfAccess": "unavailable_missing_adopted_authority"
+      },
+      {
+        "campus": "JK",
+        "selfAccess": "unavailable_missing_adopted_authority"
+      },
+      {
+        "campus": "UP",
+        "selfAccess": "unavailable_missing_adopted_authority"
+      }
+    ],
+    "authorityState": "missing",
+    "authorityReason": "No confirmed decision route is effective for fee instalment."
+  },
+  "onlinePaymentsEnabled": false
+}

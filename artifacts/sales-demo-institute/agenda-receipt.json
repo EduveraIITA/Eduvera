@@ -1,0 +1,143 @@
+{
+  "date": "2026-12-20",
+  "campuses": [
+    {
+      "campus": "TN",
+      "plans": [
+        {
+          "id": "a02a33a5-dccd-42d3-a3b5-b17410b8fe9f",
+          "title": "Coimbatore campus readiness and laboratory safety huddle",
+          "date": "2026-12-20",
+          "placeId": "ca0014b7-732c-4dec-83dc-ac356b44e740"
+        },
+        {
+          "id": "c3d58df2-fc6a-4498-a28e-a02327117301",
+          "title": "Coimbatore B.Tech prototype clinic",
+          "date": "2026-12-20",
+          "placeId": "b4ab6c94-2b6e-4750-b894-7d4498d009f2"
+        },
+        {
+          "id": "a9a16162-5986-4688-a2ad-d53225e75a6b",
+          "title": "Coimbatore design studio peer review",
+          "date": "2026-12-21",
+          "placeId": "6924495e-63dd-487d-b82e-706568fcf5cb"
+        },
+        {
+          "id": "6711cf38-d183-4858-a52e-4661dae426f0",
+          "title": "Coimbatore student project mentoring appointment",
+          "date": "2026-12-22",
+          "placeId": "6924495e-63dd-487d-b82e-706568fcf5cb"
+        },
+        {
+          "id": "a165eae6-f557-430d-a3c1-9dfc1c0860c4",
+          "title": "Coimbatore hostel and student services briefing",
+          "date": "2026-12-23",
+          "placeId": "1b2a41d4-ab42-4c2e-a13b-84c61e36cccb"
+        },
+        {
+          "id": "78e8a217-412c-4862-a4eb-ecf999abd6e3",
+          "title": "Coimbatore campus operations coordination",
+          "date": "2026-12-21",
+          "placeId": "ca0014b7-732c-4dec-83dc-ac356b44e740"
+        },
+        {
+          "id": "187ccf57-7645-43f2-a1cc-2cb89e39ec38",
+          "title": "Meridian cross-campus leadership review",
+          "date": "2026-12-22",
+          "placeId": "ca0014b7-732c-4dec-83dc-ac356b44e740"
+        }
+      ],
+      "occurrenceCount": 30
+    },
+    {
+      "campus": "JK",
+      "plans": [
+        {
+          "id": "b9086693-dfb0-42ab-a950-8d49feda3e1f",
+          "title": "Srinagar campus readiness and laboratory safety huddle",
+          "date": "2026-12-20",
+          "placeId": "58f59028-0af1-4fc8-8491-fa0fa70e82e4"
+        },
+        {
+          "id": "a0a58c74-b02a-4168-a9bf-def9538b9cd9",
+          "title": "Srinagar B.Tech prototype clinic",
+          "date": "2026-12-20",
+          "placeId": "3ca468c2-6157-40e3-b6df-e77a1dceb3a2"
+        },
+        {
+          "id": "c015c8c1-59cd-45f4-a62d-85713d23272c",
+          "title": "Srinagar design studio peer review",
+          "date": "2026-12-21",
+          "placeId": "11492b07-c211-469d-85ce-18c1690a4d98"
+        },
+        {
+          "id": "549c7d97-82c3-499b-a7fb-61deff9bfa66",
+          "title": "Srinagar student project mentoring appointment",
+          "date": "2026-12-22",
+          "placeId": "11492b07-c211-469d-85ce-18c1690a4d98"
+        },
+        {
+          "id": "7a7d25c4-4c1e-49e3-a65a-d7499ef696b9",
+          "title": "Srinagar hostel and student services briefing",
+          "date": "2026-12-23",
+          "placeId": "d9b9d114-77bb-41e4-b2d3-5a927cec5f91"
+        },
+        {
+          "id": "492e1a9a-811f-4281-ac22-36b7383cefa4",
+          "title": "Srinagar campus operations coordination",
+          "date": "2026-12-21",
+          "placeId": "58f59028-0af1-4fc8-8491-fa0fa70e82e4"
+        }
+      ],
+      "occurrenceCount": 29
+    },
+    {
+      "campus": "UP",
+      "plans": [
+        {
+          "id": "9d52fb5b-aa23-47c4-a30b-981fe2638089",
+          "title": "Lucknow campus readiness and laboratory safety huddle",
+          "date": "2026-12-20",
+          "placeId": "ef4b1894-d4f3-4990-be73-3bce662e80f8"
+        },
+        {
+          "id": "b2f94953-c7df-4734-a6a4-a7b4ab21e9ea",
+          "title": "Lucknow B.Tech prototype clinic",
+          "date": "2026-12-20",
+          "placeId": "5f8f27ca-2bfe-4ac8-a4b3-e7bd55ca60e3"
+        },
+        {
+          "id": "098a6f03-c5e6-4396-a112-02574afd6314",
+          "title": "Lucknow design studio peer review",
+          "date": "2026-12-21",
+          "placeId": "4af24557-9d88-4abc-a523-c662c0a10a36"
+        },
+        {
+          "id": "07b19f6f-8ada-4b0b-a4ea-28428a19bc67",
+          "title": "Lucknow student project mentoring appointment",
+          "date": "2026-12-22",
+          "placeId": "4af24557-9d88-4abc-a523-c662c0a10a36"
+        },
+        {
+          "id": "b7b5cf33-0e11-4f62-a28e-dfccad9e26b4",
+          "title": "Lucknow hostel and student services briefing",
+          "date": "2026-12-23",
+          "placeId": "eb2fc11c-e8ea-4f08-a4df-6bb3d0d7123e"
+        },
+        {
+          "id": "1509d0cf-0226-4f59-ae88-2b30275ca2ac",
+          "title": "Lucknow campus operations coordination",
+          "date": "2026-12-21",
+          "placeId": "ef4b1894-d4f3-4990-be73-3bce662e80f8"
+        }
+      ],
+      "occurrenceCount": 29
+    }
+  ],
+  "calendarDates": [
+    "3dbe6673-38f2-5cad-8632-7d6f23ca86f6",
+    "a20e668e-fc39-561a-9884-e96beff1da90",
+    "391eaaa9-d07f-557d-b240-05f88aabb6ea",
+    "f8782f73-ac51-5a5e-924f-45881a46a459"
+  ]
+}

@@ -1,0 +1,50 @@
+2026-12-20 13:42:33.875 IST [78609] ERROR:  deadlock detected
+2026-12-20 13:42:33.875 IST [78609] DETAIL:  Process 78609 waits for ExclusiveLock on advisory lock [63637005,989427133,1685129354,1]; blocked by process 78625.
+	Process 78625 waits for ExclusiveLock on advisory lock [63637005,2609439593,1292993676,1]; blocked by process 78609.
+	Process 78609: SELECT pg_advisory_xact_lock(hashtextextended(
+	      $1,0))
+	Process 78625: SELECT pg_advisory_xact_lock(hashtextextended(
+	      $1,0))
+2026-12-20 13:42:33.875 IST [78609] HINT:  See server log for query details.
+2026-12-20 13:42:33.875 IST [78609] STATEMENT:  SELECT pg_advisory_xact_lock(hashtextextended(
+	      $1,0))
+2026-12-20 13:42:39.664 IST [78624] ERROR:  deadlock detected
+2026-12-20 13:42:39.664 IST [78624] DETAIL:  Process 78624 waits for ExclusiveLock on advisory lock [63637005,4177446225,1157983038,1]; blocked by process 78625.
+	Process 78625 waits for ExclusiveLock on advisory lock [63637005,3042943672,4163422913,1]; blocked by process 78624.
+	Process 78624: SELECT pg_advisory_xact_lock(hashtextextended(
+	      $1,0))
+	Process 78625: SELECT pg_advisory_xact_lock(hashtextextended(
+	      $1,0))
+2026-12-20 13:42:39.664 IST [78624] HINT:  See server log for query details.
+2026-12-20 13:42:39.664 IST [78624] STATEMENT:  SELECT pg_advisory_xact_lock(hashtextextended(
+	      $1,0))
+2026-12-20 13:42:56.640 IST [78625] ERROR:  deadlock detected
+2026-12-20 13:42:56.640 IST [78625] DETAIL:  Process 78625 waits for ExclusiveLock on advisory lock [63637005,2609439593,1292993676,1]; blocked by process 78624.
+	Process 78624 waits for ExclusiveLock on advisory lock [63637005,3042943672,4163422913,1]; blocked by process 78625.
+	Process 78625: SELECT pg_advisory_xact_lock(hashtextextended(
+	      $1,0))
+	Process 78624: SELECT pg_advisory_xact_lock(hashtextextended(
+	      $1,0))
+2026-12-20 13:42:56.640 IST [78625] HINT:  See server log for query details.
+2026-12-20 13:42:56.640 IST [78625] STATEMENT:  SELECT pg_advisory_xact_lock(hashtextextended(
+	      $1,0))
+2026-12-20 13:43:13.098 IST [78677] ERROR:  deadlock detected
+2026-12-20 13:43:13.098 IST [78677] DETAIL:  Process 78677 waits for ExclusiveLock on advisory lock [63637005,2609439593,1292993676,1]; blocked by process 78625.
+	Process 78625 waits for ExclusiveLock on advisory lock [63637005,3042943672,4163422913,1]; blocked by process 78677.
+	Process 78677: SELECT pg_advisory_xact_lock(hashtextextended(
+	      $1,0))
+	Process 78625: SELECT pg_advisory_xact_lock(hashtextextended(
+	      $1,0))
+2026-12-20 13:43:13.098 IST [78677] HINT:  See server log for query details.
+2026-12-20 13:43:13.098 IST [78677] STATEMENT:  SELECT pg_advisory_xact_lock(hashtextextended(
+	      $1,0))
+2026-12-20 13:43:29.693 IST [78609] ERROR:  deadlock detected
+2026-12-20 13:43:29.693 IST [78609] DETAIL:  Process 78609 waits for ExclusiveLock on advisory lock [63637005,2609439593,1292993676,1]; blocked by process 78625.
+	Process 78625 waits for ExclusiveLock on advisory lock [63637005,3042943672,4163422913,1]; blocked by process 78609.
+	Process 78609: SELECT pg_advisory_xact_lock(hashtextextended(
+	      $1,0))
+	Process 78625: SELECT pg_advisory_xact_lock(hashtextextended(
+	      $1,0))
+2026-12-20 13:43:29.693 IST [78609] HINT:  See server log for query details.
+2026-12-20 13:43:29.693 IST [78609] STATEMENT:  SELECT pg_advisory_xact_lock(hashtextextended(
+	      $1,0))

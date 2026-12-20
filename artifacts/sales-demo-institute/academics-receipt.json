@@ -1,0 +1,3357 @@
+{
+  "subjects": 60,
+  "offerings": 180,
+  "registrations": 5400,
+  "weeklySessions": 648,
+  "weeklyContactHours": 720,
+  "plans": [
+    {
+      "campus": "TN",
+      "offeringId": "3a219b22-13d1-42ce-ba6a-bedc8458a658",
+      "planId": "9dcc98ff-38f5-419b-8d54-8de25bb6f15b",
+      "programme": "CSE",
+      "stage": 1,
+      "title": "Engineering mathematics I",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "09:00",
+        "ends_at": "10:00",
+        "roomCode": "LECT-01"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "52f048b5-5752-40c8-ba9a-877f41b24ae5",
+      "planId": "b9411ad6-f5e4-42e3-90b6-5ae6c28aff5b",
+      "programme": "CSE",
+      "stage": 1,
+      "title": "Programming in C",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "10:00",
+        "ends_at": "11:00",
+        "roomCode": "LECT-01"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "b9a20608-56e1-493c-a8ca-ed442cee84aa",
+      "planId": "057d9ab9-acca-447b-8456-b5bfa5e4ac31",
+      "programme": "CSE",
+      "stage": 1,
+      "title": "Digital logic and computer organization",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "11:00",
+        "ends_at": "12:00",
+        "roomCode": "LECT-01"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "77186d3f-ecf1-494d-bb94-d97431f268a5",
+      "planId": "6f620b28-678d-4cc0-9997-4579d618caa3",
+      "programme": "CSE",
+      "stage": 1,
+      "title": "Engineering physics",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "12:00",
+        "ends_at": "13:00",
+        "roomCode": "LECT-01"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "2fd85cc5-6b81-46ea-a27b-028650c2cb62",
+      "planId": "8982a5d3-e081-44c4-88d0-484389824530",
+      "programme": "CSE",
+      "stage": 1,
+      "title": "Programming and design laboratory",
+      "slot": {
+        "weekdays": [
+          3,
+          5
+        ],
+        "starts_at": "09:00",
+        "ends_at": "11:00",
+        "roomCode": "CS-LAB"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "bcdadfd3-8311-4027-95c0-c02e19d893fb",
+      "planId": "06cfb01c-3e89-4e82-9112-6c16fe47e7e9",
+      "programme": "CSE",
+      "stage": 2,
+      "title": "Discrete mathematics",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "09:00",
+        "ends_at": "10:00",
+        "roomCode": "LECT-02"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "6ff82b94-4e38-487d-aac6-1cd0511bd1ee",
+      "planId": "5d9e6f3d-f301-441d-851a-00f5bd01fb6d",
+      "programme": "CSE",
+      "stage": 2,
+      "title": "Data structures and algorithms",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "10:00",
+        "ends_at": "11:00",
+        "roomCode": "LECT-02"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "f25ec6e1-0f10-4137-ba6f-4f128ef23a5a",
+      "planId": "fc51c38d-3b17-4666-a2a9-0459c5758c99",
+      "programme": "CSE",
+      "stage": 2,
+      "title": "Computer architecture",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "14:00",
+        "ends_at": "15:00",
+        "roomCode": "LECT-02"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "67d5f9f9-4d56-4622-b96b-7f954bff12f8",
+      "planId": "0f3bea53-0dc5-40bb-b0a1-6ff9c5e2186d",
+      "programme": "CSE",
+      "stage": 2,
+      "title": "Object-oriented programming",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "15:00",
+        "ends_at": "16:00",
+        "roomCode": "LECT-02"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "62bee919-0491-41b9-91a6-f51f039545c3",
+      "planId": "37e1e251-653c-42e8-b524-754325b351f2",
+      "programme": "CSE",
+      "stage": 2,
+      "title": "Data structures laboratory",
+      "slot": {
+        "weekdays": [
+          3,
+          5
+        ],
+        "starts_at": "11:00",
+        "ends_at": "13:00",
+        "roomCode": "COMPUTING-LAB"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "7f86876f-1361-42eb-bfb1-f39728ab6edd",
+      "planId": "5ea65088-9212-40db-899b-9030058aee00",
+      "programme": "CSE",
+      "stage": 3,
+      "title": "Database systems",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "11:00",
+        "ends_at": "12:00",
+        "roomCode": "LECT-03"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "ffd9d067-a531-40aa-8efd-6a2289e02d92",
+      "planId": "7618df75-e006-4f84-8914-0b51c57a1fb2",
+      "programme": "CSE",
+      "stage": 3,
+      "title": "Operating systems",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "12:00",
+        "ends_at": "13:00",
+        "roomCode": "LECT-03"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "3383bd1c-936f-4c77-8781-9ab2c78bf72e",
+      "planId": "56b08508-5c52-4dec-966e-b2cf50e2851e",
+      "programme": "CSE",
+      "stage": 3,
+      "title": "Computer networks",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "14:00",
+        "ends_at": "15:00",
+        "roomCode": "LECT-03"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "4cd7a0f2-223f-448f-9478-608f18fe3302",
+      "planId": "4e8b9f14-a86b-431d-81e3-0771e355adf0",
+      "programme": "CSE",
+      "stage": 3,
+      "title": "Software engineering",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "15:00",
+        "ends_at": "16:00",
+        "roomCode": "LECT-03"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "175ee819-2908-4570-875d-2a91d4db609b",
+      "planId": "506f2178-5760-4364-9beb-b00d71934e4c",
+      "programme": "CSE",
+      "stage": 3,
+      "title": "Systems and database laboratory",
+      "slot": {
+        "weekdays": [
+          3,
+          5
+        ],
+        "starts_at": "14:00",
+        "ends_at": "16:00",
+        "roomCode": "CS-LAB"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "380f2cb6-931b-49ac-ae4d-c3871bc53dd6",
+      "planId": "8a03aab0-5144-4e2d-99c8-01ab1d40cdef",
+      "programme": "CSE",
+      "stage": 4,
+      "title": "Machine learning",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "09:00",
+        "ends_at": "10:00",
+        "roomCode": "LECT-04"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "a7860169-347a-460f-bfff-4826e635e1f4",
+      "planId": "b6e48101-e190-4134-bdd2-c2c5396ff45a",
+      "programme": "CSE",
+      "stage": 4,
+      "title": "Cloud and distributed systems",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "12:00",
+        "ends_at": "13:00",
+        "roomCode": "LECT-04"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "7d0dd638-371e-4ff2-8b16-f910ad3f5df8",
+      "planId": "e3c3bdac-e473-42ad-b500-e357ec225126",
+      "programme": "CSE",
+      "stage": 4,
+      "title": "Information security",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "15:00",
+        "ends_at": "16:00",
+        "roomCode": "LECT-04"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "f08fc56f-a2ff-4140-8bae-6cdd0ffaf114",
+      "planId": "2f8479bb-dc84-4893-b034-b7f6cd173792",
+      "programme": "CSE",
+      "stage": 4,
+      "title": "Engineering management",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "16:00",
+        "ends_at": "17:00",
+        "roomCode": "LECT-04"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "4657b003-66f2-4042-a626-b69c0d3dddbb",
+      "planId": "fcaa7737-c731-4fbf-b011-cfa2f87b9050",
+      "programme": "CSE",
+      "stage": 4,
+      "title": "Capstone design laboratory",
+      "slot": {
+        "weekdays": [
+          3,
+          5
+        ],
+        "starts_at": "15:00",
+        "ends_at": "17:00",
+        "roomCode": "COMPUTING-LAB"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "977aad25-93bc-4402-a803-49ee5cc576a5",
+      "planId": "b433b93d-409a-4854-a507-35df46581f5d",
+      "programme": "ECE",
+      "stage": 1,
+      "title": "Engineering mathematics I",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "09:00",
+        "ends_at": "10:00",
+        "roomCode": "LECT-05"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "0ce55c10-4ad2-4730-8f74-79f8f9c0d0a1",
+      "planId": "8dd94b41-81d7-4419-9bf2-8536610fa887",
+      "programme": "ECE",
+      "stage": 1,
+      "title": "Basic electronics",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "10:00",
+        "ends_at": "11:00",
+        "roomCode": "LECT-05"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "3754fe99-8267-4b1a-a9bb-20365185b94c",
+      "planId": "64f65e90-40e8-451c-a8b3-f4c0226ec72f",
+      "programme": "ECE",
+      "stage": 1,
+      "title": "Engineering physics",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "11:00",
+        "ends_at": "12:00",
+        "roomCode": "LECT-05"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "56f55808-4197-4ec2-921b-f9aadd4ade77",
+      "planId": "3416a9b3-2323-4acf-9006-6005cc9ce463",
+      "programme": "ECE",
+      "stage": 1,
+      "title": "Circuit theory",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "12:00",
+        "ends_at": "13:00",
+        "roomCode": "LECT-05"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "0f2da6fc-7101-473e-84c0-042d0593fcd2",
+      "planId": "f47176b7-bf39-49ac-9657-38055067c6e2",
+      "programme": "ECE",
+      "stage": 1,
+      "title": "Electronic devices laboratory",
+      "slot": {
+        "weekdays": [
+          3,
+          5
+        ],
+        "starts_at": "09:00",
+        "ends_at": "11:00",
+        "roomCode": "ECE-LAB"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "4bbcdece-8e77-4c2e-8c6b-9d01328edf55",
+      "planId": "3a3d9d2c-4319-4547-ab1a-73b2592ca28a",
+      "programme": "ECE",
+      "stage": 2,
+      "title": "Signals and systems",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "09:00",
+        "ends_at": "10:00",
+        "roomCode": "LECT-06"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "d78f7326-f323-4c1a-bfed-e905f81530e5",
+      "planId": "c3bd0299-d25a-4303-91df-72d5c133eb8f",
+      "programme": "ECE",
+      "stage": 2,
+      "title": "Analog electronics",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "10:00",
+        "ends_at": "11:00",
+        "roomCode": "LECT-06"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "0a15d3ed-f4f9-4469-a0ed-90c9acc08b1f",
+      "planId": "f83af8c6-e448-44fe-843f-2e8b6e43f7d9",
+      "programme": "ECE",
+      "stage": 2,
+      "title": "Digital system design",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "14:00",
+        "ends_at": "15:00",
+        "roomCode": "LECT-06"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "9d597e49-5997-4b25-8c51-b2f288b88cfc",
+      "planId": "8720e591-cbe1-474d-bda8-1f2fccf55a5e",
+      "programme": "ECE",
+      "stage": 2,
+      "title": "Network analysis",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "15:00",
+        "ends_at": "16:00",
+        "roomCode": "LECT-06"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "c498bcab-45e5-4e2c-a480-69e05445fd75",
+      "planId": "78e91a5e-e743-457e-b19a-3c3c474290c4",
+      "programme": "ECE",
+      "stage": 2,
+      "title": "Analog and digital circuits laboratory",
+      "slot": {
+        "weekdays": [
+          3,
+          5
+        ],
+        "starts_at": "11:00",
+        "ends_at": "13:00",
+        "roomCode": "ELECTRICAL-LAB"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "80531546-4f28-480a-88d3-110fb3106a0a",
+      "planId": "522a68f3-4d4b-4edb-9407-086fbb6fd8d8",
+      "programme": "ECE",
+      "stage": 3,
+      "title": "Communication systems",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "11:00",
+        "ends_at": "12:00",
+        "roomCode": "LECT-07"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "0837616f-dcc6-4a58-ba29-97320799f52a",
+      "planId": "f5989d6b-d0ea-4434-862b-9d56f20d62c3",
+      "programme": "ECE",
+      "stage": 3,
+      "title": "Microcontrollers and embedded systems",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "12:00",
+        "ends_at": "13:00",
+        "roomCode": "LECT-07"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "c9d33498-49e1-430f-965f-5b04d6cc1da2",
+      "planId": "bafb04de-d80a-4302-8336-65890082beb0",
+      "programme": "ECE",
+      "stage": 3,
+      "title": "Digital signal processing",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "14:00",
+        "ends_at": "15:00",
+        "roomCode": "LECT-07"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "3d477914-9dd5-446f-8701-da8db7f5280a",
+      "planId": "07dd6c71-a674-4c23-82b0-6d9ad7f549a1",
+      "programme": "ECE",
+      "stage": 3,
+      "title": "Electromagnetic fields",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "15:00",
+        "ends_at": "16:00",
+        "roomCode": "LECT-07"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "62eed1dd-1e68-46f5-bdc5-f128d44a4c59",
+      "planId": "3a97c6b7-4183-4536-94b7-43af4280f0f2",
+      "programme": "ECE",
+      "stage": 3,
+      "title": "Embedded systems laboratory",
+      "slot": {
+        "weekdays": [
+          3,
+          5
+        ],
+        "starts_at": "14:00",
+        "ends_at": "16:00",
+        "roomCode": "ECE-LAB"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "91e03343-76dd-4061-8677-6a6ebaa81586",
+      "planId": "a7ad5741-3309-45a1-87f1-06eb2e2e365b",
+      "programme": "ECE",
+      "stage": 4,
+      "title": "VLSI design",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "09:00",
+        "ends_at": "10:00",
+        "roomCode": "LECT-08"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "0bbcd2dc-b043-422c-aca7-c833ed5c249f",
+      "planId": "0685d3cf-575e-493f-bd02-6d0adffd9984",
+      "programme": "ECE",
+      "stage": 4,
+      "title": "Wireless communications",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "12:00",
+        "ends_at": "13:00",
+        "roomCode": "LECT-08"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "2e260538-8306-4511-8a08-eba21f98b90a",
+      "planId": "db5a726e-a3bd-474a-bd23-52a05e11867d",
+      "programme": "ECE",
+      "stage": 4,
+      "title": "Industrial IoT",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "15:00",
+        "ends_at": "16:00",
+        "roomCode": "LECT-08"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "17c02f81-d1da-461c-9e6e-3a48a9bc851e",
+      "planId": "2de699aa-887c-46a0-ac38-005383aded39",
+      "programme": "ECE",
+      "stage": 4,
+      "title": "Engineering management",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "16:00",
+        "ends_at": "17:00",
+        "roomCode": "LECT-08"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "92c07562-23d8-4ccf-bd8d-bdb35a14a2f9",
+      "planId": "61611782-c1f4-4e1d-95d8-b6499082ee86",
+      "programme": "ECE",
+      "stage": 4,
+      "title": "Electronics capstone laboratory",
+      "slot": {
+        "weekdays": [
+          3,
+          5
+        ],
+        "starts_at": "15:00",
+        "ends_at": "17:00",
+        "roomCode": "ELECTRICAL-LAB"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "e68e6a86-68a7-4252-b378-e223dde0cb9d",
+      "planId": "b6b803eb-dfb6-456e-808f-30660ef72445",
+      "programme": "ME",
+      "stage": 1,
+      "title": "Engineering mathematics I",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "09:00",
+        "ends_at": "10:00",
+        "roomCode": "LECT-09"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "f18a8a1b-79cc-455a-8ce7-e8e85a7762e0",
+      "planId": "de60a737-3474-4cb9-aa9c-970bdfa74223",
+      "programme": "ME",
+      "stage": 1,
+      "title": "Engineering mechanics",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "10:00",
+        "ends_at": "11:00",
+        "roomCode": "LECT-09"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "b0f6ad44-77fe-4289-84e1-c10308808c11",
+      "planId": "d533273a-9f53-4580-be77-0d45224705ab",
+      "programme": "ME",
+      "stage": 1,
+      "title": "Materials science",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "11:00",
+        "ends_at": "12:00",
+        "roomCode": "LECT-09"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "c228823e-cbcf-44a0-95d7-eba0bdb481b3",
+      "planId": "4f4a42c5-1948-45ed-8aaa-bf357e865ac8",
+      "programme": "ME",
+      "stage": 1,
+      "title": "Engineering graphics",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "12:00",
+        "ends_at": "13:00",
+        "roomCode": "LECT-09"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "411f00e9-7839-4c07-8718-98ae96cceb34",
+      "planId": "7d8534b6-fc57-4a0d-b0d3-2b967defe840",
+      "programme": "ME",
+      "stage": 1,
+      "title": "Manufacturing practice laboratory",
+      "slot": {
+        "weekdays": [
+          3,
+          5
+        ],
+        "starts_at": "09:00",
+        "ends_at": "11:00",
+        "roomCode": "MECH-LAB"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "2e325c1f-ee70-4ed6-a724-9eb68b16bd15",
+      "planId": "4dc245b5-6068-4a84-a995-5a12f2fdc45c",
+      "programme": "ME",
+      "stage": 2,
+      "title": "Thermodynamics",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "09:00",
+        "ends_at": "10:00",
+        "roomCode": "LECT-10"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "b4af44ba-774f-4622-9a70-21b31f155db3",
+      "planId": "0423d6c4-b045-4466-b280-1f08102bc46a",
+      "programme": "ME",
+      "stage": 2,
+      "title": "Strength of materials",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "10:00",
+        "ends_at": "11:00",
+        "roomCode": "LECT-10"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "0ff309fe-a01c-45db-85dc-9e823f457a54",
+      "planId": "f6fe9610-a933-4a13-9dcd-481c466ea5e0",
+      "programme": "ME",
+      "stage": 2,
+      "title": "Manufacturing processes",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "14:00",
+        "ends_at": "15:00",
+        "roomCode": "LECT-10"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "aae1e7fe-e769-4a2f-83ae-1041dca4d21d",
+      "planId": "278d0881-8c6b-414c-b66a-be1b5f84c06c",
+      "programme": "ME",
+      "stage": 2,
+      "title": "Fluid mechanics",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "15:00",
+        "ends_at": "16:00",
+        "roomCode": "LECT-10"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "772ef532-1996-4487-bb77-e7990c7c4d22",
+      "planId": "91de6603-1db9-4b73-9bfb-7aec6f32e4a1",
+      "programme": "ME",
+      "stage": 2,
+      "title": "Materials and manufacturing laboratory",
+      "slot": {
+        "weekdays": [
+          3,
+          5
+        ],
+        "starts_at": "11:00",
+        "ends_at": "13:00",
+        "roomCode": "MAKER-LAB"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "b7114bc1-42e0-4017-a956-5421f045ed64",
+      "planId": "56da0818-3e2a-4662-b717-9f4cf19dbc6a",
+      "programme": "ME",
+      "stage": 3,
+      "title": "Heat transfer",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "11:00",
+        "ends_at": "12:00",
+        "roomCode": "LECT-11"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "e0d82ce3-e5ca-4025-8fed-6b2c10d5e0d5",
+      "planId": "186561e2-0a4b-492f-bc8f-79f4bd2d3d1f",
+      "programme": "ME",
+      "stage": 3,
+      "title": "Machine design",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "12:00",
+        "ends_at": "13:00",
+        "roomCode": "LECT-11"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "b49da655-3f3e-4ede-9f47-d241fafc542e",
+      "planId": "091e5883-d228-4abf-be49-57992513d5e1",
+      "programme": "ME",
+      "stage": 3,
+      "title": "Dynamics of machines",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "14:00",
+        "ends_at": "15:00",
+        "roomCode": "LECT-11"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "0b20cb93-d496-44d5-8b6f-9230fe1b090e",
+      "planId": "89867915-276c-4b12-9d74-2f95bc3e6e0e",
+      "programme": "ME",
+      "stage": 3,
+      "title": "Industrial automation",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "15:00",
+        "ends_at": "16:00",
+        "roomCode": "LECT-11"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "5cba8c9c-9e7a-468e-86a7-b24b32d914bb",
+      "planId": "e6ae5a64-b284-40df-9c18-82445b212734",
+      "programme": "ME",
+      "stage": 3,
+      "title": "CAD CAM laboratory",
+      "slot": {
+        "weekdays": [
+          3,
+          5
+        ],
+        "starts_at": "14:00",
+        "ends_at": "16:00",
+        "roomCode": "MECH-LAB"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "d5642deb-00c0-491d-9f1d-78850d3b7d1e",
+      "planId": "ae6165f1-5f5a-4240-acd7-862985ea4533",
+      "programme": "ME",
+      "stage": 4,
+      "title": "Mechatronics",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "09:00",
+        "ends_at": "10:00",
+        "roomCode": "LECT-12"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "99d2d8c0-a47b-40f6-adde-f7d86d9a642d",
+      "planId": "2d8c6ea7-10da-4201-8c07-4c8dd3f5c6a4",
+      "programme": "ME",
+      "stage": 4,
+      "title": "Renewable energy systems",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "12:00",
+        "ends_at": "13:00",
+        "roomCode": "LECT-12"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "d1b1441f-d1a3-4946-beba-1b8e56ca7f5a",
+      "planId": "17462c70-3c20-4345-aadd-d1dc57daf7b4",
+      "programme": "ME",
+      "stage": 4,
+      "title": "Production planning",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "15:00",
+        "ends_at": "16:00",
+        "roomCode": "LECT-12"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "8eb72b53-adfb-467d-b54f-193187efb134",
+      "planId": "b54bbe75-09c2-485e-8a71-d91d1527ad53",
+      "programme": "ME",
+      "stage": 4,
+      "title": "Engineering management",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          4,
+          6
+        ],
+        "starts_at": "16:00",
+        "ends_at": "17:00",
+        "roomCode": "LECT-12"
+      }
+    },
+    {
+      "campus": "TN",
+      "offeringId": "eecc0cc4-f27f-4856-a67b-306fd195c3ce",
+      "planId": "2da63525-20f4-45f0-adda-84e7bdea6d76",
+      "programme": "ME",
+      "stage": 4,
+      "title": "Mechanical capstone laboratory",
+      "slot": {
+        "weekdays": [
+          3,
+          5
+        ],
+        "starts_at": "15:00",
+        "ends_at": "17:00",
+        "roomCode": "MAKER-LAB"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "0795748c-6877-4621-a34f-32423789d7b9",
+      "planId": "7e2e3d67-2498-490c-82ea-45ca025a3161",
+      "programme": "CSE",
+      "stage": 1,
+      "title": "Engineering mathematics I",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "09:00",
+        "ends_at": "10:00",
+        "roomCode": "LECT-01"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "1da7dc94-1521-4b7f-b2a9-42cb41834795",
+      "planId": "086bf7e8-eb18-4f84-8f07-5555d9d7d252",
+      "programme": "CSE",
+      "stage": 1,
+      "title": "Programming in C",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "10:00",
+        "ends_at": "11:00",
+        "roomCode": "LECT-01"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "b9b0fc1c-3ccb-454f-ae5a-acba2ea2c7a2",
+      "planId": "ba6f9b0c-82e2-4192-9c9d-007c145b3669",
+      "programme": "CSE",
+      "stage": 1,
+      "title": "Digital logic and computer organization",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "11:00",
+        "ends_at": "12:00",
+        "roomCode": "LECT-01"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "05c695bf-9938-493f-b401-577ca6e7bec5",
+      "planId": "efb0ae77-47d1-4ae1-a5c9-1167fb87b9f0",
+      "programme": "CSE",
+      "stage": 1,
+      "title": "Engineering physics",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "12:00",
+        "ends_at": "13:00",
+        "roomCode": "LECT-01"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "50855576-4391-4112-b855-98b76fbb9e10",
+      "planId": "5a82515c-9c85-41d9-bd13-6d169c1bd78d",
+      "programme": "CSE",
+      "stage": 1,
+      "title": "Programming and design laboratory",
+      "slot": {
+        "weekdays": [
+          4,
+          6
+        ],
+        "starts_at": "09:00",
+        "ends_at": "11:00",
+        "roomCode": "CS-LAB"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "e356fd76-85da-4d03-8b29-19fef226c01b",
+      "planId": "b7d87f00-64c8-4cc7-a795-adff7f860a84",
+      "programme": "CSE",
+      "stage": 2,
+      "title": "Discrete mathematics",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "09:00",
+        "ends_at": "10:00",
+        "roomCode": "LECT-02"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "c69c1fb2-ee5e-448f-9305-d6d24a4bd62e",
+      "planId": "cba09bb5-97ca-4dd8-b5dd-75813bd04278",
+      "programme": "CSE",
+      "stage": 2,
+      "title": "Data structures and algorithms",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "10:00",
+        "ends_at": "11:00",
+        "roomCode": "LECT-02"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "fa67d533-8b81-44b9-b510-bbe8379c1071",
+      "planId": "937c6660-936d-452d-9a5c-552a03767653",
+      "programme": "CSE",
+      "stage": 2,
+      "title": "Computer architecture",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "14:00",
+        "ends_at": "15:00",
+        "roomCode": "LECT-02"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "86f0e000-f0f1-4736-a912-e7573b01605e",
+      "planId": "a19d1377-5f45-4082-ac47-a611d2b8fe2a",
+      "programme": "CSE",
+      "stage": 2,
+      "title": "Object-oriented programming",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "15:00",
+        "ends_at": "16:00",
+        "roomCode": "LECT-02"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "880d9395-0ca1-420a-8350-e2c63ce42a55",
+      "planId": "3c6d0fa0-2d05-4be0-9261-6e957cb4835d",
+      "programme": "CSE",
+      "stage": 2,
+      "title": "Data structures laboratory",
+      "slot": {
+        "weekdays": [
+          4,
+          6
+        ],
+        "starts_at": "11:00",
+        "ends_at": "13:00",
+        "roomCode": "COMPUTING-LAB"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "6e30b268-0af5-42f7-8050-ce8776898ef3",
+      "planId": "add1186d-5e62-41cf-8a45-382abdd4d0d1",
+      "programme": "CSE",
+      "stage": 3,
+      "title": "Database systems",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "11:00",
+        "ends_at": "12:00",
+        "roomCode": "LECT-03"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "e757f54b-542f-45b4-a7b9-14bcad70872a",
+      "planId": "d3843e9d-c6c8-4198-bd5c-019bc156020e",
+      "programme": "CSE",
+      "stage": 3,
+      "title": "Operating systems",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "12:00",
+        "ends_at": "13:00",
+        "roomCode": "LECT-03"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "0325dc2d-b2ad-49e5-92c6-5ebcf3cd768b",
+      "planId": "08646329-a04e-4dc6-b239-30b867ea823e",
+      "programme": "CSE",
+      "stage": 3,
+      "title": "Computer networks",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "14:00",
+        "ends_at": "15:00",
+        "roomCode": "LECT-03"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "12078d94-5257-4290-bd2a-684750da8c40",
+      "planId": "3ab9515c-ab50-4e72-9fba-5a7a6aa78d1e",
+      "programme": "CSE",
+      "stage": 3,
+      "title": "Software engineering",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "15:00",
+        "ends_at": "16:00",
+        "roomCode": "LECT-03"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "2573c5ee-b3e0-48dd-a482-45a00ac703ba",
+      "planId": "116a0175-5c92-4459-99c5-069bd502780f",
+      "programme": "CSE",
+      "stage": 3,
+      "title": "Systems and database laboratory",
+      "slot": {
+        "weekdays": [
+          4,
+          6
+        ],
+        "starts_at": "14:00",
+        "ends_at": "16:00",
+        "roomCode": "CS-LAB"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "77f9fc14-3b73-4705-b0e6-5f0aeacebcac",
+      "planId": "a282003d-416b-4899-9b6a-b926edf1f424",
+      "programme": "CSE",
+      "stage": 4,
+      "title": "Machine learning",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "09:00",
+        "ends_at": "10:00",
+        "roomCode": "LECT-04"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "fc59a82c-1783-4a98-a846-78f976a5f12a",
+      "planId": "ef216ea6-0812-4ae1-8f88-533281361ce3",
+      "programme": "CSE",
+      "stage": 4,
+      "title": "Cloud and distributed systems",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "12:00",
+        "ends_at": "13:00",
+        "roomCode": "LECT-04"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "85852e76-be55-4ec5-b762-5eb6aa00ff9f",
+      "planId": "d827fc9c-40f3-48b3-8059-0f8f021dcf78",
+      "programme": "CSE",
+      "stage": 4,
+      "title": "Information security",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "15:00",
+        "ends_at": "16:00",
+        "roomCode": "LECT-04"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "8fc698e3-defb-4e74-b333-68a58e7b4cf1",
+      "planId": "8582f7cc-0df3-423c-bd48-bc851da63ea4",
+      "programme": "CSE",
+      "stage": 4,
+      "title": "Engineering management",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "16:00",
+        "ends_at": "17:00",
+        "roomCode": "LECT-04"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "dd542a96-43bf-4fda-8e00-d6b9c87aa217",
+      "planId": "79c31078-98e4-4a75-94b1-ea96ccea022d",
+      "programme": "CSE",
+      "stage": 4,
+      "title": "Capstone design laboratory",
+      "slot": {
+        "weekdays": [
+          4,
+          6
+        ],
+        "starts_at": "15:00",
+        "ends_at": "17:00",
+        "roomCode": "COMPUTING-LAB"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "b408e55f-2bb7-44f2-be91-249b22fde9b2",
+      "planId": "eb1c7837-76bb-4153-90bb-0d67bf64f87d",
+      "programme": "ECE",
+      "stage": 1,
+      "title": "Engineering mathematics I",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "09:00",
+        "ends_at": "10:00",
+        "roomCode": "LECT-05"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "293d7e0b-43c9-484a-ad95-86744df61d47",
+      "planId": "039eac7e-baf7-4751-b861-e4f2a01ee487",
+      "programme": "ECE",
+      "stage": 1,
+      "title": "Basic electronics",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "10:00",
+        "ends_at": "11:00",
+        "roomCode": "LECT-05"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "2a0a63db-7301-4b66-a8e2-52a52c9d95ea",
+      "planId": "e9376f88-f7fe-4e88-a6e4-64d97d2baeda",
+      "programme": "ECE",
+      "stage": 1,
+      "title": "Engineering physics",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "11:00",
+        "ends_at": "12:00",
+        "roomCode": "LECT-05"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "34298fd4-f785-4a71-bcd6-1361d2f4b49d",
+      "planId": "c4dcbf27-5969-4405-9177-ad7119a066fd",
+      "programme": "ECE",
+      "stage": 1,
+      "title": "Circuit theory",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "12:00",
+        "ends_at": "13:00",
+        "roomCode": "LECT-05"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "3ff242e6-534c-43db-9df0-e1d4bc9d287c",
+      "planId": "a5b25941-9ae6-4594-b524-d44db7a8c085",
+      "programme": "ECE",
+      "stage": 1,
+      "title": "Electronic devices laboratory",
+      "slot": {
+        "weekdays": [
+          4,
+          6
+        ],
+        "starts_at": "09:00",
+        "ends_at": "11:00",
+        "roomCode": "ECE-LAB"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "57f1e86b-3c76-4863-8408-682b3f7fd283",
+      "planId": "1b843fb8-044e-4a5b-a528-66522c20c8e0",
+      "programme": "ECE",
+      "stage": 2,
+      "title": "Signals and systems",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "09:00",
+        "ends_at": "10:00",
+        "roomCode": "LECT-06"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "7c11dbee-5093-442f-8f51-e100130ce18d",
+      "planId": "321c3981-a034-4611-b186-fb262921db65",
+      "programme": "ECE",
+      "stage": 2,
+      "title": "Analog electronics",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "10:00",
+        "ends_at": "11:00",
+        "roomCode": "LECT-06"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "440bef9c-ae1f-45b1-968f-457ca056e7ec",
+      "planId": "8fb6642a-e7c9-4f25-9692-66d2c85b0436",
+      "programme": "ECE",
+      "stage": 2,
+      "title": "Digital system design",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "14:00",
+        "ends_at": "15:00",
+        "roomCode": "LECT-06"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "add0e4ce-38d3-4da2-8916-b7fca0e7b19e",
+      "planId": "ec5813ac-f04b-4b12-9fb7-0349793f6f2b",
+      "programme": "ECE",
+      "stage": 2,
+      "title": "Network analysis",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "15:00",
+        "ends_at": "16:00",
+        "roomCode": "LECT-06"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "3aba5253-638c-431a-9a09-ccb8ab20a171",
+      "planId": "082618c0-9eb8-462a-a09b-39c2e2c438ea",
+      "programme": "ECE",
+      "stage": 2,
+      "title": "Analog and digital circuits laboratory",
+      "slot": {
+        "weekdays": [
+          4,
+          6
+        ],
+        "starts_at": "11:00",
+        "ends_at": "13:00",
+        "roomCode": "ELECTRICAL-LAB"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "bcf90398-b76a-487d-9d8c-b8fa6ca9f7fc",
+      "planId": "54a87c6e-85c3-4f9b-9890-8de3ee8b0db8",
+      "programme": "ECE",
+      "stage": 3,
+      "title": "Communication systems",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "11:00",
+        "ends_at": "12:00",
+        "roomCode": "LECT-07"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "281d16fc-f9fe-4f76-bcd5-b7b0477d5b99",
+      "planId": "6217c389-bc0c-4e22-bf1b-fc6bbd767007",
+      "programme": "ECE",
+      "stage": 3,
+      "title": "Microcontrollers and embedded systems",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "12:00",
+        "ends_at": "13:00",
+        "roomCode": "LECT-07"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "6a1b2e9f-b470-426c-acd1-483447f5eb46",
+      "planId": "2a073134-cdcd-4c9e-8728-702f1e7ffab8",
+      "programme": "ECE",
+      "stage": 3,
+      "title": "Digital signal processing",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "14:00",
+        "ends_at": "15:00",
+        "roomCode": "LECT-07"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "ae8aa87f-cf32-4d79-afa0-ac1cc5cdb542",
+      "planId": "8132759a-5ad2-4ca3-8b28-be5b4729864d",
+      "programme": "ECE",
+      "stage": 3,
+      "title": "Electromagnetic fields",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "15:00",
+        "ends_at": "16:00",
+        "roomCode": "LECT-07"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "ab5f9dd8-bdaf-4b0d-a277-3ee33e211a12",
+      "planId": "8c929c4b-f0bc-4b02-9c03-2431c2d1cd48",
+      "programme": "ECE",
+      "stage": 3,
+      "title": "Embedded systems laboratory",
+      "slot": {
+        "weekdays": [
+          4,
+          6
+        ],
+        "starts_at": "14:00",
+        "ends_at": "16:00",
+        "roomCode": "ECE-LAB"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "7056fb5f-b13f-49fc-af01-7ffcbad60ab1",
+      "planId": "26da54aa-1551-44cd-be20-5930e9d190e2",
+      "programme": "ECE",
+      "stage": 4,
+      "title": "VLSI design",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "09:00",
+        "ends_at": "10:00",
+        "roomCode": "LECT-08"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "4d11a04c-c8ce-4822-8707-b139f4f2f7f0",
+      "planId": "c72aab57-6cc2-4b60-8a56-89831e7d98a6",
+      "programme": "ECE",
+      "stage": 4,
+      "title": "Wireless communications",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "12:00",
+        "ends_at": "13:00",
+        "roomCode": "LECT-08"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "f8320f0f-d242-4c15-a332-58b9ca4e7ccd",
+      "planId": "793d3599-a451-4309-a5b5-06a08387cbc1",
+      "programme": "ECE",
+      "stage": 4,
+      "title": "Industrial IoT",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "15:00",
+        "ends_at": "16:00",
+        "roomCode": "LECT-08"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "a88f19fe-8cc8-4dbc-bf83-4a9c653f19c8",
+      "planId": "7e619772-a97b-42f8-b228-ecbbf9756e21",
+      "programme": "ECE",
+      "stage": 4,
+      "title": "Engineering management",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "16:00",
+        "ends_at": "17:00",
+        "roomCode": "LECT-08"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "8b8c7f29-51f2-4dfd-907c-b356e95f1533",
+      "planId": "b6f29234-497a-4b39-a37c-e0485c97f57a",
+      "programme": "ECE",
+      "stage": 4,
+      "title": "Electronics capstone laboratory",
+      "slot": {
+        "weekdays": [
+          4,
+          6
+        ],
+        "starts_at": "15:00",
+        "ends_at": "17:00",
+        "roomCode": "ELECTRICAL-LAB"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "c3b2e33c-f832-4418-b50b-216adf17ed78",
+      "planId": "c3c59646-3181-4a11-8a29-c6f2ef79f18b",
+      "programme": "ME",
+      "stage": 1,
+      "title": "Engineering mathematics I",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "09:00",
+        "ends_at": "10:00",
+        "roomCode": "LECT-09"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "1f80f35a-9d90-4e8a-9c1d-ccc8ed621154",
+      "planId": "b156af91-699a-477c-a7f3-f75f3b58527b",
+      "programme": "ME",
+      "stage": 1,
+      "title": "Engineering mechanics",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "10:00",
+        "ends_at": "11:00",
+        "roomCode": "LECT-09"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "7413905c-8786-444a-ac73-951017fcca07",
+      "planId": "d20bdff4-5fbb-408f-8351-cfa8b5d8d89c",
+      "programme": "ME",
+      "stage": 1,
+      "title": "Materials science",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "11:00",
+        "ends_at": "12:00",
+        "roomCode": "LECT-09"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "4629dad1-17c3-4088-aa22-aebbed85aa76",
+      "planId": "9376fdaf-c777-4139-b982-d16bdb21e24a",
+      "programme": "ME",
+      "stage": 1,
+      "title": "Engineering graphics",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "12:00",
+        "ends_at": "13:00",
+        "roomCode": "LECT-09"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "f159113a-56fe-4698-b074-10b0cb1fa01e",
+      "planId": "7097c910-299e-4068-830d-6418efaac3ed",
+      "programme": "ME",
+      "stage": 1,
+      "title": "Manufacturing practice laboratory",
+      "slot": {
+        "weekdays": [
+          4,
+          6
+        ],
+        "starts_at": "09:00",
+        "ends_at": "11:00",
+        "roomCode": "MECH-LAB"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "a55e408f-74c6-4aa0-abc7-d9ffa0dc4b40",
+      "planId": "d726c6f7-41fc-40f4-8817-9e5801e285c5",
+      "programme": "ME",
+      "stage": 2,
+      "title": "Thermodynamics",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "09:00",
+        "ends_at": "10:00",
+        "roomCode": "LECT-10"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "c46e680d-a4be-442c-9db6-a51a9a89ba65",
+      "planId": "b3e7a9e9-5367-47b4-8a0b-237aabb006ba",
+      "programme": "ME",
+      "stage": 2,
+      "title": "Strength of materials",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "10:00",
+        "ends_at": "11:00",
+        "roomCode": "LECT-10"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "b3d33643-767f-4561-b3ed-83c0ed183caf",
+      "planId": "03920f39-80af-4b9e-a01f-cb386b8e300a",
+      "programme": "ME",
+      "stage": 2,
+      "title": "Manufacturing processes",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "14:00",
+        "ends_at": "15:00",
+        "roomCode": "LECT-10"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "6b2c81b0-ecd6-4481-bb58-aa7799bb8a44",
+      "planId": "3adace0b-0c48-4a07-8958-6fc68db16e93",
+      "programme": "ME",
+      "stage": 2,
+      "title": "Fluid mechanics",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "15:00",
+        "ends_at": "16:00",
+        "roomCode": "LECT-10"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "abb7ca70-96be-410c-800d-90f2fca48e2f",
+      "planId": "5c4496be-2cbd-413c-9bbd-62f9c6bd76df",
+      "programme": "ME",
+      "stage": 2,
+      "title": "Materials and manufacturing laboratory",
+      "slot": {
+        "weekdays": [
+          4,
+          6
+        ],
+        "starts_at": "11:00",
+        "ends_at": "13:00",
+        "roomCode": "MAKER-LAB"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "f55d0aa1-23ee-48ad-8da8-5bfb1956a6f1",
+      "planId": "8d58ba13-099c-4713-b69c-74dc2ccae7c8",
+      "programme": "ME",
+      "stage": 3,
+      "title": "Heat transfer",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "11:00",
+        "ends_at": "12:00",
+        "roomCode": "LECT-11"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "46c865d1-6b99-4aaf-bce0-98b320d1c97d",
+      "planId": "aeca7a19-1a2f-4301-9c42-a6ea00bbdfae",
+      "programme": "ME",
+      "stage": 3,
+      "title": "Machine design",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "12:00",
+        "ends_at": "13:00",
+        "roomCode": "LECT-11"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "3f3d899a-9115-4343-b92b-b0074576734f",
+      "planId": "b129b623-0286-4743-9ea1-1317c7d441aa",
+      "programme": "ME",
+      "stage": 3,
+      "title": "Dynamics of machines",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "14:00",
+        "ends_at": "15:00",
+        "roomCode": "LECT-11"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "c794821f-9035-4403-bdb3-f0de80ccb6b8",
+      "planId": "d0ea1841-1ea5-4e0a-91c5-8486eb587f03",
+      "programme": "ME",
+      "stage": 3,
+      "title": "Industrial automation",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "15:00",
+        "ends_at": "16:00",
+        "roomCode": "LECT-11"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "b61322ad-7f2e-4a78-b05a-b237cc6917df",
+      "planId": "266d7d44-ca29-4a50-aa3b-f875f837bf6a",
+      "programme": "ME",
+      "stage": 3,
+      "title": "CAD CAM laboratory",
+      "slot": {
+        "weekdays": [
+          4,
+          6
+        ],
+        "starts_at": "14:00",
+        "ends_at": "16:00",
+        "roomCode": "MECH-LAB"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "ec785ea1-8696-42e7-b44c-4f3779800acf",
+      "planId": "2e0f6b22-be62-4ee4-b4b8-1f15e3e0d7a0",
+      "programme": "ME",
+      "stage": 4,
+      "title": "Mechatronics",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "09:00",
+        "ends_at": "10:00",
+        "roomCode": "LECT-12"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "97c08db2-9117-4472-ad4f-284f6a5eaa10",
+      "planId": "09d370d0-cd0c-49df-95fb-fe3f38228790",
+      "programme": "ME",
+      "stage": 4,
+      "title": "Renewable energy systems",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "12:00",
+        "ends_at": "13:00",
+        "roomCode": "LECT-12"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "85751ca9-5c78-4800-8786-8a17ab9a89dc",
+      "planId": "a7c74c9c-a358-47f0-bd65-dbe7bb554da1",
+      "programme": "ME",
+      "stage": 4,
+      "title": "Production planning",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "15:00",
+        "ends_at": "16:00",
+        "roomCode": "LECT-12"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "08308b3a-3e38-442e-a5cd-4d924e7ba048",
+      "planId": "24f5c966-8a65-450d-966c-b9bdb72d7cbb",
+      "programme": "ME",
+      "stage": 4,
+      "title": "Engineering management",
+      "slot": {
+        "weekdays": [
+          1,
+          2,
+          3,
+          5
+        ],
+        "starts_at": "16:00",
+        "ends_at": "17:00",
+        "roomCode": "LECT-12"
+      }
+    },
+    {
+      "campus": "JK",
+      "offeringId": "f46713ac-2fc3-45b4-b86d-0ab8b3fadcf0",
+      "planId": "49a6ecdf-9c66-4dfd-90fb-b63f15447939",
+      "programme": "ME",
+      "stage": 4,
+      "title": "Mechanical capstone laboratory",
+      "slot": {
+        "weekdays": [
+          4,
+          6
+        ],
+        "starts_at": "15:00",
+        "ends_at": "17:00",
+        "roomCode": "MAKER-LAB"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "b799e301-7b4b-4d12-a187-61b97976e576",
+      "planId": "3e97b355-b8be-472a-8621-0081bcdd4508",
+      "programme": "CSE",
+      "stage": 1,
+      "title": "Engineering mathematics I",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "09:00",
+        "ends_at": "10:00",
+        "roomCode": "LECT-01"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "895c44a0-8942-4447-a441-6c46dfde0669",
+      "planId": "77ac1c19-257b-4978-972e-83e223021708",
+      "programme": "CSE",
+      "stage": 1,
+      "title": "Programming in C",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "10:00",
+        "ends_at": "11:00",
+        "roomCode": "LECT-01"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "3ce1fa51-b55b-4fc9-9c84-1f9fc0a5372f",
+      "planId": "34cd5f33-10b2-4bb2-8d5d-b504c82cfd8f",
+      "programme": "CSE",
+      "stage": 1,
+      "title": "Digital logic and computer organization",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "11:00",
+        "ends_at": "12:00",
+        "roomCode": "LECT-01"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "d2528819-eed8-4e73-87fc-be05ba107ce1",
+      "planId": "e22b1e22-8236-4895-be34-05dd9d9f46f2",
+      "programme": "CSE",
+      "stage": 1,
+      "title": "Engineering physics",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "12:00",
+        "ends_at": "13:00",
+        "roomCode": "LECT-01"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "1442110a-105e-429e-b130-3489a59e833d",
+      "planId": "f84f8bc9-abc7-46b7-a1e5-4ed660efc3fe",
+      "programme": "CSE",
+      "stage": 1,
+      "title": "Programming and design laboratory",
+      "slot": {
+        "weekdays": [
+          2,
+          5
+        ],
+        "starts_at": "09:00",
+        "ends_at": "11:00",
+        "roomCode": "CS-LAB"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "1d4a4ef1-57c6-4539-a85d-0d768aa96330",
+      "planId": "e87800e7-b7fa-4e1d-945b-81e418e84368",
+      "programme": "CSE",
+      "stage": 2,
+      "title": "Discrete mathematics",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "09:00",
+        "ends_at": "10:00",
+        "roomCode": "LECT-02"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "f27f67ca-79df-4f14-b9e4-4e1a886f9926",
+      "planId": "2e2ee185-335a-4dd4-b2d3-d4f122abcd61",
+      "programme": "CSE",
+      "stage": 2,
+      "title": "Data structures and algorithms",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "10:00",
+        "ends_at": "11:00",
+        "roomCode": "LECT-02"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "135a1d6d-639a-4fa5-aa1a-f52e94a900c6",
+      "planId": "e29abe9c-2bcf-43b8-be70-e8bebc7cf68a",
+      "programme": "CSE",
+      "stage": 2,
+      "title": "Computer architecture",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "14:00",
+        "ends_at": "15:00",
+        "roomCode": "LECT-02"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "6c645674-cf2b-4712-b49c-b1498c863a43",
+      "planId": "3e7c6281-8b97-45fd-aac8-680ab264c142",
+      "programme": "CSE",
+      "stage": 2,
+      "title": "Object-oriented programming",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "15:00",
+        "ends_at": "16:00",
+        "roomCode": "LECT-02"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "f36c26a4-edea-4260-b1dd-e0d7e25c0bba",
+      "planId": "b56cf049-9c2f-4af6-9706-0a94b6f62a4a",
+      "programme": "CSE",
+      "stage": 2,
+      "title": "Data structures laboratory",
+      "slot": {
+        "weekdays": [
+          2,
+          5
+        ],
+        "starts_at": "11:00",
+        "ends_at": "13:00",
+        "roomCode": "COMPUTING-LAB"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "4bf811af-fa27-4f55-a586-5c01a52cd7f6",
+      "planId": "3ef711c3-02a1-4567-b7d2-9289daedf3b8",
+      "programme": "CSE",
+      "stage": 3,
+      "title": "Database systems",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "11:00",
+        "ends_at": "12:00",
+        "roomCode": "LECT-03"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "ccb6c0fa-c6c0-4136-9926-19c1d47fc4fa",
+      "planId": "c2d7a412-af98-45fb-92e7-94854c04d040",
+      "programme": "CSE",
+      "stage": 3,
+      "title": "Operating systems",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "12:00",
+        "ends_at": "13:00",
+        "roomCode": "LECT-03"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "5eda0e9b-3043-4257-a8d9-5be3b0b4640d",
+      "planId": "823b3b51-3ec8-4d7c-9669-20d917473386",
+      "programme": "CSE",
+      "stage": 3,
+      "title": "Computer networks",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "14:00",
+        "ends_at": "15:00",
+        "roomCode": "LECT-03"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "a53579e7-cddd-4529-a37c-acc32aa5849c",
+      "planId": "480dba5a-5ca8-48d3-a7cd-4f3eac6552a4",
+      "programme": "CSE",
+      "stage": 3,
+      "title": "Software engineering",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "15:00",
+        "ends_at": "16:00",
+        "roomCode": "LECT-03"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "83e2f289-f832-4aae-b85d-c9c4e05cf679",
+      "planId": "5f41b19b-af1f-483b-91e6-272213a772ca",
+      "programme": "CSE",
+      "stage": 3,
+      "title": "Systems and database laboratory",
+      "slot": {
+        "weekdays": [
+          2,
+          5
+        ],
+        "starts_at": "14:00",
+        "ends_at": "16:00",
+        "roomCode": "CS-LAB"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "55d65384-2f40-48b3-83df-9960015e61c8",
+      "planId": "34b8d39d-3620-4c18-97be-0d553e5ccc4b",
+      "programme": "CSE",
+      "stage": 4,
+      "title": "Machine learning",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "09:00",
+        "ends_at": "10:00",
+        "roomCode": "LECT-04"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "2712f3e1-6d1a-4dea-a5e7-9fed0dc2bf6e",
+      "planId": "793f5d11-5178-4cc9-88f3-e5ecb8cd364e",
+      "programme": "CSE",
+      "stage": 4,
+      "title": "Cloud and distributed systems",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "12:00",
+        "ends_at": "13:00",
+        "roomCode": "LECT-04"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "a5afbe27-3333-4d59-893b-f3ba7708b130",
+      "planId": "ae74ab5e-84d7-42a3-a781-72b6401fb47d",
+      "programme": "CSE",
+      "stage": 4,
+      "title": "Information security",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "15:00",
+        "ends_at": "16:00",
+        "roomCode": "LECT-04"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "7f410a7b-36b5-44e8-8911-1ef9ba35ba66",
+      "planId": "25c714f9-8c0f-4648-9da0-5a81282224fb",
+      "programme": "CSE",
+      "stage": 4,
+      "title": "Engineering management",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "16:00",
+        "ends_at": "17:00",
+        "roomCode": "LECT-04"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "99b06000-2927-49da-a1c9-7684452b2c9d",
+      "planId": "4ad184c3-9364-4f1b-bf47-78f406b5e503",
+      "programme": "CSE",
+      "stage": 4,
+      "title": "Capstone design laboratory",
+      "slot": {
+        "weekdays": [
+          2,
+          5
+        ],
+        "starts_at": "15:00",
+        "ends_at": "17:00",
+        "roomCode": "COMPUTING-LAB"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "b597b6fc-9ec7-451a-bf7e-ad5c02316a2d",
+      "planId": "46478426-f4ff-48d1-8e8c-9edbf488f9ff",
+      "programme": "ECE",
+      "stage": 1,
+      "title": "Engineering mathematics I",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "09:00",
+        "ends_at": "10:00",
+        "roomCode": "LECT-05"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "604efa40-e097-4758-b6fd-e4164205112b",
+      "planId": "864cb041-ffea-4862-ab7f-7c458eac0bda",
+      "programme": "ECE",
+      "stage": 1,
+      "title": "Basic electronics",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "10:00",
+        "ends_at": "11:00",
+        "roomCode": "LECT-05"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "8583e5f6-fa07-44fd-93bf-68b89b0dd72a",
+      "planId": "ceb080cc-dae2-4bd1-91c5-c0cee39efb5b",
+      "programme": "ECE",
+      "stage": 1,
+      "title": "Engineering physics",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "11:00",
+        "ends_at": "12:00",
+        "roomCode": "LECT-05"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "242c05ae-cc90-4a7a-8a97-e5bfd4b0f48a",
+      "planId": "a2402755-3373-4edc-a0a5-be7efcf5f8b6",
+      "programme": "ECE",
+      "stage": 1,
+      "title": "Circuit theory",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "12:00",
+        "ends_at": "13:00",
+        "roomCode": "LECT-05"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "2d27d566-ad23-4c8a-815a-80bce746063e",
+      "planId": "9ee89f25-ff5c-4dc9-b055-79ab08a21f51",
+      "programme": "ECE",
+      "stage": 1,
+      "title": "Electronic devices laboratory",
+      "slot": {
+        "weekdays": [
+          2,
+          5
+        ],
+        "starts_at": "09:00",
+        "ends_at": "11:00",
+        "roomCode": "ECE-LAB"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "d4d61eac-4aa5-4fb8-a4f8-f67c855b3778",
+      "planId": "c92d24c9-38cb-4dc8-ae09-1e527deee11a",
+      "programme": "ECE",
+      "stage": 2,
+      "title": "Signals and systems",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "09:00",
+        "ends_at": "10:00",
+        "roomCode": "LECT-06"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "816d526e-0fc3-4a37-b8ac-388f65d9f3f3",
+      "planId": "2efdf6ee-e28b-45e1-a93b-76dae5051931",
+      "programme": "ECE",
+      "stage": 2,
+      "title": "Analog electronics",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "10:00",
+        "ends_at": "11:00",
+        "roomCode": "LECT-06"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "6bed23dc-6fe1-47d3-8a91-674c01330b18",
+      "planId": "4c803c8e-10ce-4614-8f09-53bf553bbe93",
+      "programme": "ECE",
+      "stage": 2,
+      "title": "Digital system design",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "14:00",
+        "ends_at": "15:00",
+        "roomCode": "LECT-06"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "115462af-42eb-4f84-9512-da7c6bcea48f",
+      "planId": "3562970b-d6a3-481d-bfb8-2b3887b1eb0a",
+      "programme": "ECE",
+      "stage": 2,
+      "title": "Network analysis",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "15:00",
+        "ends_at": "16:00",
+        "roomCode": "LECT-06"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "3fa679c8-1db7-46cb-89ac-689cf000e728",
+      "planId": "e6feeaae-994d-4765-8418-fc302c8eb81d",
+      "programme": "ECE",
+      "stage": 2,
+      "title": "Analog and digital circuits laboratory",
+      "slot": {
+        "weekdays": [
+          2,
+          5
+        ],
+        "starts_at": "11:00",
+        "ends_at": "13:00",
+        "roomCode": "ELECTRICAL-LAB"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "8d252e32-2d90-42b1-9f3b-f5eac9dc4534",
+      "planId": "8606c487-c66f-4528-a780-ff53582f6b70",
+      "programme": "ECE",
+      "stage": 3,
+      "title": "Communication systems",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "11:00",
+        "ends_at": "12:00",
+        "roomCode": "LECT-07"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "843675e9-da3e-4c6b-88d2-3a25c0b0edd0",
+      "planId": "815db90a-7852-47cb-84ee-f245f2a42231",
+      "programme": "ECE",
+      "stage": 3,
+      "title": "Microcontrollers and embedded systems",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "12:00",
+        "ends_at": "13:00",
+        "roomCode": "LECT-07"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "3f70f0e4-1872-4737-a80f-811c803b33c8",
+      "planId": "0516be47-d769-470f-9962-12e601b5db51",
+      "programme": "ECE",
+      "stage": 3,
+      "title": "Digital signal processing",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "14:00",
+        "ends_at": "15:00",
+        "roomCode": "LECT-07"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "60958b60-fb8f-4de6-b822-febf0dce80ea",
+      "planId": "b59ddf38-e17d-41db-bed5-30441c87e646",
+      "programme": "ECE",
+      "stage": 3,
+      "title": "Electromagnetic fields",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "15:00",
+        "ends_at": "16:00",
+        "roomCode": "LECT-07"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "ae3f0877-d377-4f29-9fbc-4c1f9df63fce",
+      "planId": "d0677c13-fd8d-4f54-b19e-0a6d9b61e986",
+      "programme": "ECE",
+      "stage": 3,
+      "title": "Embedded systems laboratory",
+      "slot": {
+        "weekdays": [
+          2,
+          5
+        ],
+        "starts_at": "14:00",
+        "ends_at": "16:00",
+        "roomCode": "ECE-LAB"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "fb123f83-3398-4664-85a1-386770687cd2",
+      "planId": "0d662818-195b-4898-b1fe-bdd91145c7be",
+      "programme": "ECE",
+      "stage": 4,
+      "title": "VLSI design",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "09:00",
+        "ends_at": "10:00",
+        "roomCode": "LECT-08"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "212e84c0-8f72-4a70-bcc4-f3e138326a41",
+      "planId": "b7cd8065-0f4a-4394-b4db-d6becc607b53",
+      "programme": "ECE",
+      "stage": 4,
+      "title": "Wireless communications",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "12:00",
+        "ends_at": "13:00",
+        "roomCode": "LECT-08"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "1d921832-22e8-4533-a288-538e7ce4383f",
+      "planId": "c54d6310-b531-47e4-a026-3bda634a2821",
+      "programme": "ECE",
+      "stage": 4,
+      "title": "Industrial IoT",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "15:00",
+        "ends_at": "16:00",
+        "roomCode": "LECT-08"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "5dc9072e-b1f8-497b-88c7-719d4b14bded",
+      "planId": "d5bc57ab-be7e-4fe1-be2f-4fa862f5dd58",
+      "programme": "ECE",
+      "stage": 4,
+      "title": "Engineering management",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "16:00",
+        "ends_at": "17:00",
+        "roomCode": "LECT-08"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "bdb86a09-1dc2-49dc-9715-3a3f858b34ca",
+      "planId": "950d2b36-2e3f-4e3e-b9de-0b59883c5e7d",
+      "programme": "ECE",
+      "stage": 4,
+      "title": "Electronics capstone laboratory",
+      "slot": {
+        "weekdays": [
+          2,
+          5
+        ],
+        "starts_at": "15:00",
+        "ends_at": "17:00",
+        "roomCode": "ELECTRICAL-LAB"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "9c524702-021e-4f26-8830-142f26113097",
+      "planId": "91f06273-f631-4c57-977d-225f009c8884",
+      "programme": "ME",
+      "stage": 1,
+      "title": "Engineering mathematics I",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "09:00",
+        "ends_at": "10:00",
+        "roomCode": "LECT-09"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "e7a377e9-5832-46ea-898b-14cf128a6bbe",
+      "planId": "2ea57828-6db9-44b9-8032-bbb4df7acde8",
+      "programme": "ME",
+      "stage": 1,
+      "title": "Engineering mechanics",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "10:00",
+        "ends_at": "11:00",
+        "roomCode": "LECT-09"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "422b5d6a-be43-4514-9fdb-8e4a2ec93f91",
+      "planId": "707f3534-a1ba-4f1f-9294-c51ce493b11c",
+      "programme": "ME",
+      "stage": 1,
+      "title": "Materials science",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "11:00",
+        "ends_at": "12:00",
+        "roomCode": "LECT-09"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "b047e1db-2f07-4400-b737-a9746187f24c",
+      "planId": "3f3ebc4e-8940-4237-b397-bff749c33594",
+      "programme": "ME",
+      "stage": 1,
+      "title": "Engineering graphics",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "12:00",
+        "ends_at": "13:00",
+        "roomCode": "LECT-09"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "46fe4099-e46d-4585-b8a0-1afe81191936",
+      "planId": "fd116562-91a2-415c-8b11-96fc3026c6fc",
+      "programme": "ME",
+      "stage": 1,
+      "title": "Manufacturing practice laboratory",
+      "slot": {
+        "weekdays": [
+          2,
+          5
+        ],
+        "starts_at": "09:00",
+        "ends_at": "11:00",
+        "roomCode": "MECH-LAB"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "8cd1d3e5-d8f8-4f7b-b7c5-944e120d85d1",
+      "planId": "a3d94153-2a21-4cf0-9add-3475c86dfb0d",
+      "programme": "ME",
+      "stage": 2,
+      "title": "Thermodynamics",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "09:00",
+        "ends_at": "10:00",
+        "roomCode": "LECT-10"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "6046f3f8-2539-41b9-ba8b-7773e246c410",
+      "planId": "8dd48289-ba98-443c-9429-f6b905081787",
+      "programme": "ME",
+      "stage": 2,
+      "title": "Strength of materials",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "10:00",
+        "ends_at": "11:00",
+        "roomCode": "LECT-10"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "3c89e9ad-7019-48a9-86cb-015c3693367f",
+      "planId": "86c56fa0-5043-419d-b7e2-adff703020fd",
+      "programme": "ME",
+      "stage": 2,
+      "title": "Manufacturing processes",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "14:00",
+        "ends_at": "15:00",
+        "roomCode": "LECT-10"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "397e29a3-026b-46d7-ae97-b70e5559c7c4",
+      "planId": "5eafd0e8-1f00-4af4-88ae-d851aeba850b",
+      "programme": "ME",
+      "stage": 2,
+      "title": "Fluid mechanics",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "15:00",
+        "ends_at": "16:00",
+        "roomCode": "LECT-10"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "e12deff4-fef7-41d7-a9ee-0b3d4b28dc62",
+      "planId": "0f751d74-9ed2-4635-8a94-73562ebdc2bc",
+      "programme": "ME",
+      "stage": 2,
+      "title": "Materials and manufacturing laboratory",
+      "slot": {
+        "weekdays": [
+          2,
+          5
+        ],
+        "starts_at": "11:00",
+        "ends_at": "13:00",
+        "roomCode": "MAKER-LAB"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "e872d95a-e68e-49ee-ba66-0a62a56cd0d0",
+      "planId": "4d3ef776-ce26-4cdc-8b13-8ad202df23ab",
+      "programme": "ME",
+      "stage": 3,
+      "title": "Heat transfer",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "11:00",
+        "ends_at": "12:00",
+        "roomCode": "LECT-11"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "e9d0ee68-364d-4240-86f1-e7937bf00cb7",
+      "planId": "ceb169b3-19c5-4119-b15d-87f986ceb74c",
+      "programme": "ME",
+      "stage": 3,
+      "title": "Machine design",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "12:00",
+        "ends_at": "13:00",
+        "roomCode": "LECT-11"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "46171d6a-177f-4039-8a37-089ee349528f",
+      "planId": "2bbce15b-b357-4e1f-9e13-f36a14c483bc",
+      "programme": "ME",
+      "stage": 3,
+      "title": "Dynamics of machines",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "14:00",
+        "ends_at": "15:00",
+        "roomCode": "LECT-11"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "6900e1ee-f79a-400c-b7c4-eeb658c93884",
+      "planId": "139b5964-717c-4268-a5ac-4d5a437b9bda",
+      "programme": "ME",
+      "stage": 3,
+      "title": "Industrial automation",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "15:00",
+        "ends_at": "16:00",
+        "roomCode": "LECT-11"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "2d47c337-6f3d-4d53-abcb-1fd20c333d0e",
+      "planId": "64907468-7d93-4a75-b7f9-89f20e10f099",
+      "programme": "ME",
+      "stage": 3,
+      "title": "CAD CAM laboratory",
+      "slot": {
+        "weekdays": [
+          2,
+          5
+        ],
+        "starts_at": "14:00",
+        "ends_at": "16:00",
+        "roomCode": "MECH-LAB"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "46c61814-ce71-42f8-bccc-c08db8fbe3d4",
+      "planId": "7ffb1b9b-12f3-41ae-ad91-0b64039abdf7",
+      "programme": "ME",
+      "stage": 4,
+      "title": "Mechatronics",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "09:00",
+        "ends_at": "10:00",
+        "roomCode": "LECT-12"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "576c25e1-9094-4d05-88ce-c9a404ffb76a",
+      "planId": "ab20a626-5bf4-4a92-846d-47e6cd8ee322",
+      "programme": "ME",
+      "stage": 4,
+      "title": "Renewable energy systems",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "12:00",
+        "ends_at": "13:00",
+        "roomCode": "LECT-12"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "21632a8f-81c7-455a-af7e-bfdfddd201eb",
+      "planId": "4c09489b-a236-4667-bbc1-03a485456719",
+      "programme": "ME",
+      "stage": 4,
+      "title": "Production planning",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "15:00",
+        "ends_at": "16:00",
+        "roomCode": "LECT-12"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "74510a78-269f-4e4a-a477-4b0031943c6e",
+      "planId": "63e8871a-006a-4c68-83ad-468f5a3404b5",
+      "programme": "ME",
+      "stage": 4,
+      "title": "Engineering management",
+      "slot": {
+        "weekdays": [
+          1,
+          3,
+          4,
+          6
+        ],
+        "starts_at": "16:00",
+        "ends_at": "17:00",
+        "roomCode": "LECT-12"
+      }
+    },
+    {
+      "campus": "UP",
+      "offeringId": "f903bbf3-4dd0-495e-b46b-2bbea97d981e",
+      "planId": "06209de6-150b-47dc-b25c-b1e053d68587",
+      "programme": "ME",
+      "stage": 4,
+      "title": "Mechanical capstone laboratory",
+      "slot": {
+        "weekdays": [
+          2,
+          5
+        ],
+        "starts_at": "15:00",
+        "ends_at": "17:00",
+        "roomCode": "MAKER-LAB"
+      }
+    }
+  ]
+}

@@ -1,0 +1,963 @@
+{
+  "inventory": {
+    "typeCount": 31,
+    "campuses": [
+      {
+        "campus": "TN",
+        "records": 254,
+        "units": 3428
+      },
+      {
+        "campus": "JK",
+        "records": 262,
+        "units": 3436
+      },
+      {
+        "campus": "UP",
+        "records": 254,
+        "units": 3428
+      }
+    ]
+  },
+  "loans": [
+    {
+      "campus": "TN",
+      "loanIds": [
+        "b64c9de0-e954-4ab5-8cae-f164198b1e9b",
+        "7bedd936-942e-4b4d-9c42-28e63faf5f06",
+        "86f5eb8b-f40c-4640-a0e9-7e55c44194a2",
+        "4ff044f2-8bd8-499f-8056-21361b9e65d4"
+      ],
+      "returned": "4ff044f2-8bd8-499f-8056-21361b9e65d4",
+      "privateScopeVerified": true
+    },
+    {
+      "campus": "JK",
+      "loanIds": [
+        "7f041ce0-4fdb-4f12-9e9e-c127525892d8",
+        "bf7b50c3-db0b-4e91-bc21-04dac0416045",
+        "b3ec23fa-301a-4561-98a2-08be3f411bae",
+        "588de7cf-6ba6-452d-9560-a261e0c985fd"
+      ],
+      "returned": "588de7cf-6ba6-452d-9560-a261e0c985fd",
+      "privateScopeVerified": true
+    },
+    {
+      "campus": "UP",
+      "loanIds": [
+        "110b86ed-056d-4b3c-8c7b-395a2d4ae7cf",
+        "c3e04163-4a80-40b8-8cd7-d16b89588487",
+        "9f4b7b6e-d09b-430c-8c8a-03b10b8d4a68",
+        "8f9829eb-7ed3-482d-b544-43777ce9ccdb"
+      ],
+      "returned": "8f9829eb-7ed3-482d-b544-43777ce9ccdb",
+      "privateScopeVerified": true
+    }
+  ],
+  "repairs": [
+    {
+      "campus": "TN",
+      "records": [
+        {
+          "id": "e3711444-e1bc-4c24-8cc3-f9cc6e50d583",
+          "state": "reported"
+        },
+        {
+          "id": "9deb16c6-0476-49c8-b532-8f896f344225",
+          "state": "waiting"
+        },
+        {
+          "id": "4543e7e5-c681-4c5c-95b5-da66f5fd6733",
+          "state": "in_progress"
+        },
+        {
+          "id": "02bb1c6f-040a-4d04-ab73-dcfb7643b41b",
+          "state": "awaiting_verification"
+        },
+        {
+          "id": "aed183ad-7318-4687-80cd-599c79dd86ba",
+          "state": "closed"
+        }
+      ],
+      "learnerVerification": "02bb1c6f-040a-4d04-ab73-dcfb7643b41b",
+      "handler": "aaf29f1f-7833-4c84-8c65-61d0c9f0104e"
+    },
+    {
+      "campus": "JK",
+      "records": [
+        {
+          "id": "8cc7426e-c68f-433b-8fc6-562a70b6937e",
+          "state": "reported"
+        },
+        {
+          "id": "98c78616-7d61-485d-813f-9d4f55a1ea02",
+          "state": "waiting"
+        },
+        {
+          "id": "b1c8ab87-9bb0-4cd0-a059-f6219bef5bd5",
+          "state": "in_progress"
+        },
+        {
+          "id": "9aaa3ae2-242a-41cf-ba7b-39962fc47c5d",
+          "state": "awaiting_verification"
+        },
+        {
+          "id": "f87916e6-9a7f-4a43-85e7-890256a3ac3b",
+          "state": "closed"
+        }
+      ],
+      "learnerVerification": "9aaa3ae2-242a-41cf-ba7b-39962fc47c5d",
+      "handler": "caafb1c6-6985-4133-b55d-683141a48846"
+    },
+    {
+      "campus": "UP",
+      "records": [
+        {
+          "id": "e29a32f3-915d-4dd5-a527-f75240b2a453",
+          "state": "reported"
+        },
+        {
+          "id": "867f6230-37ed-4319-a333-50d73604a360",
+          "state": "waiting"
+        },
+        {
+          "id": "8723384a-02f6-4d90-b3be-1f6672ce1173",
+          "state": "in_progress"
+        },
+        {
+          "id": "6a8c1d5f-7767-43ec-806a-de396d982473",
+          "state": "awaiting_verification"
+        },
+        {
+          "id": "a09d3cbb-b2dd-451a-beb2-10a836d29971",
+          "state": "closed"
+        }
+      ],
+      "learnerVerification": "6a8c1d5f-7767-43ec-806a-de396d982473",
+      "handler": "1ec0d952-56e0-4df8-af3d-9faf5713b88b"
+    }
+  ],
+  "visits": [
+    {
+      "campus": "TN",
+      "upcoming": [
+        "e2eb561f-4ff0-4cb9-b381-62b2dd88c240",
+        "8b56ca32-58b6-4a23-8466-c48aa5dda9f7"
+      ],
+      "completed": "047f2604-d9fb-4e41-99c2-b932b91de70d"
+    },
+    {
+      "campus": "JK",
+      "upcoming": [
+        "dc527dbb-615f-4c87-aefb-9e5ed70a8c69",
+        "6c8b5744-51f8-4c07-9c0c-48e40a0c0ca7"
+      ],
+      "completed": "cae0e584-17bb-430b-a9bd-43c8a256c167"
+    },
+    {
+      "campus": "UP",
+      "upcoming": [
+        "0556e6d7-1302-472e-ac5f-69145b38a846",
+        "85e61842-82a9-4276-9f8f-80e3b98f4014"
+      ],
+      "completed": "926ebb94-e48e-43a3-b641-2f10ba325495"
+    }
+  ],
+  "dining": [
+    {
+      "campus": "TN",
+      "service": "3ff5e4b2-5260-41d1-8194-e54f208e8441",
+      "plan": "56007ddc-4d94-4e16-8413-98c519f8babc",
+      "series": "56007ddc-4d94-4e16-8413-98c519f8babc",
+      "session": "b2a61f5d-f78c-4ba1-969b-b528b299a203",
+      "count": 128,
+      "issue": "27e5fa70-8f84-44ae-83e3-6f63ec54af96"
+    },
+    {
+      "campus": "JK",
+      "service": "2fbdccfd-92e7-4152-a9ee-9166cf6ace72",
+      "plan": "9070cd66-df6c-430c-b9cf-92a75f25472a",
+      "series": "9070cd66-df6c-430c-b9cf-92a75f25472a",
+      "session": "793aa5b4-26b8-41f6-8e55-04eb958cb6fd",
+      "count": 104,
+      "issue": "a1e85839-c0b5-41b9-b39d-8e122b665a3d"
+    },
+    {
+      "campus": "UP",
+      "service": "35268af7-e34b-4eda-bef3-ba7de67f2768",
+      "plan": "dd9cee79-9d31-4d8a-aadb-40c46259bb4d",
+      "series": "dd9cee79-9d31-4d8a-aadb-40c46259bb4d",
+      "session": "d0f7327e-376d-41c1-8130-a16a1b7ae1c0",
+      "count": 117,
+      "issue": "bc89e06b-d872-4de8-aa99-0cdf3cb02d3a"
+    }
+  ],
+  "accommodation": [
+    {
+      "campus": "TN",
+      "roomIds": [
+        "d9492cd6-aa3c-41c3-96d4-64c74493c352",
+        "042bc8e5-cc7a-482f-9e19-7f1cc753cc1b",
+        "fca9963f-7eca-463a-9482-becf8c7b08a2",
+        "b8616194-59a0-4f82-a3b3-2dfbd191fe43",
+        "a5d757fb-26db-4270-8188-0c81fc8da66f",
+        "de320641-c9ba-460d-9fec-8a66bb5d7307",
+        "501d93de-1d74-4c5e-902d-2dc50306e57e",
+        "fe3d3378-fb01-47e3-887f-bfd0bfad89c2",
+        "566d35c8-2d09-485b-8cb9-f38735e18ba4",
+        "8fb01866-1b90-4919-8714-0e9d03b5c7cb",
+        "a4429efb-81e1-419b-a1a7-92229ca9f53a",
+        "a0de8286-1137-4a49-ba89-357ff61ecd61"
+      ],
+      "beds": 48,
+      "stays": [
+        {
+          "id": "1f2cb5d2-1866-46b9-b147-a92288189613",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "d9492cd6-aa3c-41c3-96d4-64c74493c352",
+          "personId": "0d2f3c62-cbdb-4ac3-81ca-cd56a40ce2fa"
+        },
+        {
+          "id": "528888ce-ae2f-4225-a5c6-9938d9f723cb",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "d9492cd6-aa3c-41c3-96d4-64c74493c352",
+          "personId": "a752ed39-f1e9-4213-a6fc-fb6719f136ca"
+        },
+        {
+          "id": "c8020e0a-d26f-4b72-9ce6-256a552cdbe6",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "d9492cd6-aa3c-41c3-96d4-64c74493c352",
+          "personId": "97e786b0-6fc7-4b93-b2ba-886456fb4816"
+        },
+        {
+          "id": "fcd93d23-b6dc-47e3-bfdb-21889f6f1357",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "d9492cd6-aa3c-41c3-96d4-64c74493c352",
+          "personId": "f6ed0bcd-ead6-45fb-a119-1e07cc2b4445"
+        },
+        {
+          "id": "d0639d3b-9df3-4e9b-8da6-da16714f2ef9",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "042bc8e5-cc7a-482f-9e19-7f1cc753cc1b",
+          "personId": "ccb2a768-ea45-41fe-ac7f-24d20facf4d2"
+        },
+        {
+          "id": "290a7832-77a7-45c8-ac63-1da16320a812",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "042bc8e5-cc7a-482f-9e19-7f1cc753cc1b",
+          "personId": "93535d7f-d2dc-4509-aa36-e345518ff060"
+        },
+        {
+          "id": "7a254a84-1d0c-4158-87f7-5bf6750476c5",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "042bc8e5-cc7a-482f-9e19-7f1cc753cc1b",
+          "personId": "e64bb5d2-94de-4c1c-9eb7-5c4ee5850ee7"
+        },
+        {
+          "id": "4804516e-8d21-43f6-aea9-8da748475aa3",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "042bc8e5-cc7a-482f-9e19-7f1cc753cc1b",
+          "personId": "2b913263-2f87-431c-ab59-4a87646aca45"
+        },
+        {
+          "id": "bb8a8cbc-4075-4bac-ab79-46c26aca6aab",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "fca9963f-7eca-463a-9482-becf8c7b08a2",
+          "personId": "39991358-12f2-498b-97e3-402c06e1d6af"
+        },
+        {
+          "id": "8abac2d1-7aff-44de-9b4e-9b3c9c0e63a7",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "fca9963f-7eca-463a-9482-becf8c7b08a2",
+          "personId": "5c443776-997c-426a-97ac-18c44d667263"
+        },
+        {
+          "id": "ca92de77-ee19-4b2a-825f-abbe2e89b00d",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "fca9963f-7eca-463a-9482-becf8c7b08a2",
+          "personId": "bbafd4ee-d7b5-4e3a-80f1-3fa34dd5bc17"
+        },
+        {
+          "id": "fd883eab-74f7-49de-87b0-27ef4440707f",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "fca9963f-7eca-463a-9482-becf8c7b08a2",
+          "personId": "88451eaf-e537-468f-86e7-8ab61fd53bfd"
+        },
+        {
+          "id": "f3d64572-4765-42cd-ae02-cb4cf3e20424",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "b8616194-59a0-4f82-a3b3-2dfbd191fe43",
+          "personId": "ba27ed97-ce87-4484-a2e5-461870d86780"
+        },
+        {
+          "id": "a3fb3eff-4d0f-4fc1-8ddf-a5559f30d86c",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "b8616194-59a0-4f82-a3b3-2dfbd191fe43",
+          "personId": "4daaf75a-ebc0-4973-8cf8-07827cf708d6"
+        },
+        {
+          "id": "4256252b-7ab3-4277-9ae2-fc782b9e9782",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "b8616194-59a0-4f82-a3b3-2dfbd191fe43",
+          "personId": "9c1903c2-9c5d-4acb-87de-e0ee417f018a"
+        },
+        {
+          "id": "e2491858-8d2a-4f4b-b9c6-008f5da0c8a0",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "b8616194-59a0-4f82-a3b3-2dfbd191fe43",
+          "personId": "278a5e93-d21c-45d4-9175-2bf7e24445e0"
+        },
+        {
+          "id": "61ccb5c0-ed7e-46ae-8338-cbeee5496851",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "a5d757fb-26db-4270-8188-0c81fc8da66f",
+          "personId": "9da45188-2c01-45d6-b6c9-f10e566dcc9f"
+        },
+        {
+          "id": "6321db63-5725-470b-b834-3272c682665b",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "a5d757fb-26db-4270-8188-0c81fc8da66f",
+          "personId": "80538fe4-f90c-422a-8d55-6a070632a44a"
+        },
+        {
+          "id": "a89615ad-1780-4616-83bf-8391b9178819",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "a5d757fb-26db-4270-8188-0c81fc8da66f",
+          "personId": "159ea0c9-36f3-4855-970b-9a2865ae548d"
+        },
+        {
+          "id": "996d0d36-8d60-4465-82e1-2dcf444da314",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "a5d757fb-26db-4270-8188-0c81fc8da66f",
+          "personId": "7e3d620e-390d-45a8-94fe-8b66d5075d06"
+        },
+        {
+          "id": "e19a5326-9777-4a9a-a4dc-9e981f291604",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "de320641-c9ba-460d-9fec-8a66bb5d7307",
+          "personId": "c76e85b5-054f-4a39-b558-12f5f145f93b"
+        },
+        {
+          "id": "4c91a513-4545-495b-867d-5f45151b2cbb",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "de320641-c9ba-460d-9fec-8a66bb5d7307",
+          "personId": "ee167a4c-2ad9-42c9-a1cf-0170ee450b65"
+        },
+        {
+          "id": "1fd7ee54-082e-4d4e-8a7f-b32829d21d51",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "de320641-c9ba-460d-9fec-8a66bb5d7307",
+          "personId": "bd898dba-098d-449a-9b01-a888b97c63cd"
+        },
+        {
+          "id": "d7937de8-19a2-4baa-b779-9239a372bfd9",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "de320641-c9ba-460d-9fec-8a66bb5d7307",
+          "personId": "6736a6fc-c938-44ae-a10f-100ec1a47e69"
+        },
+        {
+          "id": "e7559f1d-3a7e-4a25-8879-5ca1ef7b7307",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "501d93de-1d74-4c5e-902d-2dc50306e57e",
+          "personId": "8d5aa189-cbb0-455d-9916-7eb59cbc54b5"
+        },
+        {
+          "id": "5e545b0b-2b6e-405b-b5cd-43197714575f",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "501d93de-1d74-4c5e-902d-2dc50306e57e",
+          "personId": "0924e4f7-65ba-4f74-9f9d-e2f4d0dd03d9"
+        },
+        {
+          "id": "52801b8b-7f5c-47fc-9e70-8697e48e658e",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "501d93de-1d74-4c5e-902d-2dc50306e57e",
+          "personId": "27c41531-34d7-442a-8c59-ceab25f2152b"
+        },
+        {
+          "id": "6a110ea5-f1a7-478f-a794-63fac188d375",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "501d93de-1d74-4c5e-902d-2dc50306e57e",
+          "personId": "b4c42209-a313-47fd-a261-22982c88fcdf"
+        },
+        {
+          "id": "21afb5f9-0336-4588-9a75-c7e6f93df04c",
+          "state": "offered",
+          "movedIn": false,
+          "roomId": "fe3d3378-fb01-47e3-887f-bfd0bfad89c2",
+          "personId": "645d4d5d-6f44-449b-9b9b-96a2de2cccdf"
+        },
+        {
+          "id": "d32d54bd-0318-49cd-8bc6-ad84d4633eb1",
+          "state": "accepted",
+          "movedIn": false,
+          "roomId": "fe3d3378-fb01-47e3-887f-bfd0bfad89c2",
+          "personId": "019be32a-7a75-4430-b298-eec3ea1f30fb"
+        }
+      ],
+      "physicalResidents": 28,
+      "linkedKey": "e021b627-7f7f-41b5-b15e-70bdcda9516f"
+    },
+    {
+      "campus": "JK",
+      "roomIds": [
+        "d2848817-aa81-415e-a9bb-6a5c903d175b",
+        "813d1af4-2bdb-4b3c-9cd5-b9c5d92572b8",
+        "4013952a-a962-4913-b37f-3f39df146ed2",
+        "b0febb8d-f4e5-45de-a682-2afdf40d9eba",
+        "f13119c8-45e6-4699-a3ad-698f139a4317",
+        "201c580f-d57e-4274-85b6-9017a902592d",
+        "d29766d7-0e05-43e3-8d58-a56d72891aa3",
+        "b98b345e-211c-4b7b-a30d-b773c7400b67",
+        "83251579-89f6-4dd1-955c-3c4071a520f4",
+        "f3d587b1-abfc-42b0-930f-67fcbf8601ab",
+        "b376c562-84e3-412d-9dab-50b43935667b",
+        "13a0c89a-389b-4517-a379-b12b912094e2"
+      ],
+      "beds": 48,
+      "stays": [
+        {
+          "id": "b7e2f66c-de3a-41cc-8a43-a084876731d1",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "d2848817-aa81-415e-a9bb-6a5c903d175b",
+          "personId": "cc3b0a68-3cce-40e8-bb65-8f9ed6e10a7c"
+        },
+        {
+          "id": "90da127f-59c4-466c-909b-d51ed9c73eff",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "d2848817-aa81-415e-a9bb-6a5c903d175b",
+          "personId": "44597cfe-8755-4d7b-8df6-878634f762cf"
+        },
+        {
+          "id": "ca8dfde8-c6f0-46f3-b728-381c40f67bb9",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "d2848817-aa81-415e-a9bb-6a5c903d175b",
+          "personId": "de2c8ec3-5281-41d6-a2a4-1c92aae6ed01"
+        },
+        {
+          "id": "5f02d56b-8249-496c-84b4-2224046f6983",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "d2848817-aa81-415e-a9bb-6a5c903d175b",
+          "personId": "5cac0b2f-bb74-4960-83f6-f1c59799a678"
+        },
+        {
+          "id": "1e74d58a-e1b1-4db0-85a8-8dc5d28060e3",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "813d1af4-2bdb-4b3c-9cd5-b9c5d92572b8",
+          "personId": "1aac523e-9c1d-439a-b4b7-33413d3597f9"
+        },
+        {
+          "id": "e73ee2e7-0cee-4daa-a311-4bfc7d9e1417",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "813d1af4-2bdb-4b3c-9cd5-b9c5d92572b8",
+          "personId": "7f85ff10-2c7a-4d42-8b90-b8103f896234"
+        },
+        {
+          "id": "eb6aee3b-40f6-4570-adfa-14e403620213",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "813d1af4-2bdb-4b3c-9cd5-b9c5d92572b8",
+          "personId": "d260c561-d01e-4e96-87ae-f6e4f6e129b0"
+        },
+        {
+          "id": "dd0fc210-942e-4dfb-916d-c169dcf6e108",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "813d1af4-2bdb-4b3c-9cd5-b9c5d92572b8",
+          "personId": "2536c4af-cd0b-441f-a23d-58af660bc6b8"
+        },
+        {
+          "id": "dd800bc6-ef23-4321-b364-8d7d1d2d2f24",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "4013952a-a962-4913-b37f-3f39df146ed2",
+          "personId": "1c509914-4162-432f-b6bc-17160cce8736"
+        },
+        {
+          "id": "5cd359d1-8def-4103-9ee4-d5d17fa9acfe",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "4013952a-a962-4913-b37f-3f39df146ed2",
+          "personId": "535be40f-619b-4c89-963d-8498534b1b72"
+        },
+        {
+          "id": "61b86404-b2cc-4d96-a35f-eb311b98e766",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "4013952a-a962-4913-b37f-3f39df146ed2",
+          "personId": "1ceb8348-e6ec-45f3-8a28-2972943a4b65"
+        },
+        {
+          "id": "ee1f9318-d9e4-4a49-916f-fae507edbb5c",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "4013952a-a962-4913-b37f-3f39df146ed2",
+          "personId": "63dd59da-da2e-450c-a904-06e7a97b7534"
+        },
+        {
+          "id": "071d3f2d-e062-4fc5-89a3-e418dc20c131",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "b0febb8d-f4e5-45de-a682-2afdf40d9eba",
+          "personId": "b14fce7e-1f12-469f-81e5-7414e17ccaf3"
+        },
+        {
+          "id": "9ca17221-387f-4d40-801b-535e83a800b6",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "b0febb8d-f4e5-45de-a682-2afdf40d9eba",
+          "personId": "a96f3dda-e877-4219-abc5-c4686a634bae"
+        },
+        {
+          "id": "278f120e-f79a-428d-a256-d256323290f9",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "b0febb8d-f4e5-45de-a682-2afdf40d9eba",
+          "personId": "9cb822e8-af6e-4837-8cf7-71ed2f273383"
+        },
+        {
+          "id": "e499e3e7-858a-44a2-9f30-0cb907d82752",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "b0febb8d-f4e5-45de-a682-2afdf40d9eba",
+          "personId": "b1e0ab4f-19a4-4ce9-aa1c-dbe39ff95ee5"
+        },
+        {
+          "id": "d3646468-0f31-4e69-9e5c-cf5c04c86294",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "f13119c8-45e6-4699-a3ad-698f139a4317",
+          "personId": "85e26342-9474-4ce9-9d9b-e96a63a762d8"
+        },
+        {
+          "id": "796b60cd-d26c-4169-bb30-e13fcfb44aaa",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "f13119c8-45e6-4699-a3ad-698f139a4317",
+          "personId": "615e35b4-827f-4a25-a83d-37cdb6d99c20"
+        },
+        {
+          "id": "95f8ad5e-6043-4151-8246-11640cd5b310",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "f13119c8-45e6-4699-a3ad-698f139a4317",
+          "personId": "6498412d-892b-4a6f-9f94-64885df4c13b"
+        },
+        {
+          "id": "020094b5-05b8-4368-928d-afa1239f48eb",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "f13119c8-45e6-4699-a3ad-698f139a4317",
+          "personId": "86a63591-1d13-4b43-b753-d4f4cee5a0b0"
+        },
+        {
+          "id": "62efd05d-3d1b-4ac4-a69f-c81c8d9c4ab0",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "201c580f-d57e-4274-85b6-9017a902592d",
+          "personId": "33ea148b-089b-4b5d-be12-6c722a7cbb6e"
+        },
+        {
+          "id": "c2c31832-915c-4019-964d-5234dddf99fa",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "201c580f-d57e-4274-85b6-9017a902592d",
+          "personId": "d85b83cd-c726-420d-a74e-2ccd1ba0d3d4"
+        },
+        {
+          "id": "130e9e26-eb99-44f1-966a-30560a6df518",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "201c580f-d57e-4274-85b6-9017a902592d",
+          "personId": "7cdccd56-6ee4-45a9-b95e-8f209eca8445"
+        },
+        {
+          "id": "94728e79-9cca-45b6-8165-497d1c4d1d4d",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "201c580f-d57e-4274-85b6-9017a902592d",
+          "personId": "7f30b50d-d9e2-41bf-a0a2-668a6cd02aef"
+        },
+        {
+          "id": "64b62ca2-e4fe-4063-8a5b-d5a31255f895",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "d29766d7-0e05-43e3-8d58-a56d72891aa3",
+          "personId": "a8760993-58b2-43fa-b6ff-112c7dde82ca"
+        },
+        {
+          "id": "f165e686-2fc4-4ced-ad20-ab82aabbd682",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "d29766d7-0e05-43e3-8d58-a56d72891aa3",
+          "personId": "9a857301-48ad-4a31-b0c2-10b727c487f0"
+        },
+        {
+          "id": "cb54b2aa-e94b-444d-b010-8dc54f0cd1fd",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "d29766d7-0e05-43e3-8d58-a56d72891aa3",
+          "personId": "a3c95b82-338e-42fc-a7da-24b9aa1f6017"
+        },
+        {
+          "id": "9777fb32-d861-4040-8475-37575710c0b7",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "d29766d7-0e05-43e3-8d58-a56d72891aa3",
+          "personId": "5952ffc4-90f4-4666-b6a1-de0e231e8d3e"
+        },
+        {
+          "id": "a51c8696-24e3-4f56-a176-e6a55f6e30d3",
+          "state": "offered",
+          "movedIn": false,
+          "roomId": "b98b345e-211c-4b7b-a30d-b773c7400b67",
+          "personId": "5b5c98fb-9209-435b-9db4-051dad16891b"
+        },
+        {
+          "id": "4c233ce7-724d-4a99-95f9-b73199f44a35",
+          "state": "accepted",
+          "movedIn": false,
+          "roomId": "b98b345e-211c-4b7b-a30d-b773c7400b67",
+          "personId": "fb9bc699-f099-438b-87d8-898d4a8fb673"
+        }
+      ],
+      "physicalResidents": 28,
+      "linkedKey": "c6f62ec6-1fcd-43e3-8da5-1a34134daf1c"
+    },
+    {
+      "campus": "UP",
+      "roomIds": [
+        "fb21cc3b-1953-4752-b59a-7558c31bb0ac",
+        "40a8e74e-2015-4f3e-8cd5-c46d6da447a6",
+        "02cdf337-0d14-4756-8649-dfe161cb6eb3",
+        "805d144c-ef24-4581-9e8c-b0870a8eff27",
+        "33082d98-73b4-4f34-b9fe-becd87d92813",
+        "85e4e69d-61e5-4deb-a132-6b33f8b9dd69",
+        "e7c9f0b4-b1ee-4b8a-8968-919bf76912e0",
+        "2a41003f-57b4-4a44-b0f0-bb16a89b80c7",
+        "09d95f14-02a5-478e-9d7d-2d5500f914c3",
+        "bd366b0a-f9c0-4961-af86-9053227f6845",
+        "87040a04-b6dc-4179-8e33-4889dcd1e70b",
+        "3f5dc9f7-40e7-4bc7-8cac-788fcf7cba56"
+      ],
+      "beds": 48,
+      "stays": [
+        {
+          "id": "3d95c2fc-c546-4eac-883d-e11d11526e26",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "fb21cc3b-1953-4752-b59a-7558c31bb0ac",
+          "personId": "e78e7faf-8e65-4f3c-9788-70fc0bc90840"
+        },
+        {
+          "id": "7c1fb4a6-7dd3-4851-bd36-ef7e19458b0c",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "fb21cc3b-1953-4752-b59a-7558c31bb0ac",
+          "personId": "9cf1b709-79a7-46a7-aedf-4f580361ff69"
+        },
+        {
+          "id": "614dff18-c9b2-4f64-aa38-932198a90795",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "fb21cc3b-1953-4752-b59a-7558c31bb0ac",
+          "personId": "60b63a43-af66-472e-9a36-bad8bc15d476"
+        },
+        {
+          "id": "0d5e2a63-adcd-4369-a4a3-0604a2354eaa",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "fb21cc3b-1953-4752-b59a-7558c31bb0ac",
+          "personId": "72f8849c-dee9-4758-b279-0109259d7fcf"
+        },
+        {
+          "id": "30f39ea8-e3ee-4ce1-b920-03bb403011fa",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "40a8e74e-2015-4f3e-8cd5-c46d6da447a6",
+          "personId": "f15f3132-af28-43f9-b1c8-34776126f7c9"
+        },
+        {
+          "id": "ebb61bb0-ca8d-492c-be27-af760fb6bcb2",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "40a8e74e-2015-4f3e-8cd5-c46d6da447a6",
+          "personId": "d019eabe-a3eb-4686-90dd-07095db81cf6"
+        },
+        {
+          "id": "3390b104-eb71-4439-b274-288d5755c0f1",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "40a8e74e-2015-4f3e-8cd5-c46d6da447a6",
+          "personId": "95915ee1-3b91-49ea-8ea4-d61b8656872c"
+        },
+        {
+          "id": "fa0af24d-f57b-4b56-8694-0e3ba846bb62",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "40a8e74e-2015-4f3e-8cd5-c46d6da447a6",
+          "personId": "604cbbc9-8710-482e-bff5-9cad9860bd68"
+        },
+        {
+          "id": "1d29e613-ea17-4cf3-bbc5-20b0fd7c9433",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "02cdf337-0d14-4756-8649-dfe161cb6eb3",
+          "personId": "0c4846d7-567c-4543-98e5-b3de10511c59"
+        },
+        {
+          "id": "41cfe8b5-4d0f-4b6e-93fb-c9d4caa16fff",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "02cdf337-0d14-4756-8649-dfe161cb6eb3",
+          "personId": "b6d5bf9c-012d-4fdf-bccd-46ac614f6f7f"
+        },
+        {
+          "id": "8e0c9b7b-d0c2-440b-b033-83d1b79d7014",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "02cdf337-0d14-4756-8649-dfe161cb6eb3",
+          "personId": "29c3d1e6-30ca-4823-bf02-10ff0e8e33b6"
+        },
+        {
+          "id": "cd65ecdc-cd4d-48ff-9c18-f710d92cc174",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "02cdf337-0d14-4756-8649-dfe161cb6eb3",
+          "personId": "b77bb35a-91f6-419a-9117-c7781007e02e"
+        },
+        {
+          "id": "0b076053-dc91-4f59-9657-776c429514d9",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "805d144c-ef24-4581-9e8c-b0870a8eff27",
+          "personId": "968ad731-3912-4697-aced-f1156b0446bc"
+        },
+        {
+          "id": "a4b8afcf-887f-4915-9ce4-cac4617fdfbc",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "805d144c-ef24-4581-9e8c-b0870a8eff27",
+          "personId": "a61e0bdc-46f0-4ce6-9ee6-58fa79b2d48c"
+        },
+        {
+          "id": "013c8901-2553-4363-8bdd-59589301f244",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "805d144c-ef24-4581-9e8c-b0870a8eff27",
+          "personId": "2a6e0265-5864-4dc2-8ba0-f9b7547ada50"
+        },
+        {
+          "id": "1fa36792-b651-429e-b618-fc97fd56eda9",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "805d144c-ef24-4581-9e8c-b0870a8eff27",
+          "personId": "d4b69082-3031-4fdf-8102-f502ed507a78"
+        },
+        {
+          "id": "692a262b-8c3a-47fc-af27-c3b666f3c932",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "33082d98-73b4-4f34-b9fe-becd87d92813",
+          "personId": "46e87960-596c-4672-a938-2fdc4d17cc64"
+        },
+        {
+          "id": "154370c4-9a3d-4988-b8d9-f5557d5b6952",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "33082d98-73b4-4f34-b9fe-becd87d92813",
+          "personId": "5a6c1163-e3a9-407b-8845-a7c959584612"
+        },
+        {
+          "id": "b7d7cc35-1a6d-4bc1-8ac2-8d784ce4845c",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "33082d98-73b4-4f34-b9fe-becd87d92813",
+          "personId": "efe498b6-5cea-41eb-b1a0-673c0d68b50c"
+        },
+        {
+          "id": "3aa10794-bcf5-40fd-8015-4109b5e2823b",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "33082d98-73b4-4f34-b9fe-becd87d92813",
+          "personId": "f96f95b2-d7d5-44bc-ad1b-e7f3f51529f3"
+        },
+        {
+          "id": "b37e351a-283c-4552-aa40-4111a7dd9403",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "85e4e69d-61e5-4deb-a132-6b33f8b9dd69",
+          "personId": "8500ef35-7bd1-40b3-9e7e-7e23c2e8987a"
+        },
+        {
+          "id": "b3afdbdf-346f-4610-9602-9cd088f2ae1e",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "85e4e69d-61e5-4deb-a132-6b33f8b9dd69",
+          "personId": "e64b0cd7-52c9-4046-ba2f-9cf3c4211cc7"
+        },
+        {
+          "id": "2e35d8dc-c890-4804-a124-f3860253987b",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "85e4e69d-61e5-4deb-a132-6b33f8b9dd69",
+          "personId": "fe689915-89d0-4886-933c-8e4a1580d834"
+        },
+        {
+          "id": "3c9f1418-b803-4e0a-8b45-509cba0e636d",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "85e4e69d-61e5-4deb-a132-6b33f8b9dd69",
+          "personId": "5f7d921a-71a7-45f2-8276-6ce8a107d195"
+        },
+        {
+          "id": "c410216d-8f29-4db1-be4d-d8f25805609a",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "e7c9f0b4-b1ee-4b8a-8968-919bf76912e0",
+          "personId": "97d33c2a-e400-4601-bb72-6ac0a61c946c"
+        },
+        {
+          "id": "9b6c7cec-c00e-4b5b-8cbd-697750d25f6d",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "e7c9f0b4-b1ee-4b8a-8968-919bf76912e0",
+          "personId": "78b92af8-0f52-45bf-9e9d-dd9f101b79c4"
+        },
+        {
+          "id": "7081b67e-5d40-4e3d-994a-47c09331ea9c",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "e7c9f0b4-b1ee-4b8a-8968-919bf76912e0",
+          "personId": "98356e45-96cc-4d18-888f-96880e6360cb"
+        },
+        {
+          "id": "36595e6f-9953-427f-8d1c-2c4b6f53d02d",
+          "state": "accepted",
+          "movedIn": true,
+          "roomId": "e7c9f0b4-b1ee-4b8a-8968-919bf76912e0",
+          "personId": "bab00803-aa1e-4c3c-81fd-df2367e9c304"
+        },
+        {
+          "id": "901fca5b-6997-456c-b36f-d2099370f06d",
+          "state": "offered",
+          "movedIn": false,
+          "roomId": "2a41003f-57b4-4a44-b0f0-bb16a89b80c7",
+          "personId": "f2ab3bb6-df96-4e23-85e5-1cb70fd0a144"
+        },
+        {
+          "id": "a4c92e3f-d0be-4b06-9118-7de87ba5d782",
+          "state": "accepted",
+          "movedIn": false,
+          "roomId": "2a41003f-57b4-4a44-b0f0-bb16a89b80c7",
+          "personId": "54251a9e-7111-4d14-85d0-85aba00648e4"
+        }
+      ],
+      "physicalResidents": 28,
+      "linkedKey": "0db5c5da-c14e-4746-b875-40ef79ddd8da"
+    }
+  ],
+  "announcements": [
+    {
+      "id": "cf6e4217-7870-48d2-99af-214ee47f55e4",
+      "count": 38
+    },
+    {
+      "id": "d3438b56-46ca-4a07-bae5-e4f7caf892a0",
+      "count": 38
+    },
+    {
+      "id": "594959f8-1dac-4884-b1b6-b679b8a1295b",
+      "count": 38
+    }
+  ],
+  "care": {
+    "caseIds": [
+      "94010a3c-88f4-43b4-9750-82b9eda518f3",
+      "386fd3e1-8193-4ece-8242-aec94694d77c"
+    ],
+    "restrictedScopePassed": true,
+    "adultPersonLinkSupported": false
+  },
+  "policies": {
+    "applicableFamilies": [],
+    "published": []
+  },
+  "leaves": {
+    "policy": "c92a8b92-4dd8-4991-a896-7703e48feb2e",
+    "authorityConfirmed": true,
+    "exactApprover": "00d45b8f-a574-4444-9bf8-f7ac36d2c52a",
+    "requests": [
+      {
+        "campus": "TN",
+        "id": "9ff781a0-abf4-4bce-a0ab-cce27c507be6",
+        "status": "approved"
+      },
+      {
+        "campus": "JK",
+        "id": "1f83d947-75f6-4ef1-9156-f40432db9997",
+        "status": "submitted"
+      },
+      {
+        "campus": "UP",
+        "id": "f7a0b0e7-5c6f-4527-919a-0c298f9a384f",
+        "status": "submitted"
+      }
+    ]
+  },
+  "scopeChecks": [
+    {
+      "campus": "TN",
+      "check": "Own loan, own hostel, reporter verification and exact operator work",
+      "passed": true
+    },
+    {
+      "campus": "JK",
+      "check": "Own loan, own hostel, reporter verification and exact operator work",
+      "passed": true
+    },
+    {
+      "campus": "UP",
+      "check": "Own loan, own hostel, reporter verification and exact operator work",
+      "passed": true
+    }
+  ],
+  "limitations": [
+    "Legacy Notices uses enrollment-based learner/guardian audiences; course-led learners have no synthetic school enrollment. Staff notices and native learning activities are used.",
+    "Protected Care currently supports school-student or unlinked intake, so adult-person cases remain unlinked and protected.",
+    "School guardian collection, consent and departure are inapplicable to ordinary adult college operation."
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "status": "promoted",
+  "verifiedAt": "2026-12-20T09:16:24.381748+00:00",
+  "service": "thatcampus-sales-demo",
+  "revision": "thatcampus-sales-demo-institute-bd09346f08a7",
+  "release": "bd09346f08a7fe47476c11dd52bb1dd0bcf24a22",
+  "image": "asia-south1-docker.pkg.dev/eduera-511111/thatcampus-dt/app@sha256:88c115ea07437a300f3a0595e6780a3d1f7eac61c4145e0c717581149a63d525",
+  "trafficPercent": 100,
+  "previousRevision": "thatcampus-sales-demo-viewer-864ed600ba32",
+  "candidateTagRemoved": true,
+  "customerServiceTouched": false
+}

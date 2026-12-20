@@ -1,0 +1,9 @@
+{
+  "status": "passed",
+  "buildId": "ec16b11e-8a63-43c8-942a-3b0d82db4cc7",
+  "release": "bd09346f08a7fe47476c11dd52bb1dd0bcf24a22",
+  "immutableImage": "asia-south1-docker.pkg.dev/eduera-511111/thatcampus-dt/app@sha256:88c115ea07437a300f3a0595e6780a3d1f7eac61c4145e0c717581149a63d525",
+  "source": "full pinned application build",
+  "previousCandidateRelease": "1fa0d1b4378157a5eb0f199a93db32cbd8d9c9f4",
+  "previousCandidateFailure": "concurrent student map request exceeded 90 seconds"
+}

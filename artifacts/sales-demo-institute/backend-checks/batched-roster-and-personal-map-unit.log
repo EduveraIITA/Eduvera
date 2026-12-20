@@ -1,0 +1,22 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/campus-catalogue-release.TjrERu/backend
+
+ ✓ test/campus-personal.test.ts (15 tests) 14ms
+[Nest] 34305  - 12/20/2026, 2:34:58 PM    WARN [CampusOperationsService] Object(3) {
+  event: 'campus_operation_layer_unavailable',
+  layer: 'events',
+  error_type: 'Error'
+}
+[Nest] 34305  - 12/20/2026, 2:34:58 PM    WARN [CampusOperationsService] Object(3) {
+  event: 'campus_operation_layer_unavailable',
+  layer: 'assets',
+  error_type: 'Error'
+}
+ ✓ test/campus-operations-projection.test.ts (3 tests) 5ms
+ ✓ test/activity-occurrence-source.test.ts (5 tests) 6ms
+
+ Test Files  3 passed (3)
+      Tests  23 passed (23)
+   Start at  14:34:57
+   Duration  1.43s (transform 368ms, setup 0ms, collect 1.03s, tests 25ms, environment 0ms, prepare 124ms)
+

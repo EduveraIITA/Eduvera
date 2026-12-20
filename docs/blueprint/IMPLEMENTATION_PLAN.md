@@ -52,8 +52,10 @@ immutable release promotion and public health checks passed.
 The [sales entry contract](PROGRESSIVE_CAPABILITY_ONBOARDING.md#sales-demonstration-entry)
 uses PIN, institution and account selection. Aaroh Learning Centre (coaching)
 and Nirvaan Grove School are available with eight distinct accounts each.
-Engineering institute remains Coming soon. The dedicated service uses the
-ordinary tenant-scoped authentication and domain workflows.
+Meridian Institute of Engineering & Technology is available with 17 showcase
+accounts across Coimbatore, Srinagar and Lucknow, and 24 additional faculty
+accounts. The dedicated service uses ordinary tenant-scoped authentication
+and domain workflows.
 
 Nirvaan Grove School contains 240 learners, 240 linked guardians, 24 active staff,
 ten classes, published timetables, attendance, assessments and reports, connected
@@ -62,6 +64,14 @@ See the [school fixture and live checks](../VERIFICATION.md#sales-demonstration-
 The transfer preserved the existing coaching business records. The school now
 has an independently reviewed staff leave delegation, one approved future leave
 and one pending request, verified through the ordinary hosted endpoints.
+
+The engineering fixture has 1,080 adult course learners, 76 active staff, three
+B.Tech programmes, 36 intake groups, 180 course offerings, 648 weekly sessions,
+1,080 published progress reports, realistic operations and three published editable
+campuses. See [engineering fixture and live checks](../VERIFICATION.md#sales-demonstration-fixture-meridian-institute-of-engineering--technology)
+for verified workflow coverage and retained adult finance, notice, care and
+college governance policy limitations. The dedicated sales release includes
+bounded roster retrieval and exact session resolution under concurrent map reads.
 
 Three consecutive incorrect PIN attempts per validated ingress client trigger a
 15-minute lockout, shared across web and native. The signed selection grant

@@ -1,0 +1,24 @@
+{
+  "status": "candidate-ready",
+  "service": "thatcampus-sales-demo",
+  "release": "1fa0d1b4378157a5eb0f199a93db32cbd8d9c9f4",
+  "image": "asia-south1-docker.pkg.dev/eduera-511111/thatcampus-dt/app@sha256:b54434b851048fc2924af5835bd0c134819a2fa85f7656c1f34d47644f705667",
+  "previousRevision": "thatcampus-sales-demo-viewer-864ed600ba32",
+  "candidateRevision": "thatcampus-sales-demo-institute-1fa0d1b43781",
+  "candidateOrigin": "https://institute-candidate---thatcampus-sales-demo-g4mo4unk4a-el.a.run.app",
+  "candidateTrafficPercent": 0,
+  "previousTrafficPercent": 100,
+  "catalogueCounts": {
+    "coaching": 8,
+    "school": 8,
+    "engineering": 17
+  },
+  "changedEnvironment": [
+    "RELEASE_SHA",
+    "SALES_DEMO_CATALOG"
+  ],
+  "preservedPinSecret": true,
+  "runtimeResourcesPreserved": true,
+  "customerServiceTouched": false,
+  "schemaMigrationsRun": false
+}
