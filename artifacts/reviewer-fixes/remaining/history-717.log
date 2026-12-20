@@ -1,0 +1,14 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/academic-history-integrity.integration.test.ts > dated academic history integrity > marks the assessment-date roster after actual A→B→A moves without duplicate rows or late joiners 1144ms
+ ✓ test/academic-history-integrity.integration.test.ts > dated academic history integrity > separates current family access from frozen class/term context on assessment and report printing 550ms
+ ✓ test/academic-history-integrity.integration.test.ts > dated academic history integrity > uses the latest mapped publication's exact enrollment roll rather than a current-placement join 684ms
+ ✓ test/academic-history-integrity.integration.test.ts > dated academic history integrity > refuses ambiguous dated placement without guessing or partially opening marking 267ms
+ ✓ test/academic-history-integrity.integration.test.ts > dated academic history integrity > uses actual COW People moves and late marking/publication/report commands with unchanged source and sibling 8944ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  01:48:34
+   Duration  33.43s (transform 4.08s, setup 0ms, collect 20.30s, tests 11.59s, environment 0ms, prepare 1.07s)
+

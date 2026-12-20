@@ -1,0 +1,10 @@
+{
+  "status": "passed",
+  "traffic": {
+    "percent": 100,
+    "revisionName": "thatcampus-sales-demo-verified-ab77fc4dfd6d",
+    "tag": "verified-candidate",
+    "url": "https://verified-candidate---thatcampus-sales-demo-g4mo4unk4a-el.a.run.app"
+  },
+  "latestReadyRevision": "thatcampus-sales-demo-verified-ab77fc4dfd6d"
+}

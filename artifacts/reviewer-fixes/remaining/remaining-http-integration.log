@@ -1,0 +1,15 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/assessment-pilot-http.integration.test.ts (5 tests) 13971ms
+   ✓ Assessment pilot through compiled HTTP > creates a physical exam, routes the actual invitation and reviews teaching conflicts by retained campus instants  2511ms
+   ✓ Assessment pilot through compiled HTTP > requires sole staff authority, records a reviewed result, and switches an open pilot to independent review  623ms
+   ✓ Assessment pilot through compiled HTTP > lets an appointed teacher plan their first class test through the ordinary Assessments entry  1323ms
+   ✓ Assessment pilot through compiled HTTP > uses a published class test period and roster date across the institution date boundary  1122ms
+   ✓ Assessment pilot through compiled HTTP > revises a draft with scoped authority, shows scheduled work separately from results, and discards a draft  556ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  01:33:38
+   Duration  15.62s (transform 591ms, setup 0ms, collect 1.40s, tests 13.97s, environment 0ms, prepare 159ms)
+

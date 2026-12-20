@@ -1,0 +1,398 @@
+{
+  "review": "20 December 2026 three-browser-reviewer findings, closure pass 21 December 2026",
+  "entries": [
+    {
+      "finding": "Blank campus editor loads and places features",
+      "status": "verified",
+      "evidence": [
+        "../map-canvas.json",
+        "../map-save-roundtrip.json"
+      ]
+    },
+    {
+      "finding": "Interrupted signup/profile request and retry",
+      "status": "verified",
+      "evidence": [
+        "browser.json",
+        "signup-interrupted.png",
+        "signup-recovered.png",
+        "customer-auth.log"
+      ],
+      "notes": "Two injected interrupted profile reads reached a recovery action; retry restored exact account without replaying registration."
+    },
+    {
+      "finding": "Cross-account profile draft and conflict",
+      "status": "verified",
+      "evidence": [
+        "../onboarding-browser.json",
+        "../campus-switch-browser.json"
+      ]
+    },
+    {
+      "finding": "Whole-campus event publishing and organizer label",
+      "status": "verified",
+      "evidence": [
+        "../whole-campus-event-710.log",
+        "remaining-event-integration2.log",
+        "remaining-event-seed.log",
+        "seed-repeat.log",
+        "remaining-event-roles2.log"
+      ],
+      "notes": "Seed generator inserts sessions while draft, then publishes; exact event workflow passed 11 cases."
+    },
+    {
+      "finding": "Repairs report prerequisite and Back",
+      "status": "verified",
+      "evidence": [
+        "../repair-browser.json",
+        "../repair-settings.png",
+        "../repair-setup-required.png"
+      ]
+    },
+    {
+      "finding": "Insights missing active term and stale attendance/results",
+      "status": "verified",
+      "evidence": [
+        "remaining-backend-integration2.log",
+        "screen--areas-insights.png",
+        "../sales-714-live-native-receipt.json",
+        "sales-716-live-native-receipt.json"
+      ],
+      "notes": "No active teaching period produces guided setup; same principal period refreshes from zero to recorded attendance and published results. Programme period choice supported."
+    },
+    {
+      "finding": "Workspace HTTP 500 on transitions",
+      "status": "verified",
+      "evidence": [
+        "original-workspace-deadlock.json",
+        "remaining-backend-integration2.log",
+        "browser.json",
+        "workspace-recovered.png"
+      ],
+      "notes": "Original PostgreSQL SQLSTATE 40P01 found in local retained logs; fresh transaction retry and concurrent reads verified. Initial JSON HTTP 500 injected in browser and recovered."
+    },
+    {
+      "finding": "Departure HTTP 502 on transition",
+      "status": "verified-recovery",
+      "evidence": [
+        "browser.json",
+        "departure-recovered.png",
+        "remaining-backend-integration2.log"
+      ],
+      "notes": "Original gateway cause not retained. Reproduced HTTP 502 response, verified automatic retry. Reduced a single departure load from 11 concurrent database connections to one consistent transaction; 27 transport tests passed."
+    },
+    {
+      "finding": "Messages only exposes learning groups for newly configured founder",
+      "status": "verified",
+      "evidence": [
+        "campus-dark-375--areas-messages.png",
+        "../settled-mobile-areas-messages.png"
+      ],
+      "notes": "Empty authorized communication scope now explains the prerequisite and shows an appropriate Responsibilities action. Connected demo offers actual conversations and updates."
+    },
+    {
+      "finding": "Campuses and branches link after switching workspaces",
+      "status": "verified",
+      "evidence": [
+        "../campus-switch-browser.json",
+        "../campus-switch-after.png"
+      ]
+    },
+    {
+      "finding": "Parked assistant and guessed unavailable domain routes",
+      "status": "intentional-product-boundary",
+      "evidence": [
+        "../coverage.json",
+        "visual.json"
+      ],
+      "notes": "Canonical routes are Areas > In & Out, Repairs, Responsibilities and setup. Owner parked the assistant; unknown routes keep the application unavailable screen."
+    },
+    {
+      "finding": "Company operator-only routes flash before redirect",
+      "status": "verified",
+      "evidence": [
+        "visual.json",
+        "auth-light-1280--company-institutions-1.png"
+      ],
+      "notes": "Layout gates authenticated operator and exact unauthenticated return before mounting company header."
+    },
+    {
+      "finding": "Completed Work attendance/move-in and Today activities",
+      "status": "verified",
+      "evidence": [
+        "../attendance-completed-710.log",
+        "../accommodation-completed-710.log",
+        "../sales-settled-audit.json",
+        "remaining-backend-integration2.log"
+      ]
+    },
+    {
+      "finding": "Role-switching UI",
+      "status": "intentional-product-boundary",
+      "evidence": [
+        "campus-dark-375--more-account.png",
+        "../after-live-714-auth-receipt.json",
+        "sales-716-candidate-roles.json",
+        "sales-716-live-native-receipt.json"
+      ],
+      "notes": "Responsibility-composed app shows assigned access simultaneously. Profile links to available areas, workspace selection and role-specific demo sign-ins remain intentional. All 33 sales role selections reached authorized workspaces and logged out; production throttle was respected between batches."
+    },
+    {
+      "finding": "Connected apps contradictory status text",
+      "status": "verified",
+      "evidence": [
+        "screen--more-connections.png",
+        "../coverage.json"
+      ]
+    },
+    {
+      "finding": "Public demo disabled",
+      "status": "intentional-product-boundary",
+      "evidence": [
+        "auth-light-1280--demo.png",
+        "visual.json"
+      ],
+      "notes": "Public read-only sample disabled by configured product policy; the PIN-based sales service is separate and active."
+    },
+    {
+      "finding": "Google auth config rate limit",
+      "status": "verified",
+      "evidence": [
+        "../auth-routing-711.json",
+        "../coverage.json"
+      ],
+      "notes": "Coalesced/config cached reads; local auth route tour passed."
+    },
+    {
+      "finding": "Invalid development server URL/expanded form",
+      "status": "verified",
+      "evidence": [
+        "../auth-routing-711.json",
+        "../coverage.json"
+      ]
+    },
+    {
+      "finding": "Expo Router unmatched route and sitemap",
+      "status": "verified",
+      "evidence": [
+        "../verified-nonexistent-404-route.png",
+        "../auth-routing-711.json"
+      ]
+    },
+    {
+      "finding": "Post-logout sales entry and pre-setup sign out",
+      "status": "verified",
+      "evidence": [
+        "../onboarding-browser.json",
+        "../auth-routing-711.json",
+        "browser.json"
+      ]
+    },
+    {
+      "finding": "Auth next and URL switches; reset mail continuation",
+      "status": "verified",
+      "evidence": [
+        "../auth-routing-711.json",
+        "visual.json",
+        "customer-auth.log"
+      ],
+      "notes": "Sensitive reset proof is removed from URL and retained in bounded volatile continuation by design."
+    },
+    {
+      "finding": "Back paths: setup, academics, app feedback, groups, campus and timetable",
+      "status": "verified-representative",
+      "evidence": [
+        "forms-browser.json",
+        "screen--more-setup-capabilities.png",
+        "screen--areas-people-participants-view-groups.png",
+        "screen--areas-timetable.png",
+        "screen--more-virtual-campus.png",
+        "../repair-browser.json",
+        "capability-before-back.png",
+        "capability-back.png"
+      ],
+      "notes": "Exact academic editor Back was exercised; surfaces have visible owning Back and previous canonical navigation regressions pass. Repair area header returned to Areas."
+    },
+    {
+      "finding": "Disclosure click race and sidebar Areas reset",
+      "status": "verified",
+      "evidence": [
+        "remaining-disclosure.log",
+        "visual.json",
+        "../auth-routing-711.json",
+        "disclosure-browser.json",
+        "disclosure-click-insights.png"
+      ],
+      "notes": "Web disclosure layout settles immediately while preserving opacity animation and retained content. Actual browser immediate click after expanding the list reached Insights."
+    },
+    {
+      "finding": "Duplicate native select icons",
+      "status": "verified",
+      "evidence": [
+        "empty-class.png",
+        "../coverage.json",
+        "visual.json"
+      ]
+    },
+    {
+      "finding": "Bottom dock/plan CTA/calendar, notification row clipping, tab counts and search placeholder",
+      "status": "verified",
+      "evidence": [
+        "../settled-mobile-planning-review.png",
+        "../settled-mobile-areas-calendar.png",
+        "../settled-mobile-more-notifications.png",
+        "../settled-desktop-notifications.png",
+        "../work-tabs-713.json",
+        "../settled-mobile-areas-resources.png",
+        "../settled-mobile-areas-facilities.png"
+      ]
+    },
+    {
+      "finding": "Long emails wrap mid-word and default avatar initials",
+      "status": "verified",
+      "evidence": [
+        "screen--more-account.png",
+        "screen--more-account-security.png",
+        "campus-dark-375--more-account.png"
+      ],
+      "notes": "Single-line account email, neutral avatar for unnamed account."
+    },
+    {
+      "finding": "Onboarding resize, Continue clearance and Back inset",
+      "status": "verified",
+      "evidence": [
+        "../onboarding-browser.json",
+        "../onboarding-layout-713.json"
+      ]
+    },
+    {
+      "finding": "Reset form width, visit-join Sign in, demo header and join placeholders",
+      "status": "verified",
+      "evidence": [
+        "auth-light-1280--reset-password.png",
+        "auth-light-375--visit-join.png",
+        "auth-light-1280--demo.png",
+        "auth-light-375--join.png",
+        "visual.json"
+      ]
+    },
+    {
+      "finding": "Sidebar active state, consistent light/dark and disabled CTA contrast",
+      "status": "verified",
+      "evidence": [
+        "campus-light-1280--areas.png",
+        "campus-dark-1280--areas.png",
+        "empty-teaching-period.png",
+        "visual.json"
+      ]
+    },
+    {
+      "finding": "Empty teaching period/class/campus save, signup rules and password visibility",
+      "status": "verified-representative",
+      "evidence": [
+        "forms-browser.json",
+        "empty-teaching-period.png",
+        "empty-class.png",
+        "../verified-signup.png",
+        "../coverage.json"
+      ]
+    },
+    {
+      "finding": "Place parent hierarchy excludes descendants",
+      "status": "verified-regression",
+      "evidence": [
+        "../coverage.json",
+        "../mobile-tests-713.log"
+      ],
+      "notes": "Previously corrected parent choice and backend cycle guard; source regression retained."
+    },
+    {
+      "finding": "Campus person returns to directory and optional academic terminology editor",
+      "status": "verified",
+      "evidence": [
+        "../coverage.json",
+        "terms-browser.json",
+        "terms-editor.png",
+        "terms-review.png"
+      ]
+    },
+    {
+      "finding": "Canonical zone, class labels, duplicate affiliations, examiner fallback, raw milliseconds, acronym and colour labels, empty contact card",
+      "status": "verified-regression",
+      "evidence": [
+        "remaining-backend-integration2.log",
+        "remaining-mobile-corrections.log",
+        "screen--more-account.png",
+        "terms-editor.png",
+        "history-717.log"
+      ],
+      "notes": "Repeated class labels now read from common canonical formatter; role label fallback uses recorded staff name if available. Retained evidence timestamps still preserve precision where legally/operationally required. The isolated academic-history regression suite passed all five cases with updated canonical label assertions and retained publication snapshot context."
+    },
+    {
+      "finding": "Mixed English spelling example",
+      "status": "reviewed",
+      "evidence": [
+        "terms-editor.png"
+      ],
+      "notes": "Organised and coordinate are ordinary British English words; no institute-wide translation rewrite requested."
+    }
+  ],
+  "tests": {
+    "backendFast": 626,
+    "postgresqlDomain": 65,
+    "legacyCampusEvents": 11,
+    "assessmentHttp": 5,
+    "customerAuth": 53,
+    "browserVisualChecks": 54,
+    "mobile": 2487,
+    "demoRoleAccounts": 33,
+    "localFinalReadiness": "passed",
+    "academicHistory": 5,
+    "customerDeploymentGate": "passed",
+    "localFinalReadinessEvidence": "local-ready-718.json"
+  },
+  "deployment": {
+    "customer": {
+      "status": "passed",
+      "release": "bf7edab558d620c3f3ab68e0f7472e91cfd267b8",
+      "workflow": "50675192911",
+      "earlierAttempts": [
+        {
+          "workflow": "50673019435",
+          "outcome": "367/369 isolated regressions passed, two assertions expected pre-fix Class 7A/7B labels."
+        },
+        {
+          "workflow": "50674790531",
+          "outcome": "History assertions corrected; conformance lock stale."
+        }
+      ],
+      "correction": "Updated the five exact class label assertions, retained all frozen historical-context assertions, verified all five history integration cases including isolated COW, and refreshed source conformance lock.",
+      "build": "e55ad076-6934-4341-ae71-c160b01cff49",
+      "workflowUrl": "https://github.com/EduveraIITA/Eduvera/actions/runs/50675192911",
+      "evidence": [
+        "customer-workflow-718.json",
+        "customer-live-host-718.json",
+        "customer-gate-recovery.json",
+        "history-717.log",
+        "conformance-718.log"
+      ]
+    },
+    "sales": {
+      "status": "passed",
+      "release": "ab77fc4dfd6de8c0485c898d766b2ed03cf0bed1",
+      "build": "0f55a9c9-714d-4db9-b861-7e83bbd38f7a",
+      "revision": "thatcampus-sales-demo-verified-ab77fc4dfd6d",
+      "trafficPercent": 100,
+      "evidence": [
+        "sales-release-candidate.json",
+        "sales-716-candidate-roles.json",
+        "sales-716-candidate-native-receipt.json",
+        "sales-promotion-716.json",
+        "sales-live-host-716.json",
+        "sales-716-live-native-receipt.json",
+        "after-live-716-auth-receipt.json"
+      ]
+    }
+  },
+  "status": "closed-with-documented-verification-boundaries"
+}

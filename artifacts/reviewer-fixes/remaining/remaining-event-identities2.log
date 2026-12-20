@@ -1,0 +1,5 @@
+
+> thatcampus-node-backend@1.0.0 db:seed:human-agents
+> DEMO_MODE=true node --import tsx src/database/seed-human-agent-identities.ts
+
+{"agents":418,"endpoints":418}

@@ -1,0 +1,28 @@
+✔ one profile save includes name, contact and background without granting verification or campus authority (126.24175ms)
+✔ an unknown save stays locked until the matching saved change is read, without replay (35.727667ms)
+✔ demo edits stay disabled, and Simulation identifies account-wide effects without SMS (58.207666ms)
+✔ invalid local phones never dispatch a profile update (28.388041ms)
+✔ shared workspace reads use a separate passive projection on Assistant destinations only (74.408333ms)
+✔ a classified transport read gets one bounded retry and terminal failure stops polling (75.022458ms)
+✔ accepted workspace changes invalidate all campus variants without merging their cache (8.132ms)
+✔ one transient initial read failure recovers automatically without a terminal error screen (7.688875ms)
+✔ workspace and departure initial JSON server errors recover without retrying authority errors (12.546584ms)
+✔ authority, source-removal, contract and context errors are not retried as connection failures (39.643459ms)
+✔ cached same-scope data stays marked as errored until explicit refresh succeeds, without borrowing another scope (56.891708ms)
+✔ a deliberate route re-entry can recover the settled initial failure rather than remaining stuck on an old error (7.435ms)
+✔ native foreground starts a fresh bounded recovery and explicit polling/focus/session gates stay intact (9.071375ms)
+✔ the actual campus snapshot retries a first transient read once, settles, then explicit refresh restores polling (164.723792ms)
+✔ the actual campus snapshot does not retry an initial authorization failure (43.168958ms)
+✔ the actual campus operations snapshot retains cached data as errored and refreshes only on explicit recovery (105.800917ms)
+✔ the actual campus snapshot keys isolate actors, paths and Simulation clock changes without borrowing cached Live data (92.696041ms)
+✔ the actual campus snapshot keeps route focus, authentication, unavailable-world and null-path gates before transport (303.352375ms)
+✔ the actual campus snapshot can recover a terminal failure on foreground without changing its current scope or clock (68.380667ms)
+✔ the shared activity form labels its current time zone without moving wall times or overriding the course clock (250.0035ms)
+ℹ tests 20
+ℹ suites 0
+ℹ pass 20
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 8455.613209
