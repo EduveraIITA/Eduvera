@@ -11,6 +11,12 @@ test('entry uses actual company and onboarding authority, never a role label',()
  assert.equal(nativeAuthDestination({...session,user:{...session.user!,email_verified:false}},'/areas/attendance'),'/areas/attendance');
  assert.equal(nativeAuthDestination({...session,memberships:[]}),'/onboarding/start');
 });
+test('ready administrators start on Today even with saved whole-campus guidance',()=>{
+ const ready:SessionState={...session,onboarding:{status:'ready',guidance:'whole_campus',guidance_resume:{kind:'whole_campus',path:'/more/setup/whole-campus',requires_recheck:true,actor_user_id:'actor',school_id:'campus'}}};
+ assert.equal(nativeAuthDestination(ready),'/today');
+ assert.equal(nativeAuthDestination(ready,'/more/setup/whole-campus'),'/more/setup/whole-campus');
+ assert.equal(nativeAuthDestination({...ready,onboarding:{...ready.onboarding!,status:'purpose_required'}}),'/onboarding/start');
+});
 test('entry keeps a valid in-app continuation and rejects external or auth-loop next values',()=>{
  assert.equal(nativeAuthDestination(session,'/join?campus=one'),'/join?campus=one');
  for(const next of ['//evil.test/areas','https://evil.test','/login?next=/login','/signup','/areas/%2fprivate','/more/account#secret']) assert.equal(nativeAuthDestination(session,next),'/today');

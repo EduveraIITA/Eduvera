@@ -29,7 +29,7 @@ describe.skipIf(!enabled)("whole-campus preference through ordinary authenticate
   }, 30_000);
   afterAll(async () => { await server?.stop(); await pool.end(); });
 
-  it("starts incrementally and preserves the same workspace, goals and fixed continuation on refresh", async () => {
+  it("starts incrementally and preserves optional workspace guidance without redirecting on sign-in", async () => {
     const created = await owner.request("/api/v1/onboarding/workspace/", { guidance: "whole_campus", timezone: "Asia/Kolkata" });
     expect(created.status, JSON.stringify(created.data)).toBe(201);
     schoolId = created.data.active_school_id;
@@ -37,7 +37,7 @@ describe.skipIf(!enabled)("whole-campus preference through ordinary authenticate
       guidance_resume: { path: "/more/setup/whole-campus", actor_user_id: ownerId, school_id: schoolId, requires_recheck: true } });
     const refreshed = await owner.request("/api/v1/auth/me/");
     expect(refreshed.status).toBe(200);
-    expect(refreshed.data.onboarding).toMatchObject({ status: "ready", selected_goal_count: 0, guidance: "whole_campus", guidance_resume: { school_id: schoolId } });
+    expect(refreshed.data.onboarding).toMatchObject({ status: "ready", selected_goal_count: 0, guidance: "whole_campus", guidance_resume: null });
     const repeated = await owner.request("/api/v1/onboarding/workspace/", { guidance: "whole_campus" });
     expect(repeated.data.active_school_id).toBe(schoolId);
     expect((await pool.query("SELECT count(*)::int n FROM progressive_onboarding_workspaces WHERE provisioned_for_account_id=$1", [ownerId])).rows[0].n).toBe(1);

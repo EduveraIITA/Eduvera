@@ -56,7 +56,7 @@ async function domainCounts(schoolId: string) {
 }
 
 describe.skipIf(!enabled)("native whole-campus starting guidance", () => {
-  it("starts from a private workspace with no compulsory domain records and resumes after reload", async () => {
+  it("starts from a private workspace and keeps guidance available through explicit setup", async () => {
     const f = await fixture();
     expect(f.opened).toMatchObject({ status: "ready", guidance: "whole_campus", goals: { selected: [], primary: null },
       guidance_resume: { kind: "whole_campus", path: "/more/setup/whole-campus", actor_user_id: f.owner.id, school_id: f.schoolId, requires_recheck: true },
@@ -67,8 +67,20 @@ describe.skipIf(!enabled)("native whole-campus starting guidance", () => {
     expect(repeated.workspace?.id).toBe(f.schoolId);
     expect(await f.retained()).toEqual(before);
     expect((await f.auth.me(f.owner)).onboarding).toMatchObject({ status: "ready", selected_goal_count: 0, guidance: "whole_campus",
-      guidance_resume: { path: "/more/setup/whole-campus", actor_user_id: f.owner.id, school_id: f.schoolId } });
+      guidance_resume: null });
+    expect((await f.onboarding.workspace(f.owner)).guidance_resume).toMatchObject({ path: "/more/setup/whole-campus", actor_user_id: f.owner.id, school_id: f.schoolId });
     expect((await db.selectFrom("progressive_onboarding_audits").select("id").where("workspace_id", "=", before.id).where("action", "=", "guidance_selected").execute())).toHaveLength(1);
+  });
+
+  it("keeps published campus guidance available without redirecting the operating administrator on sign-in", async () => {
+    const f = await fixture();
+    const place = await f.topology.createSpace(f.owner, f.schoolId, { name: "Learning pavilion", code: "PAVILION", kind: "building", create_campus_if_missing: true, idempotency_key: randomUUID() }, request(f.owner));
+    const campusId = String(place.campus_id), placeId = String(place.id);
+    const saved = await f.scenes.saveDraft(f.owner, f.schoolId, campusId, { idempotency_key: randomUUID(), expected_revision: 0, document: campusSceneDocument(placeId) });
+    const published = await f.scenes.publish(f.owner, f.schoolId, campusId, { idempotency_key: randomUUID(), expected_revision: saved.revision });
+    expect((await f.scenes.workspace(f.owner, f.schoolId, campusId)).scene?.published?.version).toBe(published.version);
+    expect((await f.auth.me(f.owner)).onboarding).toMatchObject({ status: "ready", guidance: "whole_campus", guidance_resume: null });
+    expect((await f.onboarding.workspace(f.owner)).guidance_resume).toMatchObject({ path: "/more/setup/whole-campus", school_id: f.schoolId });
   });
 
   it("names the private placeholder from a reviewed primary campus and preserves an explicit institution name", async () => {

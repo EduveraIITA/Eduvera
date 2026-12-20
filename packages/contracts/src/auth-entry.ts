@@ -77,15 +77,8 @@ export function authDestination(auth: AuthEntryState, options: { resumeUnfinishe
     && auth.memberships.some(item => item.school_id === first.school_id && item.role === "admin" && item.access_scope !== "assigned_work")) {
     return first.path;
   }
-  const guide = auth.onboarding?.guidance_resume;
-  if (options.resumeUnfinishedSetup !== false && auth.executionEnvironment?.mode !== "simulation"
-    && auth.onboarding?.status === "ready" && auth.onboarding.guidance === "whole_campus"
-    && guide?.kind === "whole_campus" && guide.path === "/more/setup/whole-campus" && guide.requires_recheck === true
-    && Boolean(auth.user?.id) && guide.actor_user_id === auth.user?.id
-    && auth.user?.active_school_id === guide.school_id
-    && (!auth.executionEnvironment?.institutionId || auth.executionEnvironment.institutionId === guide.school_id)
-    && auth.memberships.some(item => item.school_id === guide.school_id && item.role === "admin" && item.access_scope !== "assigned_work")) {
-    return "/more/setup/whole-campus";
-  }
+  // The optional whole-campus guide is reopened explicitly from Setup.
+  // Ready administrators start in their operating workspace even if an older
+  // session still carries a retained guidance preference.
   return "/today";
 }
