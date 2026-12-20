@@ -7,7 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { runInNewContext } from 'node:vm';
 import React, { act } from 'react';
 import ts from 'typescript';
-import { ApiError, createCampusApiClient } from '../src/lib/api-client';
+import { ApiError, BrowserCookieUnavailableError, createCampusApiClient } from '../src/lib/api-client';
+import { browserAuthMutation } from '../src/auth/web-auth-mutation';
 import { createBrowserSessionController } from '../src/auth/web-session-controller';
 import { createPublicFormLease } from '../src/auth/public-form-operation';
 import { SALES_DEMO_ORIGIN, CAMPUS_WEB_ORIGIN } from '../src/auth/sales-demo-origin';
@@ -25,6 +26,22 @@ const candidate = (expiry = Date.now() + 120_000) => ({
   ],
 });
 const selection: SalesDemoSelection = { grant: syntheticGrant, demo_id: 'coaching', account_id: 'coaching-teacher' };
+
+test('missing browser cookie is refreshed once without dispatching an unprotected PIN', async () => {
+  for (const recovered of [true, false]) {
+    let reads = 0, posts = 0;
+    const api = createCampusApiClient({ origin: SALES_DEMO_ORIGIN, cookieSession: { readCsrfToken: () => recovered && reads >= 2 ? 'fixture-csrf' : null }, fetcher: async (url, init) => {
+      if (url.endsWith('/csrf/')) reads++;
+      else { posts++; assert.equal(new Headers(init.headers).get('X-CSRFToken'), 'fixture-csrf'); }
+      return new Response(JSON.stringify(candidate()), { headers: {'content-type':'application/json'} });
+    } });
+    const outcome = browserAuthMutation(api, '/api/v1/auth/sales-demo/unlock/', { pin: '0012' });
+    if (recovered) await outcome;
+    else await assert.rejects(outcome, BrowserCookieUnavailableError);
+    assert.equal(reads, 2);
+    assert.equal(posts, recovered ? 1 : 0);
+  }
+});
 
 test('sales PIN entry is exact-origin or loopback-development only, with four ASCII digits', () => {
   assert.equal(salesDemoEntryOrigin(SALES_DEMO_ORIGIN), true);
@@ -114,7 +131,7 @@ test('mounted sales flow waits for a PIN, exposes unavailable slots, signs selec
   let background: ((status: string) => void) | undefined;
   let configReads = 0, manual = 0;
   let delayedUnlock: Promise<ReturnType<typeof confirmedSalesDemoUnlock>> | null = null;
-  let refusal: ApiError | null = null;
+  let refusal: Error | null = null;
   const Box = ({ children }: React.PropsWithChildren) => React.createElement('div', null, children);
   const Button = ({ title, onPress, disabled, busy }: { title: string; onPress: () => void; disabled?: boolean; busy?: boolean }) => React.createElement('button', { onClick: onPress, disabled: disabled || busy }, title);
   const moduleFile = join(dirname(fileURLToPath(import.meta.url)), '../src/auth/SalesPinFlow.tsx');
@@ -127,7 +144,7 @@ test('mounted sales flow waits for a PIN, exposes unavailable slots, signs selec
       StyleSheet: { create: (s: unknown) => s, hairlineWidth: 1 }, Text: Box, View: Box,
     },
     '../lib/api': { apiFetch: async (pathname: string) => { assert.equal(pathname, '/api/v1/auth/sales-demo-config/'); configReads++; return { enabled: true }; } },
-    '../lib/api-client': { ApiError }, '../ui/components': { Button, Field: (props: typeof pinField) => { pinField = props; return React.createElement('span', null, 'Sales PIN'); }, Notice: ({message}:{message:string}) => React.createElement('p',null,message) },
+    '../lib/api-client': { ApiError, BrowserCookieUnavailableError }, '../ui/components': { Button, Field: (props: typeof pinField) => { pinField = props; return React.createElement('span', null, 'Sales PIN'); }, Notice: ({message}:{message:string}) => React.createElement('p',null,message) },
     '../ui/Icon': { Icon: () => null }, '../ui/theme': { useTheme: () => ({ colors: {} }) },
     './public-form-operation': { createPublicFormLease }, './sales-demo-auth': { salesPinInput, salesDemoRoleLabels },
   };

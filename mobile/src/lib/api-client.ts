@@ -11,6 +11,9 @@ export class ApiError extends Error {
 export class ApiConnectionError extends Error {
   constructor(message: string, public readonly status?: number) { super(message); this.name = 'ApiConnectionError'; }
 }
+export class BrowserCookieUnavailableError extends Error {
+  constructor() { super('The secure sign-in cookie is unavailable.'); this.name = 'BrowserCookieUnavailableError'; }
+}
 export interface CampusResponse {
   readonly ok: boolean; readonly status: number; readonly redirected?: boolean; readonly url?: string;
   readonly headers: { get(name: string): string | null }; readonly body?: ReadableStream<Uint8Array> | null;
@@ -150,7 +153,7 @@ export function createCampusApiClient(options: CampusApiOptions) {
       if (options.cookieSession && !['GET', 'HEAD', 'OPTIONS'].includes((init.method ?? 'GET').toUpperCase())) {
         const csrf = options.cookieSession.readCsrfToken();
         if (csrf) headers.set('X-CSRFToken', csrf);
-        else if (path.split('?')[0] !== '/api/v1/auth/logout/') throw new Error('The secure session token is unavailable. Refresh your session before continuing.');
+        else if (path.split('?')[0] !== '/api/v1/auth/logout/') throw new BrowserCookieUnavailableError();
       }
       if (init.body && !(typeof FormData !== 'undefined' && init.body instanceof FormData)) headers.set('Content-Type', 'application/json');
       transportPending = true;

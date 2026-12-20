@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AppState, Pressable, StyleSheet, Text, View } from 'react-native';
 import { apiFetch } from '../lib/api';
-import { ApiError } from '../lib/api-client';
+import { ApiError, BrowserCookieUnavailableError } from '../lib/api-client';
 import { Button, Field, Notice } from '../ui/components';
 import { Icon } from '../ui/Icon';
 import { useTheme } from '../ui/theme';
@@ -20,6 +20,7 @@ interface SalesPinFlowProps {
 const demoIcon: Record<SalesDemoId, string> = { coaching: 'learning', school: 'classes', engineering: 'building' };
 
 function failure(cause: unknown, stage: 'pin' | 'account'): string {
+  if (cause instanceof BrowserCookieUnavailableError) return 'Your browser is blocking or could not store the secure sign-in cookie. Allow cookies for this site, reload the page and try again.';
   if (cause instanceof ApiError) {
     const envelope = (cause.details as { error?: { code?: unknown; fields?: { attempts_remaining?: unknown; retry_after_seconds?: unknown } } } | undefined)?.error;
     if (cause.status === 429) {
