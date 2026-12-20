@@ -7,6 +7,7 @@ import { executionEnvironmentStorage, executionNow } from "../campus-model-core/
 import { HUMAN_AGENT_IDENTITY_PORT, type HumanAgentIdentityPort } from "../campus-model-core/human-agent-identity.port.js";
 import { effectiveTeacherSchedule } from "../day-plans/schedule.js";
 import { ActivityPlanningService } from "../schedule-planning/activity-planning.service.js";
+import type { ActivityOccurrence } from "../schedule-planning/activity.contracts.js";
 import { sessionDate, sessionHash, sessionUuid, teachingSessionHref, teachingSessionId } from "./teaching-session.contracts.js";
 
 export type SessionDb = DatabaseService | Transaction<Database>;
@@ -94,23 +95,27 @@ export class TeachingSessionContextService {
       ? await this.planning.projectOccurrences(school.id, date, date, { source: "activity" })
       : await this.planning.ensureOccurrences(school.id, date, date, db === this.db ? undefined : db, { source: "activity" });
     for (const occurrence of native.filter(item => item.source === "activity" && item.purpose === "teaching" && item.local_date === date)) {
-      const lead = occurrence.participants.find(item => item.participation_role === "lead");
-      const evidence = { occurrence_id: occurrence.id, plan_version_id: occurrence.plan_version_id, source_ref: occurrence.source_ref,
-        ...(occurrence.offering_id ? { offering_id: occurrence.offering_id } : {}),
-        class_section_id: occurrence.context_ref,term_id:occurrence.term_id,subject_id:occurrence.subject_id,
-        source_revision: occurrence.source_revision, revision: occurrence.revision, starts_at: occurrence.starts_at, ends_at: occurrence.ends_at,
-        state: occurrence.state, space_id: occurrence.space_id, lead_person_id: lead?.person_id ?? null,
-        roster: occurrence.participants.map(person => ({ person_id: person.person_id, source_ref: person.source_ref, source_revision: person.source_revision })) };
-      const offering = occurrence.offering_id ? await db.selectFrom("learning_offerings").select("name").where("school_id", "=", school.id).where("id", "=", occurrence.offering_id).executeTakeFirst() : null;
-      sources.push({ id: teachingSessionId(school.id,"activity",occurrence.id,date), school_id: school.id, logical_key: occurrence.id,
-        offering_id: occurrence.offering_id ?? null, source_kind: "activity", date, title: occurrence.title, group_label: offering?.name ?? "Teaching activity", starts_at: occurrence.starts_at, ends_at: occurrence.ends_at,
-        timezone: occurrence.timezone, place_label: occurrence.space_label || occurrence.location_label || "", class_section_id: occurrence.context_ref,
-        term_id: occurrence.term_id, subject_id: occurrence.subject_id, period_number: occurrence.period_number, occurrence_id: occurrence.id,
-        scheduled_teacher_id: occurrence.scheduled_teacher_id, original_teacher_id: occurrence.scheduled_teacher_id,
-        teacher_name: lead?.label ?? null, original_teacher_name: lead?.label ?? null, lead_person_id: lead?.person_id ?? null,
-        is_cover: false, state: occurrence.state, source_evidence: evidence, source_fingerprint: sessionHash(evidence) });
+      sources.push(await this.activitySource(db,school.id,occurrence));
     }
     return { school, sources: sources.sort((a,b) => a.starts_at.localeCompare(b.starts_at) || a.id.localeCompare(b.id)) };
+  }
+
+  private async activitySource(db:SessionDb,schoolId:string,occurrence:ActivityOccurrence):Promise<TeachingSource> {
+    const lead = occurrence.participants.find(item => item.participation_role === "lead");
+    const evidence = { occurrence_id: occurrence.id, plan_version_id: occurrence.plan_version_id, source_ref: occurrence.source_ref,
+      ...(occurrence.offering_id ? { offering_id: occurrence.offering_id } : {}),
+      class_section_id: occurrence.context_ref,term_id:occurrence.term_id,subject_id:occurrence.subject_id,
+      source_revision: occurrence.source_revision, revision: occurrence.revision, starts_at: occurrence.starts_at, ends_at: occurrence.ends_at,
+      state: occurrence.state, space_id: occurrence.space_id, lead_person_id: lead?.person_id ?? null,
+      roster: occurrence.participants.map(person => ({ person_id: person.person_id, source_ref: person.source_ref, source_revision: person.source_revision })) };
+    const offering = occurrence.offering_id ? await db.selectFrom("learning_offerings").select("name").where("school_id", "=", schoolId).where("id", "=", occurrence.offering_id).executeTakeFirst() : null;
+    return { id: teachingSessionId(schoolId,"activity",occurrence.id,occurrence.local_date), school_id: schoolId, logical_key: occurrence.id,
+      offering_id: occurrence.offering_id ?? null, source_kind: "activity", date:occurrence.local_date, title: occurrence.title, group_label: offering?.name ?? "Teaching activity", starts_at: occurrence.starts_at, ends_at: occurrence.ends_at,
+      timezone: occurrence.timezone, place_label: occurrence.space_label || occurrence.location_label || "", class_section_id: occurrence.context_ref,
+      term_id: occurrence.term_id, subject_id: occurrence.subject_id, period_number: occurrence.period_number, occurrence_id: occurrence.id,
+      scheduled_teacher_id: occurrence.scheduled_teacher_id, original_teacher_id: occurrence.scheduled_teacher_id,
+      teacher_name: lead?.label ?? null, original_teacher_name: lead?.label ?? null, lead_person_id: lead?.person_id ?? null,
+      is_cover: false, state: occurrence.state, source_evidence: evidence, source_fingerprint: sessionHash(evidence) };
   }
 
   async access(db: SessionDb, user: AuthUser, source: TeachingSource, writing = false): Promise<TeachingAccess> {
@@ -192,6 +197,31 @@ export class TeachingSessionContextService {
   /** Navigation may retain cancelled history; an upcoming destination may not. */
   async openExpected(user: AuthUser, date: string, selector: { occurrence_id?: string; class_section_id?: string; period_number?: string }) {
     const source = await this.selected(user, date, selector);
+    return this.expectedDestination(source);
+  }
+
+  /** The campus projection already has an exact current published activity.
+   * Re-read its retained roster, or materialize only its own plan if it has
+   * not yet been retained, and apply the same teaching-session authority. */
+  async openExpectedActivity(user:AuthUser,projected:ActivityOccurrence) {
+    const school=await this.account(this.db,user);
+    if(projected.school_id!==school.id||projected.source!=='activity'||projected.purpose!=='teaching'||!projected.plan_version_id)
+      throw new NotFoundException('This scheduled activity is unavailable.');
+    let current:ActivityOccurrence|undefined;
+    try{current=await this.planning.getOccurrence(school.id,projected.id);}
+    catch(error){
+      if(!(error instanceof NotFoundException))throw error;
+      current=(await this.planning.ensureOccurrences(school.id,projected.local_date,projected.local_date,undefined,
+        {source:'activity',plan_version_ids:[projected.plan_version_id]})).find(item=>item.id===projected.id);
+    }
+    if(!current||current.plan_version_id!==projected.plan_version_id||current.local_date!==projected.local_date||current.source!=='activity'||current.purpose!=='teaching')
+      throw new NotFoundException('This scheduled activity is unavailable.');
+    const source=await this.activitySource(this.db,school.id,current);
+    await this.access(this.db,user,source);
+    return this.expectedDestination(source);
+  }
+
+  private expectedDestination(source:TeachingSource) {
     if (source.state !== "expected") throw new NotFoundException("This session is no longer scheduled. Open the current timetable.");
     const record = source.source_evidence.source_record_id ?? source.source_evidence.plan_version_id;
     const revision = source.source_evidence.source_revision;

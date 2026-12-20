@@ -33,6 +33,7 @@ describe("canonical occurrence source scoping", () => {
   it("short-circuits academic SQL and never reads academic or owned event/exam rosters for the activity-only contribution", async () => {
     const { db, queries } = sourceDatabase([[raw("activity")]]);
     const engine = new ActivityOccurrenceEngine({} as never, {} as never);
+    vi.spyOn(engine,"capturedActivityPeople").mockResolvedValue(new Map());
     const activityPeople = vi.spyOn(engine, "activityPeople").mockResolvedValue([participant]);
     const academicPeople = vi.spyOn(engine, "academicPeople").mockResolvedValue([participant]);
     try {
@@ -57,6 +58,7 @@ describe("canonical occurrence source scoping", () => {
       [participant], [participant],
     ]);
     const engine = new ActivityOccurrenceEngine({} as never, {} as never);
+    vi.spyOn(engine,"capturedActivityPeople").mockResolvedValue(new Map());
     const activityPeople = vi.spyOn(engine, "activityPeople").mockResolvedValue([participant]);
     const academicPeople = vi.spyOn(engine, "academicPeople").mockResolvedValue([participant]);
     try {
@@ -70,6 +72,20 @@ describe("canonical occurrence source scoping", () => {
       expect(queries[1]).toContain("occurrence.source IN ('event','examination')");
       expect(result.every(item => item.participants.length === 1)).toBe(true);
     } finally { await db.destroy(); }
+  });
+
+  it("hydrates exact published rosters in one query, including an empty captured roster", async () => {
+    const {db,queries}=sourceDatabase([[raw('activity'),{...raw('activity'),source_ref:'empty-captured'},
+      {...raw('activity'),source_ref:'uncaptured',plan_version_id:'draft'}],
+      [{request_index:0,...participant},{request_index:1,person_id:null}]]);
+    const engine=new ActivityOccurrenceEngine({} as never,{} as never);
+    const fallback=vi.spyOn(engine,'activityPeople').mockResolvedValue([participant]);
+    try{
+      const result=await engine.expand(db as never,'school','2026-10-25','2026-11-02',undefined,{source:'activity'});
+      expect(result.map(row=>[row.source_ref,row.participants.length])).toEqual(expect.arrayContaining([['activity-ref',1],['empty-captured',0],['uncaptured',1]]));
+      expect(queries).toHaveLength(2);expect(queries[1]).toContain('schedule_plan_publication_evidence');expect(queries[1]).toContain('source.effective_until');
+      expect(fallback).toHaveBeenCalledExactlyOnceWith(db,'school','draft','2026-10-26','2026-10-26T08:00:00.000Z');
+    }finally{await db.destroy();}
   });
 
   it.each([undefined, { source: "activity" as const }])("forwards the optional source through the same retain/project service path (%j)", async query => {

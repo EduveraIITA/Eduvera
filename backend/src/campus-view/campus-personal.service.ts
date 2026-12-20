@@ -113,7 +113,10 @@ export class CampusPersonalService {
       if (journeys.some(item => item.state === "upcoming")) break;
     }
 
-    const native = await this.planning.ensureOccurrences(schoolId, shiftDate(reading.local_date, -1), shiftDate(reading.local_date, 7), undefined, { source: "activity" });
+    // A map preview needs the authoritative published expectations. Retain an
+    // exact teaching session only when its owner needs to resolve that source,
+    // rather than materializing every campus's weekly horizon for every viewer.
+    const native = await this.planning.projectOccurrences(schoolId, shiftDate(reading.local_date, -1), shiftDate(reading.local_date, 7), { source: "activity" });
     for (const occurrence of native) {
       if (occurrence.source !== "activity" || occurrence.state !== "expected"
         || !occurrence.participants.some(person => person.person_id === account.actor.person_id)) continue;
@@ -129,7 +132,7 @@ export class CampusPersonalService {
         record_id: occurrence.plan_version_id ?? occurrence.source_ref, revision: occurrence.source_revision };
       if (occurrence.purpose === "teaching") {
         try {
-          const opened = await this.sessions.openExpected(user, occurrence.local_date, { occurrence_id: occurrence.id });
+          const opened = await this.sessions.openExpectedActivity(user, occurrence);
           if (opened.space_id && !byId.has(opened.space_id)) continue;
           href = opened.href; actionLabel = "Open session";
           motionBasis = { space_id: opened.space_id, starts_at: opened.starts_at, ends_at: opened.ends_at,
