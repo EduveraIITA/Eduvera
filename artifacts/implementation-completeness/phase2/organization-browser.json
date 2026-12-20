@@ -1,0 +1,25 @@
+{
+  "checks": [
+    {
+      "name": "organization-navigate",
+      "route": "/more/setup/organization",
+      "visible": "Setup\nOrganization\nThis is the institution’s descriptive structure. Reporting lines, heads and membership do not grant app permissions or institutional decision authority.\nStructure\n1 node · Saved\nDiscard draft and load current saved structure\nUndo\nRedo\nAdd top-level node\nOrganization outline\nAudit organization 1797802611767\nteam · 0 members\nReview and save organization\nToday\nWork\nAreas\nMore\nEdit node\nCancel\nNode name\nNode type\nDescription\nNode colour\nReports within\nTop level\nHead (optional)\nMembers\nCampus administrator  · Campus administrator\nApply node changes\nExplore this group\nView people in this group\nOpen the saved membership directory\nAdd child node\nRemove this node from draft",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      }
+    },
+    {
+      "name": "organization-group",
+      "route": "/areas/people/groups/78c87295-c50e-4dc6-bebe-9f4e7876dca1",
+      "visible": "Organization\nAudit organization 1797802611767\n0 members\nOpen group source\nMembers\nNo members on this page\nAbout group membership\nOrganization\nThis is the institution’s descriptive structure. Reporting lines, heads and membership do not grant app permissions or institutional decision authority.\nStructure\n1 node · Saved\nDiscard draft and load current saved structure\nUndo\nRedo\nAdd top-level node\nOrganization outline\nAudit organization 1797802611767\nteam · 0 members\nReview and save organization\nToday\nWork\nAreas\nMore",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      }
+    }
+  ],
+  "errors": [],
+  "injected": [],
+  "status": "passed"
+}

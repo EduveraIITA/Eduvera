@@ -40,7 +40,7 @@ function render({ href = registerHref, families = [], busy = false, suggestedCou
     return React.createElement('button', { disabled }, title);
   };
   const dependencies: Record<string, unknown> = {
-    react: React, 'react/jsx-runtime': require('react/jsx-runtime'), 'react-native': { Text: View, View, Switch: View },
+    'expo-crypto': { randomUUID: () => '00000000-0000-4000-8000-000000000001' }, react: React, 'react/jsx-runtime': require('react/jsx-runtime'), 'react-native': { Text: View, View, Switch: View },
     '../lib/workspace-labels': {}, '../lib/scoped-read-policy': scopedRead,
     '../lib/use-institution-calendar-preferences': { useInstitutionCalendarPreferences: () => ({ locale: 'en-GB' }) },
     '../auth/SessionProvider': { useSession: () => ({ schoolId: 'test-school', scopeKey: 'scope', environment: {}, user: { id: 'user' } }) },

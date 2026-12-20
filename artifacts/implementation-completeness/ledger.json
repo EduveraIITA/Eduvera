@@ -130,50 +130,80 @@
     {
       "phase": 2,
       "title": "Institution setup and operational authority",
-      "status": "in_progress",
+      "status": "verified",
       "findings": [
         {
           "id": "2.1",
           "finding": "Routine Governance prerequisites",
-          "status": "pending",
-          "evidence": []
+          "status": "verified",
+          "evidence": [
+            "phase2/governance-integration.log",
+            "phase2/mobile-targeted-final.log"
+          ],
+          "notes": "Contextual Finance and staff-leave approval setup opens directly, uses sole eligible candidate when applicable, and retains independent document/mandate review. Removed redundant confirmation after explicit Finance attestation. Existing real authority remains required for approval."
         },
         {
           "id": "2.2",
           "finding": "People directory filters, profiles and lifecycle",
-          "status": "pending",
-          "evidence": []
+          "status": "verified",
+          "evidence": [
+            "phase2/people-integration.log",
+            "phase2/mobile-targeted-final.log",
+            "phase2/browser.json"
+          ],
+          "notes": "Role, current/archived directory and learner class/enrollment-state filters run before pagination, with ID search and guardian labels. Learning record exposes recorded admission ID, birth date, blood group and emergency contact under SIS authority. Conservative archive only for entirely unused identities; linked records must use owning exit workflows. Exact replay and refusal tested."
         },
         {
           "id": "2.3",
           "finding": "Shareable invitations",
-          "status": "pending",
-          "evidence": []
+          "status": "verified",
+          "evidence": [
+            "phase2/mobile-full.log",
+            "phase2/mobile-targeted-final.log",
+            "phase2/invitation-browser.json"
+          ],
+          "notes": "Copy a recipient-specific join link from pending invitations and People profile, with email in URL fragment. Recipient enters existing one-time email code; no raw credential or access grant is exposed."
         },
         {
           "id": "2.4",
           "finding": "Organisation chart navigation",
-          "status": "pending",
-          "evidence": []
+          "status": "verified",
+          "evidence": [
+            "phase2/governance-integration.log",
+            "phase2/mobile-targeted-final.log",
+            "phase2/organization-browser.json"
+          ],
+          "notes": "Saved organization node exposes canonical membership group and head work profile; draft graph, hierarchy and authority separation retained."
         },
         {
           "id": "2.5",
           "finding": "Institution-defined policies",
-          "status": "pending",
-          "evidence": []
+          "status": "verified",
+          "evidence": [
+            "phase2/governance-integration.log",
+            "phase2/mobile-targeted-final.log",
+            "phase2/browser.json",
+            "phase2/custom-policy-final-integration.log"
+          ],
+          "notes": "Institution-defined policy family and initial draft created atomically through Governance Core command, exact receipt, source audit, journal and outcome. Existing policy editor/review reused; custom family remains applicable irrespective of regional packs."
         },
         {
           "id": "2.6",
           "finding": "Capability onboarding",
-          "status": "pending",
-          "evidence": []
+          "status": "verified",
+          "evidence": [
+            "phase2/governance-integration.log",
+            "phase2/mobile-targeted-final.log",
+            "phase2/browser.json"
+          ],
+          "notes": "Fees selectable during onboarding using existing progressive readiness and first-use continuation. Finance Insights remains parked."
         }
       ]
     },
     {
       "phase": 3,
       "title": "Academic workflows",
-      "status": "pending",
+      "status": "in_progress",
       "findings": [
         {
           "id": "3.1",

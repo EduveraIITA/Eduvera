@@ -5,7 +5,7 @@ import test from 'node:test';
 import { runInNewContext } from 'node:vm';
 import React, { act } from 'react';
 import ts from 'typescript';
-import { checkedAcceptedInvitation, checkedInvitationProof, invitationFromFragment, validateInvitationContinuation } from '../src/auth/invitation-entry';
+import { checkedAcceptedInvitation, checkedInvitationProof, invitationEntryLink, invitationFromFragment, validateInvitationContinuation } from '../src/auth/invitation-entry';
 import * as entry from '../src/auth/invitation-entry';
 import * as publicForm from '../src/auth/public-form-operation';
 import { ApiError } from '../src/lib/api-client';
@@ -29,6 +29,14 @@ test('invitation fragments require the bounded original code and recipient', () 
     'token=123456&token=456789&email=recipient%40example.test',
     'token=123456&email=recipient%40example.test&email=other%40example.test',
   ]) assert.deepEqual(invitationFromFragment(fragment), { token: '', email: '' });
+});
+test('shared recipient entry keeps credentials out of the link', () => {
+  const url = new URL(invitationEntryLink(origin, 'recipient+pilot@example.test'));
+  assert.equal(url.pathname, '/join');
+  assert.equal(url.search, '');
+  assert.deepEqual(invitationFromFragment(url.hash), { email: 'recipient+pilot@example.test', token: '' });
+  assert.equal(url.href.includes('token'), false);
+  assert.throws(() => invitationEntryLink('https://excluded.invalid', 'invalid'));
 });
 test('proof and accepted results require exact campus and stable account identity', () => {
   assert.equal(checkedInvitationProof(proof), proof);

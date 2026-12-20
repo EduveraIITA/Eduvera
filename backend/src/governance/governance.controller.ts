@@ -26,6 +26,11 @@ export class GovernanceController {
     return this.governance.updateProfile(req.authUser, schoolId, body);
   }
 
+  @Post("custom-policies/")
+  customPolicy(@Req() req: AuthenticatedRequest, @Param("schoolId") schoolId: string, @Body() body: unknown) {
+    return this.governance.createCustomPolicy(req, schoolId, body);
+  }
+
   @Post("policies/:code/draft/")
   draft(@Req() req: AuthenticatedRequest, @Param("schoolId") schoolId: string, @Param("code") code: string, @Body() body: unknown) {
     return this.governance.saveDraft(req.authUser, schoolId, code, body);

@@ -1070,8 +1070,9 @@ The owner approved eight sequential phases on 21 December 2026. Track exact
 findings and evidence in [the acceptance ledger](../../artifacts/implementation-completeness/ledger.json).
 Phase 1 has verified critical recovery and navigation, event eligibility,
 Insights period discovery, resources, transport prerequisites and explicit term
-activation. Phase 2 is underway. Release acceptance remains pending all eight
-phases. Maintain owning domain/DT Core paths and existing authority boundaries;
+activation. Phase 2 verified People, governance, organization, invitations and fee
+onboarding improvements. Phase 3 is underway. Release acceptance remains
+pending all eight phases. Maintain owning domain/DT Core paths and existing authority boundaries;
 new Assistant and Simulation product development are outside this scope.
 
 ## Latest accepted changes

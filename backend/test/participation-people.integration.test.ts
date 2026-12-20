@@ -48,6 +48,47 @@ async function fixture() {
 }
 
 describe.skipIf(!enabled)("canonical participation people with real PostgreSQL and DT lineage", () => {
+  it("filters by canonical affiliations before pagination and preserves exact totals", async () => {
+    const f = await fixture();
+    await f.run(async () => {
+      const worker = await f.person("Directory staff", "worker");
+      const visitor = await f.person("Directory visitor", "visitor");
+      const guardian = await f.person("Directory family");
+      const family = await db.insertInto("parents").values({ user_id: null }).returning("id").executeTakeFirstOrThrow();
+      await db.insertInto("guardian_school_profiles").values({ school_id: f.schoolId, guardian_id: family.id, person_id: guardian.id }).execute();
+      expect(await service.list(f.user, f.schoolId, { search: "Directory", affiliation: "worker" }))
+        .toMatchObject({ total: 1, results: [expect.objectContaining({ id: worker.id })] });
+      expect(await service.list(f.user, f.schoolId, { search: "Directory", affiliation: "visitor" }))
+        .toMatchObject({ total: 1, results: [expect.objectContaining({ id: visitor.id })] });
+      expect(await service.list(f.user, f.schoolId, { search: "Directory", affiliation: "guardian" }))
+        .toMatchObject({ total: 1, results: [expect.objectContaining({ id: guardian.id, affiliations: ["guardian"] })] });
+      expect(await service.detail(f.user, f.schoolId, guardian.id)).toMatchObject({
+        affiliation_sources: [{ affiliation: "guardian", source: "guardian contact" }],
+      });
+      expect(await service.list(f.user, f.schoolId, { search: "Directory", affiliation: "guardian", page: 2 }))
+        .toMatchObject({ total: 1, results: [] });
+      expect(await service.list(f.user, f.schoolId, { affiliation: "learner", class_section_id: randomUUID() })).toMatchObject({ total: 0 });
+      expect(await service.list(f.user, f.schoolId, { enrollment_state: "former" })).toMatchObject({ total: 0 });
+    });
+  }, 30000);
+  it("archives only unused identities, retains history, and refuses an assigned group member", async () => {
+    const f = await fixture();
+    await f.run(async () => {
+      const unused = await f.person("Unused directory person", "visitor");
+      const assigned = await f.person("Assigned directory person", "visitor");
+      await service.createGroup(request(f.user), f.schoolId, { name: "Trip group", person_ids: [assigned.id],
+        starts_on: "2037-06-16", idempotency_key: randomUUID() });
+      const input = { expected_revision: 1, expected_label: unused.label, reason: "Duplicate unused entry", idempotency_key: randomUUID() };
+      const archived = await service.archive(request(f.user), f.schoolId, unused.id, input);
+      expect(archived).toMatchObject({ id: unused.id, revision: 2, archived: true });
+      expect(await service.archive(request(f.user), f.schoolId, unused.id, input)).toEqual(archived);
+      expect(await service.detail(f.user, f.schoolId, unused.id)).toMatchObject({ id: unused.id, archived_at: expect.any(Date) });
+      expect(await service.list(f.user, f.schoolId, { search: unused.label })).toMatchObject({ total: 0 });
+      expect(await service.list(f.user, f.schoolId, { search: unused.label, record_state: "archived" })).toMatchObject({ total: 1 });
+      await expect(service.archive(request(f.user), f.schoolId, assigned.id,
+        { ...input, expected_label: assigned.label, idempotency_key: randomUUID() })).rejects.toThrow("linked campus records");
+    });
+  }, 30000);
   it("requires institution scope to read or mutate canonical campus People", async () => {
     const f = await fixture();
     await f.run(async () => {

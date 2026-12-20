@@ -10,7 +10,18 @@ export function invitationFromFragment(fragment: string | undefined) {
   const [email = '', ...otherEmails] = query.getAll('email');
   const [token = '', ...otherTokens] = query.getAll('token');
   if (otherEmails.length || otherTokens.length || [...query.keys()].some(key => key !== 'email' && key !== 'token')) return { email: '', token: '' };
-  return invitationToken.test(token) && email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? { email, token } : { email: '', token: '' };
+  const recipientOnly = !query.has('token');
+  return (recipientOnly || invitationToken.test(token)) && email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? { email, token } : { email: '', token: '' };
+}
+
+/** A shareable recipient landing link contains no account or invitation credential.
+ * The email's one-time code is still required by the existing invitation owner. */
+export function invitationEntryLink(origin: string, email: string) {
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Check the invitation recipient.');
+  const link = new URL('/join', origin);
+  if (link.protocol !== 'https:' && !(link.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(link.hostname))) throw new Error('The campus link is unavailable.');
+  link.hash = new URLSearchParams({ email }).toString();
+  return link.href;
 }
 
 export function scrubBrowserInvitation(browser: Pick<Window, 'location' | 'history'>, fragment: string, route: { campus?: string; invitation?: string }) {

@@ -9103,3 +9103,24 @@ Phase 1 evidence includes 2,489 mobile tests, 23 activity, 19 analytics, two eve
 browser captures and exact recovery receipts in the ledger. The source
 conformance lock was reviewed and refreshed. No product release is declared
 until all eight phases pass the final acceptance and deployment gate.
+
+Phase 2 added source-owned People directory filters, guardian labels, recorded
+learner profile metadata, conservative archive of unused identities and an
+archived directory. Linked people retain their owning exit workflows. A policy
+family and draft can be created together using an exactly replayable Governance
+DT Core command; existing review and publishing rules remain. Staff leave and
+Finance delegation are accessible directly, with explicit document and holder
+proof retained. Finance adoption uses a single submission after attestation.
+Recipient-specific join links contain only the email address; the existing
+one-time code remains required. Organization links open the saved People group
+or staff work profile. Fees is selectable through the existing onboarding
+readiness and first-use flow.
+
+Verification includes 57 passing PostgreSQL integration cases (two previously
+skipped), a final 10-case Governance run, 2,490 passing mobile tests and 38
+targeted reruns. Authenticated mobile-size browser evidence covers directory
+filtering, archived identity, custom policy creation and editing, fee onboarding,
+copying a recipient link and opening it in a separate browser session without
+credentials, and navigation from an organization node to its canonical group.
+The ledger retains source and evidence paths. Independent review and current
+decision authority remain required where specified by the owning workflows.

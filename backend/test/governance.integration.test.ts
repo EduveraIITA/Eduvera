@@ -66,6 +66,27 @@ suite("institution governance and policy lifecycle against disposable PostgreSQL
     expect((await request(staffCookies, path("workspace"))).status).toBe(403);
   });
 
+  it("creates an editable institution-defined policy through Core and retains exact replay", async () => {
+    const familyId = randomUUID();
+    const body = { family_id: familyId, title: "Laboratory equipment allocation", risk_level: "standard" };
+    expect((await request(staffCookies, path("custom-policies"), body)).status).toBe(403);
+    const first = await request(adminCookies, path("custom-policies"), body);
+    expect(first.status, JSON.stringify(first.data)).toBe(201);
+    expect(first.data).toMatchObject({ school_id: schoolId, family_id: familyId, title: body.title });
+    expect((await request(adminCookies, path("custom-policies"), body)).data).toEqual(first.data);
+    expect((await request(adminCookies, path("custom-policies"), { ...body, title: "Different" })).status).toBe(409);
+    const workspace = await request(adminCookies, path("workspace"));
+    const family = workspace.data.families.find((item: { id: string }) => item.id === familyId);
+    expect(family).toMatchObject({ is_custom: true, applicable: true, source_references: [], work_status: "draft", work_revision: 1 });
+    const draft = await request(adminCookies, path(`policies/${family.code}/draft`), {
+      title: body.title, summary: "Use and return equipment responsibly", body_markdown: "Return the equipment to its designated storage.",
+      audience_roles: ["staff"], requires_acknowledgement: true, effective_on: null, review_due_on: null,
+      source_note: "", expected_revision: 1,
+    });
+    expect(draft.status).toBe(201);
+    expect(draft.data).toMatchObject({ family_id: familyId, revision: 2, status: "draft" });
+    expect((await pool.query("SELECT count(*)::int AS total FROM campus_model_commands WHERE school_id=$1 AND command_type='governance.policy_family.create'", [schoolId])).rows[0].total).toBe(1);
+  });
   it("updates profile with optimistic concurrency and audit evidence", async () => {
     const workspace = await request(adminCookies, path("workspace"));
     const input = { ...workspace.data.profile, state_code: "KA", district: "Bengaluru Urban", regulator_codes: ["CBSE"], reviewed_on: "2030-04-01", review_note: "Reviewed against institution affiliation and management records.", expected_revision: workspace.data.profile.revision };
@@ -191,7 +212,8 @@ suite("institution governance and policy lifecycle against disposable PostgreSQL
     expect(updated.data).toMatchObject({ country_code: "GB", capability_packs: ["school_core"], revision: profile.expected_revision + 1 });
 
     const workspace = await request(adminCookies, path("workspace"));
-    expect(workspace.data.metrics.applicable).toBe(0);
+    expect(workspace.data.metrics.applicable).toBe(1);
+    expect(workspace.data.families).toContainEqual(expect.objectContaining({ title: "Laboratory equipment allocation", is_custom: true, applicable: true }));
     expect(workspace.data.families).toContainEqual(expect.objectContaining({
       code: "child_protection", applicable: false, current_version_id: versionId, work_version_id: pending.work_version_id,
     }));

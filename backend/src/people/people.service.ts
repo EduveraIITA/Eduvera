@@ -177,7 +177,7 @@ export class PeopleService {
   async lifecycle(user:AuthUser, studentIdValue:string, schoolIdValue:string) {
     const studentId=z.string().uuid().parse(studentIdValue);const schoolId=z.string().uuid().parse(schoolIdValue);
     await this.authorize(this.db,user,schoolId);
-    const student=(await sql<{id:string;person_id:string;name:string;today:string}>`SELECT s.id,s.person_id,
+    const student=(await sql<{id:string;person_id:string;name:string;today:string;admission_number:string;date_of_birth:string|null;blood_group:string|null;emergency_contact:string|null}>`SELECT s.id,s.person_id,s.admission_number,s.date_of_birth::text,s.blood_group,s.emergency_contact,
       trim(concat_ws(' ',p.first_name,p.last_name)) AS name,(${executionNow().toISOString()}::timestamptz AT TIME ZONE school.timezone)::date::text AS today
       FROM students s JOIN schools school ON school.id=s.school_id JOIN school_people p ON p.id=s.person_id AND p.school_id=s.school_id
       WHERE s.id=${studentId}::uuid AND s.school_id=${schoolId}::uuid`.execute(this.db)).rows[0];
@@ -195,6 +195,7 @@ export class PeopleService {
       LEFT JOIN users actor ON actor.id=e.ended_by WHERE e.student_id=${studentId}::uuid
       ORDER BY e.is_active DESC,t.starts_on DESC,e.enrolled_on DESC,e.id DESC`.execute(this.db)).rows;
     return {student_id:student.id,person_id:student.person_id,learner:student.name,today:student.today,
+      profile:{admission_number:student.admission_number,date_of_birth:student.date_of_birth,blood_group:student.blood_group,emergency_contact:student.emergency_contact},
       current:history.find(item=>item.is_active && item.effective_from<=student.today)??null,history};
   }
 

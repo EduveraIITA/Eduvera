@@ -1,0 +1,70 @@
+{
+  "checks": [
+    {
+      "name": "people-filter",
+      "route": "/areas/people/participants",
+      "visible": "People\nPeople & groups\nPeople\nGroups\nAdd people\n1 person\nDirectory audit 1797802519808\nVisitor\nNo app account\nToday\nWork\nAreas\nMore",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      }
+    },
+    {
+      "name": "person-archived",
+      "route": "/areas/people/participants/d4c035a4-007f-436c-96de-94697333a038",
+      "visible": "People\nDirectory audit 1797802519808\nArchived campus person. The record and its history are retained.\nArchived\n20 Dec 2026\nToday\nWork\nAreas\nMore",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      }
+    },
+    {
+      "name": "archived-directory",
+      "route": "/areas/people/participants",
+      "visible": "People\nPeople & groups\nPeople\nGroups\n1 person\nDirectory audit 1797802519808\nVisitor\nArchived\nToday\nWork\nAreas\nMore",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      }
+    },
+    {
+      "name": "custom-policy-draft",
+      "route": "/more/governance",
+      "visible": "Policies\nLab access audit 1797802519808\nWork version\n1 · Draft · revision 1\nPublished version\nNone\nReview\nStandard review\nPolicy draft\nPolicy title\nSummary\nPolicy text\nAudience\nAdmin\nStaff\nGuardian\nStudent\nCampus members\nRequire acknowledgement of this version\nEffective on (optional)\nReview due on (optional)\nInstitution source note\nSave policy draft\nSubmit saved version for review\nToday\nWork\nAreas\nMore",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      }
+    },
+    {
+      "name": "custom-policy-register",
+      "route": "/more/governance",
+      "visible": "More\nPolicies & governance\nGovernance section\nCreate institution policy\nApplicable\n3\nPublished\n0\nIn review\n0\nReview due\n0\nApplicable policy register\nLab access audit 1797802397087\nCustom · Standard review\nDraft · version 1\nLab access audit 1797802451638\nCustom · Standard review\nDraft · version 1\nLab access audit 1797802519808\nCustom · Standard review\nDraft · version 1\nToday\nWork\nAreas\nMore",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      }
+    },
+    {
+      "name": "invitation-list",
+      "route": "/more/setup/people/invitations",
+      "visible": "People setup\nInvitations\nApp access starts only when the recipient accepts.\nInvite member\n0 invitations\nNo invitations yet\nThe current owner returns the latest 100 invitations. Email-provider acceptance does not prove recipient acceptance. A copied join link still requires the recipient’s one-time email code.\nToday\nWork\nAreas\nMore",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      }
+    },
+    {
+      "name": "onboarding-fees",
+      "route": "/onboarding/start",
+      "visible": "Campus setup\nWhat would you like to run?\nPick a starter path or choose individual activities.\nYou can set up and use your campus now. Confirm your email to finish securing your account.\nOpen account security\nChoose a starter path\nAttendance & timetable\nPlan classes and keep daily registers.\nFacilities & gate operations\nHandle repairs, visits, and equipment.\nTeaching & assessment\nSet classroom work and track progress.\nFees & receipts\nCreate charges, track payments and manage fee accounts.\nCampus services\nCoordinate accommodation, dining, and updates.\nChoose individual activities\nContinue\nSet up the whole campus\nOne shared campus, with people and records reused across your work.\nExplore a sample campus\nJoining someone else’s campus? Use your invitation\nSign out",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      }
+    }
+  ],
+  "errors": [],
+  "injected": [],
+  "status": "passed"
+}

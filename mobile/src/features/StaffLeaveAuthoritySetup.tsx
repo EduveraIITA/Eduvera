@@ -11,7 +11,7 @@ import type { useStaffCommands } from './StaffCommands';
 type Props = { base: string; commands: ReturnType<typeof useStaffCommands> };
 
 export function StaffLeaveAuthoritySetup({ base, commands }: Props) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
   const query = useApi<StaffLeaveAuthorityWorkspace>(open ? `${base}/leave-authority/` : null);
   return <>
     <ControlButton title={open ? 'Close authority setup' : 'Set up leave approval'} disabled={commands.busy} onPress={() => setOpen(value => !value)} />
@@ -24,13 +24,14 @@ export function StaffLeaveAuthoritySetup({ base, commands }: Props) {
 
 function AuthorityForm({ data, base, commands, paused, refresh }: Props & { data: StaffLeaveAuthorityWorkspace; paused: boolean; refresh(): Promise<unknown> }) {
   const [editing, setEditing] = useState(data.state === 'not_configured');
-  const [approver, setApprover] = useState(data.draft?.staff_profile_id ?? '');
+  const initialApprover = data.draft?.staff_profile_id ?? (data.candidates.length === 1 ? data.candidates[0]!.staff_profile_id : '');
+  const [approver, setApprover] = useState(initialApprover);
   const [document, setDocument] = useState<StaffLeaveAuthorityDocument>(data.draft?.document ?? {
     issuer: '', title: '', reference: '', provision: '', effective_from: data.today, effective_until: null,
   });
   const [note, setNote] = useState('');
   const locked = paused || commands.blocked;
-  const dirty = editing ? approver !== (data.draft?.staff_profile_id ?? '') || JSON.stringify(document) !== JSON.stringify(data.draft?.document ?? {
+  const dirty = editing ? approver !== initialApprover || JSON.stringify(document) !== JSON.stringify(data.draft?.document ?? {
     issuer: '', title: '', reference: '', provision: '', effective_from: data.today, effective_until: null,
   }) : !!note;
   useScreenExitGuard({ dirty: dirty && !commands.pending, blocked: commands.busy, title: 'Leave authority setup?', message: 'Unsaved document details will be lost.' });
@@ -45,7 +46,7 @@ function AuthorityForm({ data, base, commands, paused, refresh }: Props & { data
   if (data.state === 'confirmed') return <Row title={data.reviewer?.name ?? 'Current leave approver'} detail={data.reason ?? 'Staff leave delegation confirmed.'} status="Confirmed" statusTone="positive" />;
   if (data.state === 'unavailable') return <Notice tone="warning" message={data.reason ?? 'Review the existing governance records.'} />;
   if (editing && data.can_prepare) return <>
-    <Notice message="Record the current approved internal document that delegates staff leave decisions. A different administrator must check the document before the approver receives authority." />
+    <Notice message="Choose the leave approver and enter the institution’s existing delegation document. Another administrator confirms the delegation." />
     <ChoiceMenu showLabel label="Leave approver" value={approver} options={[{ value: '', label: 'Choose staff member' }, ...data.candidates.map(candidate => ({
       value: candidate.staff_profile_id, label: candidate.name + (candidate.designation ? ` · ${candidate.designation}` : ''),
     }))]} onChange={setApprover} disabled={locked} />
