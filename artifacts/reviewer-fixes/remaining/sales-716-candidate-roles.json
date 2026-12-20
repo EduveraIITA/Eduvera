@@ -1,0 +1,271 @@
+{
+  "status": "passed",
+  "release": "ab77fc4dfd6de8c0485c898d766b2ed03cf0bed1",
+  "origin": "https://verified-candidate---thatcampus-sales-demo-g4mo4unk4a-el.a.run.app",
+  "accounts": [
+    {
+      "demo": "coaching",
+      "account": "owner",
+      "role": "admin",
+      "verifiedSelection": true,
+      "workspaceStatus": 200,
+      "logout": 204
+    },
+    {
+      "demo": "coaching",
+      "account": "admin",
+      "role": "admin",
+      "verifiedSelection": true,
+      "workspaceStatus": 200,
+      "logout": 204
+    },
+    {
+      "demo": "coaching",
+      "account": "teacher",
+      "role": "staff",
+      "verifiedSelection": true,
+      "workspaceStatus": 200,
+      "logout": 204
+    },
+    {
+      "demo": "coaching",
+      "account": "student",
+      "role": "student",
+      "verifiedSelection": true,
+      "workspaceStatus": 200,
+      "logout": 204
+    },
+    {
+      "demo": "coaching",
+      "account": "parent",
+      "role": "guardian",
+      "verifiedSelection": true,
+      "workspaceStatus": 200,
+      "logout": 204
+    },
+    {
+      "demo": "coaching",
+      "account": "ops",
+      "role": "staff",
+      "verifiedSelection": true,
+      "workspaceStatus": 200,
+      "logout": 204
+    },
+    {
+      "demo": "coaching",
+      "account": "reception",
+      "role": "staff",
+      "verifiedSelection": true,
+      "workspaceStatus": 200,
+      "logout": 204
+    },
+    {
+      "demo": "coaching",
+      "account": "counsellor",
+      "role": "staff",
+      "verifiedSelection": true,
+      "workspaceStatus": 200,
+      "logout": 204
+    },
+    {
+      "demo": "school",
+      "account": "owner",
+      "role": "admin",
+      "verifiedSelection": true,
+      "workspaceStatus": 200,
+      "logout": 204
+    },
+    {
+      "demo": "school",
+      "account": "admin",
+      "role": "admin",
+      "verifiedSelection": true,
+      "workspaceStatus": 200,
+      "logout": 204
+    },
+    {
+      "demo": "school",
+      "account": "teacher",
+      "role": "staff",
+      "verifiedSelection": true,
+      "workspaceStatus": 200,
+      "logout": 204
+    },
+    {
+      "demo": "school",
+      "account": "student",
+      "role": "student",
+      "verifiedSelection": true,
+      "workspaceStatus": 200,
+      "logout": 204
+    },
+    {
+      "demo": "school",
+      "account": "parent",
+      "role": "guardian",
+      "verifiedSelection": true,
+      "workspaceStatus": 200,
+      "logout": 204
+    },
+    {
+      "demo": "school",
+      "account": "ops",
+      "role": "staff",
+      "verifiedSelection": true,
+      "workspaceStatus": 200,
+      "logout": 204
+    },
+    {
+      "demo": "school",
+      "account": "reception",
+      "role": "staff",
+      "verifiedSelection": true,
+      "workspaceStatus": 200,
+      "logout": 204
+    },
+    {
+      "demo": "school",
+      "account": "counsellor",
+      "role": "staff",
+      "verifiedSelection": true,
+      "workspaceStatus": 200,
+      "logout": 204
+    },
+    {
+      "demo": "engineering",
+      "account": "owner",
+      "role": "admin",
+      "verifiedSelection": true,
+      "workspaceStatus": 200,
+      "logout": 204
+    },
+    {
+      "demo": "engineering",
+      "account": "admin",
+      "role": "admin",
+      "verifiedSelection": true,
+      "workspaceStatus": 200,
+      "logout": 204
+    },
+    {
+      "demo": "engineering",
+      "account": "teacher",
+      "role": "staff",
+      "verifiedSelection": true,
+      "workspaceStatus": 200,
+      "logout": 204
+    },
+    {
+      "demo": "engineering",
+      "account": "student",
+      "role": "member",
+      "verifiedSelection": true,
+      "workspaceStatus": 200,
+      "logout": 204
+    },
+    {
+      "demo": "engineering",
+      "account": "reception",
+      "role": "staff",
+      "verifiedSelection": true,
+      "workspaceStatus": 200,
+      "logout": 204
+    },
+    {
+      "demo": "engineering",
+      "account": "ops",
+      "role": "staff",
+      "verifiedSelection": true,
+      "workspaceStatus": 200,
+      "logout": 204
+    },
+    {
+      "demo": "engineering",
+      "account": "counsellor",
+      "role": "staff",
+      "verifiedSelection": true,
+      "workspaceStatus": 200,
+      "logout": 204
+    },
+    {
+      "demo": "engineering",
+      "account": "accounts",
+      "role": "staff",
+      "verifiedSelection": true,
+      "workspaceStatus": 200,
+      "logout": 204
+    },
+    {
+      "demo": "engineering",
+      "account": "warden",
+      "role": "staff",
+      "verifiedSelection": true,
+      "workspaceStatus": 200,
+      "logout": 204
+    },
+    {
+      "demo": "engineering",
+      "account": "jk_admin",
+      "role": "staff",
+      "verifiedSelection": true,
+      "workspaceStatus": 200,
+      "logout": 204
+    },
+    {
+      "demo": "engineering",
+      "account": "jk_teacher",
+      "role": "staff",
+      "verifiedSelection": true,
+      "workspaceStatus": 200,
+      "logout": 204
+    },
+    {
+      "demo": "engineering",
+      "account": "jk_student",
+      "role": "member",
+      "verifiedSelection": true,
+      "workspaceStatus": 200,
+      "logout": 204
+    },
+    {
+      "demo": "engineering",
+      "account": "jk_ops",
+      "role": "staff",
+      "verifiedSelection": true,
+      "workspaceStatus": 200,
+      "logout": 204
+    },
+    {
+      "demo": "engineering",
+      "account": "up_admin",
+      "role": "staff",
+      "verifiedSelection": true,
+      "workspaceStatus": 200,
+      "logout": 204
+    },
+    {
+      "demo": "engineering",
+      "account": "up_teacher",
+      "role": "staff",
+      "verifiedSelection": true,
+      "workspaceStatus": 200,
+      "logout": 204
+    },
+    {
+      "demo": "engineering",
+      "account": "up_student",
+      "role": "member",
+      "verifiedSelection": true,
+      "workspaceStatus": 200,
+      "logout": 204
+    },
+    {
+      "demo": "engineering",
+      "account": "up_ops",
+      "role": "staff",
+      "verifiedSelection": true,
+      "workspaceStatus": 200,
+      "logout": 204
+    }
+  ]
+}

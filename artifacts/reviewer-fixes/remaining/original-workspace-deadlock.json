@@ -1,0 +1,26 @@
+{
+  "source": "local API diagnostic log, 20 December",
+  "errors": [
+    {
+      "time_ms": 1797773642928,
+      "sqlstate": "40P01",
+      "message": "deadlock detected",
+      "lockRelation": "users",
+      "source": "CampusModelCoreService.resolveAccountEndpointIn / ResponsibilityProjectionService.loadEffectiveAgentWork / WorkspaceRepository.load"
+    },
+    {
+      "time_ms": 1797773643492,
+      "sqlstate": "40P01",
+      "message": "deadlock detected",
+      "lockRelation": "users",
+      "source": "CampusModelCoreService.resolveAccountEndpointIn / ResponsibilityProjectionService.loadEffectiveAgentWork / WorkspaceRepository.load"
+    },
+    {
+      "time_ms": 1797773643762,
+      "sqlstate": "40P01",
+      "message": "deadlock detected",
+      "lockRelation": "users",
+      "source": "CampusModelCoreService.resolveAccountEndpointIn / ResponsibilityProjectionService.loadEffectiveAgentWork / WorkspaceRepository.load"
+    }
+  ]
+}

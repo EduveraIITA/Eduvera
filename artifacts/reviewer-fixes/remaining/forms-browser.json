@@ -1,0 +1,36 @@
+{
+  "checks": [
+    {
+      "name": "empty-teaching-period",
+      "route": "/more/setup/institution/academics",
+      "visible": "Academics\nAdd Teaching period\nAcademic year\nTeaching period name\nStarts on\nEnds on\nAttendance minimum (%)\nActive\nInactive\nSave Teaching period\nToday\nWork\nAreas\nMore"
+    },
+    {
+      "name": "academic-back",
+      "route": "/more/setup/institution/academics",
+      "visible": "Academic structure\nAcademic structure\nTeaching period\n0\nClasses\n0\nSubjects\n0\nAdd Teaching period\nAcademic calendars\n0 records\nNo records in Teaching period yet\nCourses & learning groups\nSet up a programme, class or training group\nToday\nWork\nAreas\nMore"
+    },
+    {
+      "name": "empty-class",
+      "route": "/more/setup/institution/academics",
+      "visible": "Academics\nAdd class\nAcademic year\nClass\nCoaching batch\nGrade or year group\nSection\nTerm or semester · optional\nBoard · optional\nCampus\nDefault room (optional)\nSave class\nToday\nWork\nAreas\nMore"
+    },
+    {
+      "name": "empty-campus",
+      "route": "/more/setup/institution/campus",
+      "visible": "Campus settings\nAdd campus\nCampus name\nCampus code\nCampus type\nBranch\nParent campus · optional\nTop level\nPrimary campus\nCountry or territory\nChoose later\nTime zone\nKolkata · Asia\nRegional formats\nAcademic terms\nAddress · optional\nStatus\nActive\nSave campus\nToday\nWork\nAreas\nMore"
+    },
+    {
+      "name": "capability-before-back",
+      "route": "/areas/facilities",
+      "visible": "Areas\nRepairs & maintenance\n0 open\nReport problem\nMy repairs\nAll repairs\nNo repairs in this view\nReports and their progress will appear here.\nRepair settings\nStart handling repair reports\nToday\nWork\nAreas\nMore"
+    },
+    {
+      "name": "capability-back",
+      "route": "/areas",
+      "visible": "RMC\nReview Map Campus\nAreas\nAttendance\nRegisters and attendance follow-up\nTimetable\nYour schedules, sessions and cover\nCalendar\nImportant dates, deadlines and campus changes\nIn & Out\nAuthorized entry, exit and visitor operations\nAssessments\nExamination and assessment work\nEvents\nCampus events and assigned activities\nMessages\nConversations connected to your campus work\nDeparture\nHandover, journey and collection work\nReports\nLearning reports and au"
+    }
+  ],
+  "errors": [],
+  "status": "passed"
+}

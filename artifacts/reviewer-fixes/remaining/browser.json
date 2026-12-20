@@ -1,0 +1,157 @@
+{
+  "origin": "http://localhost:8082",
+  "checks": [
+    {
+      "name": "signup-interrupted",
+      "route": "/signup",
+      "visible": "ThatCampus\nConfirm your account\nCould not connect to the campus service. Check your connection and try again.\nTry again\nSign out",
+      "viewport": {
+        "width": 375,
+        "height": 812
+      }
+    },
+    {
+      "name": "signup-recovered",
+      "route": "/onboarding/start",
+      "visible": "Campus setup\nWhat would you like to run?\nPick a starter path or choose individual activities.\nYou can set up and use your campus now. Confirm your email to finish securing your account.\nOpen account security\nChoose a starter path\nAttendance & timetable\nPlan classes and keep daily registers.\nFacilities & gate operations\nHandle repairs, visits, and equipment.\nTeaching & assessment\nSet classroom work and track progress.\nCampus services\nCoordinate accommodation, dining, and updates.\nChoose individual activities\nContinue\nSet up the whole campus\nOne shared campus, with people and records reused across your work.\nExplore a sample campus\nJoining someone else’s campus? Use your invitation\nSign out",
+      "viewport": {
+        "width": 375,
+        "height": 812
+      }
+    },
+    {
+      "name": "workspace-recovered",
+      "route": "/areas",
+      "visible": "YC\nYour campus\nAreas\nChoose a campus\nYour workspace opens after you select a campus.\nChoose a campus\nToday\nWork\nAreas\nMore",
+      "viewport": {
+        "width": 375,
+        "height": 812
+      }
+    },
+    {
+      "name": "workspace-recovered",
+      "route": "/areas",
+      "visible": "RMC\nReview Map Campus\nAreas\nAttendance\nRegisters and attendance follow-up\nTimetable\nYour schedules, sessions and cover\nCalendar\nImportant dates, deadlines and campus changes\nIn & Out\nAuthorized entry, exit and visitor operations\nAssessments\nExamination and assessment work\nEvents\nCampus events and assigned activities\nMessages\nConversations connected to your campus work\nDeparture\nHandover, journey and collection work\nReports\nLearning reports and authorized remarks\nInsights\nAuthorized trends, review and operational evidence\nPeople\nPeople and groups within your responsibility\nFees\nAuthorized fee and receipt operations\nResources & borrowing\nItems, loans and borrowing questions\nRepairs & maintenance\nReport problems and follow repairs\nAccommodatio",
+      "viewport": {
+        "width": 375,
+        "height": 812
+      }
+    },
+    {
+      "name": "departure-recovered",
+      "route": "/areas/departure/manage",
+      "visible": "Departure\nDeparture coordination\nJourneys\nTransport setup\nRequests\nHandovers\nJourneys\nNo journeys yet\nSet up a route and scheduled riders before planning a journey.\nOpen transport setup\nToday\nWork\nAreas\nMore",
+      "viewport": {
+        "width": 375,
+        "height": 812
+      }
+    },
+    {
+      "name": "screen--more-account",
+      "route": "/more/account",
+      "visible": "More\nProfile\nYour account\nreview-1797782806326-2@example.invalid\nFinish setting up\nAdd your name\nConfirm your email\nYour account\nPersonal details\nName, photo and contact details\nSign-in & security\nEmail verification needed\nSend app feedback\nPreferences\nAppearance\nFollow device settings\nWorkspaces\nReview Map Campus\n2 workspaces · Switch workspace\nSign out\nToday\nWork\nAreas\nMore",
+      "viewport": {
+        "width": 375,
+        "height": 812
+      }
+    },
+    {
+      "name": "screen--more-account-security",
+      "route": "/more/account/security",
+      "visible": "Today\nAccount security\nEmail\nEmail address\nNot verified\nreview-1797782806326-2@example.invalid\nOpen the ThatCampus email and choose Verify email. Check your spam folder if it hasn’t arrived.\nSend verification email\nCheck verification status\nTwo-step verification\nAdd an authenticator\nOptional extra protection with a code from your authenticator.\nVerify your email before setting up an authenticator.\nSet up authenticator\nSigned-in sessions\nThis session\nSafari-compatible browser · Mac or iPad\nLast active 21/12/2026, 1:22:15 AM\nCurrent\nBrowser details\nAnother signed-in session\nSafari-compatible browser · Mac or iPad\nLast active 21/12/2026, 1:19:58 AM\nBrowser details\nAnother signed-in session\nSafari-compatible browser · Mac or iPad\nLast active 20",
+      "viewport": {
+        "width": 375,
+        "height": 812
+      }
+    },
+    {
+      "name": "screen--more-setup-institution-academics",
+      "route": "/more/setup/institution/academics",
+      "visible": "Campus setup\nAcademic structure\nTeaching period\n0\nClasses\n0\nSubjects\n0\nAdd Teaching period\nAcademic calendars\n0 records\nNo records in Teaching period yet\nCourses & learning groups\nSet up a programme, class or training group\nToday\nWork\nAreas\nMore",
+      "viewport": {
+        "width": 375,
+        "height": 812
+      }
+    },
+    {
+      "name": "screen--more-setup-capabilities",
+      "route": "/more/setup/capabilities",
+      "visible": "More\nYour campus setup\nStart with what you need today. Add more when it becomes useful.\nSet up the whole campus\nBuild a campus view and connect useful places.\nWorking now\nStaff coordination\nOpen your current workspace\nUseful next\nAttendance\nChoose the activity and people whose participation you’ll record.\nEntry & exit\nName the gate or entry point people use.\nTimetable\nSchedule a lesson, duty, meeting or another campus activity.\nMore campus options\nInstitution settings\nReview Map Campus\nSet up later\nToday\nWork\nAreas\nMore",
+      "viewport": {
+        "width": 375,
+        "height": 812
+      }
+    },
+    {
+      "name": "screen--areas-people-participants-view-groups",
+      "route": "/areas/people/participants",
+      "visible": "People\nPeople & groups\nPeople\nGroups\nCreate group\nNo groups available\nYour current campus access determines what appears here.\nToday\nWork\nAreas\nMore",
+      "viewport": {
+        "width": 375,
+        "height": 812
+      }
+    },
+    {
+      "name": "screen--areas-insights",
+      "route": "/areas/insights",
+      "visible": "Areas\nInsights\nInstitution insights\nRefresh\nSet up academics to unlock Insights\nCreate an active academic term and class in Setup.\nOpen Academic setup\nToday\nWork\nAreas\nMore",
+      "viewport": {
+        "width": 375,
+        "height": 812
+      }
+    },
+    {
+      "name": "screen--more-connections",
+      "route": "/more/connections",
+      "visible": "More\nConnected apps\nCalendars and supported messaging apps\nInstitution operations\nInstitution-wide work visible to you\nCalendar sync\nReview Map Campus\nUpdates automatically without access to your Google or Microsoft account.\nConnect your calendar\nExport .ics\nSubscribe\nOnly timetable, assessments, events and campus dates visible in this scope are included. Calendar apps cannot change campus records.\nMessaging apps\nUse the assistant from a supported private chat\nTelegram\nNot configured by your administrator\nRefresh connections\nHow connections use access\nToday\nWork\nAreas\nMore",
+      "viewport": {
+        "width": 375,
+        "height": 812
+      }
+    },
+    {
+      "name": "screen--areas-messages",
+      "route": "/areas/messages",
+      "visible": "Areas\nMessages\nConversations connected to your campus work\nLearning groups\nStart a learning group and appoint its teaching responsibility\nToday\nWork\nAreas\nMore",
+      "viewport": {
+        "width": 375,
+        "height": 812
+      }
+    },
+    {
+      "name": "screen--areas-timetable",
+      "route": "/areas/timetable",
+      "visible": "Areas\nTimetable\nYour schedules, sessions and cover\nTimetable planning\nPlan and publish authorized schedules\nMy schedule\nCurrent and upcoming sessions\nToday\nWork\nAreas\nMore",
+      "viewport": {
+        "width": 375,
+        "height": 812
+      }
+    },
+    {
+      "name": "screen--areas",
+      "route": "/areas",
+      "visible": "RMC\nReview Map Campus\nAreas\nAttendance\nRegisters and attendance follow-up\nTimetable\nYour schedules, sessions and cover\nCalendar\nImportant dates, deadlines and campus changes\nIn & Out\nAuthorized entry, exit and visitor operations\nAssessments\nExamination and assessment work\nEvents\nCampus events and assigned activities\nMessages\nConversations connected to your campus work\nDeparture\nHandover, journey and collection work\nReports\nLearning reports and authorized remarks\nInsights\nAuthorized trends, review and operational evidence\nPeople\nPeople and groups within your responsibility\nFees\nAuthorized fee and receipt operations\nResources & borrowing\nItems, loans and borrowing questions\nRepairs & maintenance\nReport problems and follow repairs\nAccommodatio",
+      "viewport": {
+        "width": 375,
+        "height": 812
+      }
+    },
+    {
+      "name": "screen--more-virtual-campus",
+      "route": "/more/virtual-campus",
+      "visible": "More\nMap Test Campus\nVirtual campus\nThe campus layout is being prepared\nContinue working on your private draft. It will appear here after you publish it.\nContinue layout draft\nCampus\nMap Test Campus\nSnapshot\n21 Dec at 1:22 AM\nTime zone\nAsia/Kolkata\nRefresh operations\nCurrent operational totals\nCampus spaces\nChoose a space to inspect its expected, observed and accepted evidence.\nNo matching campus spaces\nThe current source has no spaces for this campus.\nToday\nWork\nAreas\nMore",
+      "viewport": {
+        "width": 375,
+        "height": 812
+      }
+    }
+  ],
+  "errors": [],
+  "injected": [
+    "profile transport interruption 1",
+    "profile transport interruption 2",
+    "workspace 500",
+    "departure 502"
+  ],
+  "status": "passed"
+}

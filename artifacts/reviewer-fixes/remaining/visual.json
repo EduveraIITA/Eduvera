@@ -1,0 +1,412 @@
+{
+  "checks": [
+    {
+      "route": "/login",
+      "width": 375,
+      "colorScheme": "light",
+      "actual": "/login",
+      "overflow": false,
+      "visible": "Welcome back\nEmail or username\nPassword\nShow password\nSign in\nForgot your password?\nJoin with an invitation\nCreate an account\nDevelopment server"
+    },
+    {
+      "route": "/signup",
+      "width": 375,
+      "colorScheme": "light",
+      "actual": "/signup",
+      "overflow": false,
+      "visible": "Create your account\nStart with what your campus needs today.\nEmail\nPassword\nShow password\nCreate account\nBack to sign in\nDevelopment server"
+    },
+    {
+      "route": "/forgot-password",
+      "width": 375,
+      "colorScheme": "light",
+      "actual": "/forgot-password",
+      "overflow": false,
+      "visible": "Reset your password\nEnter your account email to receive a reset link.\nEmail\nSend reset link\nBack to sign in\nDevelopment server"
+    },
+    {
+      "route": "/reset-password",
+      "width": 375,
+      "colorScheme": "light",
+      "actual": "/reset-password",
+      "overflow": false,
+      "visible": "Reset password\nOpen the original reset email\nUse the Reset password button in your email. If the link no longer works, request a new one.\nRequest a new reset link"
+    },
+    {
+      "route": "/join",
+      "width": 375,
+      "colorScheme": "light",
+      "actual": "/join",
+      "overflow": false,
+      "visible": "Back\nJoin your campus\nUse the email and code from your campus invitation.\nInvitation details\nEmail\nInvitation code\nEnter the six-digit code or the full invitation code provided by "
+    },
+    {
+      "route": "/visit-join",
+      "width": 375,
+      "colorScheme": "light",
+      "actual": "/visit-join",
+      "overflow": false,
+      "visible": "Open your visit\nOpen the original visit link\nThis continuation expired or was opened in another browser or app process. Open the original link supplied by the campus; no registrati"
+    },
+    {
+      "route": "/demo",
+      "width": 375,
+      "colorScheme": "light",
+      "actual": "/demo",
+      "overflow": false,
+      "visible": "Explore ThatCampus\nThe real application with synthetic campus data.\nThe sample campus is unavailable here\nCreate your own account or sign in to an existing workspace.\nSign in\nCreat"
+    },
+    {
+      "route": "/company/institutions/1",
+      "width": 375,
+      "colorScheme": "light",
+      "actual": "/login",
+      "overflow": false,
+      "visible": "Welcome back\nEmail or username\nPassword\nShow password\nSign in\nForgot your password?\nJoin with an invitation\nCreate an account\nDevelopment server"
+    },
+    {
+      "route": "/login",
+      "width": 1280,
+      "colorScheme": "light",
+      "actual": "/login",
+      "overflow": false,
+      "visible": "Welcome back\nEmail or username\nPassword\nShow password\nSign in\nForgot your password?\nJoin with an invitation\nCreate an account\nDevelopment server"
+    },
+    {
+      "route": "/signup",
+      "width": 1280,
+      "colorScheme": "light",
+      "actual": "/signup",
+      "overflow": false,
+      "visible": "Create your account\nStart with what your campus needs today.\nEmail\nPassword\nShow password\nCreate account\nBack to sign in\nDevelopment server"
+    },
+    {
+      "route": "/forgot-password",
+      "width": 1280,
+      "colorScheme": "light",
+      "actual": "/forgot-password",
+      "overflow": false,
+      "visible": "Reset your password\nEnter your account email to receive a reset link.\nEmail\nSend reset link\nBack to sign in\nDevelopment server"
+    },
+    {
+      "route": "/reset-password",
+      "width": 1280,
+      "colorScheme": "light",
+      "actual": "/reset-password",
+      "overflow": false,
+      "visible": "Reset password\nOpen the original reset email\nUse the Reset password button in your email. If the link no longer works, request a new one.\nRequest a new reset link"
+    },
+    {
+      "route": "/join",
+      "width": 1280,
+      "colorScheme": "light",
+      "actual": "/join",
+      "overflow": false,
+      "visible": "Back\nJoin your campus\nUse the email and code from your campus invitation.\nInvitation details\nEmail\nInvitation code\nEnter the six-digit code or the full invitation code provided by "
+    },
+    {
+      "route": "/visit-join",
+      "width": 1280,
+      "colorScheme": "light",
+      "actual": "/visit-join",
+      "overflow": false,
+      "visible": "Open your visit\nOpen the original visit link\nThis continuation expired or was opened in another browser or app process. Open the original link supplied by the campus; no registrati"
+    },
+    {
+      "route": "/demo",
+      "width": 1280,
+      "colorScheme": "light",
+      "actual": "/demo",
+      "overflow": false,
+      "visible": "Explore ThatCampus\nThe real application with synthetic campus data.\nThe sample campus is unavailable here\nCreate your own account or sign in to an existing workspace.\nSign in\nCreat"
+    },
+    {
+      "route": "/company/institutions/1",
+      "width": 1280,
+      "colorScheme": "light",
+      "actual": "/login",
+      "overflow": false,
+      "visible": "Welcome back\nEmail or username\nPassword\nShow password\nSign in\nForgot your password?\nJoin with an invitation\nCreate an account\nDevelopment server"
+    },
+    {
+      "route": "immediate disclosure click",
+      "colorScheme": "light",
+      "actual": "All available areas shown without disclosure"
+    },
+    {
+      "route": "/more/account",
+      "width": 375,
+      "colorScheme": "light",
+      "overflow": false,
+      "actual": "/more/account"
+    },
+    {
+      "route": "/more/account/security",
+      "width": 375,
+      "colorScheme": "light",
+      "overflow": false,
+      "actual": "/more/account/security"
+    },
+    {
+      "route": "/areas/messages",
+      "width": 375,
+      "colorScheme": "light",
+      "overflow": false,
+      "actual": "/areas/messages"
+    },
+    {
+      "route": "/areas",
+      "width": 375,
+      "colorScheme": "light",
+      "overflow": false,
+      "actual": "/areas"
+    },
+    {
+      "route": "/more/setup/institution/academics",
+      "width": 375,
+      "colorScheme": "light",
+      "overflow": false,
+      "actual": "/more/setup/institution/academics"
+    },
+    {
+      "route": "/more/account",
+      "width": 1280,
+      "colorScheme": "light",
+      "overflow": false,
+      "actual": "/more/account"
+    },
+    {
+      "route": "/more/account/security",
+      "width": 1280,
+      "colorScheme": "light",
+      "overflow": false,
+      "actual": "/more/account/security"
+    },
+    {
+      "route": "/areas/messages",
+      "width": 1280,
+      "colorScheme": "light",
+      "overflow": false,
+      "actual": "/areas/messages"
+    },
+    {
+      "route": "/areas",
+      "width": 1280,
+      "colorScheme": "light",
+      "overflow": false,
+      "actual": "/areas"
+    },
+    {
+      "route": "/more/setup/institution/academics",
+      "width": 1280,
+      "colorScheme": "light",
+      "overflow": false,
+      "actual": "/more/setup/institution/academics"
+    },
+    {
+      "route": "/login",
+      "width": 375,
+      "colorScheme": "dark",
+      "actual": "/login",
+      "overflow": false,
+      "visible": "Welcome back\nEmail or username\nPassword\nShow password\nSign in\nForgot your password?\nJoin with an invitation\nCreate an account\nDevelopment server"
+    },
+    {
+      "route": "/signup",
+      "width": 375,
+      "colorScheme": "dark",
+      "actual": "/signup",
+      "overflow": false,
+      "visible": "Create your account\nStart with what your campus needs today.\nEmail\nPassword\nShow password\nCreate account\nBack to sign in\nDevelopment server"
+    },
+    {
+      "route": "/forgot-password",
+      "width": 375,
+      "colorScheme": "dark",
+      "actual": "/forgot-password",
+      "overflow": false,
+      "visible": "Reset your password\nEnter your account email to receive a reset link.\nEmail\nSend reset link\nBack to sign in\nDevelopment server"
+    },
+    {
+      "route": "/reset-password",
+      "width": 375,
+      "colorScheme": "dark",
+      "actual": "/reset-password",
+      "overflow": false,
+      "visible": "Reset password\nOpen the original reset email\nUse the Reset password button in your email. If the link no longer works, request a new one.\nRequest a new reset link"
+    },
+    {
+      "route": "/join",
+      "width": 375,
+      "colorScheme": "dark",
+      "actual": "/join",
+      "overflow": false,
+      "visible": "Back\nJoin your campus\nUse the email and code from your campus invitation.\nInvitation details\nEmail\nInvitation code\nEnter the six-digit code or the full invitation code provided by "
+    },
+    {
+      "route": "/visit-join",
+      "width": 375,
+      "colorScheme": "dark",
+      "actual": "/visit-join",
+      "overflow": false,
+      "visible": "Open your visit\nOpen the original visit link\nThis continuation expired or was opened in another browser or app process. Open the original link supplied by the campus; no registrati"
+    },
+    {
+      "route": "/demo",
+      "width": 375,
+      "colorScheme": "dark",
+      "actual": "/demo",
+      "overflow": false,
+      "visible": "Explore ThatCampus\nThe real application with synthetic campus data.\nThe sample campus is unavailable here\nCreate your own account or sign in to an existing workspace.\nSign in\nCreat"
+    },
+    {
+      "route": "/company/institutions/1",
+      "width": 375,
+      "colorScheme": "dark",
+      "actual": "/login",
+      "overflow": false,
+      "visible": "Welcome back\nEmail or username\nPassword\nShow password\nSign in\nForgot your password?\nJoin with an invitation\nCreate an account\nDevelopment server"
+    },
+    {
+      "route": "/login",
+      "width": 1280,
+      "colorScheme": "dark",
+      "actual": "/login",
+      "overflow": false,
+      "visible": "Welcome back\nEmail or username\nPassword\nShow password\nSign in\nForgot your password?\nJoin with an invitation\nCreate an account\nDevelopment server"
+    },
+    {
+      "route": "/signup",
+      "width": 1280,
+      "colorScheme": "dark",
+      "actual": "/signup",
+      "overflow": false,
+      "visible": "Create your account\nStart with what your campus needs today.\nEmail\nPassword\nShow password\nCreate account\nBack to sign in\nDevelopment server"
+    },
+    {
+      "route": "/forgot-password",
+      "width": 1280,
+      "colorScheme": "dark",
+      "actual": "/forgot-password",
+      "overflow": false,
+      "visible": "Reset your password\nEnter your account email to receive a reset link.\nEmail\nSend reset link\nBack to sign in\nDevelopment server"
+    },
+    {
+      "route": "/reset-password",
+      "width": 1280,
+      "colorScheme": "dark",
+      "actual": "/reset-password",
+      "overflow": false,
+      "visible": "Reset password\nOpen the original reset email\nUse the Reset password button in your email. If the link no longer works, request a new one.\nRequest a new reset link"
+    },
+    {
+      "route": "/join",
+      "width": 1280,
+      "colorScheme": "dark",
+      "actual": "/join",
+      "overflow": false,
+      "visible": "Back\nJoin your campus\nUse the email and code from your campus invitation.\nInvitation details\nEmail\nInvitation code\nEnter the six-digit code or the full invitation code provided by "
+    },
+    {
+      "route": "/visit-join",
+      "width": 1280,
+      "colorScheme": "dark",
+      "actual": "/visit-join",
+      "overflow": false,
+      "visible": "Open your visit\nOpen the original visit link\nThis continuation expired or was opened in another browser or app process. Open the original link supplied by the campus; no registrati"
+    },
+    {
+      "route": "/demo",
+      "width": 1280,
+      "colorScheme": "dark",
+      "actual": "/demo",
+      "overflow": false,
+      "visible": "Explore ThatCampus\nThe real application with synthetic campus data.\nThe sample campus is unavailable here\nCreate your own account or sign in to an existing workspace.\nSign in\nCreat"
+    },
+    {
+      "route": "/company/institutions/1",
+      "width": 1280,
+      "colorScheme": "dark",
+      "actual": "/login",
+      "overflow": false,
+      "visible": "Welcome back\nEmail or username\nPassword\nShow password\nSign in\nForgot your password?\nJoin with an invitation\nCreate an account\nDevelopment server"
+    },
+    {
+      "route": "immediate disclosure click",
+      "colorScheme": "dark",
+      "actual": "All available areas shown without disclosure"
+    },
+    {
+      "route": "/more/account",
+      "width": 375,
+      "colorScheme": "dark",
+      "overflow": false,
+      "actual": "/more/account"
+    },
+    {
+      "route": "/more/account/security",
+      "width": 375,
+      "colorScheme": "dark",
+      "overflow": false,
+      "actual": "/more/account/security"
+    },
+    {
+      "route": "/areas/messages",
+      "width": 375,
+      "colorScheme": "dark",
+      "overflow": false,
+      "actual": "/areas/messages"
+    },
+    {
+      "route": "/areas",
+      "width": 375,
+      "colorScheme": "dark",
+      "overflow": false,
+      "actual": "/areas"
+    },
+    {
+      "route": "/more/setup/institution/academics",
+      "width": 375,
+      "colorScheme": "dark",
+      "overflow": false,
+      "actual": "/more/setup/institution/academics"
+    },
+    {
+      "route": "/more/account",
+      "width": 1280,
+      "colorScheme": "dark",
+      "overflow": false,
+      "actual": "/more/account"
+    },
+    {
+      "route": "/more/account/security",
+      "width": 1280,
+      "colorScheme": "dark",
+      "overflow": false,
+      "actual": "/more/account/security"
+    },
+    {
+      "route": "/areas/messages",
+      "width": 1280,
+      "colorScheme": "dark",
+      "overflow": false,
+      "actual": "/areas/messages"
+    },
+    {
+      "route": "/areas",
+      "width": 1280,
+      "colorScheme": "dark",
+      "overflow": false,
+      "actual": "/areas"
+    },
+    {
+      "route": "/more/setup/institution/academics",
+      "width": 1280,
+      "colorScheme": "dark",
+      "overflow": false,
+      "actual": "/more/setup/institution/academics"
+    }
+  ],
+  "errors": [],
+  "status": "passed"
+}

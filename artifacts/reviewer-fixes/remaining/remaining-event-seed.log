@@ -1,0 +1,4 @@
+Generated 200 students, 199 parents, 17 teachers/staff; attendance remains unreported until recorded through the owning services.
+SQL: ../.runtime/reviewer-fixes/remaining-event-seed.sql
+Summary: /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/generated/medium-school-summary.json
+Loaded and verified Cambridge International School in PostgreSQL.

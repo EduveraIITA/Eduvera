@@ -1,0 +1,18 @@
+{
+  "status": "corrected",
+  "attempts": [
+    {
+      "workflow": "https://github.com/EduveraIITA/Eduvera/actions/runs/50673019435",
+      "passed": 367,
+      "failed": 2,
+      "failure": "academic-history-integrity.integration.test.ts assertions expected Class 7A or Class 7B; newly generated canonical class labels were Class 7 A and Class 7 B."
+    },
+    {
+      "workflow": "https://github.com/EduveraIITA/Eduvera/actions/runs/50674790531",
+      "failure": "source conformance lock stale following history test update"
+    }
+  ],
+  "localHistoryReceipt": "history-717.log",
+  "conformanceReceipt": "conformance-718.log",
+  "finalWorkflow": "https://github.com/EduveraIITA/Eduvera/actions/runs/50675192911"
+}

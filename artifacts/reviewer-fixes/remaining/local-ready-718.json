@@ -1,0 +1,10 @@
+{
+  "readiness": {
+    "status": "ready",
+    "database": "ok",
+    "events": "ok"
+  },
+  "apiStatus": 200,
+  "webStatus": 200,
+  "status": "passed"
+}

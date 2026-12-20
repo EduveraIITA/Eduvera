@@ -1,0 +1,5 @@
+
+> thatcampus-node-backend@1.0.0 db:seed:roles
+> DEMO_MODE=true node --import tsx src/database/seed-roles.ts
+
+{"admin":true,"company_demo":true}

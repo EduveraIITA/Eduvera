@@ -8396,3 +8396,62 @@ Customer release `ae598c5ad802b804d88a2d161f23484c195ab3a9` passed the
 [deployment workflow](https://github.com/EduveraIITA/Eduvera/actions/runs/50652085061)
 and the exact live release, readiness, manifest and icon checks at
 `app2.thatcampus.com`. Local development also returned 200 on port 8082.
+
+## 21 December 2026 — remaining three-reviewer findings
+
+The [finding-by-finding closure ledger](../artifacts/reviewer-fixes/remaining/closure-ledger.json)
+records 34 groups of findings and the corresponding browser, integration,
+source-regression and prior release evidence. The original local workspace
+failure was traced to PostgreSQL SQLSTATE 40P01. The read now retries a fresh
+transaction with bounded attempts and unchanged membership checks. Departure
+loads its workspace with one consistent database transaction instead of eleven
+concurrent acquisitions. The original gateway 502 cause was unavailable in the
+retained logs; a browser-injected 502 verified recovery. Two interrupted profile
+reads after registration were recovered through the actual Try again action
+without replaying registration or losing account identity.
+
+The Insights freshness regression now verifies the same principal period before
+and after recorded attendance and published assessment results. Canonical class
+labels and examiner names, duplicate affiliations, timezone and observation
+formatting, account display, form controls, disclosure navigation and public
+entry surfaces were corrected. The event seed now creates sessions before
+publication and passes a repeat seed and the previously blocked legacy suite.
+
+The final source passed 2,487 mobile tests, 626 fast backend tests, 65 PostgreSQL
+domain tests, 11 legacy campus-event tests, five compiled assessment HTTP tests,
+53 customer authentication tests, and 54 visual browser checks across light and
+dark, 375 × 812 and 1280 × 800. Additional direct browser checks verified
+interrupted registration, failed workspace and departure requests, empty saves,
+academic terminology setup, and immediate disclosure selection. Local API and
+web readiness were checked again. The evidence is under
+[remaining reviewer acceptance](../artifacts/reviewer-fixes/remaining/).
+
+The parked assistant, disabled public sample, restricted company console, and
+responsibility-composed application are documented product boundaries. Profile
+now links to available areas, and demonstration roles use their existing
+separate account selections. The browser audit exercises representative routes;
+the ledger records the exact evidence for individual findings.
+
+The no-traffic sales candidate passed all 33 role-account selections, exact
+workspace identity and logout, using paced requests after the configured ten
+logins per minute limit responded as designed. Its web/native owner sessions
+and Insights were also checked on all three campuses after moving 100% traffic
+to `thatcampus-sales-demo-verified-ab77fc4dfd6d` (source
+`ab77fc4dfd6de8c0485c898d766b2ed03cf0bed1`, build
+`0f55a9c9-714d-4db9-b861-7e83bbd38f7a`). The live host passed twelve release,
+readiness, route and install-asset checks.
+
+The first customer integration gate identified two tests expecting the old
+`Class 7A` and `Class 7B` formatting. Their historical-context and isolation
+assertions were preserved and the five label expectations aligned with the
+canonical `Class 7 A` / `Class 7 B` format. All five history integration cases
+passed locally including the isolated copy-on-write case, and the source
+conformance lock was refreshed and verified before the next deployment run.
+
+Customer release `bf7edab558d620c3f3ab68e0f7472e91cfd267b8` passed the complete
+[deployment workflow](https://github.com/EduveraIITA/Eduvera/actions/runs/50675192911),
+including identity, role revocation, isolated-world regression, universal
+application and release gates, and the immutable candidate promotion. The
+public host returned this exact SHA and passed ten live checks. Local API and
+web returned 200 after compiling the final source. The live receipt and CI
+recovery evidence are linked in the closure ledger.
