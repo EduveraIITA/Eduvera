@@ -32,3 +32,11 @@ export function activePersonAccounts(school: RawBuilder<unknown>, person: RawBui
     WHERE agent.school_id=${school} AND agent.person_id=${person}
       AND campus_model_account_person_is_active(${school},endpoint.user_id,${person},${at}::timestamptz)`;
 }
+
+/** Current canonical identity projection, composable inside an owning domain's
+ * exact source-review statement. Domain scope and recipient selection remain
+ * the responsibility of the caller, and no private identity state is exposed. */
+export function currentAccountEndpoints(school: RawBuilder<unknown>, userId: string | null, at: Date | string) {
+  return sql`SELECT school_id,person_id,user_id
+    FROM campus_model_current_account_endpoints(${school},${userId}::uuid,${at}::timestamptz)`;
+}

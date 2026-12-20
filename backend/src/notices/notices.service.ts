@@ -1,4 +1,5 @@
 import { executionNow } from "../campus-model-core/execution-time.runtime.js";
+import { currentAccountEndpoints } from "../campus-model-core/human-agent-account-projections.js";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { createHash } from "node:crypto";
 import { sql, type Kysely, type Transaction } from "kysely";
@@ -24,7 +25,7 @@ import {
 
 type Db = Kysely<Database> | Transaction<Database>;
 type NoticeStatus = "draft" | "published" | "cancelled";
-type MembershipRole = "guardian" | "staff" | "admin" | "student";
+type MembershipRole = "guardian" | "staff" | "admin" | "student" | "person";
 
 interface NoticeRow {
   id: string;
@@ -52,10 +53,11 @@ interface RecipientRow {
   school_id: string;
   notice_id: string;
   recipient_key: string;
-  recipient_role: "guardian" | "staff" | "admin" | "student";
+  recipient_role: MembershipRole;
   user_id: string | null;
   guardian_id: string | null;
   student_id: string | null;
+  person_id: string | null;
   recipient_name: string;
   contact_phone: string;
   contact_email: string;
@@ -77,6 +79,7 @@ interface ActorScope {
   role: MembershipRole;
   guardian_id: string | null;
   student_id: string | null;
+  person_id?: string | null;
 }
 
 interface CommandRow { request_hash: string; result: unknown }
@@ -114,6 +117,7 @@ export interface NoticeWorkspaceSource {
   recipient_role: RecipientRow["recipient_role"] | null;
   student_id: string | null;
   student_name: string | null;
+  person_id?: string | null;
   title: string;
   response_mode: NoticeRow["response_mode"];
   priority: NoticeRow["priority"];
@@ -145,6 +149,7 @@ interface NoticeListRow {
   can_manage?: boolean;
   recipient_id: string | null;
   student_id?: string | null;
+  person_id?: string | null;
   student_name?: string | null;
   opened_at: Date | string | null;
   responded_at: Date | string | null;
@@ -169,27 +174,26 @@ const legacyListQuerySchema = z.object({
   status: z.enum(["draft", "published", "cancelled"]).optional(),
 }).strict();
 
-const workspaceListQuerySchema = z.object({
+const personalScope = z.object({
   scope: noticeWorkspaceScopeSchema,
-  school_id: z.string().uuid().optional(),
   student_id: z.string().uuid().optional(),
-  status: z.enum(["draft", "published", "cancelled"]).optional(),
-}).strict().superRefine((query, context) => {
-  if ((query.scope !== "responsibility") !== Boolean(query.student_id)) {
-    context.addIssue({ code: "custom", path: ["student_id"], message: "Choose the learner for a personal or dependent update." });
-  }
+  person_id: z.string().uuid().optional(),
 });
+function validateScope(query: z.infer<typeof personalScope>, context: z.RefinementCtx) {
+  const valid = query.scope === "responsibility" ? !query.student_id && !query.person_id
+    : query.scope === "dependent" ? Boolean(query.student_id) && !query.person_id
+      : Boolean(query.student_id) !== Boolean(query.person_id);
+  if (!valid) context.addIssue({ code: "custom", message: "Choose one valid personal or dependent update context." });
+}
 
+const workspaceListQuerySchema = personalScope.extend({
+  school_id: z.string().uuid().optional(),
+  status: z.enum(["draft", "published", "cancelled"]).optional(),
+}).strict().superRefine(validateScope);
 const listQuerySchema = z.union([legacyListQuerySchema, workspaceListQuerySchema]);
-
 const detailQuerySchema = z.union([
   z.object({ portal: noticePortalSchema, student_id: z.string().uuid().optional() }).strict(),
-  z.object({ scope: noticeWorkspaceScopeSchema, student_id: z.string().uuid().optional() }).strict()
-    .superRefine((query, context) => {
-      if ((query.scope !== "responsibility") !== Boolean(query.student_id)) {
-        context.addIssue({ code: "custom", path: ["student_id"], message: "Choose the learner for a personal or dependent update." });
-      }
-    }),
+  personalScope.strict().superRefine(validateScope),
 ]);
 
 @Injectable()
@@ -218,13 +222,23 @@ export class NoticesService {
         AND staff_has_class_permission(section.school_id,${user.id}::uuid,'messages.send',section.id)
       ORDER BY section.academic_year DESC,section.grade,section.section,section.id
     `.execute(db)).rows;
-    return {
-      school_id: scope.school_id,
-      classes: rows,
-      audience_kinds: scope.role === "admin"
-        ? ["class_guardians", "school_guardians", "school_staff", "class_learners", "school_learners"] as const
-        : ["class_guardians", "class_learners"] as const,
-    };
+    const offerings = (await sql<{ id: string; name: string }>`
+      SELECT offering.id,offering.name FROM learning_offerings offering
+      WHERE offering.school_id=${scope.school_id}::uuid AND offering.state='active'
+        AND (${scope.role === "admin"} OR notice_staff_can_manage_offering(offering.school_id,${user.id}::uuid,'messages.send',offering.id))
+      ORDER BY offering.name,offering.id
+    `.execute(db)).rows;
+    const audienceKinds: NoticeAudienceInput["kind"][] = scope.role === "admin"
+      ? ["class_guardians", "school_guardians", "school_staff", "class_learners", "school_learners"]
+      : ["class_guardians", "class_learners"];
+    if (offerings.length) {
+      if (scope.role === "admin") audienceKinds.push("school_offering_learners");
+      audienceKinds.push("offering_learners");
+    }
+    const availableKinds = offerings.length && !rows.length
+      ? audienceKinds.filter(kind => kind === "school_staff" || kind === "school_offering_learners" || kind === "offering_learners")
+      : audienceKinds;
+    return { school_id: scope.school_id, classes: rows, offerings, audience_kinds: availableKinds };
   }
 
   async list(user: AuthUser, rawQuery: Record<string, string | undefined>) {
@@ -234,7 +248,7 @@ export class NoticesService {
       ? await this.actorScope(this.db, user, query.portal, query.school_id, query.student_id)
       : query.scope === "dependent"
         ? await this.actorScope(this.db, user, "parent", query.school_id, query.student_id)
-        : query.scope === "self" ? await this.learnerScope(this.db, user, query.school_id, query.student_id)
+        : query.scope === "self" ? await this.selfScope(this.db, user, query.school_id, query.student_id, query.person_id)
           : await this.responsibilityScope(this.db, user, query.school_id);
     const recipientView = "portal" in query ? query.portal === "parent" : query.scope !== "responsibility";
     const rawRows = recipientView
@@ -245,6 +259,7 @@ export class NoticesService {
       ...(workspaceScope ? { scope: workspaceScope } : { portal: (query as z.infer<typeof legacyListQuerySchema>).portal }),
       school_id: scope.school_id,
       student_id: scope.student_id,
+      ...(scope.person_id ? { person_id: scope.person_id } : {}),
       attention: this.attentionSummary(rows),
       results: rows,
     };
@@ -269,7 +284,8 @@ export class NoticesService {
             : row.status === "cancelled" ? "Cancellation not viewed" : "New notice";
       const studentSuffix = (portal === "parent" || workspaceScope === "dependent" || workspaceScope === "self") && result.student_id
         ? `?scope=${workspaceScope === "self" ? "self" : "dependent"}&student_id=${encodeURIComponent(result.student_id)}` : "";
-      const href = `/areas/messages/updates/${encodeURIComponent(row.id)}${studentSuffix}`;
+      const personSuffix = workspaceScope === "self" && row.person_id ? `?scope=self&person_id=${encodeURIComponent(row.person_id)}` : "";
+      const href = `/areas/messages/updates/${encodeURIComponent(row.id)}${personSuffix || studentSuffix}`;
       return [{
         id: `notice:${row.id}:${row.recipient_id ?? "manager"}`,
         source_kind: "notice",
@@ -294,7 +310,7 @@ export class NoticesService {
    * can respond to their own receipt. Management follow-up still requires the
    * owning domain's current send authority and an actual responsibility. */
   async workspaceSources(user: AuthUser, schoolId: string, localDate: string, timeZone: string,
-    institutionCommunicationResponsibility: boolean): Promise<{ items: NoticeWorkspaceSource[]; direct_updates: boolean }> {
+    institutionCommunicationResponsibility: boolean): Promise<{ items: NoticeWorkspaceSource[]; direct_updates: boolean; person_update_id?: string }> {
     if (!user.is_active || (user.active_school_id && user.active_school_id !== schoolId)) return { items: [], direct_updates: false };
     const at = executionNow().toISOString();
     const personal = (await sql<NoticeWorkspaceSource>`
@@ -302,7 +318,7 @@ export class NoticesService {
         WHEN notice.status='published' AND notice.response_mode<>'information' THEN 'response'
         ELSE 'information' END AS kind,
         notice.id AS notice_id,recipient.id AS recipient_id,recipient.recipient_role,
-        recipient.student_id,NULLIF(concat_ws(' ',student_person.first_name,student_person.last_name),'') AS student_name,
+        recipient.student_id,recipient.person_id,NULLIF(concat_ws(' ',student_person.first_name,student_person.last_name),'') AS student_name,
         notice.title,notice.response_mode,notice.priority,notice.revision AS notice_revision,
         recipient.revision AS recipient_revision,notice.due_at,notice.published_at,notice.cancelled_at,recipient.responded_at,notice.status
       FROM school_notice_recipients recipient
@@ -315,8 +331,9 @@ export class NoticesService {
         AND EXISTS(SELECT 1 FROM school_memberships membership
           WHERE membership.school_id=recipient.school_id AND membership.user_id=${user.id}::uuid AND membership.is_active
           AND (CASE WHEN recipient.recipient_role IN ('staff','admin') THEN membership.role IN ('staff','admin')
-            ELSE membership.role=recipient.recipient_role END))
+            WHEN recipient.recipient_role='person' THEN true ELSE membership.role=recipient.recipient_role END))
         AND ((recipient.recipient_role IN ('staff','admin') AND recipient.user_id=${user.id}::uuid)
+          OR (recipient.recipient_role='person' AND notice_person_recipient_is_current(recipient.id,${user.id}::uuid))
           OR (recipient.recipient_role='student' AND recipient.user_id=${user.id}::uuid AND student.user_id=${user.id}::uuid)
           OR (recipient.recipient_role='guardian' AND EXISTS(SELECT 1 FROM parents parent
             JOIN guardian_relationships relationship ON relationship.guardian_id=parent.id AND relationship.school_id=recipient.school_id
@@ -333,7 +350,7 @@ export class NoticesService {
     `.execute(this.db)).rows;
     const followUp = (await sql<NoticeWorkspaceSource>`
       SELECT 'follow_up' AS kind,notice.id AS notice_id,NULL::uuid AS recipient_id,NULL::text AS recipient_role,
-        NULL::uuid AS student_id,NULL::text AS student_name,notice.title,notice.response_mode,notice.priority,
+        NULL::uuid AS student_id,NULL::uuid AS person_id,NULL::text AS student_name,notice.title,notice.response_mode,notice.priority,
         notice.revision AS notice_revision,NULL::int AS recipient_revision,notice.due_at,notice.published_at,notice.cancelled_at,
         NULL::timestamptz AS responded_at,notice.status,
         count(*) FILTER(WHERE delivery.status='failed')::int AS delivery_failures,
@@ -356,7 +373,24 @@ export class NoticesService {
       JOIN users account ON account.id=membership.user_id AND account.is_active
       WHERE recipient.school_id=${schoolId}::uuid AND recipient.user_id=${user.id}::uuid
         AND recipient.recipient_role IN ('staff','admin') AND notice.status IN ('published','cancelled')) AS allowed`.execute(this.db)).rows[0];
-    return { items: [...personal,...followUp], direct_updates: Boolean(direct?.allowed) || followUp.length > 0 };
+    const person = (await sql<{ person_id: string }>`
+      SELECT DISTINCT endpoint.person_id FROM (${currentAccountEndpoints(sql`${schoolId}::uuid`, user.id, at)}) endpoint
+      WHERE EXISTS (
+        SELECT 1 FROM learning_offering_enrollments registration
+        JOIN learning_offerings offering ON offering.school_id=registration.school_id AND offering.id=registration.offering_id AND offering.state='active'
+        WHERE registration.school_id=endpoint.school_id AND registration.person_id=endpoint.person_id
+          AND registration.starts_on<=campus_permission_date(endpoint.school_id,${at}::timestamptz)
+          AND (registration.ends_on IS NULL OR registration.ends_on>campus_permission_date(endpoint.school_id,${at}::timestamptz))
+      ) OR EXISTS (
+        SELECT 1 FROM school_notice_recipients recipient
+        JOIN school_notices notice ON notice.id=recipient.notice_id AND notice.school_id=recipient.school_id
+        WHERE recipient.school_id=endpoint.school_id AND recipient.person_id=endpoint.person_id AND recipient.user_id=endpoint.user_id
+          AND recipient.recipient_role='person' AND notice.status IN ('published','cancelled')
+      )
+      LIMIT 1
+    `.execute(this.db)).rows[0];
+    return { items: [...personal,...followUp], direct_updates: Boolean(direct?.allowed) || followUp.length > 0,
+      ...(person ? { person_update_id: person.person_id } : {}) };
   }
 
   async detail(user: AuthUser, idValue: string, rawQuery: Record<string, string | undefined>) {
@@ -367,9 +401,9 @@ export class NoticesService {
       ? await this.actorScope(this.db, user, query.portal, notice.school_id, query.student_id)
       : query.scope === "dependent"
         ? await this.actorScope(this.db, user, "parent", notice.school_id, query.student_id)
-        : query.scope === "self" ? await this.learnerScope(this.db, user, notice.school_id, query.student_id)
+        : query.scope === "self" ? await this.selfScope(this.db, user, notice.school_id, query.student_id, query.person_id)
           : await this.responsibilityScope(this.db, user, notice.school_id);
-    const manager = scope.role !== "student" && scope.role !== "guardian" && await this.isCurrentManager(this.db, user, notice, "messages.view");
+    const manager = (scope.role === "staff" || scope.role === "admin") && await this.isCurrentManager(this.db, user, notice, "messages.view");
     if (manager) {
       const [audiences, recipients, audits] = await Promise.all([
         this.audiences(this.db, notice.id),
@@ -398,7 +432,8 @@ export class NoticesService {
       const audiences = await this.audiences(db, id);
       const refs = await this.authoringReferences(db, user, { role, school_id: notice.school_id });
       const audience_labels = audiences.map(audience => audience.kind === 'school_staff' ? 'School staff' : audience.kind === 'school_guardians'
-        ? 'School guardians' : audience.kind === 'school_learners' ? 'School learners' : `${refs.classes.find(row => row.id === audience.class_section_id)?.name ?? 'Assigned class'} ${audience.kind === 'class_learners' ? 'learners' : 'guardians'}`);
+        ? 'School guardians' : audience.kind === 'school_learners' ? 'School learners' : audience.kind === 'school_offering_learners' ? 'All course learners' : audience.kind === 'offering_learners'
+        ? `${refs.offerings.find(row => row.id === audience.offering_id)?.name ?? 'Selected course'} learners` : `${refs.classes.find(row => row.id === audience.class_section_id)?.name ?? 'Assigned class'} ${audience.kind === 'class_learners' ? 'learners' : 'guardians'}`);
       let publication: ReviewAudience | null = null;
       if (operation === "publish" && notice.status === "draft") {
         this.validateDeadline(notice);
@@ -474,6 +509,9 @@ export class NoticesService {
       if (notice.status !== "draft") throw new ConflictException("This notice has already left draft state.");
       this.assertRevision(notice.revision, input.expected_revision);
       this.validateDeadline(notice);
+      if (audiences.some(audience => audience.kind === "offering_learners" || audience.kind === "school_offering_learners") && !input.expected_audience_hash) {
+        throw new BadRequestException("Review the current course audience before publishing.");
+      }
       await this.snapshotRecipients(db, notice, request.authUser.id, audiences, input.expected_audience_hash);
       const count = Number((await sql<{ count: string }>`SELECT count(*)::text AS count FROM school_notice_recipients WHERE notice_id=${id}::uuid`.execute(db)).rows[0]?.count ?? 0);
       if (!count) throw new BadRequestException("The selected audience currently has no recipients.");
@@ -516,10 +554,10 @@ export class NoticesService {
 
   async open(request: AuthenticatedRequest, idValue: string, body: unknown) {
     const id = z.string().uuid().parse(idValue);
-    const input = z.object({ student_id: z.string().uuid().optional(), scope: noticeWorkspaceScopeSchema.optional() }).strict().parse(body ?? {});
+    const input = z.object({ student_id: z.string().uuid().optional(), person_id: z.string().uuid().optional(), scope: noticeWorkspaceScopeSchema.optional() }).strict().parse(body ?? {});
     return this.db.transaction().execute(async (db) => {
       const notice = await this.notice(db, id);
-      const scope = await this.recipientScope(db, request.authUser, notice.school_id, input.student_id, input.scope);
+      const scope = await this.recipientScope(db, request.authUser, notice.school_id, input.student_id, input.scope, input.person_id);
       const recipients = await this.accessibleRecipients(db, request.authUser, scope, id, true);
       if (!recipients.length) throw new NotFoundException("Notice not found.");
       const recipient = this.selectRecipient(recipients, scope.student_id);
@@ -548,7 +586,7 @@ export class NoticesService {
     const hash = this.hash({ operation: "respond", id, ...input });
     return this.db.transaction().execute(async (db) => {
       const notice = await this.lockNotice(db, id);
-      const scope = await this.recipientScope(db, request.authUser, notice.school_id, input.student_id, input.scope);
+      const scope = await this.recipientScope(db, request.authUser, notice.school_id, input.student_id, input.scope, input.person_id);
       const recipients = await this.accessibleRecipients(db, request.authUser, scope, id, true);
       if (!recipients.length) throw new NotFoundException("Notice not found.");
       const recipient = this.selectRecipient(recipients, scope.student_id);
@@ -616,6 +654,22 @@ export class NoticesService {
   }
 
   private async familyList(user: AuthUser, scope: ActorScope, status?: NoticeStatus) {
+    if (scope.role === "person") {
+      return (await sql<NoticeListRow>`
+        SELECT notice.id,notice.title,notice.body,notice.response_mode,notice.response_options,notice.priority,
+          notice.due_at,notice.status,notice.revision,notice.published_at,notice.cancelled_at,notice.cancellation_reason,
+          notice.created_at,recipient.id AS recipient_id,recipient.person_id,recipient.opened_at,recipient.responded_at,
+          recipient.response_value,recipient.response_channel,recipient.revision AS recipient_revision,
+          recipient.last_seen_notice_revision,latest_delivery.channel AS delivery_channel,latest_delivery.status AS delivery_status
+        FROM school_notice_recipients recipient JOIN school_notices notice ON notice.id=recipient.notice_id AND notice.school_id=recipient.school_id
+        LEFT JOIN LATERAL (SELECT delivery.channel,delivery.status FROM school_notice_delivery_attempts delivery
+          WHERE delivery.recipient_id=recipient.id ORDER BY delivery.created_at DESC,delivery.id DESC LIMIT 1) latest_delivery ON true
+        WHERE recipient.school_id=${scope.school_id}::uuid AND recipient.person_id=${scope.person_id}::uuid
+          AND recipient.user_id=${user.id}::uuid AND notice_person_recipient_is_current(recipient.id,${user.id}::uuid)
+          AND notice.status IN ('published','cancelled') AND (${status ?? null}::text IS NULL OR notice.status=${status ?? null})
+        ORDER BY notice.published_at DESC NULLS LAST,notice.created_at DESC,notice.id
+      `.execute(this.db)).rows;
+    }
     return (await sql<NoticeListRow>`
       SELECT notice.id,notice.title,notice.body,notice.response_mode,notice.response_options,notice.priority,
         notice.due_at,notice.status,notice.revision,notice.published_at,notice.cancelled_at,notice.cancellation_reason,
@@ -772,8 +826,22 @@ export class NoticesService {
     return row;
   }
 
-  private async recipientScope(db: Db, user: AuthUser, schoolId: string, studentId?: string, requestedScope?: z.infer<typeof noticeWorkspaceScopeSchema>): Promise<ActorScope> {
-    if (requestedScope === "self") return this.learnerScope(db, user, schoolId, studentId);
+  private async selfScope(db: Db, user: AuthUser, requestedSchool?: string, studentId?: string, personId?: string): Promise<ActorScope> {
+    if (!personId) return this.learnerScope(db, user, requestedSchool, studentId);
+    const schoolId = requestedSchool ?? user.active_school_id;
+    if (!schoolId || studentId || user.active_school_id !== schoolId) throw new ForbiddenException("Choose your own campus update context.");
+    const row = (await sql<ActorScope>`
+      SELECT person.school_id,'person'::text AS role,NULL::uuid AS guardian_id,NULL::uuid AS student_id,person.id AS person_id
+      FROM school_people person WHERE person.school_id=${schoolId}::uuid AND person.id=${personId}::uuid
+        AND campus_model_account_person_is_active(person.school_id,${user.id}::uuid,person.id,${executionNow()}::timestamptz)
+    `.execute(db)).rows[0];
+    if (!row) throw new ForbiddenException("No accessible personal update context was found.");
+    return row;
+  }
+
+  private async recipientScope(db: Db, user: AuthUser, schoolId: string, studentId?: string, requestedScope?: z.infer<typeof noticeWorkspaceScopeSchema>, personId?: string): Promise<ActorScope> {
+    if (personId && (studentId || requestedScope !== "self")) throw new BadRequestException("Choose one valid personal update context.");
+    if (requestedScope === "self") return this.selfScope(db, user, schoolId, studentId, personId);
     if (requestedScope === "responsibility") return this.responsibilityScope(db, user, schoolId);
     if (requestedScope === "dependent") {
       if (!studentId) throw new BadRequestException("Choose the learner this response is for.");
@@ -839,9 +907,19 @@ export class NoticesService {
           .where("id", "=", audience.class_section_id).where("school_id", "=", schoolId).executeTakeFirst();
         if (!section) throw new BadRequestException("Choose a class from this school.");
       }
+      if (audience.offering_id) {
+        const offering = await db.selectFrom("learning_offerings").select("id")
+          .where("id", "=", audience.offering_id).where("school_id", "=", schoolId).where("state", "=", "active").executeTakeFirst();
+        if (!offering) throw new BadRequestException("Choose a current course from this institution.");
+        if (role === "staff" && !(await sql<{ allowed: boolean }>`SELECT notice_staff_can_manage_offering(${schoolId}::uuid,
+          ${actorId}::uuid,'messages.send',${audience.offering_id}::uuid) AS allowed`.execute(db)).rows[0]?.allowed) {
+          throw new ForbiddenException("This course is outside your current communication assignment.");
+        }
+        continue;
+      }
       if (role === "staff") {
         if (!audience.kind.startsWith("class_") || !audience.class_section_id) {
-          throw new ForbiddenException("Staff notices must stay within an assigned class audience.");
+          throw new ForbiddenException("Staff notices must stay within an assigned class or course audience.");
         }
         const allowed = (await sql<{ allowed: boolean }>`SELECT staff_has_class_permission(${schoolId}::uuid,${actorId}::uuid,
           'messages.send',${audience.class_section_id}::uuid) AS allowed`.execute(db)).rows[0]?.allowed;
@@ -862,24 +940,31 @@ export class NoticesService {
   private async replaceAudiences(db: Db, notice: NoticeRow, audiences: NoticeAudienceInput[]) {
     await sql`DELETE FROM school_notice_audiences WHERE notice_id=${notice.id}::uuid`.execute(db);
     for (const audience of audiences) {
-      await sql`INSERT INTO school_notice_audiences(school_id,notice_id,audience_kind,class_section_id)
-        VALUES(${notice.school_id}::uuid,${notice.id}::uuid,${audience.kind},${audience.class_section_id ?? null}::uuid)`.execute(db);
+      await sql`INSERT INTO school_notice_audiences(school_id,notice_id,audience_kind,class_section_id,offering_id)
+        VALUES(${notice.school_id}::uuid,${notice.id}::uuid,${audience.kind},${audience.class_section_id ?? null}::uuid,${audience.offering_id ?? null}::uuid)`.execute(db);
     }
   }
 
   private async audiences(db: Db, noticeId: string): Promise<NoticeAudienceInput[]> {
-    const rows = (await sql<{ kind: NoticeAudienceInput["kind"]; class_section_id: string | null }>`
-      SELECT audience_kind AS kind,class_section_id FROM school_notice_audiences WHERE notice_id=${noticeId}::uuid ORDER BY audience_kind,class_section_id
+    const rows = (await sql<{ kind: NoticeAudienceInput["kind"]; class_section_id: string | null; offering_id: string | null }>`
+      SELECT audience_kind AS kind,class_section_id,offering_id FROM school_notice_audiences WHERE notice_id=${noticeId}::uuid ORDER BY audience_kind,class_section_id,offering_id
     `.execute(db)).rows;
-    return rows;
+    return rows.map(({ offering_id, ...row }) => offering_id ? { ...row, offering_id } : row);
   }
 
   private recipientCandidates(noticeId: string) {
-    return sql`SELECT * FROM (
+    return sql`WITH canonical_accounts AS MATERIALIZED (
+      SELECT endpoint.person_id,min(endpoint.user_id::text)::uuid AS user_id
+      FROM school_notices notice CROSS JOIN LATERAL (${currentAccountEndpoints(sql`notice.school_id`, null, executionNow())}) endpoint
+      WHERE notice.id=${noticeId}::uuid AND EXISTS (
+        SELECT 1 FROM school_notice_audiences audience WHERE audience.notice_id=notice.id
+          AND audience.audience_kind IN ('school_offering_learners','offering_learners'))
+      GROUP BY endpoint.person_id HAVING count(DISTINCT endpoint.user_id)=1
+    ) SELECT * FROM (
       SELECT DISTINCT ON (guardian.id,student.id)
         'guardian:'||guardian.id::text||':student:'||student.id::text AS recipient_key,'guardian'::text AS recipient_role,
         CASE WHEN account.id IS NOT NULL AND membership.user_id IS NOT NULL THEN account.id END AS user_id,
-        guardian.id AS guardian_id,student.id AS student_id,concat_ws(' ',person.first_name,person.last_name) AS recipient_name,
+        guardian.id AS guardian_id,student.id AS student_id,NULL::uuid AS person_id,concat_ws(' ',person.first_name,person.last_name) AS recipient_name,
         person.contact_phone,person.contact_email
       FROM school_notices notice
       JOIN school_notice_audiences audience ON audience.notice_id=notice.id AND audience.audience_kind IN ('school_guardians','class_guardians')
@@ -897,7 +982,7 @@ export class NoticesService {
       ORDER BY guardian.id,student.id,person.id
     ) guardians UNION ALL SELECT * FROM (
       SELECT DISTINCT ON (membership.user_id) 'user:'||membership.user_id::text,
-        membership.role::text,membership.user_id,NULL::uuid,NULL::uuid,
+        membership.role::text,membership.user_id,NULL::uuid,NULL::uuid,NULL::uuid,
         COALESCE(NULLIF(trim(concat_ws(' ',person.first_name,person.last_name)),''),trim(concat_ws(' ',account.first_name,account.last_name))),
         COALESCE(person.contact_phone,''),COALESCE(NULLIF(person.contact_email,''),account.email)
       FROM school_notices notice
@@ -911,7 +996,7 @@ export class NoticesService {
     ) staff UNION ALL SELECT * FROM (
       SELECT DISTINCT ON (student.id) 'student:'||student.id::text,'student'::text,
         CASE WHEN account.id IS NOT NULL AND membership.user_id IS NOT NULL THEN account.id END,
-        NULL::uuid,student.id,concat_ws(' ',person.first_name,person.last_name),person.contact_phone,person.contact_email
+        NULL::uuid,student.id,NULL::uuid,concat_ws(' ',person.first_name,person.last_name),person.contact_phone,person.contact_email
       FROM school_notices notice
       JOIN school_notice_audiences audience ON audience.notice_id=notice.id AND audience.audience_kind IN ('school_learners','class_learners')
       JOIN enrollments enrollment ON enrollment.is_active
@@ -922,7 +1007,30 @@ export class NoticesService {
       LEFT JOIN school_memberships membership ON membership.user_id=account.id AND membership.school_id=student.school_id
         AND membership.role='student' AND membership.is_active
       WHERE notice.id=${noticeId}::uuid ORDER BY student.id,person.id
-    ) learners`;
+    ) learners UNION ALL SELECT * FROM (
+      SELECT DISTINCT ON (person.id) 'person:'||person.id::text,'person'::text,
+        account.user_id,NULL::uuid,NULL::uuid,person.id,concat_ws(' ',person.first_name,person.last_name),
+        person.contact_phone,person.contact_email
+      FROM school_notices notice
+      JOIN school_notice_audiences audience ON audience.notice_id=notice.id AND audience.school_id=notice.school_id
+        AND audience.audience_kind IN ('school_offering_learners','offering_learners')
+      JOIN learning_offerings offering ON offering.school_id=notice.school_id AND offering.state='active'
+        AND (audience.audience_kind='school_offering_learners' OR offering.id=audience.offering_id)
+      JOIN learning_offering_enrollments registration ON registration.school_id=offering.school_id AND registration.offering_id=offering.id
+        AND registration.starts_on<=campus_permission_date(notice.school_id,${executionNow()}::timestamptz)
+        AND (registration.ends_on IS NULL OR registration.ends_on>campus_permission_date(notice.school_id,${executionNow()}::timestamptz))
+      JOIN school_people person ON person.id=registration.person_id AND person.school_id=registration.school_id AND person.retired_at IS NULL
+      LEFT JOIN canonical_accounts account ON account.person_id=person.id
+      WHERE notice.id=${noticeId}::uuid
+        AND NOT EXISTS (
+          SELECT 1 FROM school_notice_audiences legacy
+          JOIN enrollments enrollment ON enrollment.is_active
+            AND (legacy.audience_kind='school_learners' OR enrollment.class_section_id=legacy.class_section_id)
+          JOIN students student ON student.id=enrollment.student_id AND student.school_id=notice.school_id AND student.person_id=person.id
+          WHERE legacy.notice_id=notice.id AND legacy.audience_kind IN ('school_learners','class_learners')
+        )
+      ORDER BY person.id
+    ) offering_learners`;
   }
 
   private candidateAudience(notice: NoticeRow, audiences: NoticeAudienceInput[]) {
@@ -942,7 +1050,7 @@ export class NoticesService {
     // after resolution cannot switch the effect to a second selection.
     const candidates = sql`WITH candidates AS MATERIALIZED (${this.recipientCandidates(notice.id)})`;
     const insert = sql`INSERT INTO school_notice_recipients(school_id,notice_id,recipient_key,recipient_role,user_id,
-      guardian_id,student_id,recipient_name,contact_phone,contact_email)
+      guardian_id,student_id,person_id,recipient_name,contact_phone,contact_email)
       SELECT ${notice.school_id}::uuid,${notice.id}::uuid,candidate.* FROM candidates candidate`;
     if (expectedHash) {
       const reviewed = (await sql<ReviewAudience & { inserted_count: number }>`
@@ -974,9 +1082,10 @@ export class NoticesService {
       SELECT recipient.user_id,'general',${notice.title},left(${notice.body},240),
         CASE recipient.recipient_role WHEN 'guardian' THEN '/areas/messages/updates/'||notice.id::text||'?scope=dependent&student_id='||recipient.student_id::text
           WHEN 'student' THEN '/areas/messages/updates/'||notice.id::text||'?scope=self&student_id='||recipient.student_id::text
+          WHEN 'person' THEN '/areas/messages/updates/'||notice.id::text||'?scope=self&person_id='||recipient.person_id::text
           ELSE '/areas/messages/updates/'||notice.id::text END,
         jsonb_build_object('notice_id',notice.id,'notice_recipient_id',recipient.id,'notice_revision',notice.revision,
-          'response_mode',notice.response_mode,'student_id',recipient.student_id,'notice_status',notice.status),
+          'response_mode',notice.response_mode,'student_id',recipient.student_id,'person_id',recipient.person_id,'notice_status',notice.status),
         'notice:'||notice.id::text||':recipient:'||recipient.id::text
       FROM school_notice_recipients recipient JOIN school_notices notice ON notice.id=recipient.notice_id
       WHERE recipient.notice_id=${notice.id}::uuid AND recipient.user_id IS NOT NULL
@@ -988,9 +1097,10 @@ export class NoticesService {
       SELECT recipient.user_id,'general','Notice cancelled: '||${notice.title},left(${notice.cancellation_reason},500),
         CASE recipient.recipient_role WHEN 'guardian' THEN '/areas/messages/updates/'||notice.id::text||'?scope=dependent&student_id='||recipient.student_id::text
           WHEN 'student' THEN '/areas/messages/updates/'||notice.id::text||'?scope=self&student_id='||recipient.student_id::text
+          WHEN 'person' THEN '/areas/messages/updates/'||notice.id::text||'?scope=self&person_id='||recipient.person_id::text
           ELSE '/areas/messages/updates/'||notice.id::text END,
         jsonb_build_object('notice_id',notice.id,'notice_recipient_id',recipient.id,'notice_revision',notice.revision,
-          'response_mode',notice.response_mode,'student_id',recipient.student_id,'notice_status','cancelled'),
+          'response_mode',notice.response_mode,'student_id',recipient.student_id,'person_id',recipient.person_id,'notice_status','cancelled'),
         'notice:'||notice.id::text||':cancelled:'||notice.revision::text||':recipient:'||recipient.id::text
       FROM school_notice_recipients recipient
       JOIN school_notices notice ON notice.id=recipient.notice_id
@@ -1000,7 +1110,13 @@ export class NoticesService {
   }
 
   private async accessibleRecipients(db: Db, user: AuthUser, scope: ActorScope, noticeId: string, lock: boolean): Promise<RecipientRow[]> {
-    const query = scope.role === "student" ? sql<RecipientRow>`
+    const query = scope.role === "person" ? sql<RecipientRow>`
+      SELECT recipient.* FROM school_notice_recipients recipient
+      WHERE recipient.notice_id=${noticeId}::uuid AND recipient.school_id=${scope.school_id}::uuid
+        AND recipient.person_id=${scope.person_id}::uuid AND recipient.user_id=${user.id}::uuid
+        AND notice_person_recipient_is_current(recipient.id,${user.id}::uuid)
+      ${lock ? sql`FOR UPDATE` : sql``}
+    ` : scope.role === "student" ? sql<RecipientRow>`
       SELECT recipient.* FROM school_notice_recipients recipient
       WHERE recipient.notice_id=${noticeId}::uuid AND recipient.school_id=${scope.school_id}::uuid
         AND recipient.recipient_role='student' AND recipient.student_id=${scope.student_id}::uuid AND recipient.user_id=${user.id}::uuid

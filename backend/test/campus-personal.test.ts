@@ -26,8 +26,8 @@ function setup() {
   const workspace = { load: vi.fn().mockResolvedValue({ acting_agent_id: agent, relationships: [{ relationship: "self", class_section_id: classId },
     { relationship: "dependent", class_section_id: id(50) }], assignments: [] }) };
   const sessions = { account: vi.fn().mockResolvedValue({ timezone: "Asia/Kolkata", actor: { agent_id: agent, person_id: person } }),
-    openExpected: vi.fn().mockResolvedValue(opened()) };
-  const planning = { ensureOccurrences: vi.fn().mockResolvedValue([]) };
+    openExpected: vi.fn().mockResolvedValue(opened()), openExpectedActivity: vi.fn().mockResolvedValue(opened()) };
+  const planning = { projectOccurrences: vi.fn().mockResolvedValue([]) };
   const facilities = { work: vi.fn().mockResolvedValue({ needs_me: [], waiting: [] }), detail: vi.fn() };
   const clock = { read: vi.fn().mockReturnValue({ environment_kind: "live", namespace_id: `live:${school}`, institution_id: school,
     instant: new Date(at), iso_instant: at, time_zone: "Asia/Kolkata", local_date: "2026-10-26" }) };
@@ -70,7 +70,7 @@ describe("personal Virtual campus composition", () => {
     const t = setup(); t.sessions.account.mockRejectedValueOnce(new ForbiddenException("Account revoked"));
     await expect(t.service.mine(user, school)).rejects.toThrow("revoked");
     await expect(t.service.mine(user, school, { campus_id: id(30) })).rejects.toThrow("Campus not found");
-    expect(t.planning.ensureOccurrences).not.toHaveBeenCalled();
+    expect(t.planning.projectOccurrences).not.toHaveBeenCalled();
   });
 
   it("removes cancelled/now unauthorized owner sources even if the temporal projection is retained", async () => {
@@ -100,7 +100,7 @@ describe("personal Virtual campus composition", () => {
     expect(result.environment.kind).toBe("simulation"); expect(result.next[0]?.space_id).toBeNull();
     expect(result.limitations.join(" ")).toContain("no exact mapped");
     expect(t.temporal.listOperatingDay).toHaveBeenCalledTimes(6);
-    expect(t.planning.ensureOccurrences).toHaveBeenCalledWith(school, "2026-10-25", "2026-11-02", undefined, { source: "activity" });
+    expect(t.planning.projectOccurrences).toHaveBeenCalledWith(school, "2026-10-25", "2026-11-02", { source: "activity" });
   });
 
   it("includes only exact assigned gate work and actor-owned repair, not an institution grant or another handler", async () => {
@@ -161,7 +161,7 @@ describe("personal Virtual campus composition", () => {
 
   it("uses native expected activity participation for self across purposes, without adding other participants", async () => {
     const t = setup(); t.temporal.listOperatingDay.mockResolvedValue([]);
-    t.planning.ensureOccurrences.mockResolvedValue([{ id: id(120), source: "activity", state: "expected", purpose: "duty",
+    t.planning.projectOccurrences.mockResolvedValue([{ id: id(120), source: "activity", state: "expected", purpose: "duty",
       local_date: "2026-10-26", starts_at: "2026-10-26T04:00:00.000Z", ends_at: "2026-10-26T06:00:00.000Z",
       space_id: room, title: "North entrance duty", participants: [{ person_id: person }, { person_id: id(121) }],
       source_ref: id(122), plan_version_id: id(123), source_revision: 4 }]);
@@ -175,11 +175,11 @@ describe("personal Virtual campus composition", () => {
 
   it("uses the teaching owner's current native activity place, times and revision for motion", async () => {
     const t = setup(); t.temporal.listOperatingDay.mockResolvedValue([]);
-    t.planning.ensureOccurrences.mockResolvedValue([{ id: id(120), source: "activity", state: "expected", purpose: "teaching",
+    t.planning.projectOccurrences.mockResolvedValue([{ id: id(120), source: "activity", state: "expected", purpose: "teaching",
       local_date: "2026-10-26", starts_at: "2026-10-26T04:00:00.000Z", ends_at: "2026-10-26T06:00:00.000Z",
       space_id: room, title: "Algorithms seminar", participants: [{ person_id: person }],
       source_ref: id(122), plan_version_id: id(123), source_revision: 4 }]);
-    t.sessions.openExpected.mockResolvedValue(opened(120, { space_id: null, place_label: "New room awaiting mapping",
+    t.sessions.openExpectedActivity.mockResolvedValue(opened(120, { space_id: null, place_label: "New room awaiting mapping",
       starts_at: "2026-10-26T04:15:00.000Z", ends_at: "2026-10-26T06:15:00.000Z", source_record_id: id(124), source_revision: 5 }));
     expect((await t.service.mine(user, school)).motion.subjects[0]?.claims).toEqual([expect.objectContaining({
       space_id: null, starts_at: "2026-10-26T04:15:00.000Z", ends_at: "2026-10-26T06:15:00.000Z",
@@ -198,5 +198,22 @@ describe("personal Virtual campus composition", () => {
     await expect(service.openExpected(user, "2026-10-26", selector)).rejects.toThrow("no longer scheduled");
     access.mockRejectedValueOnce(new ForbiddenException("Participation revoked"));
     await expect(service.openExpected(user, "2026-10-26", selector)).rejects.toThrow("revoked");
+  });
+
+  it("rechecks a single retained teaching occurrence and materializes only its exact plan when missing",async()=>{
+    const occurrence={id:id(120),school_id:school,source:'activity',purpose:'teaching',state:'expected',plan_version_id:id(123),
+      local_date:'2026-10-26',source_revision:2,revision:1,starts_at:opened().starts_at,ends_at:opened().ends_at,space_id:room,
+      participants:[],title:'Algorithms seminar',source_ref:id(122)} as never;
+    const planning={getOccurrence:vi.fn().mockResolvedValue(occurrence),ensureOccurrences:vi.fn().mockResolvedValue([occurrence])};
+    const service=new TeachingSessionContextService({} as never,{} as never,planning as never);
+    vi.spyOn(service,'account').mockResolvedValue({id:school} as never);
+    const access=vi.spyOn(service,'access').mockResolvedValue({} as never);
+    await expect(service.openExpectedActivity(user,occurrence)).resolves.toMatchObject({space_id:room,source_record_id:id(123)});
+    expect(planning.getOccurrence).toHaveBeenCalledWith(school,id(120));expect(planning.ensureOccurrences).not.toHaveBeenCalled();
+    planning.getOccurrence.mockRejectedValueOnce(new NotFoundException());
+    await expect(service.openExpectedActivity(user,occurrence)).resolves.toMatchObject({source_record_id:id(123)});
+    expect(planning.ensureOccurrences).toHaveBeenCalledExactlyOnceWith(school,'2026-10-26','2026-10-26',undefined,{source:'activity',plan_version_ids:[id(123)]});
+    access.mockRejectedValueOnce(new ForbiddenException('Participation revoked'));
+    await expect(service.openExpectedActivity(user,occurrence)).rejects.toThrow('Participation revoked');
   });
 });

@@ -25,12 +25,12 @@ const snapshot: WorkspaceRepositorySnapshot = {
   acting_agent_id: agentId, owner_agent_ids: [agentId], assignments: [], messages: [], relationships: [],
 };
 
-async function manifest(source = snapshot, actor = user) {
+async function manifest(source = snapshot, actor = user, requests?: Pick<RequestsService, "workspaceItems">) {
   const workspace = new WorkspaceService({ academicTimeline: () => Promise.resolve({ retainedDay: [], legacyDay: [], limitations: [] }), load: vi.fn().mockResolvedValue(source) } as never, {
     now: () => at,
     read: () => ({ instant: at, iso_instant: at.toISOString(), local_date: "2026-10-20", local_time: "12:00:00",
       institution_id: schoolId, time_zone: "Asia/Kolkata", environment_kind: "live", namespace_id: `live:${schoolId}` }),
-  } as never);
+  } as never, requests as RequestsService | undefined);
   return workspace.manifest(actor, null, { mode: "live", institution_id: schoolId, namespace_id: `live:${schoolId}` });
 }
 
@@ -68,6 +68,42 @@ describe("neutral campus app membership", () => {
     expect(result.areas.some(item => item.key === "attendance")).toBe(false);
   });
 
+  it("exposes an authorized policy version as action-required Work and removes it after acknowledgement", async () => {
+    const versionId = "00000000-0000-4000-8000-000000000005";
+    const href = `/more/policies?policy=${versionId}&policy_revision=3`;
+    const requests = { workspaceItems: vi.fn().mockResolvedValue([{
+      id: `policy_acknowledgement:${versionId}`,
+      kind: "policy_acknowledgement",
+      category: "governance",
+      priority: "normal",
+      title: "Campus health and safety",
+      detail: "Read and acknowledge the published policy.",
+      status_label: "Acknowledgement needed",
+      action_label: "Review policy",
+      href,
+      source_id: versionId,
+      source_revision: 3,
+      subject_label: null,
+      occurs_at: at.toISOString(),
+      due_at: null,
+      created_at: at.toISOString(),
+    }]) };
+    const pending = await manifest(snapshot, user, requests);
+    expect(pending.work.items).toEqual([expect.objectContaining({
+      href,
+      direction: "needs_me",
+      state: "action_required",
+      source: { domain: "governance", kind: "policy_version", id: versionId, action: "acknowledge", revision: 3 },
+    })]);
+    expect(pending.work.counts).toEqual({ needs_me: 1, waiting: 0 });
+    expect(requests.workspaceItems).toHaveBeenCalledWith(user, expect.objectContaining({ membership_roles: ["member"] }));
+
+    requests.workspaceItems.mockResolvedValue([]);
+    const acknowledged = await manifest(snapshot, user, requests);
+    expect(acknowledged.work.items).toEqual([]);
+    expect(acknowledged.work.counts).toEqual({ needs_me: 0, waiting: 0 });
+  });
+
   it("does not inherit a different institution's administrator account category", async () => {
     const result = await manifest(snapshot, { ...user, role: "admin" });
     expect(result.areas).toEqual([expect.objectContaining({ key: 'calendar', capabilities: ['campus_dates.published'], scopes: [] })]);
@@ -79,11 +115,13 @@ describe("neutral campus app membership", () => {
   it("does not read staff, student, guardian or institution work queues merely for app membership", async () => {
     const executeQuery = vi.fn(() => { throw new Error("Neutral membership must not enter a persona query."); });
     const requests = new RequestsService({ executeQuery } as unknown as DatabaseService);
+    const publishedAudience = vi.spyOn(requests as unknown as { policyAcknowledgementItems(...args: unknown[]): Promise<unknown[]> }, "policyAcknowledgementItems").mockResolvedValue([]);
     expect(await requests.workspaceItems(user, {
       school_id: schoolId, school_name: snapshot.institution.name, timezone: snapshot.institution.timezone,
       environment_namespace_id: snapshot.environment_namespace_id, recorded_at: at.toISOString(),
       membership_roles: ["member"], relationships: [], assignments: [],
     })).toEqual([]);
+    expect(publishedAudience).toHaveBeenCalledWith(user, schoolId);
     expect(executeQuery).not.toHaveBeenCalled();
   });
 

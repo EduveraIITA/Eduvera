@@ -63,3 +63,19 @@ test('retained guardian queue decisions prove their outcome and verified payment
   assert.equal(feesResultMatches(intent, { outcome: 'verified', payment_id: null }), false);
   assert.equal(feesIntentValid({ ...intent, body: { ...intent.body, verified_funds: false } }, scope, school), false);
 });
+
+test('Finance delegation records only an exact reviewed document and recovers the matching source command', () => {
+  const initial: FeesIntent = { version: 1, scope, schoolId: school, sourceId: school, kind: 'authoritySourceDraft', body: { command_id: command, expected: null, holder_user_id: id(20), holder_person_id: person, confirmed: true, document: { issuer: 'College Board', title: 'Payment plan delegation', reference: 'Resolution 15', provision: 'Finance approves payment plans', effective_from: '2026-10-29', effective_until: null, max_amount_inr: 30000 } } };
+  assert.equal(feesIntentValid(initial, scope, school), true);
+  assert.equal(feesPath(initial), `/api/v1/schools/${school}/governance/fee-authority/source/draft/`);
+  assert.equal(feesIntentValid({ ...initial, body: { ...initial.body, confirmed: false } }, scope, school), false);
+  const expected = { source: { id: source, revision: 1 }, office: { id: id(11), revision: 1 }, appointment: { id: id(12), revision: 1 }, mandate: { id: id(13), revision: 1 } };
+  const review: FeesIntent = { ...initial, sourceId: expected.mandate.id, kind: 'authoritySourceReview', body: { command_id: command, expected, confirmed: true, review_note: 'Original documented decision verified.' } };
+  assert.equal(feesIntentValid(review, scope, school), true);
+  assert.equal(feesPath(review), `/api/v1/schools/${school}/governance/fee-authority/source/review/`);
+  const confirmation = { handler: 'governance.fee_authority_source', command_id: command, action: 'review', state: 'accepted', result: { mandate_id: expected.mandate.id, revision: 2, state: 'verified' } };
+  assert.equal(feesConfirmation(review, { school_id: school, confirmation })?.state, 'accepted');
+  assert.equal(feesConfirmation(review, { school_id: school, confirmation: { ...confirmation, command_id: id(6) } }), null);
+  assert.equal(feesConfirmation(review, { school_id: school, confirmation: { ...confirmation, result: { ...confirmation.result, mandate_id: invoice } } }), null);
+  assert.equal(feesConfirmation(review, { school_id: school, confirmation: { ...confirmation, action: 'draft' } }), null);
+});

@@ -53,7 +53,7 @@ function UpdatesRecipient({ notice, recipient, command, now, canAssist, onDirty 
     } catch (cause) { setError(cause instanceof Error ? cause.message : 'The recipient record could not be prepared.'); }
   }
   return <Section title={recipient.recipient_name}>
-    <DomainText>{recipient.student_name ?? label(recipient.recipient_role)}</DomainText>
+    <DomainText>{recipient.student_name ?? (recipient.recipient_role === 'person' ? 'Course learner' : label(recipient.recipient_role))}</DomainText>
     <Text selectable style={{ color: colors.ink }}>{[recipient.contact_phone, recipient.contact_email].filter(Boolean).join(' · ') || 'No contact details on file.'}</Text>
     {recipient.responded_at ? <Row title={recipient.response_value || 'Acknowledged'} detail={`${label(recipient.response_channel ?? 'app')} · Observed ${time(recipient.response_observed_at)}\nRecorded ${time(recipient.responded_at)}${recipient.response_note ? `\n${recipient.response_note}` : ''}`} /> : null}
     {changed ? <><Notice tone="warning" message="This recipient’s response changed. Your entries are retained; review the current response before another action." /><ControlButton title="Use current recipient revision" disabled={command.blocked} onPress={() => setSource(recipient)} /></> : null}

@@ -304,6 +304,8 @@ function requestWork(item: RequestInboxItem, at: Date, timeZone: string): Worksp
       source: { domain: "restricted_care", kind: "restricted_care_case", id: item.source_id, action: "review", revision: item.source_revision ?? null },
     } : {}),
     ...(item.kind === "policy_acknowledgement" ? {
+      direction: "needs_me",
+      state: "action_required",
       source: { domain: "governance", kind: "policy_version", id: item.source_id, action: "acknowledge", revision: item.source_revision ?? null },
     } : {}),
     ...(item.kind === "assessment_invigilation" ? { source: invigilationWorkSource(item.source_id, null) } : {}),

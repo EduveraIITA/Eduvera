@@ -15,6 +15,8 @@ export type PlanningDb = DatabaseService | Transaction<Database>;
 /** Internal projection scope; omitted means every canonical source family. */
 export interface ActivityOccurrenceQuery {
   source?: 'activity' | 'academic' | 'non_academic';
+  /** Exact published activity plans selected by a domain consumer. */
+  plan_version_ids?: readonly string[];
   includeEventDutyAvailability?: boolean;
   draftDates?: { from: string; until: string };
   expectedOverlap?: { starts_at: string; ends_at: string };
@@ -126,6 +128,7 @@ function scheduledOccurrenceSource(schoolId:string,from:string,until:string,incl
         WHERE ${query.source === 'academic' ? sql`false` : sql`true`}
           AND version.school_id=${schoolId}::uuid AND version.planning_origin='activity'
           AND (version.state IN ('published','cancelled') OR version.id=${includeDraftId ?? null}::uuid)
+          ${query.plan_version_ids ? sql`AND version.id=ANY(${query.plan_version_ids}::uuid[])` : sql``}
           ${query.draftDates && includeDraftId ? sql`AND (version.id<>${includeDraftId}::uuid
             OR day::date BETWEEN ${query.draftDates.from}::date AND ${query.draftDates.until}::date)` : sql``}
           ${query.offering_id ? sql`AND version.offering_id=${query.offering_id}::uuid` : sql``}
@@ -204,14 +207,16 @@ export class ActivityOccurrenceEngine {
   constructor(private readonly identities: HumanAgentIdentityPort, private readonly responsibilities: ResponsibilityProjectionPort) {}
   async expand(db: PlanningDb, schoolId: string, from: string, until: string, includeDraftId?: string, query: ActivityOccurrenceQuery = {}): Promise<ActivityOccurrence[]> {
     const raw=(await scheduledOccurrenceSource(schoolId,from,until,includeDraftId,query).execute(db)).rows;
+    const captured=await this.capturedActivityPeople(db,schoolId,raw.flatMap((row,index)=>row.source==='activity'&&row.plan_version_id
+      ? [{index,version_id:row.plan_version_id,at:new Date(row.starts_at).toISOString()}]:[]));
     const result: ActivityOccurrence[] = [];
-    for (const row of raw) {
+    for (const [index,row] of raw.entries()) {
       if (row.plan_version_id === includeDraftId && (row.gap || isAmbiguousLocalInstant(new Date(row.starts_at).toISOString(), row.timezone)
         || isAmbiguousLocalInstant(new Date(row.ends_at).toISOString(), row.timezone)))
         throw new BadRequestException(`The time on ${row.local_date} does not identify one existing instant because of a daylight-saving clock change. Choose an unambiguous local time.`);
       const id = activityOccurrenceId(schoolId, row.source, row.source_ref, row.local_date);
       const participants = row.source === 'activity'
-        ? await this.activityPeople(db, schoolId, row.plan_version_id!, row.local_date, new Date(row.starts_at).toISOString())
+        ? captured.get(index)??await this.activityPeople(db, schoolId, row.plan_version_id!, row.local_date, new Date(row.starts_at).toISOString())
         : await this.academicPeople(db, schoolId, row.context_ref!, row.term_id!, row.local_date, row.scheduled_teacher_id, new Date(row.starts_at).toISOString(), row.teacher_person_id);
       result.push({ ...row, id, starts_at: new Date(row.starts_at).toISOString(), ends_at: new Date(row.ends_at).toISOString(), participants });
     }
@@ -259,20 +264,39 @@ export class ActivityOccurrenceEngine {
     return result.sort((left,right)=>left.starts_at.localeCompare(right.starts_at)||left.id.localeCompare(right.id));
   }
 
+  /** Read the same frozen effective roster for each exact published occurrence
+   * in bounded batches. A published empty roster is distinct from an uncaptured
+   * draft, which still resolves through its ordinary source-specific logic. */
+  async capturedActivityPeople(db:PlanningDb,schoolId:string,requests:Array<{index:number;version_id:string;at:string}>):Promise<Map<number,ActivityParticipant[]>> {
+    const result=new Map<number,ActivityParticipant[]>();
+    for(let offset=0;offset<requests.length;offset+=500){
+      const rows=(await sql<ActivityParticipant & {request_index:number}>`WITH requested AS (
+        SELECT request_index,version_id,starts_at FROM jsonb_to_recordset(${JSON.stringify(requests.slice(offset,offset+500).map(request=>({request_index:request.index,version_id:request.version_id,starts_at:request.at})))}::jsonb)
+          AS request(request_index integer,version_id uuid,starts_at timestamptz))
+        SELECT DISTINCT ON(request.request_index,source.person_id) request.request_index,source.person_id,source.label,source.participation_role,
+          source.source_kind,source.source_ref,source.source_revision,source.person_revision,'required'::text AS requirement,
+          bool_or(source.source_kind<>'person' OR source.participation_role<>'lead' OR selected.person_id IS NOT NULL)
+            OVER(PARTITION BY request.request_index,source.person_id) AS attendance_expected
+        FROM requested request JOIN schedule_plan_publication_evidence evidence ON evidence.version_id=request.version_id AND evidence.school_id=${schoolId}::uuid
+        LEFT JOIN schedule_plan_roster_sources source ON source.version_id=request.version_id AND source.school_id=evidence.school_id
+          AND source.effective_from<=request.starts_at AND (source.effective_until IS NULL OR source.effective_until>request.starts_at)
+        LEFT JOIN schedule_plan_people selected ON selected.version_id=source.version_id AND selected.school_id=source.school_id AND selected.person_id=source.person_id
+        ORDER BY request.request_index,source.person_id,(source.participation_role='lead') DESC,source.source_kind,source.source_ref`.execute(db)).rows;
+      for(const {request_index,...person} of rows){
+        const roster=result.get(request_index)??[];
+        if(person.person_id)roster.push(person);
+        result.set(request_index,roster);
+      }
+    }
+    return result;
+  }
+
   async activityPeople(db: PlanningDb, schoolId: string, versionId: string, date: string, at: string): Promise<ActivityParticipant[]> {
-    const captured = (await sql`SELECT version_id FROM schedule_plan_publication_evidence WHERE version_id=${versionId}::uuid AND school_id=${schoolId}::uuid`.execute(db)).rows[0];
     // A retained lead claim proves a scheduling commitment, not enrolment. Use
     // only captured sources and immutable explicit selections, never today's
     // group membership, to retain legitimate overlapping participant roles.
-    if (captured) return (await sql<ActivityParticipant>`SELECT DISTINCT ON(source.person_id) source.person_id,source.label,source.participation_role,
-        source.source_kind,source.source_ref,source.source_revision,source.person_revision,'required'::text AS requirement,
-        bool_or(source.source_kind<>'person' OR source.participation_role<>'lead' OR selected.person_id IS NOT NULL)
-          OVER(PARTITION BY source.person_id) AS attendance_expected
-      FROM schedule_plan_roster_sources source LEFT JOIN schedule_plan_people selected
-        ON selected.version_id=source.version_id AND selected.school_id=source.school_id AND selected.person_id=source.person_id
-      WHERE source.version_id=${versionId}::uuid AND source.school_id=${schoolId}::uuid
-        AND source.effective_from<=${at}::timestamptz AND (source.effective_until IS NULL OR source.effective_until>${at}::timestamptz)
-      ORDER BY source.person_id,(source.participation_role='lead') DESC,source.source_kind,source.source_ref`.execute(db)).rows;
+    const captured=(await this.capturedActivityPeople(db,schoolId,[{index:0,version_id:versionId,at}])).get(0);
+    if(captured)return captured;
     const people = (await sql<ActivityParticipant>`
       WITH class_enrollments AS (${activityClassEnrollmentSources(schoolId, versionId)}), expected AS (
         SELECT selected.person_id,'person'::text AS source_kind,selected.person_id::text AS source_ref,person.revision AS source_revision,true AS attendance_expected

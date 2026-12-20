@@ -993,6 +993,10 @@ export class ActivityPlanningService {
 
   async ensureOccurrences(schoolId: string, from: string, until: string, transaction?: PlanningDb, query: ActivityOccurrenceQuery = {}): Promise<ActivityOccurrence[]> {
     const work = async (db: PlanningDb) => {
+      // Overlapping ranges can acquire Core projection locks in different plan
+      // order. Use the same institution lock as schedule publication before
+      // retaining occurrences and their projections in one transaction.
+      await lockSchedule(db, schoolId);
       const occurrences = await this.engine.expand(db, schoolId, from, until, undefined, query);
       await this.engine.retain(db, occurrences);
       const retained = await this.getOccurrences(schoolId, occurrences.map(occurrence => occurrence.id), db);

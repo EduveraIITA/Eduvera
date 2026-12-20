@@ -19,6 +19,12 @@ export class PermissionGuard implements CanActivate {
     if(context.getClass().name==='CoordinationController' && (query.context==='guardian' || body.context==='guardian')) return true;
     const supplied=params.schoolId || query.school_id || (typeof body.school_id==='string' ? body.school_id : undefined);
     const controller=context.getClass().name;
+    // A canonical person's receipt is checked against their active endpoint and
+    // exact addressed notice by NoticesService, independently of staff grants.
+    if(controller==='NoticesController' && permission==='messages.view' &&
+      (context.getHandler().name==='list' || context.getHandler().name==='detail' || context.getHandler().name==='open' || context.getHandler().name==='respond') &&
+      (query.scope==='self' && typeof query.person_id==='string' || body.scope==='self' && typeof body.person_id==='string')) return true;
+
     const selectedChatCampus = controller === 'ChatController' && permission === 'safeguarding.review';
     if (selectedChatCampus && (!req.authUser.active_school_id || supplied && supplied !== req.authUser.active_school_id)) {
       throw new ForbiddenException('Select the campus before opening its private reports.');

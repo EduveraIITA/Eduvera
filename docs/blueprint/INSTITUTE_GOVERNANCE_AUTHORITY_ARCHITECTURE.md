@@ -103,6 +103,19 @@ The server evaluates both. Navigation is a projection, not an enforcement bounda
 
 ## Setup states
 
+### Finance payment-plan delegation
+
+The existing named Finance authority can be recorded from a genuine institution delegation
+document, including issuer, provision, effective interval, exact linked officeholder and an
+enforceable amount limit. A separate current administrator reviews the exact unchanged source,
+office, appointment and mandate revisions. The named holder, with current fee-management access,
+then adopts that specific mandate in Finance. Adult self-payer access is enabled separately for
+each invoice and its current linked beneficiary, with explicit dated adult-payer attestation.
+Learners can request instalment dates for their own invoice. The current decision holder reviews
+the proposal independently. Approval changes agreed dates and does not create a payment.
+Expired, ambiguous or unsupported delegation conditions fail closed, and adopted authority
+changes remain governed by the existing source-backed authority lifecycle.
+
 Authority records use explicit states. A saved draft must never look adopted.
 
 - Source: `draft -> recorded/self_attested -> verified -> superseded`.

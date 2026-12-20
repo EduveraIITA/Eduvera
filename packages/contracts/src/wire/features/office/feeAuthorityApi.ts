@@ -29,3 +29,25 @@ export interface FeeAuthorityWorkspace {
   reasons: string[];
   confirmation?: { state: "not_found" | "pending" | "accepted" | "not_accepted"; adoption_id?: string; rule_id?: string; revision?: number };
 }
+
+export interface FeeAuthoritySourceDocument {
+  issuer: string;
+  title: string;
+  reference: string;
+  provision: string;
+  effective_from: string;
+  effective_until: string | null;
+  max_amount_inr: number | null;
+}
+export type FeeAuthoritySourceExpected = Record<'source' | 'office' | 'appointment' | 'mandate', { id: string; revision: number }>;
+export interface FeeAuthoritySourceWorkspace {
+  school_id: string;
+  today: string;
+  state: 'not_configured' | 'draft' | 'existing_authority' | 'unavailable';
+  can_prepare: boolean;
+  can_review: boolean;
+  candidates: { user_id: string; person_id: string; name: string }[];
+  draft: { expected: FeeAuthoritySourceExpected; holder_user_id: string; holder_person_id: string; holder_name: string; document: FeeAuthoritySourceDocument } | null;
+  reason: string | null;
+  confirmation?: { handler: 'governance.fee_authority_source'; command_id: string; action: 'draft' | 'review' | null; state: 'not_found' | 'pending' | 'accepted' | 'not_accepted'; result?: { mandate_id: string; revision: number; state: 'draft' | 'verified' } };
+}
