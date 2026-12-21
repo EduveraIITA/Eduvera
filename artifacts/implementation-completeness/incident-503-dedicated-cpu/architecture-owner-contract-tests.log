@@ -1,0 +1,13 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/database-query-metrics.test.ts (3 tests) 109ms
+ ✓ test/workspace-manifest.test.ts (54 tests) 33ms
+ ✓ test/workspace-projection-reads.test.ts (6 tests) 9ms
+ ✓ test/requests.test.ts (22 tests) 9ms
+ ✓ test/community-workspace.contribution.test.ts (5 tests) 5ms
+
+ Test Files  5 passed (5)
+      Tests  90 passed (90)
+   Start at  14:51:53
+   Duration  1.52s (transform 246ms, setup 0ms, collect 909ms, tests 165ms, environment 0ms, prepare 113ms)

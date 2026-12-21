@@ -9384,3 +9384,39 @@ capacity, with its billing and shared-database restart implications, requires
 the owner's approval and another sustained acceptance run. This incident is
 therefore improved and software remediation deployed, but sustained reliability
 is still an open acceptance gate.
+
+
+### Customer incident: approved dedicated capacity and query ownership
+
+On 21 December 2026, the owner approved and we completed the exact
+`db-custom-1-3840` resize of the existing production Cloud SQL instance,
+following successful on-demand backup 1797843828038. The connection budget
+and application concurrency remain as configured. The previous release then
+passed all 64 director/faculty sustained requests (p95 3.387s, max 3.802s)
+and eight desktop/mobile browser route checks. Cloud Monitoring showed
+memory utilization at 100% before the resize and approximately 32% afterward
+in the sampled periods. The post-resize Cloud Run log sample had no HTTP 5xx.
+Three enabled Cloud Monitoring incident policies now cover database resource
+pressure, repeated customer service 5xx and sustained latency; no external
+notification channel is configured.
+
+The query ownership correction and content-free API route SQL telemetry
+were pushed as customer source `ea34398306414e673cf499f38de84b7622487f61`.
+Local targeted regression, fast suites, lint, types, conformance and release
+checks passed. [Evidence, reproducible acceptance and outstanding release
+checks](../artifacts/implementation-completeness/incident-503-dedicated-cpu/README.md)
+are maintained together, with the [gated customer
+deployment](https://github.com/EduveraIITA/Eduvera/actions/runs/50769126346).
+
+The [customer release receipt](../artifacts/implementation-completeness/incident-503-dedicated-cpu/release/release.json)
+confirms the new revision reached 100% traffic with candidate and public
+smoke passing. A fresh 64-request sustained test passed (p95 3.639s, maximum
+4.227s, zero errors, with both sessions revoked). The new route-attributed
+counters recorded 262 SQL queries for a director Workspace and 271 for a
+faculty Workspace, compared with older global window ranges of 301–302 and
+277–310. The baseline includes incidental background work, so these are
+observed improvements and not identical-instrumentation estimates.
+The final desktop/mobile browser checks also passed Today, Work, Areas, and
+Insights, with eight screenshots and logout HTTP 204. Source, deployment,
+resource observations, monitoring definitions and the reusable acceptance
+program are retained in the incident evidence folder.

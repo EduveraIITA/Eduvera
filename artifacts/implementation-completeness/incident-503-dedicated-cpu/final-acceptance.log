@@ -1,0 +1,17 @@
+{'role': 'director', 'path': '/api/v1/workspace', 'wave': 0, 'status': 200, 'ms': 1867, 'shape': True, 'routeDelta': {'requests': 1.0, 'queries': 262.0, 'query_seconds': 2.5318909470000945, 'query_failures': 0.0}}
+{'role': 'director', 'path': '/api/v1/auth/me/', 'wave': 0, 'status': 200, 'ms': 224, 'shape': True, 'routeDelta': {'requests': 1.0, 'queries': 15.0, 'query_seconds': 0.08555714699999953, 'query_failures': 0.0}}
+{'role': 'director', 'path': '/api/v1/auth/pro-features/', 'wave': 0, 'status': 200, 'ms': 144, 'shape': True, 'routeDelta': {'requests': 1.0, 'queries': 3.0, 'query_seconds': 0.014541846000007354, 'query_failures': 0.0}}
+{'role': 'director', 'path': '/api/v1/notifications/?limit=1', 'wave': 0, 'status': 200, 'ms': 531, 'shape': True, 'routeDelta': {'requests': 1.0, 'queries': 5.0, 'query_seconds': 0.3945391399999935, 'query_failures': 0.0}}
+{'role': 'faculty', 'path': '/api/v1/workspace', 'wave': 0, 'status': 200, 'ms': 1989, 'shape': True, 'routeDelta': {'requests': 1.0, 'queries': 271.0, 'query_seconds': 2.8254523370000384, 'query_failures': 0.0}}
+{'role': 'faculty', 'path': '/api/v1/auth/me/', 'wave': 0, 'status': 200, 'ms': 189, 'shape': True, 'routeDelta': {'requests': 1.0, 'queries': 10.0, 'query_seconds': 0.06661805299999832, 'query_failures': 0.0}}
+{'role': 'faculty', 'path': '/api/v1/auth/pro-features/', 'wave': 0, 'status': 200, 'ms': 138, 'shape': True, 'routeDelta': {'requests': 1.0, 'queries': 3.0, 'query_seconds': 0.012384901000012176, 'query_failures': 0.0}}
+{'role': 'faculty', 'path': '/api/v1/notifications/?limit=1', 'wave': 0, 'status': 200, 'ms': 764, 'shape': True, 'routeDelta': {'requests': 1.0, 'queries': 5.0, 'query_seconds': 0.6578844820000085, 'query_failures': 0.0}}
+wave 1 [(200, 3557), (200, 3421), (200, 272), (200, 250), (200, 142), (200, 132), (200, 1053), (200, 1858)]
+wave 2 [(200, 3280), (200, 3058), (200, 200), (200, 215), (200, 132), (200, 136), (200, 1122), (200, 1458)]
+wave 3 [(200, 3523), (200, 3034), (200, 207), (200, 224), (200, 126), (200, 138), (200, 394), (200, 1674)]
+wave 4 [(200, 2970), (200, 2793), (200, 209), (200, 207), (200, 113), (200, 127), (200, 296), (200, 1076)]
+wave 5 [(200, 3639), (200, 3457), (200, 657), (200, 486), (200, 227), (200, 156), (200, 948), (200, 2028)]
+wave 6 [(200, 1895), (200, 3701), (200, 219), (200, 278), (200, 116), (200, 117), (200, 390), (200, 1237)]
+wave 7 [(200, 2341), (200, 4227), (200, 251), (200, 225), (200, 115), (200, 143), (200, 230), (200, 1149)]
+wave 8 [(200, 2122), (200, 3844), (200, 386), (200, 194), (200, 140), (200, 169), (200, 353), (200, 1621)]
+passed {'wavesRequests': 64, 'p95Ms': 3639, 'maxMs': 4227, 'failures': 0, 'routeTelemetryFailures': 0, 'acceptanceCriteria': {'maxP95Ms': 5000, 'maxIndividualMs': 10000, 'maxFailures': 0}}

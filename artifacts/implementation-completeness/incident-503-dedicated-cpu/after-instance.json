@@ -1,0 +1,25 @@
+{
+  "databaseVersion": "POSTGRES_17",
+  "name": "eduera-db",
+  "region": "asia-south1",
+  "settings": {
+    "activationPolicy": "ALWAYS",
+    "availabilityType": "ZONAL",
+    "backupConfiguration": {
+      "backupRetentionSettings": {
+        "retainedBackups": 7,
+        "retentionUnit": "COUNT"
+      },
+      "backupTier": "STANDARD",
+      "enabled": true,
+      "kind": "sql#backupConfiguration",
+      "startTime": "20:00",
+      "transactionLogRetentionDays": 7,
+      "transactionalLogStorageState": "TRANSACTIONAL_LOG_STORAGE_STATE_UNSPECIFIED"
+    },
+    "dataDiskSizeGb": "10",
+    "edition": "ENTERPRISE",
+    "tier": "db-custom-1-3840"
+  },
+  "state": "RUNNABLE"
+}

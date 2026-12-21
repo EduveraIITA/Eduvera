@@ -1,0 +1,107 @@
+[
+  {
+    "displayName": "ThatCampus shared database sustained resource pressure",
+    "name": "projects/eduera-511111/alertPolicies/12269448152856033089",
+    "enabled": true,
+    "conditions": [
+      {
+        "conditionThreshold": {
+          "filter": "metric.type=\"cloudsql.googleapis.com/database/cpu/utilization\" AND resource.type=\"cloudsql_database\" AND resource.labels.database_id=\"eduera-511111:eduera-db\"",
+          "comparison": "COMPARISON_GT",
+          "thresholdValue": 0.85,
+          "duration": "600s",
+          "trigger": {
+            "count": 1
+          },
+          "aggregations": [
+            {
+              "alignmentPeriod": "300s",
+              "perSeriesAligner": "ALIGN_MEAN"
+            }
+          ]
+        },
+        "displayName": "Dedicated CPU >85% sustained",
+        "name": "projects/eduera-511111/alertPolicies/12269448152856033089/conditions/12269448152856034632"
+      },
+      {
+        "conditionThreshold": {
+          "filter": "metric.type=\"cloudsql.googleapis.com/database/memory/utilization\" AND resource.type=\"cloudsql_database\" AND resource.labels.database_id=\"eduera-511111:eduera-db\"",
+          "comparison": "COMPARISON_GT",
+          "thresholdValue": 0.85,
+          "duration": "600s",
+          "trigger": {
+            "count": 1
+          },
+          "aggregations": [
+            {
+              "alignmentPeriod": "300s",
+              "perSeriesAligner": "ALIGN_MEAN"
+            }
+          ]
+        },
+        "displayName": "Database memory >85% sustained",
+        "name": "projects/eduera-511111/alertPolicies/12269448152856033089/conditions/12269448152856033781"
+      }
+    ],
+    "channelCount": 0,
+    "validity": {}
+  },
+  {
+    "displayName": "ThatCampus customer API repeated server errors",
+    "name": "projects/eduera-511111/alertPolicies/8793956570559189649",
+    "enabled": true,
+    "conditions": [
+      {
+        "conditionThreshold": {
+          "filter": "metric.type=\"run.googleapis.com/request_count\" AND resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"thatcampus-dt\" AND resource.labels.location=\"asia-south1\" AND metric.labels.response_code_class=\"5xx\"",
+          "comparison": "COMPARISON_GT",
+          "thresholdValue": 2,
+          "duration": "0s",
+          "trigger": {
+            "count": 1
+          },
+          "aggregations": [
+            {
+              "alignmentPeriod": "300s",
+              "perSeriesAligner": "ALIGN_DELTA",
+              "crossSeriesReducer": "REDUCE_SUM"
+            }
+          ]
+        },
+        "displayName": "More than two HTTP 5xx in five minutes",
+        "name": "projects/eduera-511111/alertPolicies/8793956570559189649/conditions/8793956570559192722"
+      }
+    ],
+    "channelCount": 0,
+    "validity": {}
+  },
+  {
+    "displayName": "ThatCampus customer service sustained slow responses",
+    "name": "projects/eduera-511111/alertPolicies/8793956570559189998",
+    "enabled": true,
+    "conditions": [
+      {
+        "conditionThreshold": {
+          "filter": "metric.type=\"run.googleapis.com/request_latencies\" AND resource.type=\"cloud_run_revision\" AND resource.labels.service_name=\"thatcampus-dt\" AND resource.labels.location=\"asia-south1\"",
+          "comparison": "COMPARISON_GT",
+          "thresholdValue": 5000,
+          "duration": "300s",
+          "trigger": {
+            "count": 1
+          },
+          "aggregations": [
+            {
+              "alignmentPeriod": "300s",
+              "perSeriesAligner": "ALIGN_PERCENTILE_95",
+              "crossSeriesReducer": "REDUCE_MAX"
+            }
+          ]
+        },
+        "displayName": "Per-route p95 >5 seconds",
+        "name": "projects/eduera-511111/alertPolicies/8793956570559189998/conditions/8793956570559193071"
+      }
+    ],
+    "channelCount": 0,
+    "validity": {}
+  }
+]

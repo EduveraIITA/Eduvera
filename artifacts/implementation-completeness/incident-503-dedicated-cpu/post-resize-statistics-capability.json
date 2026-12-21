@@ -1,0 +1,12 @@
+[
+  {
+    "result": "f",
+    "exit": 0,
+    "failure": null
+  },
+  {
+    "result": "1|0|5",
+    "exit": 0,
+    "failure": null
+  }
+]

@@ -1,0 +1,26 @@
+[
+  {
+    "name": "projects/eduera-511111/alertPolicies/12269448152856033089",
+    "displayName": "ThatCampus shared database sustained resource pressure",
+    "enabled": true,
+    "conditions": 2,
+    "notificationChannels": 0,
+    "created": true
+  },
+  {
+    "name": "projects/eduera-511111/alertPolicies/8793956570559189649",
+    "displayName": "ThatCampus customer API repeated server errors",
+    "enabled": true,
+    "conditions": 1,
+    "notificationChannels": 0,
+    "created": true
+  },
+  {
+    "name": "projects/eduera-511111/alertPolicies/8793956570559189998",
+    "displayName": "ThatCampus customer service sustained slow responses",
+    "enabled": true,
+    "conditions": 1,
+    "notificationChannels": 0,
+    "created": true
+  }
+]

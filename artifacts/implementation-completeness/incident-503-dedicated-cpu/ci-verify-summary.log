@@ -1,0 +1,15 @@
+verify	Strict source conformance, types and build	2026-12-21T09:23:37.3349581Z Simulation conformance lock verified (sha256:c05d024e38a0a96d7558e3ede2087a39b65764b14815450333d1bfd2772d15dc).
+verify	Disposable database and relevant backend behavior	2026-12-21T09:26:37.2159662Z  Test Files  95 passed (95)
+verify	Disposable database and relevant backend behavior	2026-12-21T09:26:37.2160537Z       Tests  628 passed (628)
+verify	Disposable database and relevant backend behavior	2026-12-21T09:26:45.8299390Z  Test Files  5 passed (5)
+verify	Disposable database and relevant backend behavior	2026-12-21T09:26:45.8300267Z       Tests  43 passed (43)
+verify	Native identity, role revocation and real isolated-world regressions	2026-12-21T09:35:32.0774675Z  Test Files  72 passed (72)
+verify	Native identity, role revocation and real isolated-world regressions	2026-12-21T09:35:32.0775372Z       Tests  396 passed (396)
+verify	Universal application and release guard tests	2026-12-21T09:36:57.8790633Z ℹ pass 2479
+verify	Universal application and release guard tests	2026-12-21T09:36:57.8790797Z ℹ fail 0
+verify	Universal application and release guard tests	2026-12-21T09:36:57.8791132Z ℹ skipped 0
+verify	Universal application and release guard tests	2026-12-21T09:36:57.8791292Z ℹ todo 0
+verify	Universal application and release guard tests	2026-12-21T09:37:00.2003566Z ℹ pass 45
+verify	Universal application and release guard tests	2026-12-21T09:37:00.2003762Z ℹ fail 0
+verify	Universal application and release guard tests	2026-12-21T09:37:00.2004175Z ℹ skipped 0
+verify	Universal application and release guard tests	2026-12-21T09:37:00.2004382Z ℹ todo 0

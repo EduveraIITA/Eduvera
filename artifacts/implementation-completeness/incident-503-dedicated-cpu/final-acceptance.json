@@ -1,0 +1,1067 @@
+{
+  "origin": "https://app2.thatcampus.com",
+  "startedAt": "2026-12-21T09:47:56.608052+00:00",
+  "maxConcurrent": 4,
+  "waveCount": 8,
+  "intervalSeconds": 30,
+  "measurements": [
+    {
+      "role": "director",
+      "path": "/api/v1/workspace",
+      "wave": 0,
+      "status": 200,
+      "ms": 1867,
+      "shape": true,
+      "routeDelta": {
+        "requests": 1.0,
+        "queries": 262.0,
+        "query_seconds": 2.5318909470000945,
+        "query_failures": 0.0
+      }
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/auth/me/",
+      "wave": 0,
+      "status": 200,
+      "ms": 224,
+      "shape": true,
+      "routeDelta": {
+        "requests": 1.0,
+        "queries": 15.0,
+        "query_seconds": 0.08555714699999953,
+        "query_failures": 0.0
+      }
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/auth/pro-features/",
+      "wave": 0,
+      "status": 200,
+      "ms": 144,
+      "shape": true,
+      "routeDelta": {
+        "requests": 1.0,
+        "queries": 3.0,
+        "query_seconds": 0.014541846000007354,
+        "query_failures": 0.0
+      }
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/notifications/?limit=1",
+      "wave": 0,
+      "status": 200,
+      "ms": 531,
+      "shape": true,
+      "routeDelta": {
+        "requests": 1.0,
+        "queries": 5.0,
+        "query_seconds": 0.3945391399999935,
+        "query_failures": 0.0
+      }
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/workspace",
+      "wave": 0,
+      "status": 200,
+      "ms": 1989,
+      "shape": true,
+      "routeDelta": {
+        "requests": 1.0,
+        "queries": 271.0,
+        "query_seconds": 2.8254523370000384,
+        "query_failures": 0.0
+      }
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/auth/me/",
+      "wave": 0,
+      "status": 200,
+      "ms": 189,
+      "shape": true,
+      "routeDelta": {
+        "requests": 1.0,
+        "queries": 10.0,
+        "query_seconds": 0.06661805299999832,
+        "query_failures": 0.0
+      }
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/auth/pro-features/",
+      "wave": 0,
+      "status": 200,
+      "ms": 138,
+      "shape": true,
+      "routeDelta": {
+        "requests": 1.0,
+        "queries": 3.0,
+        "query_seconds": 0.012384901000012176,
+        "query_failures": 0.0
+      }
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/notifications/?limit=1",
+      "wave": 0,
+      "status": 200,
+      "ms": 764,
+      "shape": true,
+      "routeDelta": {
+        "requests": 1.0,
+        "queries": 5.0,
+        "query_seconds": 0.6578844820000085,
+        "query_failures": 0.0
+      }
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/workspace",
+      "wave": 1,
+      "status": 200,
+      "ms": 3557,
+      "shape": true
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/workspace",
+      "wave": 1,
+      "status": 200,
+      "ms": 3421,
+      "shape": true
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/auth/me/",
+      "wave": 1,
+      "status": 200,
+      "ms": 272,
+      "shape": true
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/auth/me/",
+      "wave": 1,
+      "status": 200,
+      "ms": 250,
+      "shape": true
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/auth/pro-features/",
+      "wave": 1,
+      "status": 200,
+      "ms": 142,
+      "shape": true
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/auth/pro-features/",
+      "wave": 1,
+      "status": 200,
+      "ms": 132,
+      "shape": true
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/notifications/?limit=1",
+      "wave": 1,
+      "status": 200,
+      "ms": 1053,
+      "shape": true
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/notifications/?limit=1",
+      "wave": 1,
+      "status": 200,
+      "ms": 1858,
+      "shape": true
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/workspace",
+      "wave": 2,
+      "status": 200,
+      "ms": 3280,
+      "shape": true
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/workspace",
+      "wave": 2,
+      "status": 200,
+      "ms": 3058,
+      "shape": true
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/auth/me/",
+      "wave": 2,
+      "status": 200,
+      "ms": 200,
+      "shape": true
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/auth/me/",
+      "wave": 2,
+      "status": 200,
+      "ms": 215,
+      "shape": true
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/auth/pro-features/",
+      "wave": 2,
+      "status": 200,
+      "ms": 132,
+      "shape": true
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/auth/pro-features/",
+      "wave": 2,
+      "status": 200,
+      "ms": 136,
+      "shape": true
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/notifications/?limit=1",
+      "wave": 2,
+      "status": 200,
+      "ms": 1122,
+      "shape": true
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/notifications/?limit=1",
+      "wave": 2,
+      "status": 200,
+      "ms": 1458,
+      "shape": true
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/workspace",
+      "wave": 3,
+      "status": 200,
+      "ms": 3523,
+      "shape": true
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/workspace",
+      "wave": 3,
+      "status": 200,
+      "ms": 3034,
+      "shape": true
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/auth/me/",
+      "wave": 3,
+      "status": 200,
+      "ms": 207,
+      "shape": true
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/auth/me/",
+      "wave": 3,
+      "status": 200,
+      "ms": 224,
+      "shape": true
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/auth/pro-features/",
+      "wave": 3,
+      "status": 200,
+      "ms": 126,
+      "shape": true
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/auth/pro-features/",
+      "wave": 3,
+      "status": 200,
+      "ms": 138,
+      "shape": true
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/notifications/?limit=1",
+      "wave": 3,
+      "status": 200,
+      "ms": 394,
+      "shape": true
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/notifications/?limit=1",
+      "wave": 3,
+      "status": 200,
+      "ms": 1674,
+      "shape": true
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/workspace",
+      "wave": 4,
+      "status": 200,
+      "ms": 2970,
+      "shape": true
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/workspace",
+      "wave": 4,
+      "status": 200,
+      "ms": 2793,
+      "shape": true
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/auth/me/",
+      "wave": 4,
+      "status": 200,
+      "ms": 209,
+      "shape": true
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/auth/me/",
+      "wave": 4,
+      "status": 200,
+      "ms": 207,
+      "shape": true
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/auth/pro-features/",
+      "wave": 4,
+      "status": 200,
+      "ms": 113,
+      "shape": true
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/auth/pro-features/",
+      "wave": 4,
+      "status": 200,
+      "ms": 127,
+      "shape": true
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/notifications/?limit=1",
+      "wave": 4,
+      "status": 200,
+      "ms": 296,
+      "shape": true
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/notifications/?limit=1",
+      "wave": 4,
+      "status": 200,
+      "ms": 1076,
+      "shape": true
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/workspace",
+      "wave": 5,
+      "status": 200,
+      "ms": 3639,
+      "shape": true
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/workspace",
+      "wave": 5,
+      "status": 200,
+      "ms": 3457,
+      "shape": true
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/auth/me/",
+      "wave": 5,
+      "status": 200,
+      "ms": 657,
+      "shape": true
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/auth/me/",
+      "wave": 5,
+      "status": 200,
+      "ms": 486,
+      "shape": true
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/auth/pro-features/",
+      "wave": 5,
+      "status": 200,
+      "ms": 227,
+      "shape": true
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/auth/pro-features/",
+      "wave": 5,
+      "status": 200,
+      "ms": 156,
+      "shape": true
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/notifications/?limit=1",
+      "wave": 5,
+      "status": 200,
+      "ms": 948,
+      "shape": true
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/notifications/?limit=1",
+      "wave": 5,
+      "status": 200,
+      "ms": 2028,
+      "shape": true
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/workspace",
+      "wave": 6,
+      "status": 200,
+      "ms": 1895,
+      "shape": true
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/workspace",
+      "wave": 6,
+      "status": 200,
+      "ms": 3701,
+      "shape": true
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/auth/me/",
+      "wave": 6,
+      "status": 200,
+      "ms": 219,
+      "shape": true
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/auth/me/",
+      "wave": 6,
+      "status": 200,
+      "ms": 278,
+      "shape": true
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/auth/pro-features/",
+      "wave": 6,
+      "status": 200,
+      "ms": 116,
+      "shape": true
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/auth/pro-features/",
+      "wave": 6,
+      "status": 200,
+      "ms": 117,
+      "shape": true
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/notifications/?limit=1",
+      "wave": 6,
+      "status": 200,
+      "ms": 390,
+      "shape": true
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/notifications/?limit=1",
+      "wave": 6,
+      "status": 200,
+      "ms": 1237,
+      "shape": true
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/workspace",
+      "wave": 7,
+      "status": 200,
+      "ms": 2341,
+      "shape": true
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/workspace",
+      "wave": 7,
+      "status": 200,
+      "ms": 4227,
+      "shape": true
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/auth/me/",
+      "wave": 7,
+      "status": 200,
+      "ms": 251,
+      "shape": true
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/auth/me/",
+      "wave": 7,
+      "status": 200,
+      "ms": 225,
+      "shape": true
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/auth/pro-features/",
+      "wave": 7,
+      "status": 200,
+      "ms": 115,
+      "shape": true
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/auth/pro-features/",
+      "wave": 7,
+      "status": 200,
+      "ms": 143,
+      "shape": true
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/notifications/?limit=1",
+      "wave": 7,
+      "status": 200,
+      "ms": 230,
+      "shape": true
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/notifications/?limit=1",
+      "wave": 7,
+      "status": 200,
+      "ms": 1149,
+      "shape": true
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/workspace",
+      "wave": 8,
+      "status": 200,
+      "ms": 2122,
+      "shape": true
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/workspace",
+      "wave": 8,
+      "status": 200,
+      "ms": 3844,
+      "shape": true
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/auth/me/",
+      "wave": 8,
+      "status": 200,
+      "ms": 386,
+      "shape": true
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/auth/me/",
+      "wave": 8,
+      "status": 200,
+      "ms": 194,
+      "shape": true
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/auth/pro-features/",
+      "wave": 8,
+      "status": 200,
+      "ms": 140,
+      "shape": true
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/auth/pro-features/",
+      "wave": 8,
+      "status": 200,
+      "ms": 169,
+      "shape": true
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/notifications/?limit=1",
+      "wave": 8,
+      "status": 200,
+      "ms": 353,
+      "shape": true
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/notifications/?limit=1",
+      "wave": 8,
+      "status": 200,
+      "ms": 1621,
+      "shape": true
+    }
+  ],
+  "routeMetrics": [
+    {
+      "label": "before",
+      "routes": {
+        "/api/v1/workspace": {
+          "requests": 3.0,
+          "queries": 4.0,
+          "query_seconds": 0.02271487600000546,
+          "query_failures": 0.0
+        }
+      }
+    },
+    {
+      "label": "before director /api/v1/workspace",
+      "routes": {
+        "/api/v1/workspace": {
+          "requests": 3.0,
+          "queries": 4.0,
+          "query_seconds": 0.02271487600000546,
+          "query_failures": 0.0
+        }
+      }
+    },
+    {
+      "label": "after director /api/v1/workspace",
+      "routes": {
+        "/api/v1/workspace": {
+          "requests": 4.0,
+          "queries": 266.0,
+          "query_seconds": 2.5546058230001,
+          "query_failures": 0.0
+        }
+      }
+    },
+    {
+      "label": "before director /api/v1/auth/me/",
+      "routes": {
+        "/api/v1/workspace": {
+          "requests": 4.0,
+          "queries": 266.0,
+          "query_seconds": 2.5546058230001,
+          "query_failures": 0.0
+        }
+      }
+    },
+    {
+      "label": "after director /api/v1/auth/me/",
+      "routes": {
+        "/api/v1/workspace": {
+          "requests": 4.0,
+          "queries": 266.0,
+          "query_seconds": 2.5546058230001,
+          "query_failures": 0.0
+        },
+        "/api/v1/auth/me": {
+          "requests": 1.0,
+          "queries": 15.0,
+          "query_seconds": 0.08555714699999953,
+          "query_failures": 0.0
+        }
+      }
+    },
+    {
+      "label": "before director /api/v1/auth/pro-features/",
+      "routes": {
+        "/api/v1/workspace": {
+          "requests": 4.0,
+          "queries": 266.0,
+          "query_seconds": 2.5546058230001,
+          "query_failures": 0.0
+        },
+        "/api/v1/auth/me": {
+          "requests": 1.0,
+          "queries": 15.0,
+          "query_seconds": 0.08555714699999953,
+          "query_failures": 0.0
+        }
+      }
+    },
+    {
+      "label": "after director /api/v1/auth/pro-features/",
+      "routes": {
+        "/api/v1/workspace": {
+          "requests": 4.0,
+          "queries": 266.0,
+          "query_seconds": 2.5546058230001,
+          "query_failures": 0.0
+        },
+        "/api/v1/auth/me": {
+          "requests": 1.0,
+          "queries": 15.0,
+          "query_seconds": 0.08555714699999953,
+          "query_failures": 0.0
+        },
+        "/api/v1/auth/pro-features": {
+          "requests": 1.0,
+          "queries": 3.0,
+          "query_seconds": 0.014541846000007354,
+          "query_failures": 0.0
+        }
+      }
+    },
+    {
+      "label": "before director /api/v1/notifications/?limit=1",
+      "routes": {
+        "/api/v1/workspace": {
+          "requests": 4.0,
+          "queries": 266.0,
+          "query_seconds": 2.5546058230001,
+          "query_failures": 0.0
+        },
+        "/api/v1/auth/me": {
+          "requests": 1.0,
+          "queries": 15.0,
+          "query_seconds": 0.08555714699999953,
+          "query_failures": 0.0
+        },
+        "/api/v1/auth/pro-features": {
+          "requests": 1.0,
+          "queries": 3.0,
+          "query_seconds": 0.014541846000007354,
+          "query_failures": 0.0
+        }
+      }
+    },
+    {
+      "label": "after director /api/v1/notifications/?limit=1",
+      "routes": {
+        "/api/v1/workspace": {
+          "requests": 4.0,
+          "queries": 266.0,
+          "query_seconds": 2.5546058230001,
+          "query_failures": 0.0
+        },
+        "/api/v1/auth/me": {
+          "requests": 1.0,
+          "queries": 15.0,
+          "query_seconds": 0.08555714699999953,
+          "query_failures": 0.0
+        },
+        "/api/v1/auth/pro-features": {
+          "requests": 1.0,
+          "queries": 3.0,
+          "query_seconds": 0.014541846000007354,
+          "query_failures": 0.0
+        },
+        "/api/v1/notifications": {
+          "requests": 1.0,
+          "queries": 5.0,
+          "query_seconds": 0.3945391399999935,
+          "query_failures": 0.0
+        }
+      }
+    },
+    {
+      "label": "before faculty /api/v1/workspace",
+      "routes": {
+        "/api/v1/workspace": {
+          "requests": 4.0,
+          "queries": 266.0,
+          "query_seconds": 2.5546058230001,
+          "query_failures": 0.0
+        },
+        "/api/v1/auth/me": {
+          "requests": 1.0,
+          "queries": 15.0,
+          "query_seconds": 0.08555714699999953,
+          "query_failures": 0.0
+        },
+        "/api/v1/auth/pro-features": {
+          "requests": 1.0,
+          "queries": 3.0,
+          "query_seconds": 0.014541846000007354,
+          "query_failures": 0.0
+        },
+        "/api/v1/notifications": {
+          "requests": 1.0,
+          "queries": 5.0,
+          "query_seconds": 0.3945391399999935,
+          "query_failures": 0.0
+        }
+      }
+    },
+    {
+      "label": "after faculty /api/v1/workspace",
+      "routes": {
+        "/api/v1/workspace": {
+          "requests": 5.0,
+          "queries": 537.0,
+          "query_seconds": 5.3800581600001385,
+          "query_failures": 0.0
+        },
+        "/api/v1/auth/me": {
+          "requests": 1.0,
+          "queries": 15.0,
+          "query_seconds": 0.08555714699999953,
+          "query_failures": 0.0
+        },
+        "/api/v1/auth/pro-features": {
+          "requests": 1.0,
+          "queries": 3.0,
+          "query_seconds": 0.014541846000007354,
+          "query_failures": 0.0
+        },
+        "/api/v1/notifications": {
+          "requests": 1.0,
+          "queries": 5.0,
+          "query_seconds": 0.3945391399999935,
+          "query_failures": 0.0
+        }
+      }
+    },
+    {
+      "label": "before faculty /api/v1/auth/me/",
+      "routes": {
+        "/api/v1/workspace": {
+          "requests": 5.0,
+          "queries": 537.0,
+          "query_seconds": 5.3800581600001385,
+          "query_failures": 0.0
+        },
+        "/api/v1/auth/me": {
+          "requests": 1.0,
+          "queries": 15.0,
+          "query_seconds": 0.08555714699999953,
+          "query_failures": 0.0
+        },
+        "/api/v1/auth/pro-features": {
+          "requests": 1.0,
+          "queries": 3.0,
+          "query_seconds": 0.014541846000007354,
+          "query_failures": 0.0
+        },
+        "/api/v1/notifications": {
+          "requests": 1.0,
+          "queries": 5.0,
+          "query_seconds": 0.3945391399999935,
+          "query_failures": 0.0
+        }
+      }
+    },
+    {
+      "label": "after faculty /api/v1/auth/me/",
+      "routes": {
+        "/api/v1/workspace": {
+          "requests": 5.0,
+          "queries": 537.0,
+          "query_seconds": 5.3800581600001385,
+          "query_failures": 0.0
+        },
+        "/api/v1/auth/me": {
+          "requests": 2.0,
+          "queries": 25.0,
+          "query_seconds": 0.15217519999999785,
+          "query_failures": 0.0
+        },
+        "/api/v1/auth/pro-features": {
+          "requests": 1.0,
+          "queries": 3.0,
+          "query_seconds": 0.014541846000007354,
+          "query_failures": 0.0
+        },
+        "/api/v1/notifications": {
+          "requests": 1.0,
+          "queries": 5.0,
+          "query_seconds": 0.3945391399999935,
+          "query_failures": 0.0
+        }
+      }
+    },
+    {
+      "label": "before faculty /api/v1/auth/pro-features/",
+      "routes": {
+        "/api/v1/workspace": {
+          "requests": 5.0,
+          "queries": 537.0,
+          "query_seconds": 5.3800581600001385,
+          "query_failures": 0.0
+        },
+        "/api/v1/auth/me": {
+          "requests": 2.0,
+          "queries": 25.0,
+          "query_seconds": 0.15217519999999785,
+          "query_failures": 0.0
+        },
+        "/api/v1/auth/pro-features": {
+          "requests": 1.0,
+          "queries": 3.0,
+          "query_seconds": 0.014541846000007354,
+          "query_failures": 0.0
+        },
+        "/api/v1/notifications": {
+          "requests": 1.0,
+          "queries": 5.0,
+          "query_seconds": 0.3945391399999935,
+          "query_failures": 0.0
+        }
+      }
+    },
+    {
+      "label": "after faculty /api/v1/auth/pro-features/",
+      "routes": {
+        "/api/v1/workspace": {
+          "requests": 5.0,
+          "queries": 537.0,
+          "query_seconds": 5.3800581600001385,
+          "query_failures": 0.0
+        },
+        "/api/v1/auth/me": {
+          "requests": 2.0,
+          "queries": 25.0,
+          "query_seconds": 0.15217519999999785,
+          "query_failures": 0.0
+        },
+        "/api/v1/auth/pro-features": {
+          "requests": 2.0,
+          "queries": 6.0,
+          "query_seconds": 0.02692674700001953,
+          "query_failures": 0.0
+        },
+        "/api/v1/notifications": {
+          "requests": 1.0,
+          "queries": 5.0,
+          "query_seconds": 0.3945391399999935,
+          "query_failures": 0.0
+        }
+      }
+    },
+    {
+      "label": "before faculty /api/v1/notifications/?limit=1",
+      "routes": {
+        "/api/v1/workspace": {
+          "requests": 5.0,
+          "queries": 537.0,
+          "query_seconds": 5.3800581600001385,
+          "query_failures": 0.0
+        },
+        "/api/v1/auth/me": {
+          "requests": 2.0,
+          "queries": 25.0,
+          "query_seconds": 0.15217519999999785,
+          "query_failures": 0.0
+        },
+        "/api/v1/auth/pro-features": {
+          "requests": 2.0,
+          "queries": 6.0,
+          "query_seconds": 0.02692674700001953,
+          "query_failures": 0.0
+        },
+        "/api/v1/notifications": {
+          "requests": 1.0,
+          "queries": 5.0,
+          "query_seconds": 0.3945391399999935,
+          "query_failures": 0.0
+        }
+      }
+    },
+    {
+      "label": "after faculty /api/v1/notifications/?limit=1",
+      "routes": {
+        "/api/v1/workspace": {
+          "requests": 5.0,
+          "queries": 537.0,
+          "query_seconds": 5.3800581600001385,
+          "query_failures": 0.0
+        },
+        "/api/v1/auth/me": {
+          "requests": 2.0,
+          "queries": 25.0,
+          "query_seconds": 0.15217519999999785,
+          "query_failures": 0.0
+        },
+        "/api/v1/auth/pro-features": {
+          "requests": 2.0,
+          "queries": 6.0,
+          "query_seconds": 0.02692674700001953,
+          "query_failures": 0.0
+        },
+        "/api/v1/notifications": {
+          "requests": 2.0,
+          "queries": 10.0,
+          "query_seconds": 1.052423622000002,
+          "query_failures": 0.0
+        }
+      }
+    },
+    {
+      "label": "after",
+      "routes": {
+        "/api/v1/workspace": {
+          "requests": 21.0,
+          "queries": 4805.0,
+          "query_seconds": 52.63549252400043,
+          "query_failures": 0.0
+        },
+        "/api/v1/auth/me": {
+          "requests": 18.0,
+          "queries": 229.0,
+          "query_seconds": 1.721818326999608,
+          "query_failures": 0.0
+        },
+        "/api/v1/auth/pro-features": {
+          "requests": 18.0,
+          "queries": 54.0,
+          "query_seconds": 0.28540519999989195,
+          "query_failures": 0.0
+        },
+        "/api/v1/notifications": {
+          "requests": 18.0,
+          "queries": 90.0,
+          "query_seconds": 14.944963271999775,
+          "query_failures": 0.0
+        }
+      }
+    }
+  ],
+  "status": "passed",
+  "summary": {
+    "wavesRequests": 64,
+    "p95Ms": 3639,
+    "maxMs": 4227,
+    "failures": 0,
+    "routeTelemetryFailures": 0,
+    "acceptanceCriteria": {
+      "maxP95Ms": 5000,
+      "maxIndividualMs": 10000,
+      "maxFailures": 0
+    }
+  },
+  "logout": {
+    "director": 204,
+    "faculty": 204
+  },
+  "finishedAt": "2026-12-21T09:52:04.656781+00:00"
+}

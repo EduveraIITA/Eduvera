@@ -1,0 +1,28 @@
+{
+  "status": {
+    "conditions": [
+      {
+        "lastTransitionTime": "2026-12-21T09:47:21.176604Z",
+        "status": "True",
+        "type": "Ready"
+      },
+      {
+        "lastTransitionTime": "2026-12-21T09:46:16.289510Z",
+        "status": "True",
+        "type": "ConfigurationsReady"
+      },
+      {
+        "lastTransitionTime": "2026-12-21T09:47:21.146433Z",
+        "status": "True",
+        "type": "RoutesReady"
+      }
+    ],
+    "latestReadyRevisionName": "thatcampus-dt-r-ea3439830641-50769126346-1",
+    "traffic": [
+      {
+        "percent": 100,
+        "revisionName": "thatcampus-dt-r-ea3439830641-50769126346-1"
+      }
+    ]
+  }
+}

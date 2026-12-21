@@ -1,0 +1,203 @@
+{
+  "method": "Sequential global counter windows, inclusive of coincident background activity. Compare measured ranges before and after; not route-isolated telemetry.",
+  "startedAt": "2026-12-21T09:16:31.701886+00:00",
+  "reads": [
+    {
+      "role": "director",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "ms": 1844,
+      "queryDelta": 301.0,
+      "acquisitionDelta": 134.0
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "ms": 1742,
+      "queryDelta": 301.0,
+      "acquisitionDelta": 134.0
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "ms": 1639,
+      "queryDelta": 302.0,
+      "acquisitionDelta": 135.0
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/notifications/?limit=1",
+      "status": 200,
+      "ms": 202,
+      "queryDelta": 5.0,
+      "acquisitionDelta": 5.0
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/notifications/?limit=1",
+      "status": 200,
+      "ms": 188,
+      "queryDelta": 5.0,
+      "acquisitionDelta": 5.0
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/notifications/?limit=1",
+      "status": 200,
+      "ms": 190,
+      "queryDelta": 5.0,
+      "acquisitionDelta": 5.0
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/auth/me/",
+      "status": 200,
+      "ms": 156,
+      "queryDelta": 15.0,
+      "acquisitionDelta": 15.0
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/auth/me/",
+      "status": 200,
+      "ms": 173,
+      "queryDelta": 15.0,
+      "acquisitionDelta": 15.0
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/auth/me/",
+      "status": 200,
+      "ms": 158,
+      "queryDelta": 15.0,
+      "acquisitionDelta": 15.0
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/auth/pro-features/",
+      "status": 200,
+      "ms": 119,
+      "queryDelta": 3.0,
+      "acquisitionDelta": 3.0
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/auth/pro-features/",
+      "status": 200,
+      "ms": 121,
+      "queryDelta": 3.0,
+      "acquisitionDelta": 3.0
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/auth/pro-features/",
+      "status": 200,
+      "ms": 124,
+      "queryDelta": 17.0,
+      "acquisitionDelta": 17.0
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "ms": 1999,
+      "queryDelta": 278.0,
+      "acquisitionDelta": 113.0
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "ms": 1733,
+      "queryDelta": 277.0,
+      "acquisitionDelta": 112.0
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "ms": 1780,
+      "queryDelta": 310.0,
+      "acquisitionDelta": 142.0
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/notifications/?limit=1",
+      "status": 200,
+      "ms": 637,
+      "queryDelta": 5.0,
+      "acquisitionDelta": 5.0
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/notifications/?limit=1",
+      "status": 200,
+      "ms": 1164,
+      "queryDelta": 7.0,
+      "acquisitionDelta": 7.0
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/notifications/?limit=1",
+      "status": 200,
+      "ms": 606,
+      "queryDelta": 5.0,
+      "acquisitionDelta": 5.0
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/auth/me/",
+      "status": 200,
+      "ms": 165,
+      "queryDelta": 24.0,
+      "acquisitionDelta": 24.0
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/auth/me/",
+      "status": 200,
+      "ms": 193,
+      "queryDelta": 10.0,
+      "acquisitionDelta": 10.0
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/auth/me/",
+      "status": 200,
+      "ms": 184,
+      "queryDelta": 10.0,
+      "acquisitionDelta": 10.0
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/auth/pro-features/",
+      "status": 200,
+      "ms": 112,
+      "queryDelta": 3.0,
+      "acquisitionDelta": 3.0
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/auth/pro-features/",
+      "status": 200,
+      "ms": 114,
+      "queryDelta": 3.0,
+      "acquisitionDelta": 3.0
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/auth/pro-features/",
+      "status": 200,
+      "ms": 116,
+      "queryDelta": 3.0,
+      "acquisitionDelta": 3.0
+    }
+  ],
+  "logout": {
+    "director": 204,
+    "faculty": 204
+  },
+  "finishedAt": "2026-12-21T09:16:53.169626+00:00"
+}
