@@ -21,7 +21,7 @@ function hook(fetcher: (path: string) => Promise<unknown>, current = context()) 
   const source = ts.transpileModule(readFileSync(new URL('../src/lib/query.ts', import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const dependencies: Record<string, any> = { '@tanstack/react-query': { useQuery: (options: unknown) => options, useQueryClient: () => client }, 'expo-router': { useIsFocused: () => current.focused, useUnstableGlobalHref: () => current.href }, '../auth/SessionProvider': { useSession: () => current }, './api': { apiFetch: fetcher }, './api-client': { isTransientCampusRead }, './api-policy': { isExecutionRequest } };
   runInNewContext(source, { exports, URLSearchParams, require(name: string) { assert.ok(name in dependencies, name); return dependencies[name]; } });
-  return { client, context: current, pollInterval: exports.campusReadPollInterval, shouldRetry: exports.campusReadShouldRetry, options: (path = '/api/v1/workspace', options: Record<string, unknown> = {}) => exports.useApi(path, options) };
+  return { client, context: current, pollInterval: exports.campusReadPollInterval, transitionInterval: exports.workspaceTransitionInterval, shouldRetry: exports.campusReadShouldRetry, options: (path = '/api/v1/workspace', options: Record<string, unknown> = {}) => exports.useApi(path, options) };
 }
 
 test('workspace navigation and passive Assistant reads keep independent scoped cache keys', async () => {
@@ -315,4 +315,13 @@ test('the actual campus snapshot can recover a terminal failure on foreground wi
     assert.equal((await settled(read.observer)).status, 'success'); assert.equal(calls, 3);
     assert.deepEqual(Array.from(read.observer.options.queryKey!), Array.from(options.queryKey));
   } finally { read.stop(); client.unmount(); client.clear(); focusManager.setFocused(undefined); }
+});
+
+test('focused Workspace reads respect the source clock transition and passive reads remain passive', () => {
+  const source = hook(async () => ({}));
+  const snapshot = { generated_at: '2026-12-18T20:00:00Z', next_known_transition_at: '2026-12-18T20:00:20Z' };
+  assert.equal(source.transitionInterval(snapshot, 100000, 60000, 105000), 15000);
+  assert.equal(source.transitionInterval(snapshot, 100000, 60000, 125000), 1000);
+  assert.equal(source.transitionInterval(snapshot, 100000, false, 105000), false);
+  assert.equal(source.transitionInterval({ ...snapshot, next_known_transition_at: 'invalid' }, 100000, 60000, 105000), 60000);
 });

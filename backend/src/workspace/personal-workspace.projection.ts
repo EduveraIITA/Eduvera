@@ -1,4 +1,4 @@
-import type { WorkspaceRecord, WorkspaceWorkRecord } from './workspace.contracts.js';
+import type { OwnedMessageProjection, ResponsibilityAssignmentProjection, WorkspaceRecord, WorkspaceWorkRecord } from './workspace.contracts.js';
 
 /** Calendar date in the selected operating zone, with no inferred time for a
  * civil date. Every caller uses the same confirmed execution clock. */
@@ -75,4 +75,47 @@ export function recentWorkspaceOutcomes(records: readonly WorkspaceRecord[]): Wo
   const unique = new Map<string, WorkspaceRecord>();
   for (const record of records) if (!unique.has(record.id)) unique.set(record.id, record);
   return [...unique.values()].sort((a, b) => (b.starts_at ?? b.source_at ?? '').localeCompare(a.starts_at ?? a.source_at ?? '') || a.id.localeCompare(b.id));
+}
+
+
+/** The next transition evidenced by this snapshot. The local civil-day
+ * boundary is derived from the zone even when midnight is skipped by a clock
+ * change. Sources with future records outside the snapshot still need their
+ * own transition declarations before routine reconciliation can be retired. */
+export function nextKnownWorkspaceTransition(
+  at: Date, timeZone: string, agenda: readonly WorkspaceRecord[],
+  work: readonly WorkspaceWorkRecord[], assignments: readonly ResponsibilityAssignmentProjection[],
+  messages: readonly OwnedMessageProjection[],
+): string {
+  const civil = new Intl.DateTimeFormat("en-CA", { timeZone, calendar: "gregory", year: "numeric", month: "numeric", day: "numeric" });
+  const now = at.getTime(), day = civil.format(at);
+  let lower = now, upper = now + 36 * 60 * 60 * 1000;
+  while (upper - lower > 1) {
+    const midpoint = Math.floor((lower + upper) / 2);
+    if (civil.format(midpoint) === day) lower = midpoint;
+    else upper = midpoint;
+  }
+  let next = upper;
+  function consider(value: string | null | undefined, offset = 0) {
+    if (!value) return;
+    const instant = Date.parse(value) + offset;
+    if (instant > now && instant < next) next = instant;
+  }
+  for (const record of agenda) {
+    consider(record.starts_at);
+    consider(record.ends_at);
+  }
+  for (const item of work) {
+    if (item.direction !== 'waiting' && item.urgency === 'normal') consider(item.due_at, -2 * 60 * 60 * 1000);
+    consider(item.due_at);
+  }
+  for (const assignment of assignments) {
+    consider(assignment.effective_from);
+    consider(assignment.effective_until);
+  }
+  for (const message of messages) {
+    consider(message.response_due_at);
+    consider(message.expires_at);
+  }
+  return new Date(next).toISOString();
 }

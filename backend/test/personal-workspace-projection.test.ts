@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyWorkDeadline, recentWorkspaceOutcomes, todayPriorityIds, workspaceAgenda, workspaceCivilDate, workspaceHorizon } from "../src/workspace/personal-workspace.projection.js";
+import { applyWorkDeadline, nextKnownWorkspaceTransition, recentWorkspaceOutcomes, todayPriorityIds, workspaceAgenda, workspaceCivilDate, workspaceHorizon } from "../src/workspace/personal-workspace.projection.js";
 import type { WorkspaceWorkRecord } from "../src/workspace/workspace.contracts.js";
 
 const zone = "Asia/Kolkata", now = new Date("2026-12-18T20:00:00Z"), day = "2026-12-19";
@@ -37,5 +37,21 @@ describe("connected daily briefing and full responsibility queue", () => {
     expect(workspaceAgenda([...rows, allDay, warning], zone).map(row => row.id).slice(0,3)).toEqual(["warning","holiday","class-0"]);
     expect(allDay).not.toHaveProperty("starts_at");
     expect(recentWorkspaceOutcomes([{...rows[0]!}, {...rows[1]!}, {...rows[0]!}]).map(row=>row.id)).toEqual(["class-1","class-0"]);
+  });
+});
+
+
+describe("known Workspace temporal changes", () => {
+  it("selects the next schedule or urgency transition without creating a new clock", () => {
+    const at = new Date("2026-12-18T20:00:00Z");
+    const agenda = [{ id: "class", title: "Class", starts_at: "2026-12-18T20:40:00Z", ends_at: "2026-12-18T21:40:00Z" }];
+    const work = [task("due", { due_at: "2026-12-18T22:15:00Z" })];
+    expect(nextKnownWorkspaceTransition(at, zone, agenda, work, [], [])).toBe("2026-12-18T20:15:00.000Z");
+    expect(nextKnownWorkspaceTransition(at, zone, agenda, [], [], [])).toBe("2026-12-18T20:40:00.000Z");
+    expect(nextKnownWorkspaceTransition(at, zone, [], [], [], [])).toBe("2026-12-19T18:30:00.000Z");
+  });
+  it("uses the next civil boundary across a shortened or lengthened local day", () => {
+    expect(nextKnownWorkspaceTransition(new Date("2026-03-08T05:00:00Z"), "America/New_York", [], [], [], [])).toBe("2026-03-09T04:00:00.000Z");
+    expect(nextKnownWorkspaceTransition(new Date("2026-11-01T04:00:00Z"), "America/New_York", [], [], [], [])).toBe("2026-11-02T05:00:00.000Z");
   });
 });

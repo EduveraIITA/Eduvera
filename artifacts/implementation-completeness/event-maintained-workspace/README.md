@@ -77,3 +77,51 @@ work are still required.
 - Revalidated design against official Cloud Run documentation for streaming billing, scaling from zero and request-based capacity, Microsoft CQRS guidance, and PostgreSQL listener ordering. The decision remains shared source projections through DT Core, bounded API/worker/stream roles, durable replay and timestamp transitions. Cloud Run push can wake scale-to-zero workers when a managed broker is justified. A listening socket alone does not provide durable event history. Production deployment has not been promoted.
 
   Research: [Cloud Run scaling](https://docs.cloud.google.com/run/docs/about-instance-autoscaling), [Cloud Run billing](https://docs.cloud.google.com/run/docs/configuring/billing-settings), [streaming](https://docs.cloud.google.com/run/docs/triggering/websockets), [CQRS](https://learn.microsoft.com/en-us/azure/architecture/patterns/cqrs), [PostgreSQL LISTEN](https://www.postgresql.org/docs/current/sql-listen.html).
+
+### Gross Cloud Run scenario at published Tier 1 rates
+
+21 December 2026. This is a sensitivity model, not a billing statement. Mumbai
+is listed in Tier 1. At the published default instance rates ($0.000018/vCPU-s,
+$0.000002/GiB-s) the existing observed 86,561 billable seconds/day with 1 vCPU
+and 2 GiB equates to approximately $57.13 per 30-day month before free allowances,
+discounts, tax and other services. Request-active list rates in the same table
+are $0.000024/vCPU-s and $0.0000025/GiB-s.
+
+| Scenario | Assumed billable instance hours/day | Gross compute and memory/month USD |
+| --- | --- | ---: |
+| Existing combined customer service | 24.04 h at 1 vCPU, 2 GiB | 57.13 |
+| Independent API, stream, always-on worker | API 1 h (1 vCPU, 2 GiB), stream 8 h (1 vCPU, 1 GiB), worker 24 h (1 vCPU, 1 GiB) | 72.25 |
+| Independent API, stream, request-woken worker | Same API and stream, worker 1 h request-active (1 vCPU, 1 GiB) | 23.27 |
+
+The API and worker active-hour assumptions are illustrative and must be
+replaced by measured aggregate billable seconds, including startup and
+instance overlap. A single remaining connection still keeps a stream billable;
+eight hours is an example and may underestimate a global campus workload.
+Existing database, other applications, request count, network, logging, and
+broker charges are excluded. The price model demonstrates the importance of
+durable wake-up and recovery when selecting a worker deployment mode.
+A managed Pub/Sub push can start a zero-instance Cloud Run service. An accepted
+PostgreSQL command and transactional outbox must commit before a wake-up is
+sent; retry and periodic bounded reconciliation are still necessary if a
+wake-up is missed. Validate the existing publisher's running timer and lease
+requirements before switching the worker to request-driven execution. Pub/Sub
+basic delivery pricing includes the first 10 GiB per billing account/month,
+then $40/TiB, so the durable event references can be inexpensive at development
+volumes, subject to the actual billing account's existing usage.
+
+Sources: [Cloud Run pricing](https://cloud.google.com/run/pricing),
+[Cloud Run scaling](https://docs.cloud.google.com/run/docs/about-instance-autoscaling),
+[Pub/Sub pricing](https://cloud.google.com/pubsub/pricing).
+
+### Known time-driven Workspace invalidation
+
+The complete Live snapshot now provides the earliest known civil-day,
+visible schedule, responsibility end, message deadline/expiry and work due
+transition. The client schedules an earlier refresh when that deadline
+precedes ordinary reconciliation, using the server's snapshot clock anchored
+to receipt time. Explicitly passive reads and Simulation remain unaffected.
+The timezone tests cover shortened and lengthened civil days; 66 backend
+manifest, projection and authenticated HTTP checks passed, and the universal
+client passed 16 query recovery checks and typechecking. Remaining hidden
+source and future effective-membership transition coverage is open, so this
+field alone does not authorize changing the existing general polling default.

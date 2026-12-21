@@ -21,6 +21,17 @@ export function workspaceNavigationProjection(href: string | undefined, agenda?:
   return !!href && href.split(/[?#]/)[0] !== '/today';
 }
 
+/** Relative to the server snapshot clock and local receipt time, not the
+ * device wall clock. Explicitly disabled and errored reads stay passive. */
+export function workspaceTransitionInterval(data: unknown, receivedAt: number, interval: number | false, now = Date.now()): number | false {
+  if (interval === false || !data || typeof data !== 'object') return interval;
+  const snapshot = data as { generated_at?: unknown; next_known_transition_at?: unknown };
+  if (typeof snapshot.generated_at !== 'string' || typeof snapshot.next_known_transition_at !== 'string') return interval;
+  const delay = Date.parse(snapshot.next_known_transition_at) - Date.parse(snapshot.generated_at);
+  if (!Number.isFinite(delay) || delay <= 0 || !receivedAt) return interval;
+  return Math.min(interval, Math.max(1000, receivedAt + delay - now));
+}
+
 export function useApi<T>(path: string | null, options: { refetchInterval?: number | false; staleTime?: number; retainInFlight?: boolean; workspaceAgenda?: boolean } = {}) {
   const { scopeKey, status, environment } = useSession();
   const focused = useIsFocused(), href = useUnstableGlobalHref(), client = useQueryClient();
@@ -56,6 +67,11 @@ export function useApi<T>(path: string | null, options: { refetchInterval?: numb
     // An unavailable initial read must settle on its recovery UI instead of
     // replacing it with a fresh loader every polling interval. An explicit
     // refresh, route re-entry or app foreground can start a new bounded read.
-    refetchInterval: query => campusReadPollInterval(query.state.status, options.refetchInterval ?? 60_000),
+    refetchInterval: query => {
+      const interval = campusReadPollInterval(query.state.status, options.refetchInterval ?? 60_000);
+      return isWorkspace && environment.mode === 'live'
+        ? workspaceTransitionInterval(query.state.data, query.state.dataUpdatedAt, interval)
+        : interval;
+    },
   });
 }

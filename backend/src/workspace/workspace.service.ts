@@ -56,7 +56,7 @@ import { FacilitiesService } from "../facilities/facilities.service.js";
 import { AccommodationService } from "../facilities/accommodation/accommodation.service.js";
 import { DiningService } from "../dining/dining.service.js";
 import { diningTodayRecords } from "./dining-workspace.projection.js";
-import { applyWorkDeadline, recentWorkspaceOutcomes, todayPriorityIds, workspaceAgenda, workspaceHorizon } from "./personal-workspace.projection.js";
+import { applyWorkDeadline, nextKnownWorkspaceTransition, recentWorkspaceOutcomes, todayPriorityIds, workspaceAgenda, workspaceHorizon } from "./personal-workspace.projection.js";
 import { AcademicWorkspaceContribution } from "./academic-workspace.contribution.js";
 import { OperationsWorkspaceContribution } from "./operations-workspace.contribution.js";
 import { CommunityWorkspaceContribution } from "./community-workspace.contribution.js";
@@ -1550,6 +1550,7 @@ export class WorkspaceService {
     return {
       revision,
       generated_at: reading.iso_instant,
+      ...(environmentView.mode === "live" && limitations.length === 0 ? { next_known_transition_at: nextKnownWorkspaceTransition(at, operatingTimeZone, [...now, ...next], workItems, snapshot.assignments, snapshot.messages) } : {}),
       ...(snapshot.read_cursor && limitations.length === 0 ? { read_cursor: snapshot.read_cursor } : {}),
       context: {
         actor_user_id: user.id,

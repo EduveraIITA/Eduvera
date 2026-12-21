@@ -1,0 +1,24 @@
+✔ workspace navigation and passive Assistant reads keep independent scoped cache keys (37.265917ms)
+✔ a classified transport read gets one bounded retry and terminal failure stops polling (75.234833ms)
+✔ accepted workspace changes invalidate all campus variants without merging their cache (4.716334ms)
+✔ one transient initial read failure recovers automatically without a terminal error screen (6.602375ms)
+✔ workspace and departure initial JSON server errors recover without retrying authority errors (18.074792ms)
+✔ authority, source-removal, contract and context errors are not retried as connection failures (38.212833ms)
+✔ cached same-scope data stays marked as errored until explicit refresh succeeds, without borrowing another scope (56.385042ms)
+✔ a deliberate route re-entry can recover the settled initial failure rather than remaining stuck on an old error (7.099875ms)
+✔ native foreground starts a fresh bounded recovery and explicit polling/focus/session gates stay intact (6.83125ms)
+✔ the actual campus snapshot retries a first transient read once, settles, then explicit refresh restores polling (132.627334ms)
+✔ the actual campus snapshot does not retry an initial authorization failure (31.798125ms)
+✔ the actual campus operations snapshot retains cached data as errored and refreshes only on explicit recovery (103.323834ms)
+✔ the actual campus snapshot keys isolate actors, paths and Simulation clock changes without borrowing cached Live data (82.103625ms)
+✔ the actual campus snapshot keeps route focus, authentication, unavailable-world and null-path gates before transport (301.564458ms)
+✔ the actual campus snapshot can recover a terminal failure on foreground without changing its current scope or clock (63.533125ms)
+✔ focused Workspace reads respect the source clock transition and passive reads remain passive (2.569792ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1201.284041

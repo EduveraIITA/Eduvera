@@ -1,0 +1,17 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/today-campus-customer.ruefVQ/backend
+
+ ✓ test/workspace-manifest.test.ts (55 tests) 40ms
+ ✓ test/workspace-campus-http.integration.test.ts (6 tests) 8624ms
+   ✓ Campus filtering through authenticated Today and Work > filters authorized schedules and repair work while retaining unlocated reports  2486ms
+   ✓ Campus filtering through authenticated Today and Work > projects the selected campus day and keeps each activity on its published clock  777ms
+   ✓ Campus filtering through authenticated Today and Work > prepares an unplaced class on the selected campus day and projects the accepted clock  584ms
+   ✓ Campus filtering through authenticated Today and Work > filters assignment submissions and reviews by the current class placement without changing exact access  1191ms
+   ✓ Campus filtering through authenticated Today and Work > anchors a repair to its reported room when linked equipment moves to a sibling campus  902ms
+   ✓ Campus filtering through authenticated Today and Work > keeps unlocated attendance work and filters positioned reviews without changing exact source access  1307ms
+ ✓ test/personal-workspace-projection.test.ts (5 tests) 11ms
+
+ Test Files  3 passed (3)
+      Tests  66 passed (66)
+   Start at  18:56:00
+   Duration  10.26s (transform 555ms, setup 0ms, collect 1.25s, tests 8.67s, environment 0ms, prepare 83ms)
