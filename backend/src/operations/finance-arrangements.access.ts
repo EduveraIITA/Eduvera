@@ -1,3 +1,4 @@
+import { resolveWorkspaceReadActor } from "../campus-model-core/workspace-read-authority.js";
 import { ConflictException, ForbiddenException, Inject, Injectable } from "@nestjs/common";
 import { sql, type Transaction } from "kysely";
 import { HUMAN_AGENT_IDENTITY_PORT, type ActingHumanAgentIdentity, type HumanAgentIdentityPort } from "../campus-model-core/human-agent-identity.port.js";
@@ -13,13 +14,13 @@ export interface SelfPayerEntitlement { id: string; user_id: string; person_id: 
 export class FinanceArrangementsAccess {
   constructor(@Inject(HUMAN_AGENT_IDENTITY_PORT) readonly identities: HumanAgentIdentityPort,
     @Inject(GOVERNANCE_DECISION_AUTHORITY_PORT) readonly authority: GovernanceDecisionAuthorityPort) {}
-  async campus(db: Transaction<Database>, user: AuthUser, schoolId: string) {
+  async campus(db: Transaction<Database>, user: AuthUser, schoolId: string, projection = false) {
     if (!user.is_active || user.active_school_id !== schoolId) throw new ForbiddenException("Choose this campus before opening fees.");
     const selected = executionEnvironmentStorage.getStore();
     if (selected && selected.institution_id !== schoolId) throw new ForbiddenException("Fees must belong to the selected campus and world.");
     const school = await db.selectFrom("schools").select(["id", "timezone"]).where("id", "=", schoolId).executeTakeFirst();
     if (!school) throw new ForbiddenException("This campus is unavailable.");
-    const actor = await this.identities.resolveAccountEndpoint(db, { school_id: schoolId, user_id: user.id, at: executionNow().toISOString() });
+    const actor = await (projection ? resolveWorkspaceReadActor(this.identities, db, { school_id: schoolId, user_id: user.id, at: executionNow().toISOString() }) : this.identities.resolveAccountEndpoint(db, { school_id: schoolId, user_id: user.id, at: executionNow().toISOString() }));
     if (!actor.acting) throw new ForbiddenException("Your current campus person/account link is unavailable.");
     return { ...school, actor, today: new Intl.DateTimeFormat("en-CA", { timeZone: school.timezone }).format(executionNow()) };
   }

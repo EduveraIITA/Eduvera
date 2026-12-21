@@ -79,6 +79,7 @@ export const FAST_TEST_FILES = [
   "unified-activity-planning.test.ts",
   "visit-onboarding-identity.test.ts",
   "workspace-manifest.test.ts",
+  "workspace-read-authority.test.ts",
   // These validate migration text/structure; actual upgrades remain in full.
   "assessment-report-realtime.migration.test.ts",
   "attendance-continuity.migration.test.ts",

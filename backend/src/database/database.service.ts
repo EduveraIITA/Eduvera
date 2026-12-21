@@ -44,6 +44,10 @@ export class DatabaseService extends Kysely<Database> implements OnApplicationSh
     const dataPlaneRegistry = registry ?? new ExecutionDataPlaneRegistry();
     const queries=new DatabaseQueryMetrics();
     const logger = new Logger(DatabaseService.name);
+    // node-postgres emits errors on idle connections after a primary restart
+    // or failover. The pool removes that client; handle the event so it can
+    // acquire a replacement without crashing the application process.
+    pool.on("error", error => logger.warn({ event: "database_idle_client_disconnected", code: (error as { code?: string }).code ?? "connection_lost" }));
     const poolTelemetry = new DatabasePoolTelemetry(pool, {
       onAcquisitionFailure: snapshot => logger.warn({ event: "database_pool_acquisition_failed", ...snapshot }),
     });

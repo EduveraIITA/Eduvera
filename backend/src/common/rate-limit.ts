@@ -3,8 +3,7 @@ import type { FastifyReply, FastifyRequest } from "fastify";
 import { sql } from "kysely";
 import type { DatabaseService } from "../database/database.service.js";
 import { config } from "../config.js";
-import { isDatabasePoolAcquisitionFailure } from "../database/pool-telemetry.js";
-import { sendDatabaseUnavailable } from "./errors.js";
+import { isDatabaseConnectionFailure, sendDatabaseUnavailable } from "./errors.js";
 import type { RequestWithContext } from "./request.js";
 
 // Single-process buckets. Zero round trips; not shared across instances.
@@ -83,7 +82,7 @@ export function rateLimitHook(db: DatabaseService) {
       `.execute(db);
         bucket = result.rows[0]!;
       } catch (error) {
-        if (!isDatabasePoolAcquisitionFailure(error)) throw error;
+        if (!isDatabaseConnectionFailure(error)) throw error;
         // Fastify's onRequest hook runs before Nest's exception filter. Keep
         // this failure in the same canonical API envelope as controller reads.
         request.log.error({ err: error, requestId: (request as RequestWithContext).requestId }, "Rate-limit connection unavailable");
@@ -105,7 +104,7 @@ export function rateLimitHook(db: DatabaseService) {
       try {
         await db.deleteFrom("api_rate_limit_buckets").where("expires_at", "<", new Date(Date.now() - 3_600_000)).execute();
       } catch (error) {
-        if (!isDatabasePoolAcquisitionFailure(error)) throw error;
+        if (!isDatabaseConnectionFailure(error)) throw error;
         request.log.error({ err: error, requestId: (request as RequestWithContext).requestId }, "Rate-limit cleanup connection unavailable");
         await sendDatabaseUnavailable(request as RequestWithContext, reply);
       }

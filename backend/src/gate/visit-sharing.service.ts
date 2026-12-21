@@ -1,3 +1,4 @@
+import { resolveWorkspaceReadActor } from "../campus-model-core/workspace-read-authority.js";
 import { readVisitDestination } from './visit-destination.js';
 import { ConflictException, ForbiddenException, Inject, Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 import { sql, type Transaction } from 'kysely';
@@ -23,12 +24,12 @@ export class VisitSharingService {
   constructor(private readonly db: DatabaseService,
     @Inject(HUMAN_AGENT_IDENTITY_PORT) private readonly identities: HumanAgentIdentityPort,
     private readonly model: VisitSharingModel) {}
-  private async actor(tx: Tx, user: AuthUser, school: string) {
+  private async actor(tx: Tx, user: AuthUser, school: string, projection = false) {
     z.uuid().parse(school);
     const environment = executionEnvironmentStorage.getStore();
     if (!user.is_active || user.active_school_id !== school || environment?.institution_id && environment.institution_id !== school)
       throw new ForbiddenException('Select this campus and its current world before opening the visit.');
-    const actor = await this.identities.resolveAccountEndpoint(tx, { school_id: school, user_id: user.id, at: executionNow().toISOString() });
+    const actor = await (projection ? resolveWorkspaceReadActor(this.identities, tx, { school_id: school, user_id: user.id, at: executionNow().toISOString() }) : this.identities.resolveAccountEndpoint(tx, { school_id: school, user_id: user.id, at: executionNow().toISOString() }));
     if (!actor.acting) throw new ForbiddenException('Current canonical campus app access is required.');
     return actor;
   }
@@ -316,7 +317,7 @@ export class VisitSharingService {
    * screens. A contact named in a plan does not by itself grant case access. */
   async workspaceSchedule(user: AuthUser, school: string, through: string, timeZone: string, campusId?: string) {
     try { return await this.db.transaction().execute(async tx => {
-      const actor = await this.actor(tx, user, school), manager = await this.manages(tx, user.id, school), at = executionNow();
+      const actor = await this.actor(tx, user, school, true), manager = await this.manages(tx, user.id, school), at = executionNow();
       const visits = (await sql<{ id: string; title: string; starts_at: Date; ends_at: Date; schedule_timezone: string | null;
         place_label: string; shared: boolean; registered: boolean }>`WITH visible AS (
         SELECT visit.id,visit.title,visit.starts_at,visit.ends_at,visit.schedule_timezone,
@@ -347,7 +348,7 @@ export class VisitSharingService {
   }
   async discovery(user: AuthUser, school: string) {
     try { return await this.db.transaction().execute(async tx => {
-      const actor = await this.actor(tx, user, school), can_manage = await this.manages(tx, user.id, school);
+      const actor = await this.actor(tx, user, school, true), can_manage = await this.manages(tx, user.id, school);
       const own = (await sql`SELECT 1 FROM gate_visit_shares share WHERE share.school_id=${school}::uuid AND share.organiser_person_id=${actor.person_id}::uuid
         AND gate_visit_share_current(share.school_id,share.visit_id,share.organiser_person_id,${executionNow()}::timestamptz) LIMIT 1`.execute(tx)).rows.length > 0;
       const registered = (await sql`SELECT 1 FROM gate_visit_onboarding_registrations registration JOIN gate_visit_onboarding_links link ON link.id=registration.link_id
@@ -365,7 +366,7 @@ export class VisitSharingService {
   }
   async work(user: AuthUser, school: string, scope: { campus_id?: string } = {}): Promise<{ needs_me: VisitQuestionWorkRecord[]; waiting: VisitQuestionWorkRecord[] }> {
     try { return await this.db.transaction().execute(async tx => {
-      const actor = await this.actor(tx, user, school), manager = await this.manages(tx, user.id, school), at = executionNow();
+      const actor = await this.actor(tx, user, school, true), manager = await this.manages(tx, user.id, school), at = executionNow();
       const campusId = scope.campus_id ?? null;
       const endpoints = await this.identities.listCurrentAccountEndpoints(tx, { school_id: school, at: at.toISOString() });
       const questions = (await sql<{ id: string; visit_id: string; share_root_id: string; revision: number; created_at: Date; coordination_receipt: unknown;

@@ -61,13 +61,14 @@ export function WorkspaceScreen({ view, onNavigate, selectedWorkId, campusId: re
     onNavigate(`/${view}${params.size ? `?${params}` : ''}`);
   };
   const queryParams = new URLSearchParams(campusId ? { campus_id: campusId } : {});
-  const query = useApi<unknown>(user && schoolId && !duplicateCampus ? `/api/v1/workspace${queryParams.size ? `?${queryParams}` : ''}` : null);
+  const query = useApi<unknown>(user && schoolId && !duplicateCampus ? `/api/v1/workspace${queryParams.size ? `?${queryParams}` : ''}` : null, { workspaceAgenda: view === 'today' });
   const resolved = useMemo(() => {
     if (!query.data) return { manifest: null, error: null };
     try {
       const manifest = normalizeWorkspaceManifest(query.data);
       if (!user?.id || !schoolId || !environment) throw new Error('Confirm your account and campus before opening this workspace.');
       assertWorkspaceManifestContext(manifest, { actorUserId: user.id, institutionId: schoolId, environment });
+      if (view === 'today' && manifest.today.agenda_included === false) throw new Error('The campus agenda could not be confirmed.');
       if (campusId && (manifest.context.campus_id !== campusId || !manifest.context.campuses?.some(campus => campus.id === campusId))) {
         throw new Error('The selected campus could not be confirmed.');
       }
@@ -75,7 +76,7 @@ export function WorkspaceScreen({ view, onNavigate, selectedWorkId, campusId: re
     } catch (error) {
       return { manifest: null, error: error instanceof Error ? error.message : 'The workspace response could not be verified.' };
     }
-  }, [environment, query.data, schoolId, user?.id, campusId]);
+  }, [environment, query.data, schoolId, user?.id, campusId, view]);
   const refresh = () => { void query.refetch(); };
   const page = (children: ReactNode) => <Page title={titles[view]} header={view==='today'?null:undefined} refreshing={query.isRefetching} onRefresh={refresh}>{children}</Page>;
 

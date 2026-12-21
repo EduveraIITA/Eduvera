@@ -1,3 +1,4 @@
+import { resolveWorkspaceReadActor, workspaceReadPermission } from "../campus-model-core/workspace-read-authority.js";
 import { classTestDayContext, classTestDraftClock, scheduledClassTestClock } from './class-test-clock.js';
 import { assessmentOperatingZone, examVenueClock, readAssessmentOperatingZone } from './examination-clock.js';
 import { academicGradingWindows, gradingWindowSelection, gradingWindowState, reviewedGradingWindow } from "../common/academic-grading-window.js";
@@ -131,9 +132,9 @@ export class AssessmentsService {
     @Optional() private readonly planning?: ActivityPlanningService,
     @Optional() @Inject(DOMAIN_EVENT_JOURNAL_PORT) private readonly journal?: DomainEventJournalPort) {}
 
-  private async requireResultActor(db: Transaction<Database>, user: AuthUser, schoolId: string) {
+  private async requireResultActor(db: Transaction<Database>, user: AuthUser, schoolId: string, projection = false) {
     if (!this.identities) throw new ConflictException("Assessment result identity is unavailable. Try again after recovery.");
-    const actor = await this.identities.resolveAccountEndpoint(db, { school_id: schoolId, user_id: user.id, at: executionNow().toISOString() });
+    const actor = await (projection ? resolveWorkspaceReadActor(this.identities, db, { school_id: schoolId, user_id: user.id, at: executionNow().toISOString() }) : this.identities.resolveAccountEndpoint(db, { school_id: schoolId, user_id: user.id, at: executionNow().toISOString() }));
     if (!actor.acting) throw new ForbiddenException("Your account is not currently linked to an active person in this institution.");
   }
 
@@ -446,9 +447,9 @@ export class AssessmentsService {
       const canPlanClassTest = result.rows[0]?.can_plan_class_test === true;
       // Reuse the actual course-create permission floor, independent of an
       // account title or an appointment alone. Missing current proof stays hidden.
-      try { await schoolPermission(db, user, schoolId, "assessments.mark"); }
+      try { await workspaceReadPermission(db, user, schoolId, "assessments.mark"); }
       catch (cause) { if (!(cause instanceof ForbiddenException)) throw cause; return { has_assigned: assigned, can_plan_class_test: canPlanClassTest, can_plan_course: false }; }
-      const actor = this.identities ? await this.identities.resolveAccountEndpoint(db, {
+      const actor = this.identities ? await resolveWorkspaceReadActor(this.identities, db, {
         school_id: schoolId, user_id: user.id, at: executionNow().toISOString(),
       }) : null;
       const canPlan = actor?.acting ? (await sql<{ allowed: boolean }>`SELECT EXISTS (
@@ -609,8 +610,8 @@ export class AssessmentsService {
       ownPerson=(await this.db.selectFrom("students").select("person_id").where("school_id","=",schoolId).where("id","=",studentId).executeTakeFirstOrThrow()).person_id;
     }else{
       await this.db.transaction().execute(async tx=>{
-        await this.requireResultActor(tx,user,schoolId);
-        const actor=await this.identities!.resolveAccountEndpoint(tx,{school_id:schoolId,user_id:user.id,at:executionNow().toISOString()});
+        await this.requireResultActor(tx,user,schoolId,true);
+        const actor=await resolveWorkspaceReadActor(this.identities!,tx,{school_id:schoolId,user_id:user.id,at:executionNow().toISOString()});
         if(!actor.acting||personId&&personId!==actor.person_id)throw new ForbiddenException("This course calendar does not belong to your current campus person.");
         ownPerson=actor.person_id;
       });
@@ -660,7 +661,7 @@ export class AssessmentsService {
   async workspaceActions(user: AuthUser, schoolId: string, options: { campusId?: string; oversee: boolean }) {
     if (!user.is_active || user.active_school_id !== schoolId) throw new ForbiddenException("Choose this institution before viewing assessment work.");
     return this.db.transaction().execute(async db => {
-      await this.requireResultActor(db, user, schoolId);
+      await this.requireResultActor(db, user, schoolId, true);
       const membership = await db.selectFrom("school_memberships as member").innerJoin("users as account", "account.id", "member.user_id")
         .select("member.role").where("member.school_id", "=", schoolId).where("member.user_id", "=", user.id)
         .where("member.is_active", "=", true).where("account.is_active", "=", true).where("member.role", "in", ["admin", "staff"])

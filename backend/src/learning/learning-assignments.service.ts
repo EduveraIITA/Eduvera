@@ -583,7 +583,7 @@ export class LearningAssignmentsService {
   async projectWork(user: AuthUser, scope?: { campusId: string; localDate: string }): Promise<LearningAssignmentWorkItem[]> {
     return this.db.transaction().setIsolationLevel("repeatable read").execute(async tx => {
       let school: Awaited<ReturnType<LearningAssignmentContextService["account"]>>;
-      try { school = await this.context.account(tx, user); }
+      try { school = await this.context.account(tx, user, true); }
       catch (cause) { if (cause instanceof ForbiddenException) return []; throw cause; }
       const candidates = (await sql<{ assignment: AssignmentSource; student_id: string; person_id: string; learner_user_id: string | null; student_label: string;
         reviewer_label: string; attempt_id: string | null; attempt_number: number | null; submitted_at: Date | null;

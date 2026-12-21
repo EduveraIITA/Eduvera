@@ -1,3 +1,4 @@
+import { resolveWorkspaceReadActor, workspaceReadPermission } from "../campus-model-core/workspace-read-authority.js";
 import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
@@ -28,12 +29,13 @@ export class FeeAuthorityService {
     @Inject(COORDINATION_CONFIGURATION_PORT) private readonly configuration: CoordinationConfigurationPort,
     @Inject(COORDINATION_RUNTIME_PORT) private readonly coordination: CoordinationRuntimePort) {}
 
-  private async actor(tx: Transaction<Database>, user: AuthUser, schoolId: string) {
+  private async actor(tx: Transaction<Database>, user: AuthUser, schoolId: string, projection = false) {
     if (!user.is_active || user.active_school_id && user.active_school_id !== schoolId
       || executionEnvironmentStorage.getStore()?.institution_id && executionEnvironmentStorage.getStore()!.institution_id !== schoolId)
       throw new ForbiddenException("Use the currently selected campus to review Finance authority.");
-    await schoolPermissionForUser(tx, user.id, schoolId, "fees.manage", true);
-    const actor = await this.identities.resolveAccountEndpoint(tx, { school_id: schoolId, user_id: user.id, at: executionNow().toISOString() });
+    if (projection) await workspaceReadPermission(tx, user, schoolId, "fees.manage", true);
+    else await schoolPermissionForUser(tx, user.id, schoolId, "fees.manage", true);
+    const actor = await (projection ? resolveWorkspaceReadActor(this.identities, tx, { school_id: schoolId, user_id: user.id, at: executionNow().toISOString() }) : this.identities.resolveAccountEndpoint(tx, { school_id: schoolId, user_id: user.id, at: executionNow().toISOString() }));
     if (!actor.acting) throw new ForbiddenException("Your current campus person/account link is unavailable.");
     return actor;
   }
@@ -48,7 +50,7 @@ export class FeeAuthorityService {
     // Read committed is important for outcome recovery: a command-key lock may
     // wait for an in-flight writer, and the receipt read must see its commit.
     return this.db.transaction().execute(async tx => {
-      await this.actor(tx, user, schoolId);
+      await this.actor(tx, user, schoolId, true);
       let confirmation: { state: "not_found" | "pending" | "accepted" | "not_accepted"; adoption_id?: string; rule_id?: string; revision?: number } | undefined;
       if (commandId) {
         const retained = await this.receipts.readDomainCommandReceipt(tx, { school_id: schoolId, actor_user_id: user.id, source_domain: "governance",

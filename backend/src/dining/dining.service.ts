@@ -1973,8 +1973,8 @@ export class DiningService {
   async discovery(user: AuthUser, school: string) {
     try {
       return await this.db.transaction().execute(async (tx) => {
-        const actor = await this.access.campus(tx, user, school),
-          manager = await this.access.manages(tx, user, school);
+        const actor = await this.access.campus(tx, user, school, true),
+          manager = await this.access.manages(tx, user, school, true);
         const found = await tx
           .selectFrom("dining_services")
           .select("id")
@@ -2018,8 +2018,8 @@ export class DiningService {
   ): Promise<{ needs_me: DiningWorkRecord[]; waiting: DiningWorkRecord[] }> {
     try {
       return await this.db.transaction().execute(async (tx) => {
-        const actor = await this.access.campus(tx, user, school),
-          manager = await this.access.manages(tx, user, school);
+        const actor = await this.access.campus(tx, user, school, true),
+          manager = await this.access.manages(tx, user, school, true);
         const sessions = (
           await sql<Session>`SELECT * FROM dining_sessions s WHERE school_id=${school}::uuid AND state NOT IN('ended','cancelled') AND (coordinator_person_id=${actor.person_id}::uuid OR operator_person_id=${actor.person_id}::uuid OR ${manager} AND NOT dining_person_available(s.school_id,s.coordinator_person_id)) AND ${includeCampusLocation(scope.campus_id,sql.ref('s.school_id'),sql.ref('s.space_id'))} ORDER BY created_at,id`.execute(
             tx,

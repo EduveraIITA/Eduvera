@@ -1,3 +1,4 @@
+import { resolveWorkspaceReadActor } from "../campus-model-core/workspace-read-authority.js";
 import { createHash } from "node:crypto";
 import { ConflictException, ForbiddenException, Inject, Injectable } from "@nestjs/common";
 import type { Transaction } from "kysely";
@@ -82,8 +83,8 @@ export class LearningAssignmentModelService {
     return outbox.id;
   }
 
-  async acting(tx: Transaction<Database>, user: AuthUser, schoolId: string) {
-    const actor = await this.identity.resolveAccountEndpoint(tx, { school_id: schoolId, user_id: user.id, at: executionNow().toISOString() });
+  async acting(tx: Transaction<Database>, user: AuthUser, schoolId: string, projection = false) {
+    const actor = await (projection ? resolveWorkspaceReadActor(this.identity, tx, { school_id: schoolId, user_id: user.id, at: executionNow().toISOString() }) : this.identity.resolveAccountEndpoint(tx, { school_id: schoolId, user_id: user.id, at: executionNow().toISOString() }));
     if (!actor.acting) throw new ForbiddenException("Your campus person/account link is unavailable. Ask your campus administrator to review it.");
     return actor;
   }

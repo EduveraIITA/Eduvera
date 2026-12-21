@@ -59,6 +59,37 @@ function item(id: string, priority: RequestInboxItem["priority"], dueAt: string,
 }
 
 describe("request inbox projection", () => {
+  it("only reads the applicable attendance model while retaining principal register exceptions", async () => {
+    const compiler = new PostgresQueryCompiler(), statements: string[] = [];
+    const executor = { transformQuery: (node: OperationNode) => node,
+      compileQuery: (node: Parameters<PostgresQueryCompiler["compileQuery"]>[0], queryId: Parameters<PostgresQueryCompiler["compileQuery"]>[1]) => compiler.compileQuery(node, queryId),
+      executeQuery: (query: CompiledQuery) => { statements.push(query.sql); return Promise.resolve({ rows: [] }); } };
+    const service = new RequestsService({ getExecutor: () => executor } as unknown as DatabaseService);
+    const probe = service as unknown as {
+      schoolAttendanceClock: () => Promise<{ date: string; academic_mode: "daily_class" | "scheduled_session" | "none" }>;
+      subjectAttendanceCompletionItems: () => Promise<RequestInboxItem[]>;
+      teacherSafeguardingReportItems: () => Promise<RequestInboxItem[]>;
+      staffCanonicalBase: (user: AuthUser, scope: unknown, portal: "teacher" | "principal") => Promise<RequestInboxItem[]>;
+    };
+    const clock = vi.spyOn(probe, "schoolAttendanceClock").mockResolvedValue({ date:"2026-12-21",academic_mode:"scheduled_session" });
+    const subjects = vi.spyOn(probe, "subjectAttendanceCompletionItems").mockResolvedValue([]);
+    vi.spyOn(probe, "teacherSafeguardingReportItems").mockResolvedValue([]);
+    const actor = { id: "account-1" } as AuthUser;
+    const scope = { school_id: "school-1", timezone: "Asia/Kolkata", allowedCategories: new Set(["attendance"]) };
+    await probe.staffCanonicalBase(actor,scope,"teacher");
+    expect(subjects).toHaveBeenCalledTimes(1);
+    expect(statements).toEqual([]);
+    clock.mockResolvedValue({ date:"2026-12-21",academic_mode:"daily_class" });
+    await probe.staffCanonicalBase(actor,scope,"teacher");
+    expect(subjects).toHaveBeenCalledTimes(1);
+    expect(statements.some(statement=>statement.includes("effective_school_schedule"))).toBe(true);
+    statements.length=0;
+    clock.mockResolvedValue({ date:"2026-12-21",academic_mode:"scheduled_session" });
+    await probe.staffCanonicalBase(actor,scope,"principal");
+    expect(subjects).toHaveBeenCalledTimes(2);
+    expect(statements.some(statement=>statement.includes("effective_school_schedule"))).toBe(true);
+  });
+
   it("does not query a legacy notice when native Work has covered that kind", async () => {
     const compiler = new PostgresQueryCompiler(), statements: string[] = [];
     const executor = { transformQuery: (node: OperationNode) => node,

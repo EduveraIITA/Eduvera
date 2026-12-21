@@ -216,6 +216,8 @@ export interface CampusOperatingDayQuery {
 
 export interface TemporalContextPort {
   listOperatingDay(input: CampusOperatingDayQuery): Promise<CampusOperatingDayOccurrence[]>;
+  /** Per-query authority filters and the 500-row bound survive batching. */
+  listOperatingDays(inputs: readonly CampusOperatingDayQuery[]): Promise<CampusOperatingDayOccurrence[][]>;
   recordPublishedSchedule(
     transaction: Transaction<Database>,
     input: PublishedScheduleProjection,

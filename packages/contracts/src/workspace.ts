@@ -59,6 +59,8 @@ export interface WorkspaceAttentionSummary {
 }
 
 export interface WorkspaceToday {
+  /** False for navigation/work projections that deliberately omit the agenda. */
+  readonly agenda_included?: boolean;
   readonly now: readonly WorkspaceEntry[];
   /** Compatibility aggregate of all actionable Work. New Today uses priority_ids. */
   readonly attention: WorkspaceAttentionSummary;

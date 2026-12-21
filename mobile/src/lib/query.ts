@@ -16,7 +16,12 @@ export function campusReadShouldRetry(failureCount: number, error: Error, hasCac
   return failureCount < 1 && isTransientCampusRead(error) && !hasCachedValue;
 }
 
-export function useApi<T>(path: string | null, options: { refetchInterval?: number | false; staleTime?: number; retainInFlight?: boolean } = {}) {
+export function workspaceNavigationProjection(href: string | undefined, agenda?: boolean): boolean {
+  if (agenda !== undefined) return !agenda;
+  return !!href && href.split(/[?#]/)[0] !== '/today';
+}
+
+export function useApi<T>(path: string | null, options: { refetchInterval?: number | false; staleTime?: number; retainInFlight?: boolean; workspaceAgenda?: boolean } = {}) {
   const { scopeKey, status, environment } = useSession();
   const focused = useIsFocused(), href = useUnstableGlobalHref(), client = useQueryClient();
   // Opening a projected destination can mount both the owning screen and its
@@ -27,12 +32,14 @@ export function useApi<T>(path: string | null, options: { refetchInterval?: numb
     ? new URLSearchParams(href.split('#')[0]?.split('?')[1]).getAll('projection_only')
     : [];
   const projection = projectionFlags.length === 1 && projectionFlags[0] === '1';
-  const requestPath = projection ? `${path}${path?.includes('?') ? '&' : '?'}projection_only=1` : path;
+  const navigation = isWorkspace && workspaceNavigationProjection(href, options.workspaceAgenda);
+  const manifestPath = navigation ? `${path}${path?.includes('?') ? '&' : '?'}view=navigation` : path;
+  const requestPath = projection ? `${manifestPath}${manifestPath?.includes('?') ? '&' : '?'}projection_only=1` : manifestPath;
   // Every campus-filtered or passive manifest belongs to the same invalidation
   // prefix, while its exact campus/visibility remains a separate scoped cache.
   // Existing accepted domain mutations invalidate the workspace base key.
   const queryPart = isWorkspace && path !== '/api/v1/workspace' ? [path!.slice('/api/v1/workspace'.length)] : [];
-  const queryKey = ['campus', scopeKey, isWorkspace ? '/api/v1/workspace' : path, ...queryPart, ...(projection ? ['projection'] : [])] as const;
+  const queryKey = ['campus', scopeKey, isWorkspace ? '/api/v1/workspace' : path, ...queryPart, ...(projection ? ['projection'] : []), ...(navigation ? ['navigation'] : [])] as const;
   return useQuery<T, Error>({
     queryKey,
     // Small reusable catalogues can finish across local editor switches. The

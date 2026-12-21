@@ -1,3 +1,4 @@
+import { resolveWorkspaceReadActor, workspaceReadInstitutionPermission } from "../../campus-model-core/workspace-read-authority.js";
 import { ForbiddenException, Inject, Injectable } from "@nestjs/common";
 import type { Transaction } from "kysely";
 import {
@@ -17,7 +18,7 @@ export class AccommodationAccess {
     @Inject(HUMAN_AGENT_IDENTITY_PORT)
     readonly identities: HumanAgentIdentityPort,
   ) {}
-  async campus(tx: Transaction<Database>, user: AuthUser, school: string) {
+  async campus(tx: Transaction<Database>, user: AuthUser, school: string, projection = false) {
     if (
       !user.is_active ||
       user.active_school_id !== school ||
@@ -25,18 +26,22 @@ export class AccommodationAccess {
         executionEnvironmentStorage.getStore()!.institution_id !== school)
     )
       throw new ForbiddenException("Choose this campus and its current world.");
-    const actor = await this.identities.resolveAccountEndpoint(tx, {
+    const actor = await (projection ? resolveWorkspaceReadActor(this.identities, tx, {
       school_id: school,
       user_id: user.id,
       at: executionNow().toISOString(),
-    });
+    }) : this.identities.resolveAccountEndpoint(tx, {
+      school_id: school,
+      user_id: user.id,
+      at: executionNow().toISOString(),
+    }));
     if (!actor.acting)
       throw new ForbiddenException("Current campus app access is required.");
     return actor;
   }
-  async manages(tx: Transaction<Database>, user: AuthUser, school: string) {
+  async manages(tx: Transaction<Database>, user: AuthUser, school: string, projection = false) {
     try {
-      await institutionSchoolPermission(
+      await (projection ? workspaceReadInstitutionPermission : institutionSchoolPermission)(
         tx,
         user,
         school,

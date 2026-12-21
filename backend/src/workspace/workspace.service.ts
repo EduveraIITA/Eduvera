@@ -1,3 +1,5 @@
+import { runWorkspaceReadAuthority } from "../campus-model-core/workspace-read-authority.js";
+import { executionEnvironmentStorage } from "../campus-model-core/execution-time.runtime.js";
 import { staffCoverageHref } from "../staff-operations/staff-coverage-link.js";
 import { CAMPUS_INSIGHTS_VIEW, isCampusRulePermission } from "../roles/campus-policy-access.js";
 import { DepartureCoordinationService } from "../departure-coordination/departure-coordination.service.js";
@@ -1289,9 +1291,28 @@ export class WorkspaceService {
     user: AuthUser,
     executionEnvironment: ExecutionEnvironment | null,
     environmentView: ExecutionEnvironmentView,
-    options: { navigationOnly?: boolean; campusId?: string } = {},
+    options: { navigationOnly?: boolean; campusId?: string; includeAgenda?: boolean } = {},
+  ) {
+    if (executionEnvironment?.kind === "live") {
+      const at = this.clock.now();
+      const fixed = { ...executionEnvironment, clock: { now: () => new Date(at), nowIso: () => at.toISOString() } };
+      return executionEnvironmentStorage.run(fixed, () => this.composeManifest(user, fixed, environmentView, options));
+    }
+    return this.composeManifest(user, executionEnvironment, environmentView, options);
+  }
+
+  private async composeManifest(
+    user: AuthUser, executionEnvironment: ExecutionEnvironment | null, environmentView: ExecutionEnvironmentView,
+    options: { navigationOnly?: boolean; campusId?: string; includeAgenda?: boolean },
   ) {
     const { schoolId, snapshot: sourceSnapshot } = await this.workspaceSnapshot(user, executionEnvironment, environmentView);
+    const result = await runWorkspaceReadAuthority(sourceSnapshot.read_authority, () => this.composeFromSnapshot(user, schoolId, sourceSnapshot, environmentView, options));
+    if (sourceSnapshot.read_authority) await this.repository.assertReadAuthority(sourceSnapshot.read_authority);
+    return result;
+  }
+
+  private async composeFromSnapshot(user: AuthUser, schoolId: string, sourceSnapshot: WorkspaceRepositorySnapshot,
+    environmentView: ExecutionEnvironmentView, options: { navigationOnly?: boolean; campusId?: string; includeAgenda?: boolean }) {
     const reading = this.clock.read({ institution_id: schoolId, time_zone: sourceSnapshot.institution.timezone });
     const at = reading.instant;
     const limited = sourceSnapshot.access_scope === 'assigned_work';
@@ -1303,6 +1324,7 @@ export class WorkspaceService {
     const operatingTimeZone = campusId ? await this.repository.campusTimeZone(schoolId, campusId) : sourceSnapshot.institution.timezone;
     if (!operatingTimeZone) throw new UnprocessableEntityException("This campus clock is no longer available. Refresh the workspace.");
     const localDate = institutionLocalDate(operatingTimeZone, at);
+    const includeAgenda = options.includeAgenda !== false;
     const campusScope = campusId ? { campus_id: campusId } : undefined;
     const activity = !limited && this.activities
       ? await this.activities.load(user, sourceSnapshot, at, localDate, options.navigationOnly, campusId)
@@ -1310,7 +1332,7 @@ export class WorkspaceService {
     const snapshot = { ...sourceSnapshot, assignments: [...sourceSnapshot.assignments, ...activity.assignments] };
     const discoveryRead = this.workspaceDiscovery(user, sourceSnapshot, at);
     const contributionContext: WorkspaceContributionContext = {
-      user, snapshot, at, localDate, timeZone: operatingTimeZone,
+      user, snapshot, at, localDate, timeZone: operatingTimeZone, includeAgenda,
       ...(campusId ? { campusId } : {}), ...(options.navigationOnly === undefined ? {} : { navigationOnly: options.navigationOnly }),
     };
     const contributors = [
@@ -1365,7 +1387,7 @@ export class WorkspaceService {
       this.projectionReads.run(() => this.gate ? this.gate.approvalWork(user, schoolId) : { needs_me: [], waiting: [] }),
       this.projectionReads.run(() => this.facilities?.recentVerifiedWork ? this.facilities.recentVerifiedWork(user, schoolId, campusScope) : []),
     ]);
-    const diningAvailability = !limited && this.dining
+    const diningAvailability = includeAgenda && !limited && this.dining
       ? await this.dining.ownedAvailability(user, schoolId, { from: localDate, until: workspaceHorizon(localDate) }, operatingTimeZone)
       : { items: [], warnings: [] };
     nativeSources.push(`dining-availability:${JSON.stringify({ items: diningAvailability.items.map(item => ({
@@ -1448,7 +1470,7 @@ export class WorkspaceService {
       snapshot.environment_namespace_id,
     );
     const needsMe = workItems.filter(item => item.direction !== "waiting");
-    const academicTimeline = limited ? { retainedDay: [], legacyDay: [], limitations: [] }
+    const academicTimeline = limited || !includeAgenda ? { retainedDay: [], legacyDay: [], limitations: [] }
       : await this.repository.academicTimeline(snapshot, user.id, localDate, operatingTimeZone, at, this.temporal,
         operation => this.projectionReads.run(operation));
     limitations.push(...academicTimeline.limitations);
@@ -1491,12 +1513,12 @@ export class WorkspaceService {
     const relatedClasses = new Map(snapshot.relationships.flatMap(item => item.class_section_id && item.class_label
       ? [[item.class_section_id, item.class_label] as const] : []));
     const completed = recentWorkspaceOutcomes([...recentRepairs.map(facilitiesVerifiedWork), ...(activity.completed ?? []), ...contributions.flatMap(contribution => contribution.completed ?? [])]);
-    const now = workspaceAgenda([...domainSchedule.now, ...activity.now, ...diningSchedule.now, ...scheduled.now,
+    const now = !includeAgenda ? [] : workspaceAgenda([...domainSchedule.now, ...activity.now, ...diningSchedule.now, ...scheduled.now,
       ...contributions.flatMap(contribution => contribution.now)], operatingTimeZone);
     const ongoingIds = new Set(now.map(item => item.id));
-    const next = workspaceAgenda([...domainSchedule.next, ...activity.next, ...diningSchedule.next, ...scheduled.next,
+    const next = !includeAgenda ? [] : workspaceAgenda([...domainSchedule.next, ...activity.next, ...diningSchedule.next, ...scheduled.next,
       ...contributions.flatMap(contribution => contribution.next)].filter(item => !ongoingIds.has(item.id)), operatingTimeZone);
-    const priorityIds = todayPriorityIds(workItems, localDate, operatingTimeZone);
+    const priorityIds = includeAgenda ? todayPriorityIds(workItems, localDate, operatingTimeZone) : [];
     const sourceSurfaces = contributions.flatMap(contribution => contribution.surfaces ?? []);
     const coverage = limitations.length ? "partial" as const : "complete" as const;
     const revision = manifestRevision(snapshot, workItems, [...nativeSources, JSON.stringify([now, next, completed, sourceSurfaces, limitations]), ...(campusView ? [JSON.stringify([campusId, campusView, operatingTimeZone, localDate])] : [])]);
@@ -1532,6 +1554,7 @@ export class WorkspaceService {
           : { kind: "live" as const, namespace_id: environmentView.namespace_id },
       },
       today: {
+        ...(options.includeAgenda === undefined ? {} : { agenda_included: includeAgenda }),
         now,
         // Kept as the legacy all-open-work summary for installed clients. The
         // current daily view uses exact priority_ids and the full agenda below.

@@ -21,7 +21,7 @@ const dateAfter = (days: number) => new Date(Date.now() + days * 86400000).toISO
 type Workspace = {
   context: { campus_id?: string | null; time_zone?: string; operating_time_zone?: string; local_date?: string; campuses?: Array<{ id: string; name: string }> };
   generated_at: string;
-  today: { now: Array<{ title: string; time_zone?: string; local_date?: string; href?: string }>; next: Array<{ title: string; time_zone?: string; local_date?: string; href?: string }>; attention: { total: number } };
+  today: { agenda_included?: boolean; now: Array<{ title: string; time_zone?: string; local_date?: string; href?: string }>; next: Array<{ title: string; time_zone?: string; local_date?: string; href?: string }>; attention: { total: number } };
   work: { items: Array<{ id: string; href: string; source?: { id: string } }>; total: number; counts: { needs_me: number; waiting: number } };
 };
 
@@ -74,6 +74,11 @@ describe.runIf(enabled)('Campus filtering through authenticated Today and Work',
     const southern = await owner.json<Workspace>(scoped(south.campus.id));
     expect(all.context).toMatchObject({ campus_id: null, campuses: [{ id: north.campus.id }, { id: south.campus.id }] });
     expect(northern.context.campus_id).toBe(north.campus.id);
+    const navigation = await owner.json<Workspace>(`${scoped(north.campus.id)}&view=navigation`);
+    expect(navigation.today).toMatchObject({ agenda_included: false, now: [], next: [] });
+    expect(navigation.work.counts).toEqual(northern.work.counts);
+    expect(navigation.work.items.map(item => item.id).sort()).toEqual(northern.work.items.map(item => item.id).sort());
+
     expect(titles(all)).toEqual(expect.arrayContaining(['North published session', 'South published session']));
     expect(titles(northern)).toContain('North published session');
     expect(titles(northern)).not.toContain('South published session');

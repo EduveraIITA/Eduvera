@@ -19,7 +19,7 @@ export class AppController {
   @Public()
   @Get("readyz")
   async ready() {
-    await this.db.ping();
+    try { await this.db.ping(); } catch { throw new ServiceUnavailableException("The database connection is not ready."); }
     if (!this.events.isReady()) throw new ServiceUnavailableException("The event delivery connection is not ready.");
     return { status: "ready", database: "ok", events: "ok" };
   }

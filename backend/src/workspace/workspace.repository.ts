@@ -1,7 +1,11 @@
+import { liveSessionExecutionEnvironment } from "../auth/session-execution-environment.js";
+import { HUMAN_AGENT_IDENTITY_PORT, type HumanAgentIdentityPort } from "../campus-model-core/human-agent-identity.port.js";
+import type { WorkspaceReadAuthority } from "../campus-model-core/workspace-read-authority.js";
+import { executionEnvironmentStorage } from "../campus-model-core/execution-time.runtime.js";
 import { primaryClassCampus } from "../common/class-campus-view.js";
 import { sameTeachingCalendar } from "../common/academic-teaching-periods.js";
 import { attendanceTaskPlaces } from "../attendance/attendance-work-place.js";
-import { ForbiddenException, Inject, Injectable, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
+import { ForbiddenException, Inject, Injectable, NotFoundException, Optional, ServiceUnavailableException } from "@nestjs/common";
 import { sql, type Transaction } from "kysely";
 import type { ExecutionEnvironment } from "../campus-model-core/execution-environment.contracts.js";
 import type { CampusOperatingDayOccurrence, TemporalContextPort } from "../campus-model-core/temporal-context.port.js";
@@ -9,6 +13,7 @@ import {
   RESPONSIBILITY_PROJECTION_PORT, type EffectiveResponsibilityRecord, type OwnedOperationalMessageRecord,
   type ResponsibilityProjectionPort,
 } from "../campus-model-core/responsibility-projection.port.js";
+import { workspaceReadSchoolAccess } from "../campus-model-core/workspace-read-authority.js";
 import { effectiveSchoolAccess } from "../roles/authorization.js";
 import { campusFilterOptions } from "../common/campus-filter.js";
 import { resolveActivityCampuses } from "../schedule-planning/activity-campus.js";
@@ -62,6 +67,7 @@ export class WorkspaceRepository {
   constructor(
     private readonly db: DatabaseService,
     @Inject(RESPONSIBILITY_PROJECTION_PORT) private readonly projection: ResponsibilityProjectionPort,
+    @Optional() @Inject(HUMAN_AGENT_IDENTITY_PORT) private readonly identities?: HumanAgentIdentityPort,
   ) {}
 
   attendanceTaskPlaces(schoolId: string, messages: readonly { id: string; payload: unknown }[]) {
@@ -109,7 +115,7 @@ export class WorkspaceRepository {
     // canonical active actor and current teaching access determine the schedule,
     // not whether the account also happens to hold a separate staff membership.
     const canTeach = snapshot.acting_agent_id && snapshot.membership_roles.some(role => role === "staff" || role === "admin");
-    const teacherAccess = canTeach ? await effectiveSchoolAccess(this.db, userId, schoolId, "timetable.view") : null;
+    const teacherAccess = canTeach ? await workspaceReadSchoolAccess(this.db, userId, schoolId, "timetable.view") : null;
     const teacherId = teacherAccess?.sources.length ? userId : null;
     if (!teacherId && !classes.length || !dates.length) return [];
     return (await sql<LegacyAcademicOccurrence>`
@@ -171,17 +177,21 @@ export class WorkspaceRepository {
       // family scope in groups of five classes, and disclose any retained bound.
       const classGroups: string[][] = [];
       for (let index = 0; index < classes.length; index += 5) classGroups.push(classes.slice(index, index + 5));
-      for (const window of windows) {
+      const queries = windows.flatMap(window => {
         const query = { school_id: schoolId, date: window.date, recorded_as_of: at.toISOString(),
           overlap: { starts_at: window.starts_at.toISOString(), ends_at: window.ends_at.toISOString() } };
         const scopes = [...(snapshot.acting_agent_id ? [{ responsible_agent_id: snapshot.acting_agent_id }] : []),
           ...classGroups.map(class_section_ids => ({ class_section_ids }))];
-        for (const scope of scopes) {
-          const rows = await read(() => temporal.listOperatingDay({ ...query, ...scope }));
+        return scopes.map(scope => ({ ...query, ...scope }));
+      });
+      for (let index = 0; index < queries.length; index += 32) {
+        const groups = await read(() => temporal.listOperatingDays(queries.slice(index, index + 32)));
+        for (const rows of groups) {
           if (rows.length >= 500) bounded = true;
           for (const row of rows) if (new Date(row.ends_at).getTime() > at.getTime()) retained.set(`${row.occurrence_date}:${row.occurrence_id}`, row);
         }
       }
+
     }
     return { retainedDay: [...retained.values()], legacyDay,
       limitations: bounded ? ["The academic schedule reached its source limit. Open Timetable for the complete schedule."] : [] };
@@ -221,6 +231,14 @@ export class WorkspaceRepository {
       const campuses = await campusFilterOptions(transaction, input.school_id, undefined, !limited);
 
       const model = await this.projection.loadEffectiveAgentWork(transaction, input);
+      const access = this.identities && model.acting_identity && input.execution_environment?.kind === "live"
+        ? await effectiveSchoolAccess(transaction, input.user_id, input.school_id)
+        : undefined;
+      const readAuthority = access && model.acting_identity ? Object.freeze({
+        actor: Object.freeze({ ...model.acting_identity, effective_from: iso(model.acting_identity.effective_from),
+          effective_until: model.acting_identity.effective_until ? iso(model.acting_identity.effective_until) : null }), namespace: model.environment_namespace_id,
+        at: input.at.toISOString(), role: access.role, membershipKeys: Object.freeze(memberships.map(item => `${item.role}:${item.access_scope}`).sort()), sources: Object.freeze(access.sources.map(source => Object.freeze({ ...source }))),
+      }) : undefined;
       const messages = limited ? [] : await this.messages(transaction, input, model.messages);
       const relationships = limited ? [] : await this.relationships(transaction, input);
 
@@ -233,12 +251,38 @@ export class WorkspaceRepository {
         realm_id: model.realm_id,
         environment_namespace_id: model.environment_namespace_id,
         acting_agent_id: model.acting_agent_id,
+        ...(readAuthority ? { read_authority: readAuthority } : {}),
         owner_agent_ids: model.owner_agent_ids,
         assignments: limited ? [] : model.assignments.map(assignment),
         messages,
         relationships,
       };
     });
+  }
+
+
+  /** Before a composed live read is released, fence changes to the common
+   * actor and authority facts. This is independent of each domain's own
+   * exact-resource query. No projection privilege survives the request. */
+  async assertReadAuthority(authority: WorkspaceReadAuthority) {
+    const selected = executionEnvironmentStorage.getStore();
+    if (!this.identities || selected?.kind !== "live" || selected.namespace_id !== authority.namespace)
+      throw new ForbiddenException("The selected campus access could not be confirmed.");
+    const school = authority.actor.school_id, user = authority.actor.user_id;
+    const current = liveSessionExecutionEnvironment(school).environment;
+    if (current?.kind !== "live") throw new ForbiddenException("The selected campus access could not be confirmed.");
+    await executionEnvironmentStorage.run(current, () => this.db.transaction().setIsolationLevel("repeatable read").execute(async tx => {
+      const identity = await this.identities!.resolveAccountEndpoint(tx, { school_id: school, user_id: user, at: current.clock.nowIso() });
+      if (!identity.acting || identity.agent_id !== authority.actor.agent_id || identity.person_id !== authority.actor.person_id
+        || identity.endpoint_id !== authority.actor.endpoint_id)
+        throw new ForbiddenException("Your campus access changed while loading. Open the workspace again.");
+      const access = await effectiveSchoolAccess(tx, user, school);
+      const memberships = (await sql<{ role: string; access_scope: string }>`SELECT role,access_scope FROM school_memberships
+        WHERE school_id=${school}::uuid AND user_id=${user}::uuid AND is_active`.execute(tx)).rows;
+      if (access.role !== authority.role || JSON.stringify(access.sources) !== JSON.stringify(authority.sources)
+        || JSON.stringify(memberships.map(item => `${item.role}:${item.access_scope}`).sort()) !== JSON.stringify(authority.membershipKeys))
+        throw new ForbiddenException("Your campus access changed while loading. Open the workspace again.");
+    }));
   }
 
   private async messages(

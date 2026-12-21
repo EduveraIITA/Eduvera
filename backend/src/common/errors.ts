@@ -11,6 +11,15 @@ import type { RequestWithContext } from "./request.js";
 import { SimulationCapacityException } from "../simulation/simulation-resource-policy.js";
 import { isDatabasePoolAcquisitionFailure } from "../database/pool-telemetry.js";
 
+/** PostgreSQL failover can abort a checkout already executing a statement. */
+export function isDatabaseConnectionFailure(error: unknown): boolean {
+  if (isDatabasePoolAcquisitionFailure(error)) return true;
+  if (!(error instanceof Error)) return false;
+  const code = (error as { code?: string }).code;
+  return Boolean(code && (/^08[0-9A-Z]{3}$/.test(code) || ["57P01", "57P02", "57P03", "ECONNRESET", "ECONNREFUSED", "ETIMEDOUT", "EPIPE"].includes(code)))
+    || error.message === "Connection terminated unexpectedly" || error.message === "Connection terminated";
+}
+
 /** Reads may be retried explicitly. A write may have committed before a later
  * refresh failed, so never imply that its effects are absent or replay it. */
 export function sendDatabaseUnavailable(request: Pick<RequestWithContext, "method" | "requestId">, reply: FastifyReply): FastifyReply {
@@ -31,7 +40,7 @@ export class ApiExceptionFilter implements ExceptionFilter {
     const context = host.switchToHttp();
     const request = context.getRequest<RequestWithContext>();
     const reply = context.getResponse<FastifyReply>();
-    if (isDatabasePoolAcquisitionFailure(exception)) {
+    if (isDatabaseConnectionFailure(exception)) {
       request.log.error({ err: exception, requestId: request.requestId }, "Database connection unavailable");
       void sendDatabaseUnavailable(request, reply);
       return;

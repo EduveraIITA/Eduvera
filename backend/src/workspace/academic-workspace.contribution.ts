@@ -1,3 +1,4 @@
+import { workspaceReadSchoolAccess } from "../campus-model-core/workspace-read-authority.js";
 import { ForbiddenException, Injectable } from "@nestjs/common";
 import { AssessmentsService, type AssessmentWorkspaceAction } from "../assessments/assessments.service.js";
 import { AcademicReportsService } from "../academic-reports/academic-reports.service.js";
@@ -5,7 +6,6 @@ import { TeacherFeedbackService } from "../teacher-feedback/teacher-feedback.ser
 import { DatabaseService } from "../database/database.service.js";
 import { classCampuses, primaryClassCampus } from "../common/class-campus-view.js";
 import { effectiveTeacherSchedule } from "../day-plans/schedule.js";
-import { effectiveSchoolAccess } from "../roles/authorization.js";
 import { sql } from "kysely";
 import { assessmentWorkHref } from "./canonical-application-links.js";
 import { workspaceCivilDate, workspaceHorizon } from "./personal-workspace.projection.js";
@@ -91,7 +91,7 @@ export class AcademicWorkspaceContribution {
   private async timetableOverview(context: WorkspaceContributionContext): Promise<WorkspaceRecord | null> {
     const { snapshot, user, campusId, localDate, timeZone, at } = context;
     const schoolId = snapshot.institution.id;
-    const access = await effectiveSchoolAccess(this.db, user.id, schoolId, "timetable.view");
+    const access = await workspaceReadSchoolAccess(this.db, user.id, schoolId, "timetable.view");
     if (!access.sources.some(source => source.scope_kind === "institution")) return null;
     const summary = (await sql<{ total: number; active: number; upcoming: number; next_start: Date | null }>`
       WITH bounds AS (SELECT (${localDate}::date::timestamp AT TIME ZONE ${timeZone}) AS starts_at,
@@ -155,15 +155,17 @@ export class AcademicWorkspaceContribution {
     if (staff && snapshot.acting_agent_id) {
       work.push(...(await read(() => this.assessments.workspaceActions(user, schoolId, { ...(campusId ? { campusId } : {}), oversee: admin && oversight("assessments") }), [])).map(assessmentWorkRecord));
       work.push(...(await read(() => this.reports.workspaceActions(user, schoolId, { ...(campusId ? { campusId } : {}), oversee: admin && oversight("reports") }), [])).map(reportWorkRecord));
-      const overview = await read(() => this.timetableOverview(context), null);
-      if (overview) now.push(overview);
-      addAgenda(await read(() => this.assessments.workspaceCalendar(user, schoolId, localDate, until,
-        timeZone, undefined, undefined, campusId, admin && !oversight("assessments")), []), undefined, true);
-    } else if (snapshot.acting_agent_id && !snapshot.relationships.length) {
+      if (context.includeAgenda !== false) {
+        const overview = await read(() => this.timetableOverview(context), null);
+        if (overview) now.push(overview);
+        addAgenda(await read(() => this.assessments.workspaceCalendar(user, schoolId, localDate, until,
+          timeZone, undefined, undefined, campusId, admin && !oversight("assessments")), []), undefined, true);
+      }
+    } else if (context.includeAgenda !== false && snapshot.acting_agent_id && !snapshot.relationships.length) {
       addAgenda(await read(() => this.assessments.workspaceCalendar(user, schoolId, localDate, until,
         timeZone, undefined, undefined, campusId), []));
     }
-    for (const relationship of snapshot.relationships) {
+    for (const relationship of context.includeAgenda === false ? [] : snapshot.relationships) {
       const items = await read(() => this.assessments.workspaceCalendar(user, schoolId, localDate, until,
         timeZone, relationship.student_id, undefined, campusId), []);
       // Preserve the exact family context. A person who is both staff and a

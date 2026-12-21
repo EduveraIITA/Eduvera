@@ -1,3 +1,4 @@
+import type { WorkspaceReadAuthority } from "../campus-model-core/workspace-read-authority.js";
 import { z } from "zod";
 import type { AuthUser, InstitutionMembershipRole } from "../common/request.js";
 
@@ -73,6 +74,7 @@ export interface WorkspaceContributionContext {
   readonly timeZone: string;
   readonly campusId?: string;
   readonly navigationOnly?: boolean;
+  readonly includeAgenda?: boolean;
 }
 
 export interface WorkspaceDomainContribution {
@@ -230,6 +232,7 @@ export interface WorkspaceRepositorySnapshot {
   readonly realm_id: string;
   readonly environment_namespace_id: string;
   readonly acting_agent_id: string | null;
+  readonly read_authority?: WorkspaceReadAuthority;
   readonly owner_agent_ids: readonly string[];
   readonly assignments: readonly ResponsibilityAssignmentProjection[];
   readonly messages: readonly OwnedMessageProjection[];

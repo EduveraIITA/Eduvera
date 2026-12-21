@@ -146,18 +146,18 @@ export class CommunityWorkspaceContribution {
     const next: WorkspaceRecord[] = [];
     const until = dateAfter(localDate,7);
     // Sequential owner calls retain the workspace's global bounded-read budget.
-    const events = snapshot.membership_roles.some(role => role !== "member")
+    const events = context.includeAgenda !== false && snapshot.membership_roles.some(role => role !== "member")
       ? await read("Campus events", () => this.events.workspaceTimeline(user,schoolId,localDate,until,timeZone,campusId), []) : [];
     for (const event of events) {
       const record = eventWorkspaceRecord(event,context);
       (Date.parse(record.starts_at!) <= context.at.getTime() && event.participation !== "invited" ? now : next).push(record);
     }
-    const publishedDates = await read("Campus dates", () => this.dates.workspaceTimeline(user,schoolId,localDate,until), []);
+    const publishedDates = context.includeAgenda === false ? [] : await read("Campus dates", () => this.dates.workspaceTimeline(user,schoolId,localDate,until), []);
     for (const date of publishedDates) {
       const record = campusDateWorkspaceRecord(date,context);
       (date.starts_on <= localDate ? now : next).push(record);
     }
-    const calendarDays = await read("Campus calendar", () => this.school.calendarDays(user,{ school_id:schoolId,from:localDate,to:until }), []);
+    const calendarDays = context.includeAgenda === false ? [] : await read("Campus calendar", () => this.school.calendarDays(user,{ school_id:schoolId,from:localDate,to:until }), []);
     for (const day of calendarDays) {
       const record: WorkspaceRecord = { id: `calendar-day:${day.id}`, title: day.label || "Campus date",
         status_label: !day.is_instructional ? "No classes" : "Teaching day changed", local_date: day.date, time_zone: timeZone,

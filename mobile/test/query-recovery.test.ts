@@ -24,7 +24,7 @@ function hook(fetcher: (path: string) => Promise<unknown>, current = context()) 
   return { client, context: current, pollInterval: exports.campusReadPollInterval, shouldRetry: exports.campusReadShouldRetry, options: (path = '/api/v1/workspace', options: Record<string, unknown> = {}) => exports.useApi(path, options) };
 }
 
-test('shared workspace reads use a separate passive projection on Assistant destinations only', async () => {
+test('workspace navigation and passive Assistant reads keep independent scoped cache keys', async () => {
   const paths: string[] = [];
   const source = hook(async path => { paths.push(path); return { path }; });
   source.client.setDefaultOptions({ queries: { gcTime: Infinity } });
@@ -34,13 +34,15 @@ test('shared workspace reads use a separate passive projection on Assistant dest
     assert.equal((await settled(read.observer)).status, 'success');
     source.context.href = '/areas/calendar?date=2026-12-03&projection_only=1';
     const passive = source.options();
-    assert.deepEqual(Array.from(passive.queryKey), [...Array.from(manual.queryKey), 'projection']);
+    assert.deepEqual(Array.from(passive.queryKey), [...Array.from(manual.queryKey), 'projection', 'navigation']);
     read.observer.setOptions(passive);
     assert.equal((await settled(read.observer)).status, 'success');
-    assert.deepEqual(paths, ['/api/v1/workspace', '/api/v1/workspace?projection_only=1']);
+    assert.deepEqual(paths, ['/api/v1/workspace', '/api/v1/workspace?view=navigation&projection_only=1']);
     assert.equal(source.client.getQueryCache().findAll({ queryKey: manual.queryKey }).length, 2);
     assert.deepEqual(Array.from(source.options('/api/v1/notifications/').queryKey), ['campus', source.context.scopeKey, '/api/v1/notifications/']);
     source.context.href = '/areas/calendar?projection_only=1&projection_only=0';
+    assert.deepEqual(Array.from(source.options().queryKey), [...Array.from(manual.queryKey), 'navigation']);
+    source.context.href = '/today';
     assert.deepEqual(Array.from(source.options().queryKey), Array.from(manual.queryKey));
   } finally { read.stop(); source.client.clear(); }
 });
@@ -112,7 +114,7 @@ test('accepted workspace changes invalidate all campus variants without merging 
   for (const options of [base, branch, passive]) await source.client.fetchQuery(options);
   assert.equal(source.client.getQueryData<{ path: string }>(base.queryKey)?.path, '/api/v1/workspace');
   assert.equal(source.client.getQueryData<{ path: string }>(branch.queryKey)?.path, '/api/v1/workspace?campus_id=north');
-  assert.equal(source.client.getQueryData<{ path: string }>(passive.queryKey)?.path, '/api/v1/workspace?campus_id=north&projection_only=1');
+  assert.equal(source.client.getQueryData<{ path: string }>(passive.queryKey)?.path, '/api/v1/workspace?campus_id=north&view=navigation&projection_only=1');
   await source.client.invalidateQueries({ queryKey: base.queryKey, refetchType: 'none' });
   for (const options of [base, branch, passive]) assert.equal(source.client.getQueryState(options.queryKey)?.isInvalidated, true);
   source.client.clear();
