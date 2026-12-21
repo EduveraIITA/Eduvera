@@ -63,6 +63,7 @@ describe("Community Workspace mapping",()=>{
     const result = await new CommunityWorkspaceContribution(notices as never,events as never,dates as never,school as never,governance as never).load(context);
     expect(events.workspaceTimeline).toHaveBeenCalledWith(context.user,"school-id","2026-12-28","2027-01-04","Asia/Kolkata",undefined);
     expect(dates.workspaceTimeline).toHaveBeenCalledWith(context.user,"school-id","2026-12-28","2027-01-04");
+    expect(result.coveredLegacyKinds).toEqual(["notice_response","notice_exception"]);
     expect(result.work.map(item=>item.id)).toEqual(["notice:receipt-id:response"]);
     expect(result.now.map(item=>item.id)).toEqual(["event:event-id:session-id","calendar-day:closure-id"]);
     expect(result.next.map(item=>item.id)).toEqual(["event:another-event:session-id","campus-date:date-id"]);
@@ -78,6 +79,7 @@ describe("Community Workspace mapping",()=>{
     const service = new CommunityWorkspaceContribution(notices as never,events as never,dates as never,school as never,governance as never);
     const result = await service.load(context);
     expect(result.limitations).toEqual(["Announcements could not be refreshed."]);
+    expect(result.coveredLegacyKinds).toEqual([]);
     expect(result.now).toHaveLength(1);
     expect(result.next).toHaveLength(1);
     expect(result.work).toEqual([]);

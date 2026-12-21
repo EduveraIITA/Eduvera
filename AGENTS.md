@@ -70,6 +70,12 @@ a competing local agent policy or copy the blueprint into session-only instructi
   migrations, or delete the maintained Campus Lab/Simulation source.
   Fresh seeds reuse current owning services; never restore obsolete view writers
   or fabricate attendance merely to make older tests pass.
+- Owner capacity approval, 21 December 2026: resize the existing shared
+  production Cloud SQL instance `eduera-db` to `db-custom-1-3840`
+  (one dedicated vCPU, 3.75 GiB RAM). This supersedes the previous resize
+  restriction for that exact change. Retain the existing application connection
+  pool and concurrency bounds, database isolation, and Simulation limits.
+  Further capacity or topology changes require separate approval.
 
 ## Development rules
 

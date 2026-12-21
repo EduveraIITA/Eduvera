@@ -135,6 +135,7 @@ export class CommunityWorkspaceContribution {
       && assignment.scope.id === schoolId && assignment.action_key === "messages.send");
     const noticeSources = await read("Announcements",
       () => this.notices.workspaceSources(user,schoolId,localDate,timeZone,includeManagement), { items: [], direct_updates: false });
+    const coveredLegacyKinds = limitations.length === 0 ? ["notice_response", "notice_exception"] : [];
     const work = noticeSources.items.flatMap(item => { const record = noticeWork(item,context); return record ? [record] : []; });
     const now = noticeSources.items.filter(item => item.kind === "information").flatMap(item => {
       const record = noticeContext(item,context); return record ? [record] : [];
@@ -180,6 +181,6 @@ export class CommunityWorkspaceContribution {
         scopes: [{ kind: "self" }], surface: { key: `updates:person:${personId}`, label: "My updates",
           description: "Announcements for you and required responses", href: `/areas/messages/updates?${new URLSearchParams({ scope: "self", person_id: personId }).toString()}` } });
     }
-    return { work,now,next,completed, ...(limitations.length ? { limitations } : {}), ...(surfaces.length ? { surfaces } : {}) };
+    return { work,now,next,completed,coveredLegacyKinds, ...(limitations.length ? { limitations } : {}), ...(surfaces.length ? { surfaces } : {}) };
   }
 }

@@ -107,7 +107,7 @@ export class OperationsWorkspaceContribution {
       id,title,...(detail?{detail}:{}),...(status?{status_label:status}:{}),starts_at:instant,time_zone:zone,time_label:time(instant,zone),href,action_label:"Open details",source_label:source,
     });
     const read=async<T>(label:string,load:()=>Promise<T>,consume:(value:T)=>void)=>{
-      try{consume(await load());}catch{limitations.push(`${label} could not be refreshed.`);}
+      try{consume(await load());return true;}catch{limitations.push(`${label} could not be refreshed.`);return false;}
     };
 
     // Visit participants can have assigned-work-only accounts. Their owner
@@ -146,7 +146,7 @@ export class OperationsWorkspaceContribution {
         if(outing.state==="approved"||outing.state==="away")point(`outing:${outing.id}:return`,"Expected return",outing.return_by,outing.timezone,outing.href,"Accommodation",outing.student_name);
       }
     });
-    await read("Transport and departure",()=>this.departure.workspaceMovement(user,school,localDate,through,timeZone,campusId),movement=>{
+    const movementLoaded = await read("Transport and departure",()=>this.departure.workspaceMovement(user,school,localDate,through,timeZone,campusId),movement=>{
       work.push(...movement.requests.map(departureChangeWork));
       for(const exception of movement.exceptions)work.push({
         id:`departure-exception:${exception.id}`,title:"Departure outcome unresolved",subject_label:exception.student_label,
@@ -241,6 +241,7 @@ export class OperationsWorkspaceContribution {
         status_label:"Approved",href:searchHref("/areas/responsibilities/leave",{request:leave.id,request_revision:leave.revision}),action_label:"View leave",source_label:"Staff leave",
       });
     });
-    return {work,now,next,completed,limitations};
+    const coveredLegacyKinds = movementLoaded ? ["departure_change", "transport_assignment", "collector_duty_gap", "departure_plan_exception"] : [];
+    return {work,now,next,completed,limitations,coveredLegacyKinds};
   }
 }

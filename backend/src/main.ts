@@ -26,6 +26,10 @@ async function bootstrap(): Promise<void> {
   });
   const app = await NestFactory.create<NestFastifyApplication>(AppModule, adapter, { bufferLogs: true, rawBody: true });
   const server = app.getHttpAdapter().getInstance();
+  const database = app.get(DatabaseService);
+  server.addHook("onRequest", (request, _reply, done) => {
+    database.runWithRequestQueryMetrics(request.method, request.routeOptions.url, done);
+  });
   registerApiResponseCacheControl(server);
   await app.register(cookie, { secret: settings.COOKIE_SECRET, hook: "onRequest" });
   const googleSources = settings.GOOGLE_CLIENT_ID ? ["https://accounts.google.com"] : [];
@@ -57,7 +61,7 @@ async function bootstrap(): Promise<void> {
     (request as any).requestId = requestId;
     reply.header("X-Request-ID", requestId);
   });
-  server.addHook("onRequest", rateLimitHook(app.get(DatabaseService)));
+  server.addHook("onRequest", rateLimitHook(database));
   app.useGlobalFilters(new ApiExceptionFilter());
 
   const swagger = new DocumentBuilder().setTitle("ThatCampus API").setDescription("Versioned APIs powering ThatCampus web and native experiences.").setVersion("1.0.0").addCookieAuth(settings.SESSION_COOKIE_NAME).addBearerAuth({ type: "http", scheme: "bearer", description: "Opaque native session issued by /api/v1/auth/native/login/." }, "native-session").build();

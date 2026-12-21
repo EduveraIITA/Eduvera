@@ -1383,10 +1383,26 @@ export class WorkspaceService {
         })),
       ]) : [diningAvailability.items, diningAvailability.warnings];
     const diningSchedule = diningTodayRecords({ items: visibleDining, warnings: visibleDiningWarnings }, at);
+    const contributionsResults = await contributionsRead;
+    const contributions: WorkspaceDomainContribution[] = [];
+    const limitations: string[] = [];
+    contributionsResults.forEach((result, index) => {
+      if (result.status === "fulfilled") {
+        contributions.push(result.value);
+        limitations.push(...(result.value.limitations ?? []));
+      } else limitations.push(`${contributors[index]!.name} could not be refreshed.`);
+    });
+    const additionalWork = contributions.flatMap(contribution => contribution.work);
+    // Resolve ownership before the transitional bridge executes its queries.
+    // A failed native source retains its legacy fallback rather than silently
+    // removing a person's tasks. The same coverage controls the final merge.
+    const coveredKinds = new Set(contributions.flatMap(contribution => contribution.coveredLegacyKinds ?? []));
+    if (this.nativeFeeReviews) coveredKinds.add("fee_review");
     const domainRequests = !limited && this.requests
       ? await this.requests.workspaceItems(user, {
         school_id: schoolId,
         work_campus_id: campusId,
+        coveredKinds,
         environment_namespace_id: snapshot.environment_namespace_id,
         recorded_at: reading.iso_instant,
         school_name: snapshot.institution.name,
@@ -1396,22 +1412,7 @@ export class WorkspaceService {
         assignments: snapshot.assignments,
       } satisfies WorkspaceRequestContext)
       : [];
-    const contributionsResults = await contributionsRead;
-    const contributions: WorkspaceDomainContribution[] = [];
-    const successful = new Set(contributors.map(entry => entry.owner).filter((_, index) => contributionsResults[index]?.status === "fulfilled"));
-    const limitations: string[] = [];
-    contributionsResults.forEach((result, index) => {
-      if (result.status === "fulfilled") {
-        contributions.push(result.value);
-        limitations.push(...(result.value.limitations ?? []));
-      } else limitations.push(`${contributors[index]!.name} could not be refreshed.`);
-    });
-    const additionalWork = contributions.flatMap(contribution => contribution.work);
-    const sourceRequests = domainRequests.filter(item =>
-      !(successful.has(this.communityContribution) && (item.kind === "notice_response" || item.kind === "notice_exception"))
-      && !(successful.has(this.operationsContribution) && !limitations.some(limit => limit.includes("Transport and departure")) && ["departure_change", "transport_assignment", "collector_duty_gap", "departure_plan_exception"].includes(item.kind))
-      && !(successful.has(this.academicContribution) && ["assessment_work", "assessment_moderation", "assessment_publish", "report_card_review", "teacher_feedback"].includes(item.kind))
-      && !(this.nativeFeeReviews && item.kind === "fee_review"));
+    const sourceRequests = domainRequests.filter(item => !coveredKinds.has(item.kind));
     const incoming = [...messageWork, ...sourceRequests.map((item) => requestWork(item, at, snapshot.institution.timezone)), ...activity.work,
       ...additionalWork.filter(item => item.direction !== "waiting"),
       ...assignments.filter(item => item.stream === "needs_me").map(item => assignmentWork(item, at, snapshot.institution.timezone)),

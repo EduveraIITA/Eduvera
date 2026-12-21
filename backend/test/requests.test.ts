@@ -59,6 +59,41 @@ function item(id: string, priority: RequestInboxItem["priority"], dueAt: string,
 }
 
 describe("request inbox projection", () => {
+  it("does not query a legacy notice when native Work has covered that kind", async () => {
+    const compiler = new PostgresQueryCompiler(), statements: string[] = [];
+    const executor = { transformQuery: (node: OperationNode) => node,
+      compileQuery: (node: Parameters<PostgresQueryCompiler["compileQuery"]>[0], queryId: Parameters<PostgresQueryCompiler["compileQuery"]>[1]) => compiler.compileQuery(node, queryId),
+      executeQuery: (query: CompiledQuery) => { statements.push(query.sql); return Promise.resolve({ rows: [] }); } };
+    const dueWork = vi.fn().mockResolvedValue([]);
+    const service = new RequestsService({ getExecutor: () => executor } as unknown as DatabaseService, undefined, undefined, { dueWork } as unknown as FinanceArrangementsReadService);
+    const probe = service as unknown as { parentItems: (user: AuthUser, scope: unknown) => Promise<RequestInboxItem[]> };
+    const actor = { id: "account-1" } as AuthUser;
+    const scope = { school_id: "campus-1", school_name: "College", timezone: "Asia/Kolkata", student_id: "learner-1", student_name: "Sana" };
+    await probe.parentItems(actor, scope);
+    expect(statements.some(sql => sql.includes("school_notice_recipients"))).toBe(true);
+    statements.length = 0;
+    await probe.parentItems(actor, { ...scope, coveredKinds: new Set(["notice_response"]) });
+    expect(statements).toEqual([]);
+    expect(dueWork).toHaveBeenCalledTimes(2);
+  });
+
+  it("executes only the institution oversight categories assigned to the actor", async () => {
+    const compiler = new PostgresQueryCompiler(), statements: string[] = [];
+    const executor = { transformQuery: (node: OperationNode) => node,
+      compileQuery: (node: Parameters<PostgresQueryCompiler["compileQuery"]>[0], queryId: Parameters<PostgresQueryCompiler["compileQuery"]>[1]) => compiler.compileQuery(node, queryId),
+      executeQuery: (query: CompiledQuery) => { statements.push(query.sql); return Promise.resolve({ rows: [] }); } };
+    const service = new RequestsService({ getExecutor: () => executor } as unknown as DatabaseService);
+    const probe = service as unknown as { principalOperationalItems: (scope: unknown) => Promise<RequestInboxItem[]>;
+      paymentCaptureItems: (scope: unknown) => Promise<RequestInboxItem[]> };
+    vi.spyOn(probe, "paymentCaptureItems").mockResolvedValue([]);
+    const scope = { school_id: "campus-1", school_name: "College", timezone: "Asia/Kolkata", student_id: null, student_name: null };
+    await probe.principalOperationalItems({ ...scope, allowedCategories: new Set(["finance"]) });
+    expect(statements).toHaveLength(1);
+    expect(statements[0]).toContain("fee_refunds");
+    expect(statements[0]).not.toContain("effective_school_schedule");
+    expect(probe.paymentCaptureItems).toHaveBeenCalledTimes(1);
+  });
+
   it.each(["self", "dependent"] as const)("keeps %s fee due truth with Finance instead of recomputing from original invoice dates", async relationship => {
     const compiler = new PostgresQueryCompiler(), statements: string[] = [];
     const executor = { transformQuery: (node: OperationNode) => node,
@@ -126,11 +161,15 @@ describe("request inbox projection", () => {
   it("composes broad operational queues only from exact institution responsibilities", async () => {
     const service = new RequestsService({} as DatabaseService);
     const probe = service as unknown as {
+      teacherItems: (user: AuthUser, scope: unknown) => Promise<RequestInboxItem[]>;
+      teacherCanonicalItems: (user: AuthUser, scope: unknown) => Promise<RequestInboxItem[]>;
       principalItems: (user: AuthUser, scope: unknown) => Promise<RequestInboxItem[]>;
       principalCanonicalItems: (user: AuthUser, scope: unknown) => Promise<RequestInboxItem[]>;
       policyAcknowledgementItems: (user: AuthUser, schoolId: string) => Promise<RequestInboxItem[]>;
     };
     vi.spyOn(probe, "policyAcknowledgementItems").mockResolvedValue([]);
+    vi.spyOn(probe, "teacherItems").mockResolvedValue([]);
+    vi.spyOn(probe, "teacherCanonicalItems").mockResolvedValue([]);
     const principalItems = vi.spyOn(probe, "principalItems").mockResolvedValue([
       { ...item("attendance-review", "high", "2026-10-19T12:00:00Z", "attendance"), source_id: "attendance-review", href: "/areas/attendance/coordination" },
       { ...item("fee-review", "high", "2026-10-19T12:00:00Z", "finance"), source_id: "fee-review", href: "/areas/fees/ledger" },
@@ -255,7 +294,7 @@ describe("request inbox projection", () => {
       .resolves.toBe(false);
 
     const source = readFileSync(resolve(process.cwd(), "src/requests/requests.service.ts"), "utf8");
-    expect(source).toContain("const canReviewTransportDutyChange = await this.canReviewTransportDutyChange(user, scope.school_id, transaction)");
+    expect(source).toContain('const canReviewTransportDutyChange = requestsCategory(scope, "transport") && await this.canReviewTransportDutyChange(user, scope.school_id, transaction)');
     expect(source).toContain("AND ${canReviewTransportDutyChange}");
   });
 

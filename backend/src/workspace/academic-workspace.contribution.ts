@@ -128,8 +128,9 @@ export class AcademicWorkspaceContribution {
     const { user, snapshot, campusId, localDate, timeZone } = context;
     const schoolId = snapshot.institution.id;
     const work: WorkspaceWorkRecord[] = [], now: WorkspaceRecord[] = [], next: WorkspaceRecord[] = [];
+    const coveredLegacyKinds = ["assessment_work", "assessment_moderation", "assessment_publish", "report_card_review", "teacher_feedback"] as const;
     if (context.navigationOnly || !user.is_active || user.active_school_id !== schoolId || snapshot.access_scope === "assigned_work") {
-      return { work, now, next };
+      return { work, now, next, coveredLegacyKinds };
     }
     const staff = snapshot.membership_roles.some(role => role === "admin" || role === "staff");
     const admin = snapshot.membership_roles.includes("admin");
@@ -180,6 +181,6 @@ export class AcademicWorkspaceContribution {
         if (record) work.push(record);
       }
     }
-    return { work, now, next };
+    return { work, now, next, coveredLegacyKinds };
   }
 }
