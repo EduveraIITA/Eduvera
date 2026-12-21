@@ -1553,6 +1553,7 @@ export class WorkspaceService {
     const priorityIds = includeAgenda ? todayPriorityIds(workItems, localDate, operatingTimeZone) : [];
     const sourceSurfaces = contributions.flatMap(contribution => contribution.surfaces ?? []);
     const coverage = limitations.length ? "partial" as const : "complete" as const;
+    const nextSourceTransition = [(await operationPresence)?.nextTransition, ...assignments.map(item=>item.next_transition_at)].filter((value):value is string=>Boolean(value)).sort()[0];
     const revision = manifestRevision(snapshot, workItems, [...nativeSources, JSON.stringify([now, next, completed, sourceSurfaces, limitations]), ...(campusView ? [JSON.stringify([campusId, campusView, operatingTimeZone, localDate])] : [])]);
 
     const more = moreGroups(snapshot, environmentView).filter(group => !limited || group.key === 'account');
@@ -1565,7 +1566,7 @@ export class WorkspaceService {
     return {
       revision,
       generated_at: reading.iso_instant,
-      ...(environmentView.mode === "live" && limitations.length === 0 ? { next_known_transition_at: nextKnownWorkspaceTransition(at, operatingTimeZone, [...now, ...next], workItems, snapshot.assignments, snapshot.messages, (await operationPresence)?.nextTransition) } : {}),
+      ...(environmentView.mode === "live" && limitations.length === 0 ? { next_known_transition_at: nextKnownWorkspaceTransition(at, operatingTimeZone, [...now, ...next], workItems, snapshot.assignments, snapshot.messages, nextSourceTransition) } : {}),
       ...(snapshot.read_cursor && limitations.length === 0 ? { read_cursor: snapshot.read_cursor } : {}),
       context: {
         actor_user_id: user.id,

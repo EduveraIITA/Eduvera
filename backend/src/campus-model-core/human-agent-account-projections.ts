@@ -44,6 +44,15 @@ export function currentAccountEndpoints(school: RawBuilder<unknown>, userId: str
     FROM campus_model_current_account_endpoints(${school},${userId}::uuid,${at}::timestamptz)`;
 }
 
+/** Preferred eligible account endpoints for a bounded set of user IDs. The
+ * canonical Core relation already rejects ambiguous person associations; this
+ * supplies the same preferred endpoint as the single-account resolver. */
+export function currentAccountEndpointsForAccounts(school:RawBuilder<unknown>,accounts:RawBuilder<unknown>,at:Date|string) {
+  return sql`SELECT DISTINCT ON(user_id) user_id,person_id,endpoint_id,agent_id,effective_from,effective_until,label
+    FROM campus_model_current_account_endpoints_for_accounts(${school}::uuid,${accounts}::uuid[],${at}::timestamptz)
+    ORDER BY user_id,effective_from DESC,endpoint_id DESC`;
+}
+
 export interface CurrentPersonRecipient { person_id: string; user_id: string; label: string }
 
 /** Set-wise preferred current recipients for an exact candidate person set. */

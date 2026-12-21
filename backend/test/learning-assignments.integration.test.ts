@@ -174,9 +174,12 @@ describe.skipIf(!enabled)("individual assignment owning-domain lifecycle", () =>
     await expect(f.assignments.detail(f.secondLearner.actor, later.assignment_id, f.secondLearner.id)).rejects.toThrow("published work");
     const cutoffAt = new Date(Date.now() + 60000).toISOString();
     const cutoffSource = await f.publish({ cutoff_at: cutoffAt });
+    expect(await f.assignments.projectWork(f.learner.actor)).toContainEqual(expect.objectContaining({assignment_id:cutoffSource.assignment_id,next_transition_at:new Date(Date.parse(cutoffAt)+1).toISOString()}));
+    expect((await f.assignments.projectWork(f.teacher)).some(item=>item.assignment_id===cutoffSource.assignment_id&&item.next_transition_at)).toBe(false);
     await f.assignments.saveWork(f.learner.actor, cutoffSource.assignment_id, f.learner.id, { command_id: randomUUID(), expected_revision: 0, body: "Saved before cutoff" });
     const world = createLiveExecutionEnvironment({ institution_id: f.schoolId, clock: { now: () => new Date(Date.parse(cutoffAt) + 1000), nowIso: () => new Date(Date.parse(cutoffAt) + 1000).toISOString() } });
     await executionEnvironmentStorage.run(world, async () => {
+      expect((await f.assignments.projectWork(f.learner.actor)).some(item=>item.assignment_id===cutoffSource.assignment_id)).toBe(false);
       await expect(f.assignments.submit(f.learner.actor, cutoffSource.assignment_id, f.learner.id,
         { command_id: randomUUID(), expected_revision: 1, attempt_id: randomUUID() })).rejects.toThrow("cutoff has passed");
       expect(await f.assignments.detail(f.learner.actor, cutoffSource.assignment_id, f.learner.id)).toMatchObject({ draft: { body: "Saved before cutoff" }, attempts: [] });
@@ -261,9 +264,18 @@ describe.skipIf(!enabled)("individual assignment owning-domain lifecycle", () =>
 
   it("rechecks source-aware refresh/replay access after reviewer or guardian authority changes and rejects forged events", async () => {
     const f = await createLearningAssignmentFixture(db), source = await f.publish(), id = source.assignment_id;
+    const publication=await db.selectFrom("event_outbox").select("audience_user_ids").where("school_id","=",f.schoolId).where("aggregate_id","=",id).where("event_type","=","diary.updated").where(sql<boolean>`payload->>'action'='published'`).executeTakeFirstOrThrow();
+    expect(publication.audience_user_ids).toContain(f.learner.actor.id);
+    expect(publication.audience_user_ids).toContain(f.guardian.id);
+    expect(publication.audience_user_ids).not.toContain(f.otherTeacher.id);
+    expect(publication.audience_user_ids).toContain(f.secondLearner.actor.id);
+    expect(publication.audience_user_ids).not.toContain(f.owner.id);
     await f.assignments.saveWork(f.learner.actor, id, f.learner.id, { command_id: randomUUID(), expected_revision: 0, body: "Private accepted work" });
     const submit = await f.assignments.submit(f.learner.actor, id, f.learner.id, { command_id: randomUUID(), expected_revision: 1, attempt_id: randomUUID() });
     const payload = { assignment_id: id, student_id: f.learner.id, attempt_id: submit.attempt_id };
+    const submitted=await db.selectFrom("event_outbox").select("audience_user_ids").where("school_id","=",f.schoolId).where("aggregate_id","=",id).where("event_type","=","diary.updated").where(sql<boolean>`payload->>'attempt_id'=${submit.attempt_id}`).executeTakeFirstOrThrow();
+    expect(submitted.audience_user_ids).toContain(f.guardian.id);
+    expect(submitted.audience_user_ids).not.toContain(f.secondLearner.actor.id);
     const allowed = async (userId: string, name = "diary.updated", value: unknown = payload) => (await sql<{ allowed: boolean }>`SELECT event_user_is_authorized(${f.schoolId}::uuid,${name},${JSON.stringify(value)}::jsonb,${userId}::uuid) AS allowed`.execute(db)).rows[0]!.allowed;
     expect(await allowed(f.teacher.id)).toBe(true); expect(await allowed(f.learner.actor.id)).toBe(true); expect(await allowed(f.guardian.id)).toBe(true);
     expect(await allowed(f.owner.id)).toBe(false); expect(await allowed(f.otherTeacher.id)).toBe(false); expect(await allowed(f.secondLearner.actor.id)).toBe(false);

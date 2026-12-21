@@ -1,0 +1,50 @@
+{
+  "status": "failed",
+  "updates": [],
+  "reads": [
+    {
+      "role": "dc_teacher",
+      "path": "/api/v1/events/stream/",
+      "status": 200,
+      "at": 1797865793361
+    },
+    {
+      "role": "dc_teacher",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797865793653
+    },
+    {
+      "role": "dc_student",
+      "path": "/api/v1/events/stream/",
+      "status": 200,
+      "at": 1797865794585
+    },
+    {
+      "role": "dc_student",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797865794810
+    },
+    {
+      "role": "dc_ops",
+      "path": "/api/v1/events/stream/",
+      "status": 200,
+      "at": 1797865795608
+    },
+    {
+      "role": "dc_ops",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797865795825
+    },
+    {
+      "role": "dc_teacher",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797865797102
+    }
+  ],
+  "errors": [],
+  "failure": "locator.waitFor: Timeout 5000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText('Live assignment df46e2', { exact: true }).first() to be visible\u001b[22m\n"
+}

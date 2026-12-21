@@ -1,0 +1,178 @@
+{
+  "status": "passed",
+  "updates": [
+    {
+      "role": "dc_student",
+      "label": "assignment-published",
+      "ms": 926,
+      "reads": 1
+    },
+    {
+      "role": "dc_teacher",
+      "label": "assignment-submitted",
+      "ms": 1386,
+      "reads": 1
+    },
+    {
+      "role": "dc_student",
+      "label": "assignment-revision-requested",
+      "ms": 1458,
+      "reads": 1
+    },
+    {
+      "role": "dc_teacher",
+      "label": "assignment-resubmitted",
+      "ms": 939,
+      "reads": 1
+    },
+    {
+      "role": "dc_teacher",
+      "label": "assignment-reviewed",
+      "ms": 854,
+      "reads": 1
+    },
+    {
+      "role": "dc_student",
+      "label": "assignment-cutoff-published",
+      "ms": 1417,
+      "reads": 1
+    }
+  ],
+  "reads": [
+    {
+      "role": "dc_teacher",
+      "path": "/api/v1/events/stream/",
+      "status": 200,
+      "at": 1797866108645
+    },
+    {
+      "role": "dc_teacher",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797866108891
+    },
+    {
+      "role": "dc_student",
+      "path": "/api/v1/events/stream/",
+      "status": 200,
+      "at": 1797866109883
+    },
+    {
+      "role": "dc_student",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797866110109
+    },
+    {
+      "role": "dc_ops",
+      "path": "/api/v1/events/stream/",
+      "status": 200,
+      "at": 1797866111251
+    },
+    {
+      "role": "dc_ops",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797866111349
+    },
+    {
+      "role": "dc_teacher",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797866112067
+    },
+    {
+      "role": "dc_student",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797866112690
+    },
+    {
+      "role": "dc_teacher",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797866112700
+    },
+    {
+      "role": "dc_student",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797866113683
+    },
+    {
+      "role": "dc_teacher",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797866113689
+    },
+    {
+      "role": "dc_student",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797866115181
+    },
+    {
+      "role": "dc_teacher",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797866115186
+    },
+    {
+      "role": "dc_student",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797866116678
+    },
+    {
+      "role": "dc_teacher",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797866116695
+    },
+    {
+      "role": "dc_student",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797866117117
+    },
+    {
+      "role": "dc_teacher",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797866117130
+    },
+    {
+      "role": "dc_teacher",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797866118090
+    },
+    {
+      "role": "dc_student",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797866118711
+    },
+    {
+      "role": "dc_teacher",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797866118720
+    },
+    {
+      "role": "dc_student",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797866133026
+    }
+  ],
+  "errors": [],
+  "finalState": "reviewed",
+  "unrelatedOperatorWorkspaceReads": 0,
+  "cutoff": {
+    "expiresAt": "2026-12-21T15:15:32.685Z",
+    "nextKnownTransitionAt": "2026-12-21T15:15:32.686Z",
+    "msAfterCutoff": 665,
+    "reads": 1
+  }
+}

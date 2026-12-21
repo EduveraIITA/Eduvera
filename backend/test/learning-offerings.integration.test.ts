@@ -175,6 +175,8 @@ describe.skipIf(!enabled)("canonical-person learning offerings", () => {
     expect(await f.assignments.list(f.instructor.actor, { offering_id: offering.id })).toMatchObject({ can_create: true, items: [{ id }] });
     expect(await f.assignments.list(f.learner.actor, { person_id: f.learner.id })).toMatchObject({ can_create: false, items: [{ id }] });
     expect(await f.assignments.projectWork(f.learner.actor)).toContainEqual(expect.objectContaining({ assignment_id: id, action: "submit" }));
+    const publication=await db.selectFrom("event_outbox").select("audience_user_ids").where("school_id","=",f.schoolId).where("aggregate_id","=",id).where("event_type","=","diary.updated").where(sql<boolean>`payload->>'action'='published'`).executeTakeFirstOrThrow();
+    expect(publication.audience_user_ids).toContain(f.learner.actor.id);
     const learnerWork = (await f.assignments.projectWork(f.learner.actor)).find(item => item.assignment_id === id)!;
     expect(learnerWork.href).toContain(`person_id=${f.learner.id}`); expect(learnerWork.href).not.toContain("student_id=");
     const save = { command_id: randomUUID(), expected_revision: 0, body: "for (let i = 0; i < 10; i++) print(i)" };

@@ -1,0 +1,19 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/today-campus-customer.ruefVQ/backend
+
+ ✓ test/learning-assignments.integration.test.ts (9 tests) 4428ms
+   ✓ individual assignment owning-domain lifecycle > admits class assignments and learner submissions on the class campus date without changing the deadline clock  833ms
+   ✓ individual assignment owning-domain lifecycle > keeps class assignments in their teaching calendar from authoring through frozen learner history  452ms
+   ✓ individual assignment owning-domain lifecycle > saves a durable private draft, submits exactly once, returns changes and closes a second immutable attempt  632ms
+   ✓ individual assignment owning-domain lifecycle > keeps due separate from cutoff and enforces mode, attempt limit, frozen audience and stale/changed commands  739ms
+   ✓ individual assignment owning-domain lifecycle > denies unrelated/admin/guardian writers, revoked reviewers and ended current endpoints without erasing history  416ms
+   ✓ individual assignment owning-domain lifecycle > returns exact obsolete proof only after receipt lookup and prevents a delayed old draft from applying after changes  389ms
+   ✓ individual assignment owning-domain lifecycle > retains unavailable protocol work as Waiting and never offers actionable closed review/revision  412ms
+   ✓ individual assignment owning-domain lifecycle > rechecks source-aware refresh/replay access after reviewer or guardian authority changes and rejects forged events  346ms
+ ✓ test/workspace-manifest.test.ts (56 tests) 43ms
+ ✓ test/personal-workspace-projection.test.ts (6 tests) 16ms
+
+ Test Files  3 passed (3)
+      Tests  71 passed (71)
+   Start at  20:37:20
+   Duration  6.13s (transform 400ms, setup 0ms, collect 1.26s, tests 4.49s, environment 0ms, prepare 102ms)

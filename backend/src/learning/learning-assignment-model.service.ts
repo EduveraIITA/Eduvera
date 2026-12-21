@@ -1,7 +1,8 @@
+import { currentAccountEndpointsForAccounts,currentPersonRecipientRows } from "../campus-model-core/human-agent-account-projections.js";
 import { resolveWorkspaceReadActor } from "../campus-model-core/workspace-read-authority.js";
 import { createHash } from "node:crypto";
 import { ConflictException, ForbiddenException, Inject, Injectable } from "@nestjs/common";
-import type { Transaction } from "kysely";
+import { sql, type Transaction } from "kysely";
 import type { Database } from "../database/types.js";
 import type { AuthUser } from "../common/request.js";
 import { executionNow } from "../campus-model-core/execution-time.runtime.js";
@@ -177,12 +178,42 @@ export class LearningAssignmentModelService {
     return { behaviour_version_id: route.behaviour_version_id, subscription_id: route.subscription_id, selector_key: selectorKey };
   }
 
+  /** Publication and reviewer replacement affect the frozen learner audience;
+   * an attempt changes only that learner and their authorized guardians. The
+   * shared delivery service rechecks current source authorization on replay. */
+  private async assignmentRefreshAudience(tx:Transaction<Database>,source:Source,details:{student_id?:string;person_id?:string},at:Date) {
+    if(source.context_kind==="learning_offering") {
+      const people=sql`ARRAY(SELECT person_id FROM learning_assignment_audience WHERE school_id=${source.school_id}::uuid
+        AND assignment_id=${source.id}::uuid AND (${details.person_id??null}::uuid IS NULL OR person_id=${details.person_id??null}::uuid))`;
+      return (await currentPersonRecipientRows(source.school_id,people,at).execute(tx)).rows.map(row=>row.user_id);
+    }
+    const rows=(await sql<{user_id:string}>`WITH audience AS MATERIALIZED (
+      SELECT student.id,student.user_id,student.person_id FROM learning_assignment_audience audience JOIN students student
+        ON student.school_id=audience.school_id AND student.id=audience.student_id
+      WHERE audience.school_id=${source.school_id}::uuid AND audience.assignment_id=${source.id}::uuid
+        AND (${details.student_id??null}::uuid IS NULL OR student.id=${details.student_id??null}::uuid)
+    ), candidates AS MATERIALIZED (
+      SELECT user_id,person_id,'student'::text AS role FROM audience WHERE user_id IS NOT NULL
+      UNION SELECT parent.user_id,profile.person_id,'guardian'::text FROM audience
+        JOIN guardian_relationships relationship ON relationship.student_id=audience.id AND relationship.school_id=${source.school_id}::uuid
+        JOIN parents parent ON parent.id=relationship.guardian_id AND parent.user_id IS NOT NULL
+        JOIN guardian_school_profiles profile ON profile.guardian_id=parent.id AND profile.school_id=relationship.school_id
+    ), endpoints AS MATERIALIZED (
+      ${currentAccountEndpointsForAccounts(sql`${source.school_id}`,sql`ARRAY(SELECT DISTINCT user_id FROM candidates)`,at)}
+    ) SELECT DISTINCT candidate.user_id FROM candidates candidate JOIN endpoints endpoint
+      ON endpoint.user_id=candidate.user_id AND endpoint.person_id=candidate.person_id
+      WHERE EXISTS(SELECT 1 FROM school_memberships membership WHERE membership.school_id=${source.school_id}::uuid
+        AND membership.user_id=candidate.user_id AND membership.role=candidate.role AND membership.is_active)`.execute(tx)).rows;
+    return rows.map(row=>row.user_id);
+  }
+
   async event(tx: Transaction<Database>, user: AuthUser, source: Source, action: string, commandId: string, audience: string[],
     details: { student_id?: string; person_id?: string; attempt_id?: string } = {}, handoff?: { route: AssignmentRoute; recipient: string; href: string }, keySuffix = "") {
     const eventKey = `assignment:${user.id}:${source.id}:${commandId}:${action}${keySuffix ? ":" + keySuffix : ""}`, now = executionNow().toISOString();
     const safe = { assignment_id: source.id, revision: source.revision, action, ...details };
+    const refreshAudience=[...new Set([...audience,...(action==="draft_saved"?[]:await this.assignmentRefreshAudience(tx,source,details,new Date(now)))])];
     await this.events.enqueueUserEvent(tx, { schoolId: source.school_id, eventType: "diary.updated", aggregateType: "learning_assignment",
-      aggregateId: source.id, audienceUserIds: [...new Set(audience)], payload: { ...safe, refresh: ["learning-assignments", "workspace", "requests", "today"] }, idempotencyKey: eventKey });
+      aggregateId: source.id, audienceUserIds: refreshAudience, payload: { ...safe, refresh: ["learning-assignments", "workspace", "requests", "today"] }, idempotencyKey: eventKey });
     // Typed accepted fact is distinct from the public Diary cache-refresh envelope.
     // No browser audience: ordinary screens receive the established diary.updated event.
     const sourceRecordId = details.attempt_id ?? source.id;
@@ -195,7 +226,7 @@ export class LearningAssignmentModelService {
       source_domain: "learning_assignments", source_record_id: details.attempt_id ?? source.id, source_revision: source.revision,
       correlation_id: commandId, causation_event_id: null, idempotency_key: eventKey, payload: safe };
     if (!handoff) {
-      const recorded = await this.journal.recordAcceptedEvent(tx, { ...base, audience_user_ids: [...new Set(audience)] });
+      const recorded = await this.journal.recordAcceptedEvent(tx, { ...base, audience_user_ids: refreshAudience });
       return { event_id: outbox.id, model_event_id: recorded.event_id, message_id: null };
     }
     const routed = await this.coordination.publishAcceptedEvent(tx, { ...base, event_kind: "domain_event", expected_route: {

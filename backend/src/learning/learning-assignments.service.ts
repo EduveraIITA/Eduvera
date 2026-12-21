@@ -19,7 +19,7 @@ import {
 } from "./learning-assignment.contracts.js";
 import { LearningAssignmentContextService, type AssignmentSource } from "./learning-assignment-context.service.js";
 import { assignmentHash, LearningAssignmentModelService, type AssignmentRoute } from "./learning-assignment-model.service.js";
-import { assignmentHandoverReferences, currentAssignmentAttempt } from "./learning-assignment-handover-state.js";
+import { currentAssignmentAttempt } from "./learning-assignment-handover-state.js";
 import { readAssignmentsReadiness, searchAssignmentReadinessContexts, type AssignmentContextKind, type AssignmentReadinessFacts } from "./learning-assignment-readiness.js";
 import { retainAssignmentsContinuation } from "../institution-onboarding/operating-resume.js";
 
@@ -41,6 +41,7 @@ export interface LearningAssignmentWorkItem {
   stream: "needs_me" | "waiting"; state: "action_required" | "waiting_for_review" | "needs_reassignment" | "route_unavailable";
   title: string; student_label: string; reviewer_label: string; owner_user_id: string | null; message_id: string | null;
   source_revision: number; href: string; created_at: string; due_at: string | null;
+  next_transition_at?: string;
 }
 
 @Injectable()
@@ -591,7 +592,13 @@ export class LearningAssignmentsService {
         SELECT to_jsonb(assignment) AS assignment,audience.learner_id AS student_id,audience.person_id,CASE WHEN assignment.context_kind='class_term' THEN student.user_id ELSE person.account_user_id END AS learner_user_id,
           trim(concat_ws(' ',person.first_name,person.last_name)) AS student_label,
           trim(CASE WHEN assignment.context_kind='class_term' THEN concat_ws(' ',reviewer.first_name,reviewer.last_name) ELSE concat_ws(' ',reviewer_person.first_name,reviewer_person.last_name) END) AS reviewer_label,
-          attempt.id AS attempt_id,attempt.attempt_number,attempt.submitted_at,attempt.review_message_id,attempt.revision_message_id,
+          attempt.id AS attempt_id,attempt.attempt_number,attempt.submitted_at,
+          COALESCE((SELECT handover.message_id FROM learning_assignment_handover_messages handover
+            WHERE handover.school_id=attempt.school_id AND handover.assignment_id=assignment.id AND handover.attempt_id=attempt.id AND handover.kind='review'
+            ORDER BY handover.source_revision DESC LIMIT 1),attempt.review_message_id) AS review_message_id,
+          COALESCE((SELECT handover.message_id FROM learning_assignment_handover_messages handover
+            WHERE handover.school_id=attempt.school_id AND handover.assignment_id=assignment.id AND handover.attempt_id=attempt.id AND handover.kind='revision'
+            ORDER BY handover.source_revision DESC LIMIT 1),attempt.revision_message_id) AS revision_message_id,
           review.decision,review.reviewed_at
         FROM learning_assignments assignment JOIN learning_assignment_audience audience ON audience.school_id=assignment.school_id AND audience.assignment_id=assignment.id
         JOIN school_people person ON person.id=audience.person_id AND person.school_id=audience.school_id
@@ -611,18 +618,15 @@ export class LearningAssignmentsService {
         const campus = assignment.class_section_id ? campuses.get(assignment.class_section_id) : undefined;
         return !campus || campus === scope?.campusId;
       }) : candidates;
-      const result: LearningAssignmentWorkItem[] = [], reviewerAccess = new Map<string, boolean>();
-      const handoverMessages = await assignmentHandoverReferences(tx, school.id, rows.flatMap(row => row.attempt_id ? [row.attempt_id] : []));
+      const result: LearningAssignmentWorkItem[] = [];
+      const reviewerAccess=await this.context.workspaceReviewers(tx,school.id,[...new Set(rows.map(row=>row.assignment.id))],school.today,executionNow());
       const handoffs: Array<{ attemptId: string; revision: number; action: "submitted" | "changes_requested"; messageId: string }> = [];
       for (const row of rows) {
-        const currentAttempt = row.attempt_id ? await currentAssignmentAttempt(tx, school.id, row.assignment.id, { id: row.attempt_id, review_message_id: row.review_message_id, revision_message_id: row.revision_message_id }, handoverMessages) : undefined;
-        if (currentAttempt) {
-          row.review_message_id = currentAttempt.review_message_id; row.revision_message_id = currentAttempt.revision_message_id;
-          const revise = row.decision === "request_changes", messageId = revise ? row.revision_message_id : row.review_message_id;
-          if (messageId) handoffs.push({attemptId: currentAttempt.id, revision: row.assignment.revision, action: revise ? "changes_requested" : "submitted", messageId});
-        }
+        if(!row.attempt_id)continue;
+        const revise=row.decision==="request_changes",messageId=revise?row.revision_message_id:row.review_message_id;
+        if(messageId)handoffs.push({attemptId:row.attempt_id,revision:row.assignment.revision,action:revise?"changes_requested":"submitted",messageId});
       }
-      const openHandoffs = await this.model.openWorkHandoffs(tx, school.id, handoffs);
+      const openHandoffs=await this.model.openWorkHandoffs(tx,school.id,handoffs);
       const offeringSelf = rows.some(row=>row.assignment.context_kind === "learning_offering" && row.person_id === school.actor.person_id)
         ? await this.model.identityPort().resolvePersonAgent(tx, { school_id: school.id, person_id: school.actor.person_id, at: executionNow().toISOString() }) : null;
       for (const row of rows) {
@@ -635,12 +639,7 @@ export class LearningAssignmentsService {
         const source = { ...row.assignment, due_at: row.assignment.due_at ? new Date(row.assignment.due_at) : null,
           cutoff_at: row.assignment.cutoff_at ? new Date(row.assignment.cutoff_at) : null, published_at: row.assignment.published_at ? new Date(row.assignment.published_at) : null,
           created_at: new Date(row.assignment.created_at), updated_at: new Date(row.assignment.updated_at) };
-        const accessKey = `${source.context_kind}:${source.offering_id ?? source.class_section_id}:${source.subject_id ?? "general"}:${source.reviewer_id}`;
-        if (!reviewerAccess.has(accessKey)) {
-          try { await this.context.reviewer(tx, { ...user, id: source.reviewer_id }, source, true); reviewerAccess.set(accessKey, true); }
-          catch (cause) { if (cause instanceof ForbiddenException || cause instanceof NotFoundException) reviewerAccess.set(accessKey, false); else throw cause; }
-        }
-        const reviewerCurrent = reviewerAccess.get(accessKey)!;
+        const reviewerCurrent=reviewerAccess.has(source.id);
         const action = row.attempt_id ? row.decision === "request_changes" ? "revise" as const : "review" as const : "submit" as const;
         const messageId = action === "revise" ? row.revision_message_id : row.review_message_id;
         const routeOpen = !row.attempt_id || (messageId !== null && openHandoffs.has(row.attempt_id));
@@ -659,7 +658,8 @@ export class LearningAssignmentsService {
             if (source.max_attempts !== null && (row.attempt_number ?? 0) >= source.max_attempts) continue;
             result.push({ ...base, id: `learning_assignment:${source.id}:${row.student_id}:${row.attempt_id ?? "initial"}:${action}`,
               owner_user_id: reviewerCurrent && routeOpen ? user.id : source.reviewer_id,
-              stream: reviewerCurrent && routeOpen ? "needs_me" : "waiting", state: !reviewerCurrent ? "needs_reassignment" : routeOpen ? "action_required" : "route_unavailable", href: assignmentHref(source, row.student_id, "self"), due_at: reviewerCurrent && routeOpen ? source.due_at?.toISOString() ?? null : null });
+              stream: reviewerCurrent && routeOpen ? "needs_me" : "waiting", state: !reviewerCurrent ? "needs_reassignment" : routeOpen ? "action_required" : "route_unavailable", href: assignmentHref(source, row.student_id, "self"), due_at: reviewerCurrent && routeOpen ? source.due_at?.toISOString() ?? null : null,
+              ...(source.cutoff_at ? {next_transition_at:new Date(source.cutoff_at.getTime()+1).toISOString()} : {}) });
           }
         }
         if (source.reviewer_id === user.id && action === "review" && reviewerCurrent && routeOpen) result.push({ ...base,

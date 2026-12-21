@@ -1,6 +1,7 @@
+import { currentAccountEndpointsForAccounts } from "../campus-model-core/human-agent-account-projections.js";
 import { primaryClassCampus } from "../common/class-campus-view.js";
 import { ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
-import { sql, type Transaction } from "kysely";
+import { sql, type RawBuilder, type Transaction } from "kysely";
 import type { AuthUser } from "../common/request.js";
 import type { Database } from "../database/types.js";
 import { executionEnvironmentStorage, executionNow } from "../campus-model-core/execution-time.runtime.js";
@@ -9,6 +10,21 @@ import type { LearningAssignmentTable } from "./learning-assignment.tables.js";
 import type { Selectable } from "kysely";
 
 export type AssignmentSource = Selectable<LearningAssignmentTable>;
+
+/** One exact teaching entitlement relation, used by commands and set-wise
+ * assignment reads. The optional subject selector is only used by class-level
+ * setup; review always selects the published assignment's subject. */
+export function classAssignmentGrants(input:{school:RawBuilder<unknown>;user:RawBuilder<unknown>;person:RawBuilder<unknown>;classId:RawBuilder<unknown>;subject:RawBuilder<unknown>;today:RawBuilder<unknown>;allSubjects?:boolean}) {
+  return sql<{source_id:string;revision:number;subject_id:string|null}>`SELECT binding.source_id,binding.revision,binding.subject_id
+    FROM staff_role_bindings binding JOIN staff_profiles staff ON staff.user_id=binding.user_id AND staff.school_id=binding.school_id AND staff.status='active'
+    WHERE binding.school_id=${input.school}::uuid AND binding.user_id=${input.user}::uuid AND staff.person_id=${input.person}::uuid
+      AND binding.context_kind='class' AND binding.scope_id=${input.classId}::uuid AND binding.status='active' AND binding.role_active
+      AND ${input.today}::date>=binding.starts_on AND (binding.ends_on IS NULL OR ${input.today}::date<=binding.ends_on)
+      AND 'learning.assignments.manage'=ANY(binding.permissions)
+      AND (${input.allSubjects??false} OR binding.subject_id IS NULL OR binding.subject_id=${input.subject}::uuid)
+    ORDER BY binding.source_id`;
+}
+
 /** Typed class/term and canonical-person offering adapters. A title or portal never grants eligibility. */
 @Injectable()
 export class LearningAssignmentContextService {
@@ -29,14 +45,8 @@ export class LearningAssignmentContextService {
 
   async teacher(tx: Transaction<Database>, user: AuthUser, classId: string, subjectId?: string | null, projection = false) {
     const school = await this.account(tx, user, projection);
-    const grants = (await sql<{ source_id: string; revision: number; subject_id: string | null }>`SELECT binding.source_id,binding.revision,binding.subject_id
-      FROM staff_role_bindings binding JOIN staff_profiles staff ON staff.user_id=binding.user_id AND staff.school_id=binding.school_id AND staff.status='active'
-      WHERE binding.school_id=${school.id}::uuid AND binding.user_id=${user.id}::uuid AND staff.person_id=${school.actor.person_id}::uuid
-        AND binding.context_kind='class' AND binding.scope_id=${classId}::uuid AND binding.status='active' AND binding.role_active
-        AND ${school.today}::date>=binding.starts_on AND (binding.ends_on IS NULL OR ${school.today}::date<=binding.ends_on)
-        AND 'learning.assignments.manage'=ANY(binding.permissions)
-        AND (${subjectId === undefined} OR binding.subject_id IS NULL OR binding.subject_id=${subjectId ?? null}::uuid)
-      ORDER BY binding.source_id`.execute(tx)).rows;
+    const grants=(await classAssignmentGrants({school:sql`${school.id}`,user:sql`${user.id}`,person:sql`${school.actor.person_id}`,
+      classId:sql`${classId}`,subject:sql`${subjectId??null}`,today:sql`${school.today}`,allSubjects:subjectId===undefined}).execute(tx)).rows;
     if (!grants.length) throw new ForbiddenException("Your current class assignment authority is unavailable. Ask your campus administrator to review it.");
     const section = await tx.selectFrom("class_sections").select(["id", "grade", "section", "cohort_kind", "academic_year"])
       .where("id", "=", classId).where("school_id", "=", school.id).executeTakeFirst();
@@ -96,6 +106,27 @@ export class LearningAssignmentContextService {
       .where("enrollments.term_id", "=", source.term_id).where("enrollments.is_active", "=", true).where("enrollments.enrolled_on", "<=", today)
       .where(eb => eb.or([eb("enrollments.inactive_from", "is", null), eb("enrollments.inactive_from", ">", today)]))
       .where("academic_terms.starts_on", "<=", today).where("academic_terms.ends_on", ">=", today).executeTakeFirst();
+  }
+
+  /** Current named reviewer availability for the exact published assignments.
+   * The batch uses the canonical account endpoint relation and the same
+   * teaching grant predicate as the command authorizer. No grant is cached
+   * across requests, assignments, school or selected execution world. */
+  async workspaceReviewers(tx:Transaction<Database>,schoolId:string,assignmentIds:readonly string[],today:string,at:Date) {
+    if(!assignmentIds.length)return new Set<string>();
+    const grants=classAssignmentGrants({school:sql`source.school_id`,user:sql`source.reviewer_id`,person:sql`endpoint.person_id`,
+      classId:sql`source.class_section_id`,subject:sql`source.subject_id`,today:sql`${today}`});
+    const rows=(await sql<{id:string}>`WITH sources AS MATERIALIZED (
+      SELECT id,school_id,reviewer_id,reviewer_person_id,context_kind,offering_id,class_section_id,subject_id
+      FROM learning_assignments WHERE school_id=${schoolId}::uuid AND id=ANY(${assignmentIds}::uuid[]) AND state='published'
+    ), endpoints AS MATERIALIZED (
+      ${currentAccountEndpointsForAccounts(sql`${schoolId}`,sql`ARRAY(SELECT DISTINCT reviewer_id FROM sources)`,at)}
+    ) SELECT source.id FROM sources source JOIN endpoints endpoint ON endpoint.user_id=source.reviewer_id
+      WHERE CASE WHEN source.context_kind='learning_offering' THEN source.reviewer_person_id=endpoint.person_id AND
+        learning_offering_person_can_teach(source.school_id,source.offering_id,source.reviewer_id,endpoint.person_id,'review',${at}::timestamptz)
+      ELSE EXISTS(SELECT 1 FROM class_sections section WHERE section.id=source.class_section_id AND section.school_id=source.school_id)
+        AND EXISTS(${grants}) END`.execute(tx)).rows;
+    return new Set(rows.map(row=>row.id));
   }
 
   async reviewer(tx: Transaction<Database>, user: AuthUser, source: AssignmentSource, projection = false) {

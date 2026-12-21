@@ -1,0 +1,41 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/today-campus-customer.ruefVQ/backend
+
+ ✓ test/learning-offerings-worlds.integration.test.ts (1 test) 5972ms
+   ✓ canonical-person offering selected-world operation > captures person-based contexts, replaces omitted evidence and changes only one real COW branch  5972ms
+ ✓ test/learning-offerings.integration.test.ts (10 tests) 7846ms
+   ✓ canonical-person learning offerings > saves a rolling group and programme intake before assigning people, with exact and scoped recovery  717ms
+   ✓ canonical-person learning offerings > keeps dated coaching membership and attendance distinct across a published timetable change  956ms
+   ✓ canonical-person learning offerings > starts one offering from ordinary invited members, then completes private drafts, revision and review with no academic scaffolding  995ms
+   ✓ canonical-person learning offerings > keeps simultaneous offerings and source-specific review handoffs independent for the same canonical people  751ms
+   ✓ canonical-person learning offerings > explicitly appoints the founder through their canonical endpoint without inventing a staff profile or rewriting the person account cache  645ms
+   ✓ canonical-person learning offerings > freezes exact registrations, rejects stale publication review and does not restore old write rights after rejoining  1056ms
+   ✓ canonical-person learning offerings > rechecks exact teaching appointments, source-aware SSE and current endpoints instead of inheriting administrator authority  852ms
+   ✓ canonical-person learning offerings > rolls back native setup when Core outcome fails and rejects stale or foreign People references without partial setup  677ms
+   ✓ canonical-person learning offerings > rejects instructor/learner overlap at creation, enrollment and new appointment without committing partial authority  381ms
+   ✓ canonical-person learning offerings > preserves the existing class adapter's immutable identities, submitted content and reviews while a new offering operates  816ms
+ ✓ test/learning-assignment-handover.integration.test.ts (8 tests) 5462ms
+   ✓ explicit assignment reviewer handover > repairs a revoked reviewer, reissues exact work and recovers the accepted command without exposing answers to setup  956ms
+   ✓ explicit assignment reviewer handover > preserves a prior request for changes while reissuing learner revision work at the new source revision  680ms
+   ✓ explicit assignment reviewer handover > refuses a stale submitted-work preview and unrelated setup actors without retaining partial handovers  401ms
+   ✓ explicit assignment reviewer handover > rolls back the source, handover and protocol closures when a command outcome fails  499ms
+   ✓ explicit assignment reviewer handover > rejects a false supersession subject or earlier source lineage before any handover commits  600ms
+   ✓ explicit assignment reviewer handover > rejects an accepted command from a different selected namespace at deferred provenance validation  551ms
+   ✓ explicit assignment reviewer handover > repeats A to B to A for two pending learners with exact task cardinality and immutable original attempts  877ms
+   ✓ explicit assignment reviewer handover > uses a current person-based offering appointment without inventing staff or inheriting historical private work  896ms
+ ✓ test/learning-assignment-handover-worlds.integration.test.ts (1 test) 3995ms
+   ✓ assignment review handover selected-world operation > captures both handover tables and changes exact review ownership only in one real COW branch  3994ms
+ ✓ test/learning-assignments.integration.test.ts (9 tests) 4251ms
+   ✓ individual assignment owning-domain lifecycle > admits class assignments and learner submissions on the class campus date without changing the deadline clock  629ms
+   ✓ individual assignment owning-domain lifecycle > keeps class assignments in their teaching calendar from authoring through frozen learner history  537ms
+   ✓ individual assignment owning-domain lifecycle > saves a durable private draft, submits exactly once, returns changes and closes a second immutable attempt  668ms
+   ✓ individual assignment owning-domain lifecycle > keeps due separate from cutoff and enforces mode, attempt limit, frozen audience and stale/changed commands  696ms
+   ✓ individual assignment owning-domain lifecycle > denies unrelated/admin/guardian writers, revoked reviewers and ended current endpoints without erasing history  383ms
+   ✓ individual assignment owning-domain lifecycle > returns exact obsolete proof only after receipt lookup and prevents a delayed old draft from applying after changes  391ms
+   ✓ individual assignment owning-domain lifecycle > retains unavailable protocol work as Waiting and never offers actionable closed review/revision  432ms
+   ✓ individual assignment owning-domain lifecycle > rechecks source-aware refresh/replay access after reviewer or guardian authority changes and rejects forged events  334ms
+
+ Test Files  5 passed (5)
+      Tests  29 passed (29)
+   Start at  20:43:20
+   Duration  29.57s (transform 518ms, setup 0ms, collect 1.54s, tests 27.53s, environment 0ms, prepare 98ms)
