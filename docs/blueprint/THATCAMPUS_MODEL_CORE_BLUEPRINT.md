@@ -1511,6 +1511,16 @@ capacity based on observed demand and cloud cost, retaining the approved HA and
 alerting. Avoid additional storage engines, self-hosted brokers/clusters and
 permanent workers unless workload evidence justifies them. Keep the full application
 available in the cloud without dependence on a developer machine.
+Prefer request-woken projection execution where the bounded owner jobs and
+verified delivery contract permit it. A durable post-commit wake-up through
+managed Pub/Sub and a periodic reconciliation trigger can avoid the continuous
+compute cost of an idle consumer. The worker must claim committed outbox work,
+advance its checkpoint only on successful processing, and recover missed
+wake-ups. Maintain independent streaming capacity when foreground clients need
+it, with the short-request API using request-based billing. The cost model
+retained in the architecture evidence compares always-on and request-woken
+roles; validate with actual billed seconds and full recovery tests before
+selecting the production topology.
 
 **Architecture alternatives and decision rationale.** The application has many
 cross-domain relationships, sensitive person-level visibility, transactional commands,
