@@ -1,4 +1,4 @@
-import type { Transaction } from "kysely";
+import { sql, type RawBuilder, type Transaction } from "kysely";
 import type { Database } from "../database/types.js";
 import type {
   AcceptedCoordinationEvent,
@@ -101,6 +101,15 @@ export interface CoordinationTraceReceipt {
   /** Protocol response eligibility at the selected execution clock, never domain authorization.
    * A response due date is informative; only a terminal state or expiry closes delivery. */
   message_open?: boolean;
+}
+
+/** The canonical accepted-event check is shared by individual and bounded
+ * set-based coordination reads. Both identity components are required. */
+export function acceptedSourceEventExists(schoolId: RawBuilder<unknown>, sourceOutboxEventId: RawBuilder<unknown>): RawBuilder<boolean> {
+  return sql<boolean>`EXISTS (
+    SELECT 1 FROM campus_model_events event
+    WHERE event.school_id=${schoolId} AND event.source_outbox_event_id=${sourceOutboxEventId}
+  )`;
 }
 
 export interface SourceEventLookup {

@@ -14,6 +14,29 @@ describe("native domain-worker registrations", () => {
     expect(() => events.registerDomainWork("attendance", () => Promise.resolve(1))).not.toThrow();
   });
 
+  it("serializes live retention cleanup behind the scheduled domain work", async () => {
+    const events = new SchoolEventService({} as DatabaseService);
+    const privateEvents = events as unknown as {
+      runLiveMaintenance: () => Promise<void>;
+      enqueueOverdueRegisters: () => Promise<void>;
+      cleanupExpiredEvents: () => Promise<number>;
+    };
+    const calls: string[] = [];
+    let release!: () => void;
+    const held = new Promise<void>(resolve => { release = resolve; });
+    privateEvents.enqueueOverdueRegisters = vi.fn(async () => { calls.push("registers"); await held; });
+    privateEvents.cleanupExpiredEvents = vi.fn(async () => { calls.push("cleanup"); return 0; });
+    events.registerDomainWork("equipment", async () => { calls.push("equipment"); });
+    const first = privateEvents.runLiveMaintenance();
+    await privateEvents.runLiveMaintenance();
+    expect(calls).toEqual(["registers"]);
+    release();
+    await first;
+    expect(calls).toEqual(["registers", "equipment", "cleanup"]);
+    await privateEvents.runLiveMaintenance();
+    expect(calls).toEqual(["registers", "equipment", "cleanup", "registers", "equipment", "cleanup"]);
+  });
+
   it("advances the same callback in virtual time, serializes one namespace and isolates a sibling run", async () => {
     const scope = new ExecutionDataPlaneScope();
     const events = new SchoolEventService({} as DatabaseService, undefined, undefined, scope);

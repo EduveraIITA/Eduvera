@@ -13,6 +13,7 @@ import type { Database } from "../database/types.js";
 import { DatabaseService } from "../database/database.service.js";
 import { ExecutionDataPlaneScope } from "../database/execution-data-plane.js";
 import type { CampusModelActivity, CampusModelChangeReceipt, CampusModelCorePort, CampusOperationalSignal } from "./campus-model-core.port.js";
+import { acceptedSourceEventExists } from "./coordination-runtime.port.js";
 import type {
   CoordinationCandidateAuthorizationInput,
   CoordinationCandidateAuthorizationReceipt,
@@ -1523,11 +1524,7 @@ export class CampusModelCoreService implements CampusModelCorePort, ObservationI
     rawInput: SourceEventLookup,
   ): Promise<boolean> {
     const input = sourceEventLookupSchema.parse(rawInput);
-    const row = (await sql<{ present: boolean }>`SELECT EXISTS(
-        SELECT 1 FROM campus_model_events event
-        WHERE event.school_id=${input.school_id}::uuid
-          AND event.source_outbox_event_id=${input.source_outbox_event_id}::uuid
-      ) AS present`.execute(transaction)).rows[0];
+    const row = (await sql<{ present: boolean }>`SELECT ${acceptedSourceEventExists(sql`${input.school_id}::uuid`, sql`${input.source_outbox_event_id}::uuid`)} AS present`.execute(transaction)).rows[0];
     return row?.present ?? false;
   }
 
