@@ -1,0 +1,12 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/today-campus-customer.ruefVQ/backend
+
+ ✓ test/campus-dates-simulation.test.ts (1 test) 7507ms
+   ✓ Campus Dates through the same owner in actual isolated COW worlds > preserves term-linked public plans while branch-only correction, publication, cancellation and identity loss never change Live or a sibling  7506ms
+ ✓ test/participation-outbox-upgrade.integration.test.ts (2 tests) 667ms
+   ✓ immutable participation envelopes and pre-migration outbox delivery > claims valid neighbors without relabeling or delivering a retained malformed source  533ms
+
+ Test Files  2 passed (2)
+      Tests  3 passed (3)
+   Start at  21:22:45
+   Duration  9.25s (transform 517ms, setup 0ms, collect 876ms, tests 8.17s, environment 0ms, prepare 44ms)

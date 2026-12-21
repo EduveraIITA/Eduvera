@@ -1,0 +1,76 @@
+{
+  "services": [
+    {
+      "name": "thatcampus-dt",
+      "revision": "thatcampus-dt-r-dbac2cbaa7a7-50781992036-1",
+      "cpu": "1",
+      "memory": "2Gi",
+      "concurrency": 16,
+      "timeoutSeconds": 300,
+      "minScale": "0",
+      "maxScale": "1",
+      "cpuThrottling": "false",
+      "traffic": [
+        {
+          "revision": "thatcampus-dt-r-dbac2cbaa7a7-50781992036-1",
+          "percent": 100
+        }
+      ]
+    },
+    {
+      "name": "thatcampus-sales-demo",
+      "revision": "thatcampus-sales-demo-complete-06839dde3093",
+      "cpu": "1",
+      "memory": "2Gi",
+      "concurrency": 8,
+      "timeoutSeconds": 300,
+      "minScale": "0",
+      "maxScale": "1",
+      "cpuThrottling": "true",
+      "traffic": [
+        {
+          "revision": "thatcampus-sales-demo-complete-06839dde3093",
+          "percent": 100
+        },
+        {
+          "revision": "thatcampus-sales-demo-period-5c2b45e3c254",
+          "percent": null
+        },
+        {
+          "revision": "thatcampus-sales-demo-polish-e646804f6751",
+          "percent": null
+        },
+        {
+          "revision": "thatcampus-sales-demo-review-5b5233be6908",
+          "percent": null
+        },
+        {
+          "revision": "thatcampus-sales-demo-verified-ab77fc4dfd6d",
+          "percent": null
+        }
+      ]
+    }
+  ],
+  "databases": [
+    {
+      "name": "eduera-db",
+      "region": "asia-south1",
+      "availabilityType": "REGIONAL",
+      "tier": "db-custom-1-3840",
+      "diskSizeGb": "10",
+      "diskType": "PD_SSD",
+      "pointInTimeRecoveryEnabled": true,
+      "state": "RUNNABLE"
+    },
+    {
+      "name": "thatcampus-sales-demo-db",
+      "region": "asia-south1",
+      "availabilityType": "ZONAL",
+      "tier": "db-custom-1-3840",
+      "diskSizeGb": "10",
+      "diskType": "PD_SSD",
+      "pointInTimeRecoveryEnabled": null,
+      "state": "RUNNABLE"
+    }
+  ]
+}

@@ -1,0 +1,31 @@
+{
+  "period_start": "2026-12-14T15:56:08.524553+00:00",
+  "period_end": "2026-12-21T15:56:08.524553+00:00",
+  "scope": "ThatCampus customer and sales-demo only",
+  "measurements": [
+    {
+      "service": "thatcampus-dt",
+      "metric": "run.googleapis.com/container/billable_instance_time",
+      "points": 7,
+      "total": 605121.7172
+    },
+    {
+      "service": "thatcampus-dt",
+      "metric": "run.googleapis.com/request_count",
+      "points": 7,
+      "total": 8295.0
+    },
+    {
+      "service": "thatcampus-sales-demo",
+      "metric": "run.googleapis.com/container/billable_instance_time",
+      "points": 3,
+      "total": 3728.6876
+    },
+    {
+      "service": "thatcampus-sales-demo",
+      "metric": "run.googleapis.com/request_count",
+      "points": 3,
+      "total": 9850.0
+    }
+  ]
+}

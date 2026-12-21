@@ -1,0 +1,13 @@
+{
+  "status": "passed",
+  "tests": {
+    "ownerCommitStatus": 201,
+    "noPrematureStreamDelivery": true,
+    "apiAvailableWithWorkerDown": true,
+    "durableRetryDelayMs": 5000,
+    "notVisibleBeforeDurableDeadline": true,
+    "workerRestartToVisibleMs": 5592,
+    "visibleAfterDurableDeadlineMs": 596
+  },
+  "workerRestarted": true
+}

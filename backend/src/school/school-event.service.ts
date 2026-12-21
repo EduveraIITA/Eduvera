@@ -38,6 +38,8 @@ import {
 type Db = Kysely<Database> | Transaction<Database>;
 
 const BROKER_CHANNEL = "omnischool_school_events_v1";
+const OUTBOX_WAKE_CHANNEL = "thatcampus_outbox_pending_v1";
+const LIVE_OUTBOX_RECONCILE_MS = 30_000;
 const HEARTBEAT_MS = 20_000;
 const LIVE_MAINTENANCE_INTERVAL_MS = 60_000;
 const MAX_EVENT_ATTEMPTS = 10;
@@ -156,6 +158,11 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
   private readonly clients = new Map<string, StreamClient>();
   private broker: PgClient | undefined;
   private workerTimer?: ReturnType<typeof setInterval>;
+  private livePublishTimer: ReturnType<typeof setTimeout> | undefined;
+  private livePublishAt = 0;
+  private livePublishRequested = false;
+  private livePublishScans = 0;
+  private liveWakeNotifications = 0;
   private heartbeatTimer?: ReturnType<typeof setInterval>;
   private liveMaintenanceTimer?: ReturnType<typeof setInterval>;
   private liveMaintenanceRunning = false;
@@ -188,15 +195,14 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
   ) {}
 
   onApplicationBootstrap(): void {
+    if (campusRoleRunsStreams() || campusRoleRunsJobs()) void this.connectBroker();
     if (campusRoleRunsStreams()) {
-      void this.connectBroker();
       this.heartbeatTimer = setInterval(() => { void this.heartbeatAndValidateSessions(); }, HEARTBEAT_MS);
       this.heartbeatTimer.unref();
     }
-    if (campusRoleRunsJobs() || campusRoleRunsStreams()) {
+    if (campusRoleRunsStreams()) {
       this.workerTimer = setInterval(() => {
-        if (campusRoleRunsJobs()) void this.publishPending();
-        if (campusRoleRunsStreams()) void this.publishSimulationNamespaces();
+        void this.publishSimulationNamespaces();
       }, config().EVENT_WORKER_INTERVAL_MS);
       this.workerTimer.unref();
     }
@@ -204,7 +210,7 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
       this.liveMaintenanceTimer = setInterval(() => { void this.runLiveMaintenance(); }, LIVE_MAINTENANCE_INTERVAL_MS);
       this.liveMaintenanceTimer.unref();
       void this.runLiveMaintenance();
-      void this.publishPending();
+      this.requestLivePublish();
     }
   }
 
@@ -214,6 +220,7 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
     this.shuttingDown = true;
     this.brokerReady = false;
     if (this.workerTimer) clearInterval(this.workerTimer);
+    if (this.livePublishTimer) clearTimeout(this.livePublishTimer);
     if (this.heartbeatTimer) clearInterval(this.heartbeatTimer);
     if (this.liveMaintenanceTimer) clearInterval(this.liveMaintenanceTimer);
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
@@ -287,6 +294,12 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
       "# HELP omnischool_event_broker_ready Whether the PostgreSQL event listener is connected.",
       "# TYPE omnischool_event_broker_ready gauge",
       `omnischool_event_broker_ready ${status.broker_ready ? 1 : 0}`,
+      "# HELP omnischool_live_outbox_claim_scans_total Live pending-claim scans on this instance.",
+      "# TYPE omnischool_live_outbox_claim_scans_total counter",
+      `omnischool_live_outbox_claim_scans_total ${this.livePublishScans}`,
+      "# HELP omnischool_live_outbox_wake_notifications_total Committed outbox wake notifications on this instance.",
+      "# TYPE omnischool_live_outbox_wake_notifications_total counter",
+      `omnischool_live_outbox_wake_notifications_total ${this.liveWakeNotifications}`,
       "# HELP omnischool_sse_connections Current live SSE connections on this instance.",
       "# TYPE omnischool_sse_connections gauge",
       `omnischool_sse_connections ${status.connected_clients}`,
@@ -1177,8 +1190,12 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
       connectionTimeoutMillis: config().EVENT_BROKER_CONNECT_TIMEOUT_MS,
     });
     client.on("notification", (message) => {
-      if (message.channel !== BROKER_CHANNEL || !message.payload) return;
-      this.receiveBrokerNotification(message.payload);
+      if (message.channel === OUTBOX_WAKE_CHANNEL && campusRoleRunsJobs()) {
+        this.liveWakeNotifications++;
+        this.requestLivePublish();
+      } else if (message.channel === BROKER_CHANNEL && message.payload && campusRoleRunsStreams()) {
+        this.receiveBrokerNotification(message.payload);
+      }
     });
     client.on("error", (error) => {
       this.handleBrokerDisconnect(client, error);
@@ -1188,7 +1205,8 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
     });
     try {
       await client.connect();
-      await client.query(`LISTEN ${BROKER_CHANNEL}`);
+      if (campusRoleRunsStreams()) await client.query(`LISTEN ${BROKER_CHANNEL}`);
+      if (campusRoleRunsJobs()) await client.query(`LISTEN ${OUTBOX_WAKE_CHANNEL}`);
       if (this.shuttingDown) {
         client.removeAllListeners();
         await client.end();
@@ -1198,12 +1216,13 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
       // Establish the instance cursor while new streams are still rejected.
       // Existing clients replay from their own cursors below, so notifications
       // committed between LISTEN and this snapshot cannot create a gap.
-      this.brokerWatermark = await this.queryCurrentWatermark();
+      if (campusRoleRunsStreams()) this.brokerWatermark = await this.queryCurrentWatermark();
       if (this.shuttingDown) return;
       this.brokerReady = true;
       this.reconnectAttempt = 0;
       this.logger.log("PostgreSQL event broker connected");
-      await this.recoverConnectedClients();
+      if (campusRoleRunsJobs()) this.requestLivePublish();
+      if (campusRoleRunsStreams()) await this.recoverConnectedClients();
     } catch (error) {
       client.removeAllListeners();
       await client.end().catch(() => undefined);
@@ -1211,6 +1230,7 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
       this.brokerReady = false;
       this.logger.error("Unable to connect PostgreSQL event broker", error instanceof Error ? error.message : String(error));
       this.scheduleReconnect();
+      if (campusRoleRunsJobs()) this.requestLivePublish();
     }
   }
 
@@ -1228,7 +1248,10 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
     for (const connected of this.clients.values()) {
       if (connected.binding.kind === "live") this.closeClient(connected);
     }
-    if (!this.shuttingDown) this.scheduleReconnect();
+    if (!this.shuttingDown) {
+      this.scheduleReconnect();
+      if (campusRoleRunsJobs()) this.requestLivePublish();
+    }
     if (error) {
       // Idle-client errors do not guarantee that application code releases
       // the socket. End it explicitly; a later `end` event is ignored because
@@ -1364,16 +1387,52 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
     }
   }
 
+  /** Wake on the transaction commit, coalesce concurrent notifications, and
+   * keep a bounded recovery timer for missed notifications and delayed claims. */
+  private requestLivePublish(delay = 0): void {
+    if (this.shuttingDown || !campusRoleRunsJobs()) return;
+    if (this.publishing) {
+      if (delay === 0) this.livePublishRequested = true;
+      return;
+    }
+    const wakeAt = performance.now() + delay;
+    if (this.livePublishTimer && this.livePublishAt <= wakeAt) return;
+    if (this.livePublishTimer) clearTimeout(this.livePublishTimer);
+    this.livePublishAt = wakeAt;
+    this.livePublishTimer = setTimeout(() => {
+      this.livePublishTimer = undefined;
+      void this.publishPending();
+    }, delay);
+    this.livePublishTimer.unref();
+  }
+
+  /** Even an empty sweep schedules the earliest durable retry or claim expiry.
+   * The recovery bound also covers a notification lost during broker failover. */
+  private async nextLivePublishDelay(): Promise<number> {
+    const row = (await sql<{delay_ms:number|null}>`SELECT
+      EXTRACT(epoch FROM (min(GREATEST(available_at,COALESCE(claim_expires_at,available_at)))-clock_timestamp()))*1000 AS delay_ms
+      FROM event_outbox WHERE published_at IS NULL AND dead_lettered_at IS NULL AND suppressed_at IS NULL`.execute(this.db)).rows[0];
+    const delay = row?.delay_ms == null ? LIVE_OUTBOX_RECONCILE_MS : Number(row.delay_ms);
+    return Number.isFinite(delay) ? Math.min(LIVE_OUTBOX_RECONCILE_MS, Math.max(100, delay)) : LIVE_OUTBOX_RECONCILE_MS;
+  }
+
   private async publishPending(): Promise<void> {
-    if (this.publishing || this.shuttingDown || !campusRoleRunsJobs()) return;
+    if (this.shuttingDown || !campusRoleRunsJobs()) return;
+    if (this.publishing) { this.livePublishRequested = true; return; }
     this.publishing = true;
+    let delay = config().EVENT_WORKER_INTERVAL_MS;
     try {
+      this.livePublishScans++;
       await this.publishPendingInSelectedEnvironment(true);
+      if (this.brokerReady && !this.livePublishRequested) delay = await this.nextLivePublishDelay();
     } catch (error) {
       this.lastPublishFailedAt = executionNow();
       this.logger.error("Event outbox claim failed", error instanceof Error ? error.stack : String(error));
     } finally {
       this.publishing = false;
+      const wakeRequested = this.livePublishRequested;
+      this.livePublishRequested = false;
+      this.requestLivePublish(wakeRequested ? 0 : delay);
     }
   }
 

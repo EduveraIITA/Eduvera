@@ -1,0 +1,39 @@
+{
+  "period_start": "2026-12-14T15:57:09.832968+00:00",
+  "period_end": "2026-12-21T15:57:09.832968+00:00",
+  "alignment_seconds": 300,
+  "measurements": [
+    {
+      "database": "eduera-db",
+      "metric": "cloudsql.googleapis.com/database/cpu/utilization",
+      "samples": 2016,
+      "mean": 0.1506,
+      "p95": 0.1706,
+      "max_aligned": 0.3704
+    },
+    {
+      "database": "eduera-db",
+      "metric": "cloudsql.googleapis.com/database/postgresql/num_backends",
+      "samples": 2016,
+      "mean": 10.8718,
+      "p95": 13.2,
+      "max_aligned": 20.0
+    },
+    {
+      "database": "thatcampus-sales-demo-db",
+      "metric": "cloudsql.googleapis.com/database/cpu/utilization",
+      "samples": 840,
+      "mean": 0.1125,
+      "p95": 0.1782,
+      "max_aligned": 0.7839
+    },
+    {
+      "database": "thatcampus-sales-demo-db",
+      "metric": "cloudsql.googleapis.com/database/postgresql/num_backends",
+      "samples": 840,
+      "mean": 3.3883,
+      "p95": 9.4,
+      "max_aligned": 18.2
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "status": "passed",
+  "quiet": {
+    "durationMs": 16012,
+    "claimScans": 1,
+    "commitWakes": 0
+  },
+  "publication": {
+    "visibleMs": 974,
+    "commitWakes": 1,
+    "claimScans": 1,
+    "workspaceReads": 1
+  },
+  "cancellation": {
+    "visibleMs": 886,
+    "commitWakes": 1,
+    "claimScans": 1,
+    "workspaceReads": 1
+  }
+}
