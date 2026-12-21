@@ -409,18 +409,18 @@ describe("request inbox projection", () => {
     const executor = { transformQuery: (node: OperationNode) => node,
       compileQuery: (node: Parameters<PostgresQueryCompiler["compileQuery"]>[0], queryId: Parameters<PostgresQueryCompiler["compileQuery"]>[1]) => compiler.compileQuery(node, queryId),
       executeQuery: () => Promise.resolve({ rows: [
-        { id: "register-1", entity_id: "session/1", source_date: "2026-10-13", title: "Algorithms", detail: "09:00–10:00 · unfinished", status_label: "Escalated register", urgent: true,
-          subject_label: "Class 7A", priority: "urgent", due_at: "2026-10-13T05:00:00Z", occurs_at: "2026-10-13T03:30:00Z", created_at: null },
-        { id: "slot-2", entity_id: null, source_date: "2026-10-13", title: "Networks", detail: "10:00–11:00 · not started", status_label: "Register overdue", urgent: false,
-          subject_label: "Class 7A", priority: "high", due_at: "2026-10-13T06:00:00Z", occurs_at: "2026-10-13T04:30:00Z", created_at: null },
+        { id: "register-1", entity_id: "session/1", source_date: "2026-10-13", title: "Algorithms", detail: "09:00–10:00 · unfinished", teacher_eligible: true, principal_eligible: true, escalates_at: "2026-10-13T06:00:00Z",
+          subject_label: "Class 7A", due_at: "2026-10-13T05:00:00Z", occurs_at: "2026-10-13T03:30:00Z", created_at: null },
+        { id: "slot-2", entity_id: null, source_date: "2026-10-13", title: "Networks", detail: "10:00–11:00 · not started", teacher_eligible: true, principal_eligible: true, escalates_at: "2026-10-13T07:00:00Z",
+          subject_label: "Class 7A", due_at: "2026-10-13T06:00:00Z", occurs_at: "2026-10-13T04:30:00Z", created_at: null },
       ] }) };
     const service = new RequestsService({ getExecutor: () => executor } as unknown as DatabaseService);
     const probe = service as unknown as { subjectAttendanceCompletionItems(user: AuthUser, scope: unknown, portal: "teacher" | "principal", now: Date): Promise<RequestInboxItem[]> };
     const work = await probe.subjectAttendanceCompletionItems({ id: "actor-1" } as AuthUser, { school_id: "campus-1" }, portal, new Date("2026-10-13T12:00:00Z"));
     expect(work).toEqual([
       expect.objectContaining({ kind: "attendance_session_register", action_label: portal === "principal" ? "Review register" : "Take attendance",
-        href: "/areas/attendance/registers?date=2026-10-13&session_id=session%2F1", priority: "urgent" }),
-      expect.objectContaining({ kind: "attendance_session_register", href: "/areas/attendance/registers?date=2026-10-13", priority: "high" }),
+        href: "/areas/attendance/registers?date=2026-10-13&session_id=session%2F1", priority: portal === "principal" ? "urgent" : "high" }),
+      expect.objectContaining({ kind: "attendance_session_register", href: "/areas/attendance/registers?date=2026-10-13", priority: portal === "principal" ? "urgent" : "high" }),
     ]);
   });
 

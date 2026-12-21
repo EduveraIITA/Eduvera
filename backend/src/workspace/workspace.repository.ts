@@ -1,3 +1,5 @@
+import { institutionOperationalCategories } from "../requests/requests-ownership.js";
+import { institutionLocalDate } from "../institution-activation/progressive-setup.contracts.js";
 import type { WorkspaceCommunityProjectionInput } from "../campus-model-core/workspace-community-projection.js";
 import { operationalDiscovery } from "../campus-model-core/workspace-operational-discovery.js";
 import { executionRealtimeBinding, executionRealtimeCursor } from "../school/execution-realtime.js";
@@ -72,9 +74,13 @@ export class WorkspaceRepository {
     @Optional() @Inject(HUMAN_AGENT_IDENTITY_PORT) private readonly identities?: HumanAgentIdentityPort,
   ) {}
 
-  operationalDiscovery(user: AuthUser, snapshot: WorkspaceRepositorySnapshot, at: Date, community:WorkspaceCommunityProjectionInput|null=null) {
+  operationalDiscovery(user: AuthUser, snapshot: WorkspaceRepositorySnapshot, at: Date, community:WorkspaceCommunityProjectionInput|null=null, campusId?:string) {
     if (!snapshot.read_authority) return null;
-    return operationalDiscovery(this.db,user,snapshot.read_authority,at,community);
+    const staff = snapshot.access_scope!=="assigned_work" && snapshot.membership_roles.some(role=>role==="admin"||role==="staff");
+    const oversight = staff && snapshot.membership_roles.includes("admin") &&
+      institutionOperationalCategories({school_id:snapshot.institution.id,assignments:snapshot.assignments}).has("attendance");
+    const attendance = staff ? {date:institutionLocalDate(snapshot.institution.timezone,at),teacher:true,principal:oversight} : null;
+    return operationalDiscovery(this.db,user,snapshot.read_authority,at,community,campusId,attendance);
   }
 
   attendanceTaskPlaces(schoolId: string, messages: readonly { id: string; payload: unknown }[]) {

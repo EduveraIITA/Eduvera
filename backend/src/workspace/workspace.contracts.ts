@@ -1,3 +1,4 @@
+import type { WorkspaceLoanFactRead } from "../campus-model-core/workspace-resource-loan-read-model.js";
 import type { WorkspaceContributionPresence } from "../campus-model-core/workspace-operational-discovery.js";
 import type { WorkspaceCommunityProjection } from "../campus-model-core/workspace-community-projection.js";
 import type { WorkspaceReadAuthority } from "../campus-model-core/workspace-read-authority.js";
@@ -79,6 +80,7 @@ export interface WorkspaceContributionContext {
   readonly includeAgenda?: boolean;
   readonly communityProjection?: Promise<WorkspaceCommunityProjection|null>;
   readonly contributionPresence?: Promise<WorkspaceContributionPresence | null>;
+  readonly resourceReturnFacts?: Promise<readonly WorkspaceLoanFactRead[] | undefined>;
 }
 
 export interface WorkspaceDomainContribution {

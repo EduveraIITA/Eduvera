@@ -1,3 +1,5 @@
+import type { WorkspaceLoanFactRead } from "../campus-model-core/workspace-resource-loan-read-model.js";
+import { hasWorkspaceReadAuthority } from "../campus-model-core/workspace-read-authority.js";
 import { currentPersonRecipients } from "../campus-model-core/human-agent-account-projections.js";
 import { resourceLoanPresence } from "../campus-model-core/workspace-operational-discovery.js";
 import { campusFilterOptions } from '../common/campus-filter.js';
@@ -445,10 +447,11 @@ export class ResourceLoansService {
  /** Current physical custody obligations. A question is a different action
   * from returning an outstanding item; only the exact borrower and current
   * authorized named custodian receive these personal projections. */
- async returnObligations(user:AuthUser,schoolId:string,scope:{campus_id?:string}={}) {
+ async returnObligations(user:AuthUser,schoolId:string,scope:{campus_id?:string}={},preloaded?:readonly WorkspaceLoanFactRead[]) {
   try {return await this.db.transaction().execute(async tx=>{
    const actor=await this.access.campus(tx,user,schoolId, true),manager=await this.access.manages(tx,user,schoolId, true);
-   const rows=await this.model.workspaceFacts.readCurrentReturns(tx,{schoolId,personId:actor.person_id,manager,...(scope.campus_id ? {campusId:scope.campus_id} : {})});
+   const rows=await this.model.workspaceFacts.readCurrentReturns(tx,{schoolId,personId:actor.person_id,manager,...(scope.campus_id ? {campusId:scope.campus_id} : {})},
+     hasWorkspaceReadAuthority(user.id,schoolId,executionNow().toISOString()) ? preloaded : undefined);
    return rows.map(row=>({id:row.id,revision:row.revision,title:row.item_name,asset_tag:row.asset_tag,
      due_at:iso(row.due_at)!,due_timezone:row.due_timezone,created_at:iso(row.created_at)!,
      borrower_name:row.borrower_name,outstanding_count:Number(row.outstanding_count),

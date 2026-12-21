@@ -1,3 +1,4 @@
+import { nextAttendanceTransition, workspaceAttendanceFacts } from "../src/attendance/workspace-attendance-projection.js";
 import { Kysely, PostgresDialect, sql } from "kysely";
 import { Pool, types } from "pg";
 import { afterAll, describe, expect, it } from "vitest";
@@ -23,6 +24,29 @@ const db = new Kysely<Database>({ dialect: new PostgresDialect({ pool: new Pool(
 
 describe.runIf(enabled)("Academic personal schedule and institution oversight", () => {
   afterAll(() => db.destroy());
+  it("uses the exact upcoming session close and escalation thresholds before Work is due",async()=>{
+    const f=await createTimetableCampusReadersFixture(db,"test-only");
+    const subject=await db.insertInto("subjects").values({school_id:f.schoolId,name:"Fictional attendance",code:"ATT-TEMP",short_name:"Attendance"}).returning("id").executeTakeFirstOrThrow();
+    await db.updateTable("schools").set({timezone:"UTC"}).where("id","=",f.schoolId).execute();
+    await db.updateTable("timetable_slots").set({slot_type:"class",subject_id:subject.id}).where("id","=",f.first).execute();
+    await sql`INSERT INTO institution_operating_rules(school_id,updated_by,attendance_academic_mode,attendance_session_close_after_minutes,attendance_overdue_escalation_minutes)
+      VALUES(${f.schoolId}::uuid,${f.owner.id}::uuid,'scheduled_session',30,60)
+      ON CONFLICT(school_id) DO UPDATE SET attendance_academic_mode='scheduled_session',attendance_session_close_after_minutes=30,attendance_overdue_escalation_minutes=60`.execute(db);
+    const at=new Date(`${f.date}T08:00:00Z`), due=`${f.date}T10:15:00.000Z`, escalates=`${f.date}T11:15:00.000Z`;
+    const environment=createLiveExecutionEnvironment({institution_id:f.schoolId,clock:{now:()=>at,nowIso:()=>at.toISOString()}});
+    await executionEnvironmentStorage.run(environment,async()=>{
+      const read=async(userId:string,teacher:boolean,principal:boolean)=>(await workspaceAttendanceFacts(
+        f.schoolId,userId,at,f.date,teacher,principal,f.north.id).execute(db)).rows[0]!;
+      const teacher=await read(f.teacher.id,true,false), principal=await read(f.owner.id,false,true);
+      expect(teacher.subjectCandidates).toHaveLength(1);
+      expect(teacher.subjectCandidates[0]).toMatchObject({id:f.first,teacher_eligible:true,principal_eligible:false});
+      expect(nextAttendanceTransition(teacher,at,f.north.id)).toBe(due);
+      expect(nextAttendanceTransition(principal,at,f.north.id)).toBe(escalates);
+      expect(nextAttendanceTransition(await read(f.otherTeacher.id,true,false),at,f.north.id)).toBeNull();
+      expect(nextAttendanceTransition(teacher,new Date(due),f.north.id)).toBeNull();
+    });
+  },60000);
+
   it("restarts a failed workspace snapshot on the real PostgreSQL deadlock SQLSTATE", async () => {
     const {schoolId, owner, date} = await createTimetableCampusReadersFixture(db, "test-only");
     const at = new Date(`${date}T08:00:00Z`);

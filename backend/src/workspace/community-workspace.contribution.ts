@@ -1,3 +1,4 @@
+import { noticeWorkspaceResult } from "../notices/workspace-notice-projection.js";
 import { Injectable } from "@nestjs/common";
 import { CampusDatesService } from "../campus-dates/campus-dates.service.js";
 import { CampusEventsService, type CampusEventWorkspaceSource } from "../campus-events/campus-events.service.js";
@@ -134,7 +135,7 @@ export class CommunityWorkspaceContribution {
     };
     const includeManagement = !!snapshot.acting_agent_id && snapshot.membership_roles.includes("admin") || snapshot.assignments.some(assignment => assignment.scope.kind === "institution"
       && assignment.scope.id === schoolId && assignment.action_key === "messages.send");
-    const noticeSources = await read("Announcements",
+    const noticeSources = community?.noticeFacts ? noticeWorkspaceResult(community.noticeFacts,includeManagement) : await read("Announcements",
       () => this.notices.workspaceSources(user,schoolId,localDate,timeZone,includeManagement), { items: [], direct_updates: false });
     const coveredLegacyKinds = limitations.length === 0 ? ["notice_response", "notice_exception"] : [];
     const work = noticeSources.items.flatMap(item => { const record = noticeWork(item,context); return record ? [record] : []; });

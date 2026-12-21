@@ -1224,9 +1224,12 @@ export class WorkspaceService {
     @Optional() private readonly communityContribution?: CommunityWorkspaceContribution,
   ) {}
 
-  private operationPresence(user: AuthUser, snapshot: WorkspaceRepositorySnapshot, at: Date, community:WorkspaceCommunityProjectionInput|null) {
+  private operationPresence(user: AuthUser, snapshot: WorkspaceRepositorySnapshot, at: Date, community:WorkspaceCommunityProjectionInput|null, campusId?:string) {
+    const includeManagement = Boolean(snapshot.acting_agent_id && snapshot.membership_roles.includes("admin")) ||
+      snapshot.assignments.some(assignment => assignment.scope.kind === "institution" && assignment.scope.id === snapshot.institution.id
+        && assignment.action_key === "messages.send");
     return snapshot.read_authority
-      ? this.projectionReads.run(() => this.repository.operationalDiscovery(user,snapshot,at,community)) : Promise.resolve(null);
+      ? this.projectionReads.run(() => this.repository.operationalDiscovery(user,snapshot,at,community ? {...community,includeManagement} : null,campusId)) : Promise.resolve(null);
   }
 
   /** Reuse the domain owners' current capability projections without loading operational queues. */
@@ -1335,7 +1338,7 @@ export class WorkspaceService {
     const localDate = institutionLocalDate(operatingTimeZone, at);
     const includeAgenda = options.includeAgenda !== false;
     const campusScope = campusId ? { campus_id: campusId } : undefined;
-    const operationPresence = this.operationPresence(user, sourceSnapshot, at, limited ? null : {localDate,through:workspaceHorizon(localDate),timeZone:operatingTimeZone,includeAgenda});
+    const operationPresence = this.operationPresence(user, sourceSnapshot, at, limited ? null : {localDate,through:workspaceHorizon(localDate),timeZone:operatingTimeZone,includeAgenda},campusId);
     const activity = !limited && this.activities && (await operationPresence)?.workSources.activity!==false
       ? await this.activities.load(user, sourceSnapshot, at, localDate, options.navigationOnly, campusId)
       : { assignments: [], now: [], next: [], work: [], completed: [] };
@@ -1358,6 +1361,7 @@ export class WorkspaceService {
     const contributionContext: WorkspaceContributionContext = {
       user, snapshot, at, localDate, timeZone: operatingTimeZone, includeAgenda,
       contributionPresence: operationPresence.then(presence => presence?.contributionSources ?? null),
+      resourceReturnFacts: operationPresence.then(presence => presence?.resourceReturnFacts),
       ...(!limited&&this.communityContribution?{communityProjection:operationPresence.then(presence=>presence?.community??null)}:{}),
       ...(campusId ? { campusId } : {}), ...(options.navigationOnly === undefined ? {} : { navigationOnly: options.navigationOnly }),
     };
@@ -1406,7 +1410,7 @@ export class WorkspaceService {
       readWork("arrangements", { needs_me: [], waiting: [] }, () => !limited && this.financeArrangements ? this.financeArrangements.work(user, schoolId) : { needs_me: [], waiting: [] }),
       readWork("nativeReviews", { needs_me: [], waiting: [] }, () => !limited && this.nativeFeeReviews ? this.nativeFeeReviews.work(user, schoolId) : { needs_me: [], waiting: [] }),
       readWork("resources", { needs_me: [], waiting: [] }, () => !limited && this.resources ? this.resources.work(user, schoolId, campusScope) : { needs_me: [], waiting: [] }),
-      readWork("facilities", { needs_me: [], waiting: [] }, () => this.facilities ? this.facilities.work(user, schoolId, campusScope) : { needs_me: [], waiting: [] }),
+      readWork("facilities", { needs_me: [], waiting: [] }, async () => this.facilities ? this.facilities.work(user, schoolId, campusScope, (await operationPresence)?.repairFacts) : { needs_me: [], waiting: [] }),
       readWork("accommodation", { needs_me: [], waiting: [] }, () => !limited && this.accommodation ? this.accommodation.work(user, schoolId, campusScope) : { needs_me: [], waiting: [] }),
       readWork("dining", { needs_me: [], waiting: [] }, () => !limited && this.dining ? this.dining.work(user, schoolId, campusScope) : { needs_me: [], waiting: [] }),
       readWork("visits", { needs_me: [], waiting: [] }, () => this.visits ? this.visits.work(user, schoolId, campusScope) : { needs_me: [], waiting: [] }),
@@ -1451,6 +1455,8 @@ export class WorkspaceService {
         work_campus_id: campusId,
         coveredKinds,
         sourcePresence: (await operationPresence)?.legacySources,
+        pendingPolicies: (await operationPresence)?.community?.pendingPolicies,
+        attendanceFacts: (await operationPresence)?.attendanceFacts,
         environment_namespace_id: snapshot.environment_namespace_id,
         recorded_at: reading.iso_instant,
         school_name: snapshot.institution.name,

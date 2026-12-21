@@ -51,12 +51,18 @@ describe.skipIf(!isolated)("Community Workspace owner reads",()=>{
     const guardianIdentity=await db.transaction().execute(tx=>f.core.resolveAccountEndpoint(tx,{school_id:schoolId,user_id:f.guardian.id,at:at.toISOString()}));
     expect(ownerIdentity.acting&&guardianIdentity.acting).toBe(true);
     if(!ownerIdentity.acting||!guardianIdentity.acting)throw Error("Fixture identities are unavailable");
-    const next=async(userId:string,personId:string,admin:boolean)=>(await sql<{next:Date|null}>`SELECT ${workspaceHiddenTransition({
-      schoolId,userId,personId,agentId:userId===f.owner.id?ownerIdentity.agent_id:guardianIdentity.agent_id,namespace:`live:${schoolId}`,at,institutionCommunication:admin,sis:admin,admin,effectiveUntil:null
+    const next=async(userId:string,personId:string,admin:boolean,instant=at)=>(await sql<{next:Date|null}>`SELECT ${workspaceHiddenTransition({
+      schoolId,userId,personId,agentId:userId===f.owner.id?ownerIdentity.agent_id:guardianIdentity.agent_id,namespace:`live:${schoolId}`,at:instant,institutionCommunication:admin,sis:admin,admin,effectiveUntil:null
     })} AS next`.execute(db)).rows[0]!.next;
     const {due_at:due}=await db.selectFrom("school_notices").select("due_at").where("id","=",staffNotice.id).executeTakeFirstOrThrow();
-    expect((await next(f.owner.id,ownerIdentity.person_id,true))?.toISOString()).toBe(new Date(new Date(due!).getTime()+1).toISOString());
-    expect(await next(f.guardian.id,guardianIdentity.person_id,false)).toBeNull();
+    const civil=(await sql<{next:Date}>`SELECT ((${at}::timestamptz AT TIME ZONE timezone)::date+1)::timestamp AT TIME ZONE timezone AS next FROM schools WHERE id=${schoolId}::uuid`.execute(db)).rows[0]!.next;
+    expect((await next(f.owner.id,ownerIdentity.person_id,true))?.toISOString()).toBe(new Date(Math.min(new Date(due!).getTime()+1,new Date(civil).getTime())).toISOString());
+    expect((await next(f.guardian.id,guardianIdentity.person_id,false))?.toISOString()).toBe(new Date(civil).toISOString());
+    // The notice deadline remains a distinct scheduled transition after the
+    // intervening school-day rollover. A guardian outside its audience has no deadline.
+    const beforeDue=new Date(new Date(due!).getTime()-1);
+    expect((await next(f.owner.id,ownerIdentity.person_id,true,beforeDue))?.toISOString()).toBe(new Date(new Date(due!).getTime()+1).toISOString());
+    expect((await next(f.guardian.id,guardianIdentity.person_id,false,beforeDue))?.getTime()).toBeGreaterThan(new Date(due!).getTime()+1);
     expect((await read(f.owner)).items).not.toContainEqual(expect.objectContaining({notice_id:staffNotice.id,kind:"follow_up"}));
 
     const bell = await db.selectFrom("notifications").select("routine_category").where("recipient_id","=",f.otherTeacher.id)

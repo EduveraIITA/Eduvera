@@ -12,6 +12,9 @@ export function workspaceHiddenTransition(input: {
   const { schoolId, userId, personId, agentId, namespace, at } = input;
   return sql<Date | null>`(
     SELECT min(transition_at) FROM (
+      SELECT ((${at}::timestamptz AT TIME ZONE school.timezone)::date+1)::timestamp AT TIME ZONE school.timezone AS transition_at
+      FROM schools school WHERE school.id=${schoolId}::uuid
+      UNION ALL
       SELECT notice.due_at+interval '1 millisecond' AS transition_at
       FROM school_notices notice WHERE notice.school_id=${schoolId}::uuid AND notice.status='published'
         AND notice.response_mode<>'information' AND notice.due_at>=${at}

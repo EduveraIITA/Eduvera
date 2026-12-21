@@ -83,10 +83,8 @@ export async function attendanceDayPolicy(
 /** Effective dated lessons and accepted cover, matching register access.
  * One school-scoped batch query; no per-class network/database requests.
  */
-export async function attendanceWorkspace(
-  db: Kysely<Database>, schoolId: string, userId: string, role: string, date: string, includeDailyDeadline = false,
-): Promise<AttendanceClassWorkspace[]> {
-  const result = await sql<AttendanceClassWorkspace>`
+export function attendanceWorkspaceRows(schoolId: string, userId: string, role: string, date: string, includeDailyDeadline = false, at = executionNow()) {
+  return sql<AttendanceClassWorkspace>`
     WITH today AS MATERIALIZED (
       SELECT * FROM effective_school_schedule(${schoolId}::uuid, ${date}::date)
       WHERE NOT cancelled AND weekday=EXTRACT(ISODOW FROM ${date}::date)::int
@@ -149,14 +147,14 @@ export async function attendanceWorkspace(
         )
       END AS submission_authorized,
       COALESCE(l.instructional_slots,0)>0 AS instructional,
-      ${date}::date <= (${executionNow()}::timestamptz AT TIME ZONE clock.timezone)::date AS date_open,
-      (${date}::date <= (${executionNow()}::timestamptz AT TIME ZONE clock.timezone)::date
+      ${date}::date <= (${at}::timestamptz AT TIME ZONE clock.timezone)::date AS date_open,
+      (${date}::date <= (${at}::timestamptz AT TIME ZONE clock.timezone)::date
         AND COALESCE(l.instructional_slots,0)>0
         AND COALESCE(r.student_count,0)>0
         AND (${role}='admin' OR COALESCE(l.substitute,false) OR staff_has_class_permission(${schoolId}::uuid,${userId}::uuid,'attendance.record',cs.id,${date}::date))) AS can_mark,
       CASE
         WHEN COALESCE(l.instructional_slots,0)=0 THEN 'No attendance is required because this class has no scheduled lesson.'
-        WHEN ${date}::date > (${executionNow()}::timestamptz AT TIME ZONE clock.timezone)::date THEN 'Attendance opens on the selected date.'
+        WHEN ${date}::date > (${at}::timestamptz AT TIME ZONE clock.timezone)::date THEN 'Attendance opens on the selected date.'
         WHEN COALESCE(r.student_count,0)=0 THEN 'No enrolled students require attendance for this date.'
         WHEN ${role}<>'admin' AND NOT COALESCE(l.substitute,false) AND NOT staff_has_class_permission(${schoolId}::uuid,${userId}::uuid,'attendance.record',cs.id,${date}::date) THEN 'Your assignment does not allow recording attendance for this class on this date.'
         ELSE NULL
@@ -179,6 +177,11 @@ export async function attendanceWorkspace(
       AND ((COALESCE(l.instructional_slots,0)>0 AND ${date}::date BETWEEN t.starts_on AND t.ends_on) OR reg.id IS NOT NULL)
       AND (${role}='admin' OR COALESCE(l.substitute,false) OR staff_has_class_permission(${schoolId}::uuid,${userId}::uuid,'attendance.view',cs.id,${date}::date))
     ORDER BY l.starts_at NULLS LAST, cs.grade, cs.section
-  `.execute(db);
-  return result.rows;
+  `;
+}
+
+export async function attendanceWorkspace(
+  db: Kysely<Database>, schoolId: string, userId: string, role: string, date: string, includeDailyDeadline = false,
+): Promise<AttendanceClassWorkspace[]> {
+  return (await attendanceWorkspaceRows(schoolId,userId,role,date,includeDailyDeadline).execute(db)).rows;
 }

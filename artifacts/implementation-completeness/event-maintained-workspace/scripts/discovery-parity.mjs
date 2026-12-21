@@ -11,6 +11,8 @@ import { AssessmentsService } from './dist/assessments/assessments.service.js';
 import { StaffLeaveWorkProjection } from './dist/staff-operations/staff-leave-work.projection.js';
 import { AcademicWorkspaceContribution } from './dist/workspace/academic-workspace.contribution.js';
 import { OperationsWorkspaceContribution } from './dist/workspace/operations-workspace.contribution.js';
+import { CommunityWorkspaceContribution } from './dist/workspace/community-workspace.contribution.js';
+import { ResourceLoansService } from './dist/resource-loans/resource-loans.service.js';
 import { FacilitiesService } from './dist/facilities/facilities.service.js';
 import { institutionLocalDate } from './dist/institution-activation/progressive-setup.contracts.js';
 import { RequestsService } from './dist/requests/requests.service.js';
@@ -38,7 +40,12 @@ try {
       assert.equal(snapshot.read_authority.role,access.role);
       assert.deepEqual(snapshot.read_authority.sources,access.sources);
       await runWorkspaceReadAuthority(snapshot.read_authority,async()=>{
-        const discovery=await repository.operationalDiscovery(actor,snapshot,at);
+        const localDate=institutionLocalDate(snapshot.institution.timezone,at);
+        const through=new Date(Date.parse(localDate+"T00:00:00Z")+7*86400000).toISOString().slice(0,10);
+        const includeManagement=Boolean(snapshot.acting_agent_id&&snapshot.membership_roles.includes("admin")) || snapshot.assignments.some(assignment=>
+          assignment.scope.kind==="institution"&&assignment.scope.id===school.id&&assignment.action_key==="messages.send");
+        const discovery=await repository.operationalDiscovery(actor,snapshot,at,{localDate,through,timeZone:snapshot.institution.timezone,includeAgenda:true,includeManagement});
+
         assert.ok(discovery?.legacySources);
         assert.deepEqual(discovery.finance,await app.get(FinanceArrangementsReadService).discovery(actor,school.id));
         assert.deepEqual(discovery.visits,await app.get(VisitSharingService).discovery(actor,school.id));
@@ -50,19 +57,23 @@ try {
         assert.deepEqual(await staffLeave.discovery(actor, school.id, at, discovery.staff), await staffLeave.discovery(actor, school.id, at));
 
         const contributionContext = {user:actor, snapshot, at, localDate:institutionLocalDate(snapshot.institution.timezone, at), timeZone:snapshot.institution.timezone, includeAgenda:true};
-        for (const owner of [app.get(AcademicWorkspaceContribution), app.get(OperationsWorkspaceContribution)]) {
+        for (const owner of [app.get(AcademicWorkspaceContribution), app.get(OperationsWorkspaceContribution), app.get(CommunityWorkspaceContribution)]) {
           const direct = await owner.load(contributionContext);
-          const gated = await owner.load({...contributionContext, contributionPresence:Promise.resolve(discovery.contributionSources)});
+          const gated = await owner.load({...contributionContext, contributionPresence:Promise.resolve(discovery.contributionSources),
+            resourceReturnFacts:Promise.resolve(discovery.resourceReturnFacts),communityProjection:Promise.resolve(discovery.community)});
           assert.deepEqual(gated, direct);
         }
+        const facilities=app.get(FacilitiesService), resources=app.get(ResourceLoansService);
+        assert.deepEqual(await facilities.work(actor,school.id,{},discovery.repairFacts),await facilities.work(actor,school.id));
+        assert.deepEqual(await resources.returnObligations(actor,school.id,{},discovery.resourceReturnFacts),await resources.returnObligations(actor,school.id));
         if (!discovery.workSources.facilities)
-          assert.deepEqual(await app.get(FacilitiesService).work(actor, school.id), {needs_me:[],waiting:[]});
+          assert.deepEqual(await facilities.work(actor, school.id), {needs_me:[],waiting:[]});
         const context={school_id:school.id,environment_namespace_id:snapshot.environment_namespace_id,
           recorded_at:at.toISOString(),school_name:snapshot.institution.name,timezone:snapshot.institution.timezone,
           membership_roles:snapshot.membership_roles,relationships:snapshot.relationships,assignments:snapshot.assignments,
           coveredKinds:new Set(['notice_response','notice_exception','assessment_work','assessment_moderation','assessment_publish','report_card_review','teacher_feedback','departure_change','transport_assignment','collector_duty_gap','departure_plan_exception','fee_review'])};
         const raw=await requests.workspaceItems(actor,context);
-        const grouped=await requests.workspaceItems(actor,{...context,sourcePresence:discovery.legacySources});
+        const grouped=await requests.workspaceItems(actor,{...context,sourcePresence:discovery.legacySources,pendingPolicies:discovery.community?.pendingPolicies,attendanceFacts:discovery.attendanceFacts});
         assert.deepEqual(grouped,raw);
         console.log(JSON.stringify({role:username,items:raw.length,negativeSources:Object.values(discovery.legacySources).filter(value=>!value).length,parity:true}));
       });

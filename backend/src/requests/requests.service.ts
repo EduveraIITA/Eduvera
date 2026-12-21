@@ -1,4 +1,7 @@
-import { workspaceReadSchoolAccess } from "../campus-model-core/workspace-read-authority.js";
+import { institutionOperationalCategories } from "./requests-ownership.js";
+import { hydrateAttendanceClasses, subjectAttendanceCandidates, type WorkspaceAttendanceFacts } from "../attendance/workspace-attendance-projection.js";
+import type { PolicyWorkspacePending } from "../campus-model-core/workspace-community-projection.js";
+import { hasWorkspaceReadAuthority, workspaceReadSchoolAccess } from "../campus-model-core/workspace-read-authority.js";
 import { staffCoverageHref } from "../staff-operations/staff-coverage-link.js";
 import { RestrictedCareService, restrictedCareCaseHref } from "../restricted-care/restricted-care.service.js";
 import { eventAttendanceWindowJoin, eventEntryHours, eventStaffHours } from "../operating-rules/campus-event-attendance-window.js";
@@ -20,7 +23,6 @@ import {
 } from "@nestjs/common";
 import { sql, type Transaction } from "kysely";
 import { z } from "zod";
-import { attendanceWorkPlaceJoin, attendanceWorkPlaceLabel } from "../attendance/attendance-work-place.js";
 import { attendanceWorkspace, type AttendanceClassWorkspace } from "../attendance/attendance-workspace.js";
 import type { AuthUser, InstitutionMembershipRole } from "../common/request.js";
 import { DatabaseService } from "../database/database.service.js";
@@ -57,6 +59,7 @@ interface Scope {
   work_campus_id?: string | undefined;
   coveredKinds?: ReadonlySet<string> | undefined;
   sourcePresence?: Readonly<Record<string, boolean>> | undefined;
+  attendanceFacts?: WorkspaceAttendanceFacts | undefined;
   allowedCategories?: ReadonlySet<RequestCategory> | undefined;
   school_name: string;
   timezone: string;
@@ -92,6 +95,8 @@ export interface WorkspaceRequestContext {
   readonly work_campus_id?: string | undefined;
   readonly coveredKinds?: ReadonlySet<string> | undefined;
   readonly sourcePresence?: Readonly<Record<string, boolean>> | undefined;
+  readonly pendingPolicies?: readonly PolicyWorkspacePending[] | undefined;
+  readonly attendanceFacts?: WorkspaceAttendanceFacts | undefined;
   readonly timezone: string;
   readonly membership_roles: readonly InstitutionMembershipRole[];
   readonly relationships: readonly {
@@ -374,29 +379,6 @@ export function summarizeRequestItems(items: readonly RequestInboxItem[]): Reque
   };
 }
 
-const operationalCategoryPrefixes: Readonly<Record<RequestCategory, readonly string[]>> = {
-  attendance: ["attendance.", "followups."],
-  academics: ["timetable.", "day_plan.", "day-plans.", "assessments.", "reports."],
-  events: ["events."],
-  leave: ["leave.", "staff_leave.", "staff-leave."],
-  staffing: ["staff.", "responsibilities.", "coverage."],
-  transport: ["departure.", "transport."],
-  finance: ["fees.", "finance."],
-  governance: ["governance.", "policies."],
-  communication: ["messages.", "notices."],
-  care: ["care.", "safeguarding."],
-};
-
-function institutionOperationalCategories(context: WorkspaceRequestContext): Set<RequestCategory> {
-  const authority = context.assignments.filter((assignment) => assignment.scope.kind === "institution"
-    && assignment.scope.id === context.school_id);
-  return new Set((Object.keys(operationalCategoryPrefixes) as RequestCategory[]).filter((category) => {
-    const prefixes = operationalCategoryPrefixes[category];
-    return authority.some((assignment) => [assignment.action_key, assignment.capability_key]
-      .some((key) => prefixes.some((prefix) => key === prefix.slice(0, -1) || key.startsWith(prefix))));
-  }));
-}
-
 /**
  * A register is operational attention only after the school's configured
  * submission cutoff. Before then it remains visible in the attendance
@@ -528,8 +510,8 @@ export class RequestsService {
     return access.role === "admin" || access.sources.length > 0;
   }
 
-  private async policyAcknowledgementItems(user: AuthUser, schoolId: string, audience?: "admin" | "staff" | "guardian") {
-    const rows = await publishedPolicyVersions(this.db, schoolId, user.id, audience)
+  private async policyAcknowledgementItems(user: AuthUser, schoolId: string, audience?: "admin" | "staff" | "guardian", preloaded?: readonly PolicyWorkspacePending[]) {
+    const rows = preloaded ?? await publishedPolicyVersions(this.db, schoolId, user.id, audience)
       .select(["version.id", "version.revision", "version.title", "version.published_at"])
       .where("version.requires_acknowledgement", "=", true)
       .where("acknowledgement.id", "is", null)
@@ -539,8 +521,8 @@ export class RequestsService {
       detail: "Read and acknowledge the published policy.",
       status_label: "Acknowledgement needed",
       due_at: null,
-      occurs_at: row.published_at,
-      created_at: row.published_at,
+      occurs_at: row.published_at ? new Date(row.published_at) : null,
+      created_at: row.published_at ? new Date(row.published_at) : null,
       urgent: false,
       subject_label: null,
     }, {
@@ -625,6 +607,7 @@ export class RequestsService {
       || environment.namespace_id !== context.environment_namespace_id)) {
       throw new ConflictException("This Work projection is not bound to the selected Live campus.");
     }
+    const attendanceFacts=hasWorkspaceReadAuthority(user.id,context.school_id,context.recorded_at)?context.attendanceFacts:undefined;
     const batches: RequestInboxItem[][] = [];
     for (const relationship of context.relationships) {
       const scope: Scope = {
@@ -657,6 +640,7 @@ export class RequestsService {
         coveredKinds: context.coveredKinds,
         sourcePresence: context.sourcePresence,
         work_campus_id: context.work_campus_id,
+        attendanceFacts,
         school_name: context.school_name,
         timezone: context.timezone,
         student_id: null,
@@ -676,6 +660,7 @@ export class RequestsService {
         sourcePresence: context.sourcePresence,
         allowedCategories: oversightCategories,
         work_campus_id: context.work_campus_id,
+        attendanceFacts,
         school_name: context.school_name,
         timezone: context.timezone,
         student_id: null,
@@ -689,7 +674,8 @@ export class RequestsService {
     }
 
     // The policy query verifies explicitly published audiences against current membership.
-    batches.push(await this.policyAcknowledgementItems(user,context.school_id));
+    batches.push(await this.policyAcknowledgementItems(user,context.school_id,undefined,
+      hasWorkspaceReadAuthority(user.id,context.school_id,context.recorded_at) ? context.pendingPolicies : undefined));
     if (context.sourcePresence?.restricted_care_case !== false && context.membership_roles.some(role => role === "staff" || role === "admin")) {
       batches.push(await this.restrictedCareItems(user, context.school_id));
     }
@@ -798,66 +784,14 @@ export class RequestsService {
     portal: "teacher" | "principal",
     now: Date,
   ): Promise<RequestInboxItem[]> {
-    const rows = await sql<StaffActionRow & { source_date: string }>`
-      WITH dates AS (
-        SELECT candidate::date AS date FROM generate_series(
-          (${now}::timestamptz AT TIME ZONE 'UTC')::date-1,
-          (${now}::timestamptz AT TIME ZONE 'UTC')::date+1,interval '1 day') candidate
-      ), policy AS (
-        SELECT COALESCE(rule.attendance_academic_mode,'scheduled_session') AS academic_mode,
-          COALESCE(rule.attendance_session_close_after_minutes,30)::int AS close_after_minutes,
-          COALESCE(rule.attendance_overdue_escalation_minutes,60)::int AS escalation_minutes
-        FROM schools school LEFT JOIN institution_operating_rules rule ON rule.school_id=school.id
-        WHERE school.id=${scope.school_id}::uuid
-      )
-      SELECT COALESCE(register.id::text,slot.id::text) AS id,register.id AS entity_id,dates.date::text AS source_date,
-        concat_ws(' · ',COALESCE(subject.name,NULLIF(slot.title,''),'Subject'),academic_class_label(section.cohort_kind,section.grade,section.section)) AS title,
-        concat(to_char(slot.starts_at,'HH24:MI'),'–',to_char(slot.ends_at,'HH24:MI'),
-          CASE WHEN register.id IS NULL OR register.revision=0 THEN ' · not started' ELSE ' · unfinished' END)::text AS detail,
-        CASE WHEN ${portal}='principal' THEN 'Escalated register' ELSE 'Register overdue' END::text AS status_label,
-        due_window.closes_at AS due_at,
-        clock.starts_at AS occurs_at,
-        register.created_at,
-        (${portal}='principal')::boolean AS urgent,
-        COALESCE(CASE WHEN retained_campus.id IS NOT DISTINCT FROM work_campus.id THEN ${attendanceWorkPlaceLabel}
-          ELSE retained_campus.name END,academic_class_label(section.cohort_kind,section.grade,section.section)) AS subject_label,
-        CASE WHEN ${portal}='principal' THEN 'urgent' ELSE 'high' END::text AS priority
-      FROM policy
-      JOIN schools school ON school.id=${scope.school_id}::uuid
-      CROSS JOIN dates
-      CROSS JOIN LATERAL (${effectiveTeacherSchedule(scope.school_id,sql`dates.date`)}) slot
-      JOIN class_sections section ON section.id=slot.class_section_id AND section.school_id=${scope.school_id}::uuid
-      LEFT JOIN subjects subject ON subject.id=slot.subject_id AND subject.school_id=${scope.school_id}::uuid
-      LEFT JOIN attendance_session_registers register ON register.school_id=${scope.school_id}::uuid
-        AND register.session_date=dates.date AND register.schedule_slot_id=slot.id
-      ${attendanceWorkPlaceJoin(sql`school.id`, sql`section.id`, sql`dates.date`, sql`slot.space_id`)}
-      CROSS JOIN LATERAL (SELECT
-        CASE WHEN register.id IS NULL THEN slot.effective_starts_at ELSE
-          COALESCE((register.operating_clock->>'starts_at')::timestamptz,(dates.date+register.starts_at) AT TIME ZONE school.timezone) END AS starts_at,
-        CASE WHEN register.id IS NULL THEN slot.effective_ends_at ELSE
-          COALESCE((register.operating_clock->>'ends_at')::timestamptz,(dates.date+register.ends_at) AT TIME ZONE school.timezone) END AS ends_at,
-        CASE WHEN register.id IS NULL THEN slot.effective_timezone ELSE
-          COALESCE(register.operating_clock->>'timezone',school.timezone) END AS timezone,
-        CASE WHEN register.operating_clock IS NOT NULL THEN (register.operating_clock->>'campus_id')::uuid
-          WHEN register.id IS NULL AND slot.operating_timezone IS NOT NULL THEN slot.operating_campus_id
-          ELSE work_campus.id END AS campus_id) clock
-      LEFT JOIN institution_campuses retained_campus ON retained_campus.school_id=school.id AND retained_campus.id=clock.campus_id
-      LEFT JOIN LATERAL (SELECT rule.closes_after_minutes FROM campus_qr_attendance_rule_revisions rule
-        WHERE rule.school_id=school.id AND rule.campus_id=clock.campus_id ORDER BY rule.revision DESC LIMIT 1) branch ON true
-      CROSS JOIN LATERAL (SELECT clock.ends_at + make_interval(mins=>COALESCE(branch.closes_after_minutes,policy.close_after_minutes)) AS closes_at) due_window
-      WHERE policy.academic_mode='scheduled_session' AND slot.slot_type='class'
-        ${scope.work_campus_id ? sql`AND (clock.campus_id IS NULL OR clock.campus_id=${scope.work_campus_id}::uuid)` : sql``}
-        AND slot.subject_id IS NOT NULL AND NOT slot.cancelled
-        AND COALESCE(register.state,'draft') NOT IN ('submitted','locked')
-        AND dates.date=(${now}::timestamptz AT TIME ZONE clock.timezone)::date
-        AND ${now}::timestamptz >= due_window.closes_at
-        AND (
-          (${portal}='teacher' AND slot.teacher_user_id=${user.id}::uuid)
-          OR (${portal}='principal' AND ${now}::timestamptz >= due_window.closes_at + make_interval(mins=>policy.escalation_minutes))
-        )
-      ORDER BY clock.ends_at,section.grade,section.section,slot.period_number
-    `.execute(this.db);
-    return rows.rows.map((row) => this.item(row, {
+    const candidates = scope.attendanceFacts?.subjectCandidates ?? (await subjectAttendanceCandidates(scope.school_id,user.id,now,
+      portal==="teacher",portal==="principal",scope.work_campus_id).execute(this.db)).rows;
+    const rows = candidates.filter(row => portal === "teacher" ? row.teacher_eligible && new Date(row.due_at)<=now
+      : row.principal_eligible && new Date(row.escalates_at)<=now)
+      .map(row=>({...row,due_at:new Date(row.due_at),occurs_at:new Date(row.occurs_at),created_at:row.created_at?new Date(row.created_at):null,
+        status_label:portal==="principal"?"Escalated register":"Register overdue",urgent:portal==="principal",
+        priority:portal==="principal"?"urgent" as const:"high" as const}));
+    return rows.map((row) => this.item(row, {
       kind: "attendance_session_register",
       category: "attendance",
       action_label: portal === "teacher" ? "Take attendance" : "Review register",
@@ -1626,11 +1560,12 @@ export class RequestsService {
     portal: "teacher" | "principal",
   ): Promise<RequestInboxItem[]> {
     const now = executionNow();
-    const clock = requestsCategory(scope, "attendance") ? await this.schoolAttendanceClock(scope, now) : null;
+    const clock = requestsCategory(scope, "attendance") ? scope.attendanceFacts?.clock ?? await this.schoolAttendanceClock(scope, now) : null;
     const role = portal === "principal" ? "admin" : "staff";
     const [classes, subjectAttendance, duties, reports, assignedSafeguardingReports, eventSessions] = await Promise.all([
       clock && (clock.academic_mode === "daily_class" || portal === "principal")
-        ? this.projectionReads.run(() => attendanceWorkspace(this.db, scope.school_id, user.id, role, clock.date, clock.academic_mode === "daily_class")) : [],
+        ? scope.attendanceFacts ? hydrateAttendanceClasses(portal==="principal"?scope.attendanceFacts.principalClasses:scope.attendanceFacts.teacherClasses)
+          : this.projectionReads.run(() => attendanceWorkspace(this.db, scope.school_id, user.id, role, clock.date, clock.academic_mode === "daily_class")) : [],
       clock?.academic_mode === "scheduled_session"
         ? this.projectionReads.run(() => this.subjectAttendanceCompletionItems(user, scope, portal, now)) : [],
       readRequestedRows(scope, "event_duty", "events", () => this.projectionReads.run(() => sql<StaffActionRow>`

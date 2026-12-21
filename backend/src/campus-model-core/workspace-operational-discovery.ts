@@ -1,3 +1,6 @@
+import { nextAttendanceTransition, workspaceAttendanceFacts, type WorkspaceAttendanceFacts } from "../attendance/workspace-attendance-projection.js";
+import { workspaceRepairWorkFacts, type WorkspaceRepairWorkFacts } from "./workspace-repair-read-model.js";
+import { workspaceResourceReturnFacts, type WorkspaceLoanFactRead } from "./workspace-resource-loan-read-model.js";
 import { assessmentWorkspaceDiscovery, type AssessmentWorkspaceDiscovery } from "../assessments/assessment-workspace-discovery.js";
 import { assignmentReadinessFacts, type AssignmentReadinessFacts } from "../learning/learning-assignment-readiness.js";
 import { staffLeaveDiscoveryFacts, type StaffLeaveDiscoveryFacts } from "../staff-operations/staff-leave-work.projection.js";
@@ -74,15 +77,19 @@ export interface WorkspaceContributionPresence {
 }
 
 export async function operationalDiscovery(db: Kysely<Database> | Transaction<Database>,
-  user: AuthUser, authority: WorkspaceReadAuthority, at: Date, community:WorkspaceCommunityProjectionInput|null=null) {
+  user: AuthUser, authority: WorkspaceReadAuthority, at: Date, community:WorkspaceCommunityProjectionInput|null=null, campusId?:string, attendance:{date:string;teacher:boolean;principal:boolean}|null=null) {
   const schoolId=authority.actor.school_id, personId=authority.actor.person_id;
   if (!user.is_active || user.active_school_id!==schoolId || user.id!==authority.actor.user_id)
     throw new Error("The operational discovery authority does not match the selected account.");
   const access=await workspaceReadSchoolAccess(db,user.id,schoolId);
+  const limited=authority.membershipKeys.every(key=>key.endsWith(":assigned_work"));
   const manages=(permission:string)=> access.role==="admin" || access.sources.some(source=>source.permission===permission && source.scope_kind==="institution");
   const row=(await sql<{
-    assessment:AssessmentWorkspaceDiscovery; assignments:AssignmentReadinessFacts; staff:StaffLeaveDiscoveryFacts; contribution_sources:WorkspaceContributionPresence; has_loans:boolean; has_repairs:boolean; work_only:boolean; has_stays:boolean; has_services:boolean; has_published_sessions:boolean; fee_authority_possible:boolean; work_sources:WorkspaceWorkSourcePresence; legacy_sources:Record<string,boolean>; finance:FinanceDiscoveryFacts; visits:VisitSharingDiscovery; care:RestrictedCareDiscoveryFacts; departure_manager:boolean; next_transition:Date|null; community:WorkspaceCommunityProjection|null;
+    assessment:AssessmentWorkspaceDiscovery; assignments:AssignmentReadinessFacts; staff:StaffLeaveDiscoveryFacts; attendance_facts:WorkspaceAttendanceFacts|null; contribution_sources:WorkspaceContributionPresence; repair_facts:WorkspaceRepairWorkFacts; resource_return_facts:WorkspaceLoanFactRead[]; has_loans:boolean; has_repairs:boolean; work_only:boolean; has_stays:boolean; has_services:boolean; has_published_sessions:boolean; fee_authority_possible:boolean; work_sources:WorkspaceWorkSourcePresence; legacy_sources:Record<string,boolean>; finance:FinanceDiscoveryFacts; visits:VisitSharingDiscovery; care:RestrictedCareDiscoveryFacts; departure_manager:boolean; next_transition:Date|null; community:WorkspaceCommunityProjection|null;
   }>`SELECT
+    ${attendance?sql`(SELECT to_jsonb(facts) FROM (${workspaceAttendanceFacts(schoolId,user.id,at,attendance.date,attendance.teacher,attendance.principal,campusId)}) facts)`:sql`NULL::jsonb`} AS attendance_facts,
+    (SELECT to_jsonb(facts) FROM (${workspaceRepairWorkFacts({schoolId,personId,manager:manages("facilities.manage"),campusId:campusId??null,at},authority.namespace)}) facts) AS repair_facts,
+    CASE WHEN ${limited} THEN '[]'::jsonb ELSE (SELECT COALESCE(jsonb_agg(facts ORDER BY due_at,id),'[]'::jsonb) FROM (${workspaceResourceReturnFacts({schoolId,personId,manager:manages("resources.manage"),campusId},authority.namespace)}) facts) END AS resource_return_facts,
     (SELECT to_jsonb(assessment) FROM (${assessmentWorkspaceDiscovery(schoolId,user.id,personId,access.role==="admin" || access.sources.some(source=>source.permission==="assessments.mark"),at)}) assessment) AS assessment,
     (SELECT to_jsonb(assignments) FROM (${assignmentReadinessFacts(schoolId,user.id,personId,at)}) assignments) AS assignments,
     (SELECT to_jsonb(staff) FROM (${staffLeaveDiscoveryFacts(schoolId,user.id,personId)}) staff) AS staff,
@@ -92,7 +99,7 @@ export async function operationalDiscovery(db: Kysely<Database> | Transaction<Da
     ${scopedSchoolPermissionPredicate(user.id,schoolId,"departure.manage","institution",sql`${schoolId}::uuid`,at)} AS departure_manager,
     ${workspaceHiddenTransition({schoolId,userId:user.id,personId,agentId:authority.actor.agent_id,namespace:authority.namespace,at,
     institutionCommunication:manages("messages.send"),sis:access.role==="admin"||access.sources.some(source=>source.permission==="sis.manage"),
-    admin:access.role==="admin",effectiveUntil:authority.actor.effective_until})} AS next_transition,${workspaceCommunityProjection(db,schoolId,user.id,community)} AS community,${resourceLoanPresence(schoolId,personId)} AS has_loans,
+    admin:access.role==="admin",effectiveUntil:authority.actor.effective_until})} AS next_transition,${workspaceCommunityProjection(db,schoolId,user.id,community,at)} AS community,${resourceLoanPresence(schoolId,personId)} AS has_loans,
     ${facilityRepairPresence(schoolId,personId,at)} AS has_repairs,
     ${workOnlyMembership(schoolId,user.id)} AS work_only,
     ${accommodationStayPresence(schoolId,personId)} AS has_stays,
@@ -202,13 +209,17 @@ export async function operationalDiscovery(db: Kysely<Database> | Transaction<Da
     ) AS legacy_sources`.execute(db)).rows[0]!;
   const resourcesManager=!row.work_only && manages("resources.manage"), accommodationManager=!row.work_only && manages("accommodation.manage");
   return {
+    attendanceFacts:row.attendance_facts ?? undefined,
+    repairFacts:row.repair_facts,
+    resourceReturnFacts:row.resource_return_facts,
     contributionSources:row.contribution_sources,
     assessment:row.assessment,
     assignments:row.assignments,
     staff:row.staff,
     workSources:row.work_sources,
     legacySources:row.legacy_sources,
-    nextTransition:row.next_transition ? new Date(row.next_transition).toISOString() : null,
+    nextTransition: [row.next_transition ? new Date(row.next_transition).toISOString() : null,
+      row.attendance_facts ? nextAttendanceTransition(row.attendance_facts,at,campusId) : null].filter((value):value is string=>Boolean(value)).sort()[0] ?? null,
     community:row.community,
     finance:financeWorkspaceDiscoveryResult(row.finance,personId,authority.actor.label),
     visits:row.visits,

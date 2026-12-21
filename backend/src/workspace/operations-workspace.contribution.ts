@@ -123,7 +123,7 @@ export class OperationsWorkspaceContribution {
       }
     });
     if(snapshot.access_scope==="assigned_work")return {work,now,next,limitations};
-    if (presence?.resourceReturns !== false) await read("Resource returns",()=>this.resources.returnObligations(user,school,campusId?{campus_id:campusId}:{}),items=>{
+    if (presence?.resourceReturns !== false) await read("Resource returns",async()=>this.resources.returnObligations(user,school,campusId?{campus_id:campusId}:{},await context.resourceReturnFacts),items=>{
       work.push(...items.map(loan=>resourceReturnWork(loan,context)));
     });
     if (presence?.accommodationAgenda !== false) await read("Accommodation",()=>this.accommodation.workspaceSchedule(user,school,through,timeZone,campusId),items=>{
