@@ -1,0 +1,13 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/campus-events-browse.integration.test.ts (1 test) 255ms
+ ✓ test/campus-event-window-http.integration.test.ts (2 tests) 3769ms
+   ✓ Campus event attendance windows through authenticated HTTP > applies the exact appointment, event location and saved window to permission and Work  2454ms
+   ✓ Campus event attendance windows through authenticated HTTP > delegates observation timing alone and revokes replay with the campus appointment  630ms
+ ✓ test/campus-events.catalog.integration.test.ts (1 test) 50ms
+
+ Test Files  3 passed (3)
+      Tests  4 passed (4)
+   Start at  05:26:14
+   Duration  5.33s (transform 383ms, setup 0ms, collect 965ms, tests 4.07s, environment 0ms, prepare 62ms)

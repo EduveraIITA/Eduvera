@@ -1,0 +1,97 @@
+{
+  "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "release": "06839dde3093020aa4cf6bbfab68bb9d3f9f1d07",
+  "checks": [
+    {
+      "demo": "engineering",
+      "route": "/today",
+      "label": "today",
+      "path": "artifacts/implementation-completeness/phase8/sales-live-engineering-today.png",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "text": "MIO\nMeridian Institute of Engineering & Technology\n11\nMonday, 21 Dec 2026\n5:55 AM\nCampus\nToday's schedule\nCalendar\n8:15–8:35 AM\nCoimbatore campus operations coordination\nScheduled at Academic administration office · 2 scheduled people\n8:15–8:35 AM\nLucknow campus operations coordination\nScheduled at Academic administration office · 2 scheduled people\n8:15–8:35 AM\nSrinagar campus operations coordination\nScheduled at Academic administration office · 2 scheduled people\n9:00–10:00 AM\nCSE101 · Engineering mathematics I · JK\nScheduled at Lecture room 01 · 30 expected participants\nShow all 153\n22 other items in Work\nComing up\nCalendar\nTuesday, 22 Dec 2026\n8:15–8:35 AM\nCoimbatore campus operations coordination\nScheduled at Academic administration office · 2 scheduled people\n8:15–8:35 AM\nLucknow campus operations coordination\nScheduled at Academic administration office · 2 scheduled people\n8:15–8:"
+    },
+    {
+      "demo": "engineering",
+      "route": "/work",
+      "label": "work",
+      "path": "artifacts/implementation-completeness/phase8/sales-live-engineering-work.png",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "text": "MIO\nMeridian Institute of Engineering & Technology\n11\nWork\nCampus\nNeeds me\n22\nWaiting\n0\nCompleted\n0\nFilters\nOpen work\n1–10 of 22\nDecember engineering lab safety briefing\nAcknowledgement needed\nDue Thu, Dec 24 · 1:25 PM\nRead and acknowledge the update.\nAnnouncements\nAcknowledge update\nSemester viva and project review guidance\nAcknowledgement needed\nDue Thu, Dec 24 · 1:25 PM\nRead and acknowledge the update.\nAnnouncements\nAcknowledge update\nAssessment and academic integrity\nAcknowledgement needed\nRead and acknowledge the published policy.\nGovernance\nReview policy\nFees, refunds and payment arrangements\nAcknowledgement needed\nRead and acknowledge the published policy.\nGovernance\nReview policy\nHealth, laboratory and emergency safety\nAcknowledgement needed\nRead and acknowledge the published policy.\nGovernance\nReview policy\nInstalment request · MIET-JK-JAN27-CSE-1/026\nPayment plan to review\nFees"
+    },
+    {
+      "demo": "engineering",
+      "route": "/areas",
+      "label": "areas",
+      "path": "artifacts/implementation-completeness/phase8/sales-live-engineering-areas.png",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "text": "MIO\nMeridian Institute of Engineering & Technology\n11\nAreas\nAttendance\nRegisters and attendance follow-up\n6\nTimetable\nYour schedules, sessions and cover\nCalendar\nImportant dates, deadlines and campus changes\nIn & Out\nAuthorized entry, exit and visitor operations\nEvents\nCampus events and assigned activities\nMessages\nConversations, announcements and learning updates\n2\nDeparture\nHandover, journey and collection work\nPeople\nPeople and groups within your responsibility\nFees\nAuthorized fee and receipt operations\n8\nRepairs & maintenance\nReport problems and follow repairs\nStudent care\nRestricted care and safeguarding work\nMore available areas\nToday\n22\nWork\nAreas\nMore"
+    },
+    {
+      "demo": "engineering",
+      "route": "/more/virtual-campus?campus_id=5d99e6ea-21ca-4444-a370-9154714f1034",
+      "label": "campus-1",
+      "path": "artifacts/implementation-completeness/phase8/sales-live-engineering-campus-1.png",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "text": "More\n11\nMeridian · Coimbatore\nVirtual campus\nChange\nFind a place"
+    },
+    {
+      "demo": "engineering",
+      "route": "/more/virtual-campus?campus_id=1a37f7f0-cea5-4431-9bed-8644daba91ad",
+      "label": "campus-2",
+      "path": "artifacts/implementation-completeness/phase8/sales-live-engineering-campus-2.png",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "text": "More\n11\nMeridian · Lucknow\nVirtual campus\nChange\nFind a place"
+    },
+    {
+      "demo": "engineering",
+      "route": "/more/virtual-campus?campus_id=f42f7fbd-46d7-401f-9e31-97cad6a17905",
+      "label": "campus-3",
+      "path": "artifacts/implementation-completeness/phase8/sales-live-engineering-campus-3.png",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "text": "More\n11\nMeridian · Srinagar\nVirtual campus\nChange\nFind a place"
+    },
+    {
+      "demo": "engineering",
+      "route": "/more/virtual-campus?campus_id=5d99e6ea-21ca-4444-a370-9154714f1034",
+      "label": "desktop-campus",
+      "path": "artifacts/implementation-completeness/phase8/sales-live-engineering-desktop-campus.png",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "text": "More\n11\nMeridian · Coimbatore\nVirtual campus\nChange\nFind a place"
+    },
+    {
+      "demo": "engineering",
+      "route": "/today",
+      "label": "desktop-today",
+      "path": "artifacts/implementation-completeness/phase8/sales-live-engineering-desktop-today.png",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "text": "MIO\nMeridian Institute of Engineering & Technology\nToday\n22\nWork\nAreas\nMore\nYour workspace\nMeridian Institute of Engineering & Technology\nTools available through your responsibilities.\n11\nMonday, 21 Dec 2026\n5:55 AM\nCampus\nToday's schedule\nCalendar\n8:15–8:35 AM\nCoimbatore campus operations coordination\nScheduled at Academic administration office · 2 scheduled people\n8:15–8:35 AM\nLucknow campus operations coordination\nScheduled at Academic administration office · 2 scheduled people\n8:15–8:35 AM\nSrinagar campus operations coordination\nScheduled at Academic administration office · 2 scheduled people\n9:00–10:00 AM\nCSE101 · Engineering mathematics I · JK\nScheduled at Lecture room 01 · 30 expected participants\nShow all 153\n22 other items in Work\nComing up\nCalendar\nTuesday, 22 Dec 2026\n8:15–8:35 AM\nCoimbatore campus operations coordination\nScheduled at Academic administration office · 2 schedul"
+    }
+  ],
+  "errors": [],
+  "apiFailures": [],
+  "status": "passed"
+}

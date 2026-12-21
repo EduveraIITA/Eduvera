@@ -1,0 +1,134 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ❯ test/campus-events.integration.test.ts (11 tests | 11 skipped) 22ms
+   ↓ campus event business rules > loads the event editor catalog for a principal and an assigned teacher
+   ↓ campus event business rules > directs every new class test to the authoritative assessment workflow
+   ↓ campus event business rules > keeps paid RSVP guardian-only and redacts fee details from ordinary event staff
+   ↓ campus event business rules > removes event access when the concrete event assignment ends
+   ↓ campus event business rules > projects only the selected family's child and keeps register locking separate from marking
+   ↓ campus event business rules > updates optimistic session revisions with optional RSVP roster changes without leaking the child id in SSE
+   ↓ campus event business rules > orders current and upcoming events before history and exposes a bounded stable cursor
+   ↓ campus event business rules > gives organizers bounded event management and reports required checklist readiness separately
+   ↓ campus event business rules > keeps paid policy, staff authority, publication and cancellation under administrator control
+   ↓ campus event business rules > persists physical observation time separately from receipt time and preserves a reasoned clear revision
+   ↓ campus event business rules > keeps event-consent grants and revocations append-only without rewriting historical decisions
+ ✓ test/academic-offering-cycle.integration.test.ts (5 tests) 6669ms
+   ✓ canonical-person college learning cycle through actual domain owners > carries nonzero parallel/elective enrollments through teaching, attendance, moderated results and all configured report formats  1984ms
+   ✓ canonical-person college learning cycle through actual domain owners > retains exact accepted assessment intent, dated frozen membership and current authority after a lost response  953ms
+   ✓ canonical-person college learning cycle through actual domain owners > projects exact campus-day overlap and only previously visible cancellations for class and course assessments  770ms
+   ✓ canonical-person college learning cycle through actual domain owners > freezes current term enrollment eligibility, makes a late elective's missing whole publication incomplete and excludes an early withdrawn course without marks  1861ms
+   ✓ canonical-person college learning cycle through actual domain owners > keeps two selected offerings of one subject distinct and calculates GPA using their actual different credits  1099ms
+ ✓ test/unified-activity-planning.integration.test.ts (23 tests) 8945ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > keeps a class’s exact teaching roster when the same class is also selected as a group  438ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > publishes no-account overnight activity, replays commands, rejects person conflicts and preserves cancelled history  378ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > prepares a dated replacement and publishes atomically without changing the earlier plan or occurrence  472ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > uses the same person conflict engine against the existing academic effective timetable  410ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > does not erase an ongoing overnight occurrence when a dated change starts the following day  548ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > publishes disjoint temporary windows on a resumed recurring base without overlapping or erasing earlier lineage  769ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > routes the original academic editor through the gateway and the shared cross-purpose conflict engine  2404ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > filters retained cancelled occurrences before calendar totals and stable page boundaries  523ms
+   ✓ unified planning real PostgreSQL and Digital Twin coordination > supersedes a retained far-future expectation without erasing its original publication basis  414ms
+stdout | test/fee-ledger-pagination.integration.test.ts > bounded ledger reads with complete balances > pages without duplicating charges, retains server totals, and opens an invoice beyond page one exactly
+{"check":"bounded_fee_ledger","fixture_invoices":56,"query_count_10":18,"query_count_40":18,"duration_ms_10":13.158,"duration_ms_40":12.201,"production_capacity_claim":false}
+
+ ✓ test/fee-ledger-pagination.integration.test.ts (2 tests) 11191ms
+   ✓ bounded ledger reads with complete balances > filters all overdue balances before pagination without counting later charges  302ms
+   ✓ bounded ledger reads with complete balances > pages without duplicating charges, retains server totals, and opens an invoice beyond page one exactly  10887ms
+ ✓ test/schedule-planning.integration.test.ts (21 tests | 1 skipped) 3347ms
+   ✓ annual scheduling > keeps recurring timetable reads and targets inside the selected teaching calendar  615ms
+   ✓ annual scheduling > keeps a teaching appointment without app access through recurring and daily publication  593ms
+   ✓ annual scheduling > retains each recurring occurrence clock and checks teachers across civil dates  585ms
+ ✓ test/staff-leave-work.integration.test.ts (10 tests | 1 skipped) 4831ms
+   ✓ source-owned leave tracking and complete Work > records an internal delegation, requires independent document review, then completes the ordinary leave workflow  490ms
+   ✓ source-owned leave tracking and complete Work > projects scoped persisted staff work without reconciling cover or probing delivery  323ms
+   ✓ source-owned leave tracking and complete Work > discovers personal staff work without teaching duties and only the exact existing reviewer before delivery setup  469ms
+   ✓ source-owned leave tracking and complete Work > discovers Coverage only from already-readable native records, retains history and removes revoked access  612ms
+   ✓ source-owned leave tracking and complete Work > keeps requester waiting separate from exact reviewer attention, and closes both on a real decision or withdrawal  657ms
+   ✓ source-owned leave tracking and complete Work > explicitly transfers pending review without changing its submission, and supports requester withdrawal after reviewer takeover  648ms
+   ✓ source-owned leave tracking and complete Work > keeps all 101 exact obligations discoverable without Core/native duplicate counting  1155ms
+ ✓ test/finance-arrangements.integration.test.ts (8 tests | 1 skipped) 3092ms
+   ✓ private Finance instalment agreements through current Core and native ledger > routes one guardian proposal, records one exact decision/replay and never creates charges, payments or receipts  573ms
+   ✓ private Finance instalment agreements through current Core and native ledger > enables only explicitly attested dated invoice self-service and preserves withdrawal after revocation  468ms
+   ✓ private Finance instalment agreements through current Core and native ledger > rejects stale ledger proposals and approvals, while allowing an explained decline and a fresh balance  451ms
+   ✓ private Finance instalment agreements through current Core and native ledger > fails closed for missing authority, amount limits, changed route, stale source and ended current identities  467ms
+   ✓ private Finance instalment agreements through current Core and native ledger > confirms the exact actor/source receipt before stale basis checks and never unlocks an existing pending command  546ms
+   ✓ private Finance instalment agreements through current Core and native ledger > projects current agreed dates and only overdue instalments for self and guardian reads, then flags credit/refund divergence  340ms
+ ✓ test/notification-bell.integration.test.ts (10 tests | 1 skipped) 1809ms
+   ✓ Notification bell real PostgreSQL list/count parity > matches every keyset page with timestamp ties, interspersed invisible rows, read history and a global unread count after the final row  796ms
+   ✓ Notification bell real PostgreSQL list/count parity > keeps the assigned-work-only bell gate after ordinary exact-source invitation acceptance  638ms
+ ✓ test/calendar-governance-http.integration.test.ts (6 tests | 1 skipped) 4000ms
+   ✓ Calendar export and Governance over compiled HTTP > exports published campus dates and visible timetable slots while denying unsupported scopes  474ms
+   ✓ Calendar export and Governance over compiled HTTP > exports the accepted room clock across midnight and after a campus clock change  756ms
+   ✓ Calendar export and Governance over compiled HTTP > publishes and removes an exact campus teaching closure with scoped effects and replay  402ms
+   ✓ Calendar export and Governance over compiled HTTP > keeps the same founder person and operating areas after a self-appointment draft  371ms
+   ✓ Calendar export and Governance over compiled HTTP > activates applicable school templates from a fresh profile and counts the exact reviewed publication  1061ms
+ ✓ test/governance.integration.test.ts (10 tests) 1451ms
+ ✓ test/notification-email.integration.test.ts (1 test) 773ms
+   ✓ Account notification email > requires verified opt-in, delivers only visible new updates and is idempotent  773ms
+ ✓ test/assessments.integration.test.ts (7 tests) 1716ms
+   ✓ offline assessment and result lifecycle > opens marking against a reviewed grading window and preserves the teaching roster through release  667ms
+   ✓ offline assessment and result lifecycle > keeps marking, moderation, publication and correction as separate states  670ms
+ ✓ test/academic-reports.integration.test.ts (3 tests) 1575ms
+   ✓ configurable grading and immutable report cards > carries the exact teaching calendar from assessment planning to the issued class report  419ms
+   ✓ configurable grading and immutable report cards > derives, independently reviews, publishes and corrects a term report  674ms
+   ✓ configurable grading and immutable report cards > averages two published assessments in one component without doubling its weight  344ms
+ ✓ test/fee-charge-batches.integration.test.ts (14 tests | 1 skipped) 31537ms
+   ✓ reviewed multi-person and current-group charge collections > retains recurring structure runs and advances month-end collection dates once  747ms
+   ✓ reviewed multi-person and current-group charge collections > deduplicates canonical overlaps but never same-name people, and posts independent immutable invoices with one exact collection  693ms
+   ✓ reviewed multi-person and current-group charge collections > records direct received counter funds once, while refusing an outstanding payer payment review  693ms
+   ✓ reviewed multi-person and current-group charge collections > records an ordinary confirmed refund after correcting a paid charge, with exact replay and no over-refund  740ms
+   ✓ reviewed multi-person and current-group charge collections > returns an accepted collection after a country change and refuses new INR invoices atomically  514ms
+   ✓ reviewed multi-person and current-group charge collections > retains accepted exact IDs after a roster change, but rejects changed payload and stale new review without effects  582ms
+   ✓ reviewed multi-person and current-group charge collections > identifies collections by exact manifest IDs, keeps similarly named charges distinct and reads current corrected and cancelled totals  1038ms
+   ✓ reviewed multi-person and current-group charge collections > rolls back every invoice, native event, manifest, audit and command when the journal or accepted outcome fails  786ms
+   ✓ reviewed multi-person and current-group charge collections > serializes concurrent exact batches and conflicting references without partial duplicate invoices  614ms
+   ✓ reviewed multi-person and current-group charge collections > selects direct current participation, class, learning and organization membership using the same campus date  579ms
+   ✓ reviewed multi-person and current-group charge collections > supports minimal Finance-only selection without SIS and denies organization, foreign-campus and resource-only access  721ms
+   ✓ reviewed multi-person and current-group charge collections > enforces 500 unique people and 20 groups without truncating or silently chunking the selected audience  23309ms
+   ✓ reviewed multi-person and current-group charge collections > keeps individual batch invoices compatible with current native payment reports, independent verification and the legacy ledger  517ms
+ ✓ test/governance-decision-authority.integration.test.ts (5 tests) 310ms
+ ✓ test/progressive-workspace-creation.integration.test.ts (1 test) 221ms
+ ✓ test/notification-push.integration.test.ts (1 test) 219ms
+ ✓ test/organization.integration.test.ts (5 tests) 216ms
+ ↓ test/chat-integrity-http.integration.test.ts (4 tests | 4 skipped)
+ ❯ test/notices.integration.test.ts (7 tests | 7 skipped) 39ms
+   ↓ School notices and response tracking > publishes an immutable family audience and keeps delivery separate from response
+   ↓ School notices and response tracking > allows assigned staff to publish only to their class guardian scope
+   ↓ School notices and response tracking > revokes authored-notice management everywhere when the class communication assignment ends
+   ↓ School notices and response tracking > records non-app delivery and assisted responses with actor and observed time
+   ↓ School notices and response tracking > keeps expired responses out of Requests while exposing the overdue notice exception
+   ↓ School notices and response tracking > raises a new revision-aware cancellation signal and reconciles only the exact bell
+   ↓ School notices and response tracking > does not leak message content into realtime envelopes and rejects stale writes
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 2 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/campus-events.integration.test.ts > campus event business rules
+TypeError: Cannot read properties of undefined (reading 'school_id')
+ ❯ test/campus-events.integration.test.ts:91:24
+     89|       FROM context,valid_period,sunday
+     90|     `)).rows[0]!;
+     91|     schoolId = context.school_id;
+       |                        ^
+     92|     classId = context.class_id;
+     93|     subjectId = context.subject_id;
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/2]⎯
+
+ FAIL  test/notices.integration.test.ts [ test/notices.integration.test.ts ]
+Error: The isolated test database needs the Cambridge Kavita/Pooja class fixture and Meera's active administrator membership.
+ ❯ test/notices.integration.test.ts:67:21
+     65|     ORDER BY enrollment.class_section_id LIMIT 1
+     66|   `)).rows[0];
+     67|   if (!scope) throw new Error("The isolated test database needs the Ca…
+       |                     ^
+     68|   schoolId = scope.school_id; classId = scope.class_section_id; studen…
+     69|   db = new DatabaseService(); const events = new SchoolEventService(db…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/2]⎯
+
+
+ Test Files  2 failed | 17 passed | 1 skipped (20)
+      Tests  126 passed | 28 skipped (154)
+   Start at  05:25:23
+   Duration  88.99s (transform 1.33s, setup 0ms, collect 5.03s, tests 81.96s, environment 1ms, prepare 378ms)

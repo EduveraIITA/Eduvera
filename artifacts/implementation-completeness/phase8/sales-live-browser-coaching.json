@@ -1,0 +1,53 @@
+{
+  "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "release": "06839dde3093020aa4cf6bbfab68bb9d3f9f1d07",
+  "checks": [
+    {
+      "demo": "coaching",
+      "route": "/today",
+      "label": "today",
+      "path": "artifacts/implementation-completeness/phase8/sales-live-coaching-today.png",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "text": "ALC\nAaroh Learning Centre\n11\nMonday, 21 Dec 2026\n5:58 AM\nToday's schedule\nCalendar\n9:00–9:15 AM\nMorning centre and faculty check-in\nScheduled at Administration office · 3 scheduled people\n3:00–4:00 PM\nPhysics mock test — next series\nJEE Class 11 · Physics · Aaroh Learning Centre\nScheduled\nCampus at a glance\nNext class at 10:00 AM\nCampus timetable\n10 scheduled classes · 0 in progress · 10 upcoming\nToday\nAll day\nDecember mock test window\nMock tests\nToday\n3 other items in Work\nComing up\nCalendar\nTuesday, 22 Dec 2026\n9:00–9:15 AM\nMorning centre and faculty check-in\nScheduled at Administration office · 3 scheduled people\n3:00–4:00 PM\nPhysics mock test — next series\nJEE Class 12 · Physics · Aaroh Learning Centre\nScheduled\nWednesday, 23 Dec 2026\n9:00–9:15 AM\nMorning centre and faculty check-in\nScheduled at Administration office · 3 scheduled people\n3:00–4:00 PM\nPhysics mock test — next series\nN"
+    },
+    {
+      "demo": "coaching",
+      "route": "/work",
+      "label": "work",
+      "path": "artifacts/implementation-completeness/phase8/sales-live-coaching-work.png",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "text": "ALC\nAaroh Learning Centre\n11\nWork\nNeeds me\n3\nWaiting\n2\nCompleted\n1\nFilters\nOpen work\n3 items\nFaculty planning and resource safety\nAcknowledgement needed\nDue Tue, Dec 22 · 10:20 PM\nRead and acknowledge the update.\nAnnouncements\nAcknowledge update\nMock test strategy and stress management\nAssigned event duty\nDue in 5d 7h\norganizer duty\nEvents\nOpen duty\nMonday revision: work-energy reasoning check\nSubmission to review\nAarav Deshmukh\nAssignments\nReview submission\nToday\n3\nWork\nAreas\nMore"
+    },
+    {
+      "demo": "coaching",
+      "route": "/areas",
+      "label": "areas",
+      "path": "artifacts/implementation-completeness/phase8/sales-live-coaching-areas.png",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "text": "ALC\nAaroh Learning Centre\n11\nAreas\nTimetable\nYour schedules, sessions and cover\nCalendar\nImportant dates, deadlines and campus changes\nIn & Out\nAuthorized entry, exit and visitor operations\nEvents\nCampus events and assigned activities\n1\nMessages\nConversations, announcements and learning updates\n2\nDeparture\nHandover, journey and collection work\nPeople\nPeople and groups within your responsibility\nRepairs & maintenance\nReport problems and follow repairs\nStudent care\nRestricted care and safeguarding work\nMore available areas\nToday\n3\nWork\nAreas\nMore"
+    },
+    {
+      "demo": "coaching",
+      "route": "/more/virtual-campus?campus_id=70785aab-53b4-4f57-b2c0-2c6271dd13bd",
+      "label": "campus-1",
+      "path": "artifacts/implementation-completeness/phase8/sales-live-coaching-campus-1.png",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "text": "More\n11\nAaroh Learning Centre · Nagpur\nVirtual campus\nFind a place"
+    }
+  ],
+  "errors": [],
+  "apiFailures": [],
+  "status": "passed"
+}

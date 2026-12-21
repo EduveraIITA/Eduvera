@@ -1,0 +1,17 @@
+verify	Strict source conformance, types and build	2026-12-21T00:04:03.2339257Z Simulation conformance lock verified (sha256:e59c369e1264fb88d089317b598fb81b90a233f1f0b82664e3d8f09c6ef9d031).
+verify	Strict source conformance, types and build	2026-12-21T00:06:40.0774975Z Deployment lint gate accepted 34 unchanged existing errors. Ordinary npm --prefix backend run lint remains nonzero; this is not clean-lint acceptance.
+verify	Disposable database and relevant backend behavior	2026-12-21T00:07:58.6121733Z  Test Files  95 passed (95)
+verify	Disposable database and relevant backend behavior	2026-12-21T00:07:58.6136289Z    Duration  19.16s (transform 3.58s, setup 0ms, collect 18.96s, tests 2.03s, environment 15ms, prepare 5.17s)
+verify	Disposable database and relevant backend behavior	2026-12-21T00:08:09.3316257Z  Test Files  4 passed (4)
+verify	Disposable database and relevant backend behavior	2026-12-21T00:08:09.3321053Z    Duration  9.89s (transform 418ms, setup 0ms, collect 1.50s, tests 7.70s, environment 1ms, prepare 198ms)
+verify	Native identity, role revocation and real isolated-world regressions	2026-12-21T00:08:24.0317438Z   console.log(JSON.stringify({ postgresTests: summary.numTotalTests, passed: summary.numPassedTests, skipped: summary.numPendingTests, todo: summary.numTodoTests }));
+verify	Native identity, role revocation and real isolated-world regressions	2026-12-21T00:20:16.4302582Z  Test Files  67 passed (67)
+verify	Native identity, role revocation and real isolated-world regressions	2026-12-21T00:20:16.4309071Z    Duration  711.21s (transform 4.69s, setup 0ms, collect 43.80s, tests 655.91s, environment 10ms, prepare 3.31s)
+verify	Native identity, role revocation and real isolated-world regressions	2026-12-21T00:20:16.5567236Z {"postgresTests":371,"passed":371,"skipped":0,"todo":0}
+verify	Universal application and release guard tests	2026-12-21T00:22:13.5453407Z ℹ tests 2479
+verify	Universal application and release guard tests	2026-12-21T00:22:13.5453914Z ℹ pass 2479
+verify	Universal application and release guard tests	2026-12-21T00:22:13.5454154Z ℹ fail 0
+verify	Universal application and release guard tests	2026-12-21T00:22:16.7049629Z ℹ tests 45
+verify	Universal application and release guard tests	2026-12-21T00:22:16.7050088Z ℹ pass 45
+verify	Universal application and release guard tests	2026-12-21T00:22:16.7050360Z ℹ fail 0
+verify	Build the sole release web application	2026-12-21T00:23:06.0415545Z {"origin":"https://app2.thatcampus.com","entry_scripts":3,"files":72,"canvaskit_sha256":"eb68c7a7f602d8cb89915352c4471a2d26edfd72000f78202cb1fe32ce1f9dc4"}

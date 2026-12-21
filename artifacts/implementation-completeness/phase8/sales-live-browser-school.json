@@ -1,0 +1,53 @@
+{
+  "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "release": "06839dde3093020aa4cf6bbfab68bb9d3f9f1d07",
+  "checks": [
+    {
+      "demo": "school",
+      "route": "/today",
+      "label": "today",
+      "path": "artifacts/implementation-completeness/phase8/sales-live-school-today.png",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "text": "NGS\nNirvaan Grove School\n20\nMonday, 21 Dec 2026\n5:56 AM\nNeeds attention\nAll work\nLibrary reading and storytelling workshop\nAssigned event duty · Due in 1d 8h\nToday's schedule\nCalendar\n8:00–8:15 AM\nSchool leadership morning check-in\nScheduled at School office · 3 scheduled people\n8:30–9:05 AM\nMathematics class test — revision\nClass 8 B · Mathematics\nScheduled\n8:30–9:05 AM\nMathematics class test — revision\nClass 10 B · Mathematics\nScheduled\n9:20–9:55 AM\nMathematics class test — revision\nClass 6 A · Mathematics\nScheduled\nShow all 13\nCampus at a glance\nNext class at 8:30 AM\nCampus timetable\n60 scheduled classes · 0 in progress · 60 upcoming\nToday\n6 other items in Work\nComing up\nCalendar\nTuesday, 22 Dec 2026\n8:00–8:15 AM\nSchool leadership morning check-in\nScheduled at School office · 3 scheduled people\n12:00–12:30 PM\nParent progress meeting\nStudent counselling room\nScheduled visit\n2:45–3:30 P"
+    },
+    {
+      "demo": "school",
+      "route": "/work",
+      "label": "work",
+      "path": "artifacts/implementation-completeness/phase8/sales-live-school-work.png",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "text": "NGS\nNirvaan Grove School\n20\nWork\nNeeds me\n7\nWaiting\n0\nCompleted\n0\nFilters\nOpen work\n7 items\nLibrary reading and storytelling workshop\nAssigned event duty\nDue in 1d 8h\norganizer duty\nEvents\nOpen duty\nStaff safeguarding and attendance reminder\nAcknowledgement needed\nDue Wed, Dec 23 · 11:24 AM\nRead and acknowledge the update.\nAnnouncements\nAcknowledge update\nScience and art project showcase\nAssigned event duty\nDue in 2d 8h\norganizer duty\nEvents\nOpen duty\nAttendance and register certification\nAcknowledgement needed\nRead and acknowledge the published policy.\nGovernance\nReview policy\nCommunications and acceptable use\nAcknowledgement needed\nRead and acknowledge the published policy.\nGovernance\nReview policy\nDeparture change\nReview requested\nAarav Deshmukh\nExternal transport\nIn & out\nReview change\nReview staff leave request\nResponse needed\nA submitted staff leave request requires your authorized"
+    },
+    {
+      "demo": "school",
+      "route": "/areas",
+      "label": "areas",
+      "path": "artifacts/implementation-completeness/phase8/sales-live-school-areas.png",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "text": "NGS\nNirvaan Grove School\n20\nAreas\nTimetable\nYour schedules, sessions and cover\nCalendar\nImportant dates, deadlines and campus changes\nIn & Out\nAuthorized entry, exit and visitor operations\nEvents\nCampus events and assigned activities\n2\nMessages\nConversations, announcements and learning updates\n1\nDeparture\nHandover, journey and collection work\n1\nPeople\nPeople and groups within your responsibility\nRepairs & maintenance\nReport problems and follow repairs\nStudent care\nRestricted care and safeguarding work\nMore available areas\nToday\n7\nWork\nAreas\nMore"
+    },
+    {
+      "demo": "school",
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2",
+      "label": "campus-1",
+      "path": "artifacts/implementation-completeness/phase8/sales-live-school-campus-1.png",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "text": "More\n20\nNirvaan Grove School · Pune\nVirtual campus\nFind a place"
+    }
+  ],
+  "errors": [],
+  "apiFailures": [],
+  "status": "passed"
+}

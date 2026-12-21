@@ -1,0 +1,35 @@
+{
+  "status": "passed",
+  "checkedAt": "2026-12-21T00:30:17.042421+00:00",
+  "origin": "https://app2.thatcampus.com",
+  "release": "e2cd750a8d6de893c06ccb3d1f3d762cdf9ed919",
+  "traffic": [
+    {
+      "revision": "thatcampus-dt-r-e2cd750a8d6d-50698242716-1",
+      "percent": 100,
+      "tag": null
+    }
+  ],
+  "activeRevision": "thatcampus-dt-r-e2cd750a8d6d-50698242716-1",
+  "image": "asia-south1-docker.pkg.dev/eduera-511111/thatcampus-dt/app@sha256:f6414e1f286e1bd16bd795c4f844b17c83d35f363aeb5ac60e595e930f4b5e87",
+  "pushSecretRefs": {
+    "WEB_PUSH_PUBLIC_KEY": {
+      "key": "1",
+      "name": "thatcampus-dt-web-push-public-key"
+    },
+    "WEB_PUSH_PRIVATE_KEY": {
+      "key": "1",
+      "name": "thatcampus-dt-web-push-private-key"
+    },
+    "WEB_PUSH_SUBJECT": {
+      "key": "1",
+      "name": "thatcampus-dt-web-push-subject"
+    }
+  },
+  "notificationWorker": {
+    "mime": "application/javascript",
+    "bytes": 1021,
+    "status": 200
+  },
+  "readiness": "ready"
+}

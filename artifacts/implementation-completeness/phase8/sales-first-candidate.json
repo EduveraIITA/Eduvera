@@ -1,0 +1,13 @@
+{
+  "status": "candidate-ready",
+  "release": "a7b2adc37e70d2d8170729e8f006c03ee8b473d8",
+  "buildId": "306c74f1-2219-41a3-a809-5f5ce4fcff5c",
+  "immutableImage": "asia-south1-docker.pkg.dev/eduera-511111/thatcampus-dt/app@sha256:0e3287183d4b7067763ea996dd9359d424eb4e032cc727eca5aa0ddc6ff3f032",
+  "candidateRevision": "thatcampus-sales-demo-complete-a7b2adc37e70",
+  "previousRevision": "thatcampus-sales-demo-verified-ab77fc4dfd6d",
+  "candidateOrigin": "https://completeness-candidate---thatcampus-sales-demo-g4mo4unk4a-el.a.run.app",
+  "candidateTrafficPercent": 0,
+  "preservedRuntimeEnvironment": true,
+  "salesSchemaMigration": "thatcampus_sales_demo_ready|thatcampus_sales_demo_owner|397_facilities_maintenance_plans.sql|396",
+  "pushSecretsVersion": 1
+}
