@@ -1,0 +1,8 @@
+{
+  "temporary_admin_created": true,
+  "temporary_admin_deleted": true,
+  "desired_role_limit": 24,
+  "previous_role_limit": 12,
+  "role_limit_changed": true,
+  "observed_role_limit": 24
+}

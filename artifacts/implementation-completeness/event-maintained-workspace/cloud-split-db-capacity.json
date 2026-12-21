@@ -1,0 +1,8 @@
+{
+  "max_connections": 100,
+  "reserved_connections": 3,
+  "total_observed": 19,
+  "current_database_connections": 5,
+  "other_database_connections": 14,
+  "role_limit": 12
+}

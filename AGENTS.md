@@ -82,6 +82,14 @@ a competing local agent policy or copy the blueprint into session-only instructi
   alerts. Retain separate application databases and the existing bounded pools.
   Cross-region replicas or additional independent customer instances are outside
   this approval.
+- Owner event-runtime approval, 21 December 2026: provision the independent
+  DT Cloud Run API, stream, owner worker and request-woken outbox roles in the
+  existing project and region, with authenticated Pub/Sub and Cloud Scheduler
+  wake/reconciliation. Retain the approved regional HA database tier and
+  database isolation. The reviewed DT pool envelope is 11 steady and 22
+  during overlapping releases, bounded by the DT runtime login's 24-connection
+  limit. Keep each service capped at one instance and check billing coverage.
+  Further capacity increases or unrelated infrastructure remain separate.
 
 ## Development rules
 
