@@ -112,6 +112,18 @@ export function acceptedSourceEventExists(schoolId: RawBuilder<unknown>, sourceO
   )`;
 }
 
+/** Core source records pin their outbox evidence beyond the live replay window. */
+export function retainedCoreSourceEventIds(): RawBuilder<{ id: string | null }> {
+  return sql<{ id: string | null }>`
+    SELECT source_outbox_event_id AS id FROM campus_model_events
+    UNION ALL SELECT source_outbox_event_id FROM campus_model_coordination_exceptions
+    UNION ALL SELECT source_outbox_event_id FROM campus_model_operational_message_outcomes
+    UNION ALL SELECT source_outbox_event_id FROM campus_model_operational_messages
+    UNION ALL SELECT dispatch_outbox_event_id FROM campus_model_operational_messages
+    UNION ALL SELECT source_outbox_event_id FROM campus_model_reactions
+  `;
+}
+
 export interface SourceEventLookup {
   school_id: string;
   source_outbox_event_id: string;
