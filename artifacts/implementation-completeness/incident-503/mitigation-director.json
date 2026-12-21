@@ -1,0 +1,51 @@
+{
+  "origin": "https://app2.thatcampus.com",
+  "status": "passed",
+  "checks": [
+    {
+      "path": "/readyz",
+      "status": 200,
+      "ms": 282
+    },
+    {
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "ms": 276
+    },
+    {
+      "path": "/api/v1/auth/active-school/",
+      "status": 200,
+      "ms": 145
+    },
+    {
+      "path": "/api/v1/auth/pro-features/",
+      "status": 200,
+      "ms": 145
+    },
+    {
+      "path": "/api/v1/auth/me/",
+      "status": 200,
+      "ms": 296
+    },
+    {
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "ms": 2543
+    },
+    {
+      "path": "/api/v1/notifications/?limit=1",
+      "status": 200,
+      "ms": 1717
+    },
+    {
+      "path": "/api/v1/schools/5ee339b2-4900-44cc-b1a9-22717c28ab88/analytics/principal/?period=term",
+      "status": 200,
+      "ms": 5712
+    },
+    {
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "ms": 149
+    }
+  ]
+}

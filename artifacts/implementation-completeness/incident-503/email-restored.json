@@ -1,0 +1,11 @@
+{
+  "status": "passed",
+  "release": "a28d3617aa182e28d3eeb2ba8733cd2507e36a2c",
+  "image": "asia-south1-docker.pkg.dev/eduera-511111/thatcampus-dt/app@sha256:9847047efef43a3f5b7d9c8f766a1274e1921b0153103c05af23657ddd3acaa0",
+  "revision": "thatcampus-dt-incident-mail-restored-a28d3617",
+  "emailEnabled": true,
+  "eventIntervalMs": "5000",
+  "poolMax": "4",
+  "previousRevision": "thatcampus-dt-r-a28d3617aa18-50746729464-1",
+  "checkedAt": "2026-12-21T07:19:28.176222+00:00"
+}

@@ -1,0 +1,68 @@
+{
+  "origin": "https://app2.thatcampus.com",
+  "status": "failed",
+  "checks": [
+    {
+      "path": "/readyz",
+      "status": 200,
+      "ms": 546
+    },
+    {
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "ms": 1019
+    },
+    {
+      "path": "/api/v1/auth/active-school/",
+      "status": 200,
+      "ms": 228
+    },
+    {
+      "path": "/api/v1/auth/pro-features/",
+      "status": 200,
+      "ms": 224
+    },
+    {
+      "path": "/api/v1/auth/me/",
+      "status": 200,
+      "ms": 2992
+    },
+    {
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "ms": 88772
+    },
+    {
+      "path": "/api/v1/notifications/?limit=1",
+      "status": 200,
+      "ms": 51212
+    },
+    {
+      "path": "/api/v1/schools/5ee339b2-4900-44cc-b1a9-22717c28ab88/principal-insights/?days=28&threshold=50",
+      "status": 200,
+      "ms": 22248
+    },
+    {
+      "path": "/api/v1/schools/5ee339b2-4900-44cc-b1a9-22717c28ab88/analytics/principal/teaching-periods/",
+      "status": 200,
+      "ms": 503
+    },
+    {
+      "path": "/api/v1/schools/5ee339b2-4900-44cc-b1a9-22717c28ab88/institution-setup/preferences/",
+      "status": 200,
+      "ms": 1002
+    },
+    {
+      "path": "/api/v1/schools/5ee339b2-4900-44cc-b1a9-22717c28ab88/analytics/principal/?period=term",
+      "status": 500,
+      "ms": 61509,
+      "error_code": "internal_error",
+      "detail": "The request could not be completed."
+    },
+    {
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "ms": 2231
+    }
+  ]
+}

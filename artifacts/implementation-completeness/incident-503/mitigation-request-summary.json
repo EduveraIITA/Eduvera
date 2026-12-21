@@ -1,0 +1,65 @@
+{
+  "revision": "thatcampus-dt-incident-mail-relief-121",
+  "from": "2026-12-21T06:26:00Z",
+  "until": "2026-12-21T06:50:00Z",
+  "requestCount": 105,
+  "truncated": false,
+  "statusCounts": {
+    "204": 8,
+    "500": 3,
+    "200": 88,
+    "503": 4,
+    "400": 2
+  },
+  "coreRoutes": {
+    "/api/v1/schools/{id}/analytics/principal/": {
+      "count": 4,
+      "errors5xx": 3,
+      "medianMs": 61371,
+      "p95Ms": 63007,
+      "maxMs": 63007
+    },
+    "/api/v1/schools/{id}/analytics/principal/teaching-periods/": {
+      "count": 3,
+      "errors5xx": 1,
+      "medianMs": 388,
+      "p95Ms": 7636,
+      "maxMs": 7636
+    },
+    "/api/v1/schools/{id}/principal-insights/": {
+      "count": 3,
+      "errors5xx": 1,
+      "medianMs": 7080,
+      "p95Ms": 22126,
+      "maxMs": 22126
+    },
+    "/api/v1/notifications/": {
+      "count": 12,
+      "errors5xx": 1,
+      "medianMs": 2306,
+      "p95Ms": 51075,
+      "maxMs": 51075
+    },
+    "/api/v1/workspace": {
+      "count": 14,
+      "errors5xx": 0,
+      "medianMs": 2206,
+      "p95Ms": 88615,
+      "maxMs": 88615
+    },
+    "/api/v1/auth/me/": {
+      "count": 13,
+      "errors5xx": 0,
+      "medianMs": 91,
+      "p95Ms": 2694,
+      "maxMs": 2694
+    },
+    "/api/v1/auth/pro-features/": {
+      "count": 14,
+      "errors5xx": 0,
+      "medianMs": 18,
+      "p95Ms": 1678,
+      "maxMs": 1678
+    }
+  }
+}

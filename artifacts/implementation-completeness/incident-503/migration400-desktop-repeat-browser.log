@@ -1,0 +1,3 @@
+locator.waitFor: Timeout 90000ms exceeded.
+Call log:
+  - waiting for getByText(/Institution snapshot|Trends & results|Choose a teaching period to view Insights/).first() to be visible

@@ -1,0 +1,373 @@
+Timing is on.
+on
+Time: 246.246 ms
+Time: 12520.878 ms (00:12.521)
+Time: 12485.638 ms (00:12.486)
+SET
+Time: 247.673 ms
+Time: 12487.869 ms (00:12.488)
+Time: 12271.665 ms (00:12.272)
+SET
+Time: 487.210 ms
+Time: 12504.528 ms (00:12.505)
+Time: 12257.892 ms (00:12.258)
+ERROR:  canceling statement due to statement timeout
+CONTEXT:  SQL function "chat_actor_has_class_scope" during startup
+SQL function "chat_actor_is_current_participant" statement 1
+SQL expression "(
+  SELECT EXISTS (
+    SELECT 1
+    FROM notifications notification
+    JOIN users account
+      ON account.id=notification.recipient_id
+      AND account.is_active
+    WHERE notification.id=notification_id
+      AND notification.recipient_id=actor
+      AND CASE
+        WHEN notification.attention_eligible THEN
+          notification_attention_is_currently_authorized(notification.id,actor)
+
+        -- Event-backed bell rows inherit the same current authorization used
+        -- for durable replay. The event UUID is server-authored in dedupe_key.
+        WHEN notification.dedupe_key ~* '^event:[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$' THEN EXISTS (
+          SELECT 1
+          FROM event_outbox event
+          WHERE event.id::text=substring(notification.dedupe_key FROM 7)
+            AND event_user_is_authorized(
+              event.school_id,
+              event.event_type,
+              event.payload,
+              actor
+            )
+        )
+
+        WHEN notification.metadata ? 'notice_recipient_id' THEN EXISTS (
+          SELECT 1
+          FROM school_notice_recipients recipient
+          JOIN school_memberships membership
+            ON membership.school_id=recipient.school_id
+            AND membership.user_id=actor
+            AND membership.is_active
+            AND membership.role::text=recipient.recipient_role
+          WHERE recipient.id::text=notification.metadata->>'notice_recipient_id'
+            AND recipient.user_id=actor
+            AND (
+              recipient.recipient_role<>'guardian'
+              OR EXISTS (
+                SELECT 1
+                FROM parents guardian
+                JOIN guardian_relationships relationship
+                  ON relationship.guardian_id=guardian.id
+                  AND relationship.school_id=recipient.school_id
+                  AND relationship.student_id=recipient.student_id
+                WHERE guardian.user_id=actor
+                  AND guardian.id=recipient.guardian_id
+              )
+            )
+        )
+
+        -- Review alerts stay only with a current administrator or the
+        -- currently assigned safeguarding reviewer. This branch precedes the
+        -- conversation branch because reviewers need not be participants.
+        WHEN notification.metadata->>'notification_scope'='chat_report_review'
+          OR (
+            notification.metadata ? 'report_id'
+            AND notification.link ~ '^/(teacher|principal)/safeguarding([?/#]|$)'
+          ) THEN CASE
+            WHEN notification.metadata->>'report_id'
+              ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
+            THEN notification_chat_report_is_current_reviewer(
+              (notification.metadata->>'report_id')::uuid,
+              actor
+            )
+            ELSE false
+          END
+
+        WHEN notification.metadata ? 'conversation_id' THEN EXISTS (
+          SELECT 1
+          FROM chat_conversations conversation
+          WHERE conversation.id::text=notification.metadata->>'conversation_id'
+            AND chat_actor_is_current_participant(
+              conversation.school_id,
+              actor,
+              'messages.view',
+              conversation.id
+            )
+        )
+
+        WHEN notification.metadata ? 'publication_id' THEN EXISTS (
+          SELECT 1
+          FROM assessment_publications publication
+          JOIN assessment_publication_results result
+            ON result.publication_id=publication.id
+          WHERE publication.id::text=notification.metadata->>'publication_id'
+            AND result.student_id::text=notification.metadata->>'student_id'
+            AND notification_actor_has_current_student_scope(result.student_id,actor)
+        )
+
+        WHEN notification.metadata ? 'report_batch_id' THEN EXISTS (
+          SELECT 1
+          FROM grading_report_batches batch
+          JOIN grading_report_students report ON report.batch_id=batch.id
+          WHERE batch.id::text=notification.metadata->>'report_batch_id'
+            AND batch.status='published'
+            AND report.student_id::text=notification.metadata->>'student_id'
+            AND notification_actor_has_current_student_scope(report.student_id,actor)
+        )
+
+        WHEN notification.metadata ? 'leave_request_id' THEN EXISTS (
+          SELECT 1
+          FROM leave_requests request
+          WHERE request.id::text=notification.metadata->>'leave_request_id'
+            AND request.student_id::text=notification.metadata->>'student_id'
+            AND notification_actor_has_current_student_scope(request.student_id,actor)
+        )
+
+        WHEN notification.metadata ? 'student_id' THEN EXISTS (
+          SELECT 1
+          FROM students student
+          WHERE student.id::text=notification.metadata->>'student_id'
+            AND notification_actor_has_current_student_scope(student.id,actor)
+        )
+
+        -- Source-free alerts are personal/account notifications. Do not break
+        -- them merely because they predate school-source metadata contracts.
+        ELSE true
+      END
+  ))"
+PL/pgSQL function notification_is_currently_visible_before_event_optimization(uuid,uuid) line 3 at RETURN
+PL/pgSQL function notification_is_currently_visible_before_learner_notices(uuid,uuid) line 50 at RETURN
+SQL expression "(
+  SELECT CASE WHEN EXISTS (
+    SELECT 1 FROM notifications notification JOIN school_notice_recipients recipient
+      ON recipient.id::text=notification.metadata->>'notice_recipient_id' AND recipient.recipient_role='student'
+    WHERE notification.id=notification_id AND notification.recipient_id=actor
+  ) THEN EXISTS (
+    SELECT 1 FROM notifications notification JOIN school_notice_recipients recipient
+      ON recipient.id::text=notification.metadata->>'notice_recipient_id'
+    WHERE notification.id=notification_id AND notification.recipient_id=actor
+      AND notice_learner_recipient_is_current(recipient.id,actor)
+  ) ELSE notification_is_currently_visible_before_learner_notices(notification_id,actor) END)"
+PL/pgSQL function notification_is_currently_visible_before_person_notices(uuid,uuid) line 3 at RETURN
+SQL expression "(
+  SELECT CASE WHEN EXISTS (
+    SELECT 1 FROM notifications notification JOIN school_notice_recipients recipient
+      ON recipient.id::text=notification.metadata->>'notice_recipient_id' AND recipient.recipient_role='person'
+    WHERE notification.id=notification_id AND notification.recipient_id=actor
+  ) THEN EXISTS (
+    SELECT 1 FROM notifications notification JOIN school_notice_recipients recipient
+      ON recipient.id::text=notification.metadata->>'notice_recipient_id'
+    WHERE notification.id=notification_id AND notification.recipient_id=actor
+      AND notice_person_recipient_is_current(recipient.id,actor)
+  ) ELSE notification_is_currently_visible_before_person_notices(notification_id,actor) END)"
+PL/pgSQL function notification_is_currently_visible(uuid,uuid) line 3 at RETURN
+ERROR:  canceling statement due to statement timeout
+CONTEXT:  SQL function "notification_attention_is_currently_authorized" during startup
+PL/pgSQL function notification_is_currently_visible_before_learner_notices(uuid,uuid) line 38 at RETURN
+SQL expression "(
+  SELECT CASE WHEN EXISTS (
+    SELECT 1 FROM notifications notification JOIN school_notice_recipients recipient
+      ON recipient.id::text=notification.metadata->>'notice_recipient_id' AND recipient.recipient_role='student'
+    WHERE notification.id=notification_id AND notification.recipient_id=actor
+  ) THEN EXISTS (
+    SELECT 1 FROM notifications notification JOIN school_notice_recipients recipient
+      ON recipient.id::text=notification.metadata->>'notice_recipient_id'
+    WHERE notification.id=notification_id AND notification.recipient_id=actor
+      AND notice_learner_recipient_is_current(recipient.id,actor)
+  ) ELSE notification_is_currently_visible_before_learner_notices(notification_id,actor) END)"
+PL/pgSQL function notification_is_currently_visible_before_person_notices(uuid,uuid) line 3 at RETURN
+SQL expression "(
+  SELECT CASE WHEN EXISTS (
+    SELECT 1 FROM notifications notification JOIN school_notice_recipients recipient
+      ON recipient.id::text=notification.metadata->>'notice_recipient_id' AND recipient.recipient_role='person'
+    WHERE notification.id=notification_id AND notification.recipient_id=actor
+  ) THEN EXISTS (
+    SELECT 1 FROM notifications notification JOIN school_notice_recipients recipient
+      ON recipient.id::text=notification.metadata->>'notice_recipient_id'
+    WHERE notification.id=notification_id AND notification.recipient_id=actor
+      AND notice_person_recipient_is_current(recipient.id,actor)
+  ) ELSE notification_is_currently_visible_before_person_notices(notification_id,actor) END)"
+PL/pgSQL function notification_is_currently_visible(uuid,uuid) line 3 at RETURN
+NOTICE:  identifier "notification_attention_is_currently_authorized_before_durable_calendar" will be truncated to "notification_attention_is_currently_authorized_before_durable_c"
+NOTICE:  identifier "notification_attention_is_currently_authorized_before_calendar_revision" will be truncated to "notification_attention_is_currently_authorized_before_calendar_"
+ERROR:  canceling statement due to statement timeout
+CONTEXT:  SQL expression "(
+  SELECT CASE WHEN event_name IN ('governance.policy.published','governance.policy.acknowledged') THEN EXISTS (
+    SELECT 1 FROM institution_policy_versions version
+    JOIN school_memberships membership ON membership.school_id=version.school_id AND membership.user_id=candidate_user_id
+      AND membership.is_active AND membership.role=ANY(version.audience_roles)
+      AND (membership.role<>'member' OR membership.access_scope='campus')
+    JOIN users account ON account.id=membership.user_id AND account.is_active
+    WHERE version.school_id=event_school_id AND version.id::text=event_payload->>'version_id' AND version.status='published'
+      AND (event_name='governance.policy.published' OR EXISTS (
+        SELECT 1 FROM institution_policy_acknowledgements acknowledgement
+        WHERE acknowledgement.school_id=version.school_id AND acknowledgement.policy_version_id=version.id AND acknowledgement.user_id=candidate_user_id
+      ))
+  ) ELSE event_user_is_authorized_before_college_policies(event_school_id,event_name,event_payload,candidate_user_id) END)"
+PL/pgSQL function event_user_is_authorized_before_person_notices(uuid,text,jsonb,uuid) line 3 at RETURN
+SQL expression "(
+  SELECT event_user_is_authorized_before_person_notices(event_school_id,event_name,event_payload,candidate_user_id)
+    OR (event_name='notice.updated' AND EXISTS (
+      SELECT 1 FROM school_notice_recipients recipient
+      WHERE recipient.school_id=event_school_id AND recipient.notice_id::text=event_payload->>'notice_id'
+        AND (NOT (event_payload ? 'recipient_id') OR recipient.id::text=event_payload->>'recipient_id')
+        AND notice_person_recipient_is_current(recipient.id,candidate_user_id)
+    )))"
+PL/pgSQL function event_user_is_authorized(uuid,text,jsonb,uuid) line 3 at RETURN
+PL/pgSQL function notification_event_visibility_before_active_work(uuid,uuid) line 159 at RETURN
+SQL expression "(
+  SELECT CASE WHEN EXISTS (
+    SELECT 1 FROM event_outbox event WHERE event.id=notification_event
+      AND event.event_type='staff.responsibility.active'
+  ) THEN EXISTS (
+    SELECT 1 FROM event_outbox event
+    JOIN staff_responsibility_assignments assignment ON assignment.school_id=event.school_id
+      AND assignment.id=event.aggregate_id AND assignment.status='active'
+    JOIN staff_responsibility_types work_type ON work_type.school_id=assignment.school_id
+      AND work_type.id=assignment.responsibility_type_id AND work_type.is_active
+    JOIN staff_profiles profile ON profile.school_id=assignment.school_id
+      AND profile.id=assignment.staff_profile_id AND profile.user_id=actor AND profile.status='active'
+    JOIN school_memberships membership ON membership.school_id=profile.school_id
+      AND membership.user_id=profile.user_id AND membership.role IN ('staff','admin') AND membership.is_active
+    JOIN users account ON account.id=membership.user_id AND account.is_active
+    WHERE event.id=notification_event AND event.aggregate_type='staff_responsibility'
+      AND assignment.revision::text=event.payload->>'revision'
+      AND campus_model_account_person_is_active(event.school_id,actor,profile.person_id,now())
+  ) ELSE notification_event_visibility_before_active_work(notification_event,actor) END)"
+PL/pgSQL function notification_event_visibility_before_repair_follow_up(uuid,uuid) line 3 at RETURN
+SQL expression "(
+  SELECT COALESCE((SELECT CASE WHEN event.event_type='repair_acceptance.follow_up'
+    THEN facilities_urgent_notice_actor_valid(event.school_id,event.payload,actor)
+    ELSE notification_event_visibility_before_repair_follow_up(notification_event,actor) END
+  FROM event_outbox event WHERE event.id=notification_event),false))"
+PL/pgSQL function notification_event_visibility_before_outing_return(uuid,uuid) line 3 at RETURN
+SQL expression "(
+  SELECT COALESCE((SELECT CASE WHEN event.event_type='residential_outing.return_overdue'
+    THEN event.aggregate_type='residential_outing_return' AND event.aggregate_id::text=event.payload->>'outing_id'
+      AND actor=ANY(event.audience_user_ids) AND residential_outing_return_actor_valid(event.school_id,event.payload,actor)
+    ELSE notification_event_visibility_before_outing_return(notification_event,actor) END
+  FROM event_outbox event WHERE event.id=notification_event),false))"
+PL/pgSQL function notification_event_visibility_before_loan_due(uuid,uuid) line 3 at RETURN
+SQL expression "(
+  SELECT coalesce((SELECT CASE WHEN event.event_type='resource_loan_due.overdue'
+    THEN event.aggregate_type='resource_loan_due' AND event.aggregate_id::text=event.payload->>'loan_id'
+      AND actor=ANY(event.audience_user_ids) AND resource_loan_due_notice_matches(event.school_id,event.payload,actor,now())
+    ELSE notification_event_visibility_before_loan_due(notification_event,actor) END
+  FROM event_outbox event WHERE event.id=notification_event),false))"
+PL/pgSQL function notification_event_is_currently_visible(uuid,uuid) line 3 at RETURN
+PL/pgSQL function notification_is_currently_visible_before_learner_notices(uuid,uuid) line 47 at RETURN
+SQL expression "(
+  SELECT CASE WHEN EXISTS (
+    SELECT 1 FROM notifications notification JOIN school_notice_recipients recipient
+      ON recipient.id::text=notification.metadata->>'notice_recipient_id' AND recipient.recipient_role='student'
+    WHERE notification.id=notification_id AND notification.recipient_id=actor
+  ) THEN EXISTS (
+    SELECT 1 FROM notifications notification JOIN school_notice_recipients recipient
+      ON recipient.id::text=notification.metadata->>'notice_recipient_id'
+    WHERE notification.id=notification_id AND notification.recipient_id=actor
+      AND notice_learner_recipient_is_current(recipient.id,actor)
+  ) ELSE notification_is_currently_visible_before_learner_notices(notification_id,actor) END)"
+PL/pgSQL function notification_is_currently_visible_before_person_notices(uuid,uuid) line 3 at RETURN
+SQL expression "(
+  SELECT CASE WHEN EXISTS (
+    SELECT 1 FROM notifications notification JOIN school_notice_recipients recipient
+      ON recipient.id::text=notification.metadata->>'notice_recipient_id' AND recipient.recipient_role='person'
+    WHERE notification.id=notification_id AND notification.recipient_id=actor
+  ) THEN EXISTS (
+    SELECT 1 FROM notifications notification JOIN school_notice_recipients recipient
+      ON recipient.id::text=notification.metadata->>'notice_recipient_id'
+    WHERE notification.id=notification_id AND notification.recipient_id=actor
+      AND notice_person_recipient_is_current(recipient.id,actor)
+  ) ELSE notification_is_currently_visible_before_person_notices(notification_id,actor) END)"
+PL/pgSQL function notification_is_currently_visible(uuid,uuid) line 3 at RETURN
+NOTICE:  identifier "notification_attention_is_currently_authorized_before_durable_calendar" will be truncated to "notification_attention_is_currently_authorized_before_durable_c"
+NOTICE:  identifier "notification_attention_is_currently_authorized_before_calendar_revision" will be truncated to "notification_attention_is_currently_authorized_before_calendar_"
+ERROR:  canceling statement due to statement timeout
+CONTEXT:  SQL function "notification_attention_is_currently_authorized_before_calendar_" during startup
+SQL function "notification_attention_is_currently_authorized_before_durable_c" statement 1
+SQL function "notification_attention_authorized_before_event_portals" statement 1
+SQL function "notification_attention_is_currently_authorized" statement 1
+PL/pgSQL function notification_is_currently_visible_before_learner_notices(uuid,uuid) line 38 at RETURN
+SQL expression "(
+  SELECT CASE WHEN EXISTS (
+    SELECT 1 FROM notifications notification JOIN school_notice_recipients recipient
+      ON recipient.id::text=notification.metadata->>'notice_recipient_id' AND recipient.recipient_role='student'
+    WHERE notification.id=notification_id AND notification.recipient_id=actor
+  ) THEN EXISTS (
+    SELECT 1 FROM notifications notification JOIN school_notice_recipients recipient
+      ON recipient.id::text=notification.metadata->>'notice_recipient_id'
+    WHERE notification.id=notification_id AND notification.recipient_id=actor
+      AND notice_learner_recipient_is_current(recipient.id,actor)
+  ) ELSE notification_is_currently_visible_before_learner_notices(notification_id,actor) END)"
+PL/pgSQL function notification_is_currently_visible_before_person_notices(uuid,uuid) line 3 at RETURN
+SQL expression "(
+  SELECT CASE WHEN EXISTS (
+    SELECT 1 FROM notifications notification JOIN school_notice_recipients recipient
+      ON recipient.id::text=notification.metadata->>'notice_recipient_id' AND recipient.recipient_role='person'
+    WHERE notification.id=notification_id AND notification.recipient_id=actor
+  ) THEN EXISTS (
+    SELECT 1 FROM notifications notification JOIN school_notice_recipients recipient
+      ON recipient.id::text=notification.metadata->>'notice_recipient_id'
+    WHERE notification.id=notification_id AND notification.recipient_id=actor
+      AND notice_person_recipient_is_current(recipient.id,actor)
+  ) ELSE notification_is_currently_visible_before_person_notices(notification_id,actor) END)"
+PL/pgSQL function notification_is_currently_visible(uuid,uuid) line 3 at RETURN
+NOTICE:  identifier "notification_attention_is_currently_authorized_before_durable_calendar" will be truncated to "notification_attention_is_currently_authorized_before_durable_c"
+NOTICE:  identifier "notification_attention_is_currently_authorized_before_calendar_revision" will be truncated to "notification_attention_is_currently_authorized_before_calendar_"
+ERROR:  canceling statement due to statement timeout
+CONTEXT:  SQL function "notification_attention_is_currently_authorized_before_calendar_" during startup
+SQL function "notification_attention_is_currently_authorized_before_durable_c" statement 1
+SQL function "notification_attention_authorized_before_event_portals" statement 1
+SQL function "notification_attention_is_currently_authorized" statement 1
+PL/pgSQL function notification_is_currently_visible_before_learner_notices(uuid,uuid) line 38 at RETURN
+SQL expression "(
+  SELECT CASE WHEN EXISTS (
+    SELECT 1 FROM notifications notification JOIN school_notice_recipients recipient
+      ON recipient.id::text=notification.metadata->>'notice_recipient_id' AND recipient.recipient_role='student'
+    WHERE notification.id=notification_id AND notification.recipient_id=actor
+  ) THEN EXISTS (
+    SELECT 1 FROM notifications notification JOIN school_notice_recipients recipient
+      ON recipient.id::text=notification.metadata->>'notice_recipient_id'
+    WHERE notification.id=notification_id AND notification.recipient_id=actor
+      AND notice_learner_recipient_is_current(recipient.id,actor)
+  ) ELSE notification_is_currently_visible_before_learner_notices(notification_id,actor) END)"
+PL/pgSQL function notification_is_currently_visible_before_person_notices(uuid,uuid) line 3 at RETURN
+SQL expression "(
+  SELECT CASE WHEN EXISTS (
+    SELECT 1 FROM notifications notification JOIN school_notice_recipients recipient
+      ON recipient.id::text=notification.metadata->>'notice_recipient_id' AND recipient.recipient_role='person'
+    WHERE notification.id=notification_id AND notification.recipient_id=actor
+  ) THEN EXISTS (
+    SELECT 1 FROM notifications notification JOIN school_notice_recipients recipient
+      ON recipient.id::text=notification.metadata->>'notice_recipient_id'
+    WHERE notification.id=notification_id AND notification.recipient_id=actor
+      AND notice_person_recipient_is_current(recipient.id,actor)
+  ) ELSE notification_is_currently_visible_before_person_notices(notification_id,actor) END)"
+PL/pgSQL function notification_is_currently_visible(uuid,uuid) line 3 at RETURN
+ERROR:  canceling statement due to statement timeout
+CONTEXT:  SQL function "notification_attention_is_currently_authorized" statement 1
+PL/pgSQL function notification_is_currently_visible_before_learner_notices(uuid,uuid) line 38 at RETURN
+SQL expression "(
+  SELECT CASE WHEN EXISTS (
+    SELECT 1 FROM notifications notification JOIN school_notice_recipients recipient
+      ON recipient.id::text=notification.metadata->>'notice_recipient_id' AND recipient.recipient_role='student'
+    WHERE notification.id=notification_id AND notification.recipient_id=actor
+  ) THEN EXISTS (
+    SELECT 1 FROM notifications notification JOIN school_notice_recipients recipient
+      ON recipient.id::text=notification.metadata->>'notice_recipient_id'
+    WHERE notification.id=notification_id AND notification.recipient_id=actor
+      AND notice_learner_recipient_is_current(recipient.id,actor)
+  ) ELSE notification_is_currently_visible_before_learner_notices(notification_id,actor) END)"
+PL/pgSQL function notification_is_currently_visible_before_person_notices(uuid,uuid) line 3 at RETURN
+SQL expression "(
+  SELECT CASE WHEN EXISTS (
+    SELECT 1 FROM notifications notification JOIN school_notice_recipients recipient
+      ON recipient.id::text=notification.metadata->>'notice_recipient_id' AND recipient.recipient_role='person'
+    WHERE notification.id=notification_id AND notification.recipient_id=actor
+  ) THEN EXISTS (
+    SELECT 1 FROM notifications notification JOIN school_notice_recipients recipient
+      ON recipient.id::text=notification.metadata->>'notice_recipient_id'
+    WHERE notification.id=notification_id AND notification.recipient_id=actor
+      AND notice_person_recipient_is_current(recipient.id,actor)
+  ) ELSE notification_is_currently_visible_before_person_notices(notification_id,actor) END)"
+PL/pgSQL function notification_is_currently_visible(uuid,uuid) line 3 at RETURN

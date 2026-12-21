@@ -1,0 +1,31 @@
+{
+  "origin": "https://app2.thatcampus.com",
+  "status": "failed",
+  "checks": [
+    {
+      "path": "/readyz",
+      "status": 200,
+      "ms": 247
+    },
+    {
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "ms": 6776
+    },
+    {
+      "path": "/api/v1/auth/pro-features/",
+      "status": 200,
+      "ms": 496
+    },
+    {
+      "path": "/api/v1/auth/me/",
+      "status": 200,
+      "ms": 2989
+    },
+    {
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "ms": 1679
+    }
+  ]
+}

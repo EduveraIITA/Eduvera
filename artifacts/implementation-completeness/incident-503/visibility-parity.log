@@ -1,0 +1,23 @@
+Timing is on.
+BEGIN
+Time: 0.134 ms
+SELECT 13104
+Time: 1192.424 ms (00:01.192)
+SELECT 2652
+Time: 21393.768 ms (00:21.394)
+DO
+Time: 7.150 ms
+ tested | differences
+--------+-------------
+  13104 |           0
+(1 row)
+
+Time: 254.094 ms
+ tested | differences
+--------+-------------
+   2652 |           0
+(1 row)
+
+Time: 2789.717 ms (00:02.790)
+ROLLBACK
+Time: 2.358 ms

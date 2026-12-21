@@ -1,0 +1,68 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/chat-current-scope.integration.test.ts (7 tests | 1 skipped) 1453ms
+   ✓ chat current relationship authorization > searches beyond the legacy100 cap and pages tied activity in current authorized scope  695ms
+ ✓ test/chat-class-source.integration.test.ts (13 tests | 1 skipped) 914ms
+ ✓ test/notification-bell.integration.test.ts (10 tests | 1 skipped) 2933ms
+   ✓ Notification bell real PostgreSQL list/count parity > matches every keyset page with timestamp ties, interspersed invisible rows, read history and a global unread count after the final row  2001ms
+   ✓ Notification bell real PostgreSQL list/count parity > keeps the assigned-work-only bell gate after ordinary exact-source invitation acceptance  615ms
+ ❯ test/notification-attention.test.ts (28 tests | 1 failed) 8ms
+   ✓ typed notification attention > accepts only the exact stored target and stable notification id 1ms
+   ✓ typed notification attention > links an assessment publication to the exact child, assessment, publication and acknowledgement 1ms
+   ✓ typed notification attention > keeps transport_rider_exception visible as both a new update and an operational exception 0ms
+   ✓ typed notification attention > keeps departure_handover_exception visible as both a new update and an operational exception 0ms
+   ✓ typed notification attention > keeps departure_plan_exception visible as both a new update and an operational exception 0ms
+   ✓ typed notification attention > keeps an acknowledged transport exception until its durable source is resolved 0ms
+   ✓ typed notification attention > opens final leave decisions in history and preserves their stable acknowledgement id 0ms
+   ✓ typed notification attention > links a calendar update to its exact source change as well as its date 0ms
+   ✓ typed notification attention > maps the exact attendance/attendance_outcome destination 0ms
+   ✓ typed notification attention > maps the exact events/event_cancellation destination 0ms
+   ✓ typed notification attention > maps the exact events/event_withdrawal destination 0ms
+   ✓ typed notification attention > maps the exact events/event_refund destination 0ms
+   ✓ typed notification attention > maps the exact fees/fee_review_decision destination 0ms
+   ✓ typed notification attention > maps the exact leave/guardian_leave_authority destination 0ms
+   ✓ typed notification attention > maps the exact safeguarding/restricted_care_update destination 0ms
+   ✓ typed notification attention > maps the exact policies/policy_publication destination 0ms
+   ✓ typed notification attention > maps the exact departure/departure_request_decision destination 0ms
+   ✓ typed notification attention > maps the exact departure/transport_trip_cancellation destination 0ms
+   ✓ typed notification attention > maps the exact departure/transport_rider_exception destination 0ms
+   ✓ typed notification attention > maps the exact departure/departure_handover_exception destination 0ms
+   ✓ typed notification attention > maps the exact departure/departure_plan_exception destination 0ms
+   ✓ typed notification attention > keeps every authorized unread outcome while ranking revisions before filtering read state 0ms
+   ✓ typed notification attention > requires explicit complete producer metadata and leaves all legacy rows untyped 0ms
+   ✓ typed notification attention > rechecks each extended source against its durable current record 0ms
+   ✓ typed notification attention > emits parent transport outcomes only from explicit durable transitions 0ms
+   ✓ typed notification attention > rechecks active membership, current parent scope, source state and teacher class permission 0ms
+   × typed notification attention > uses one current-scope authorization contract for attention, bell counts and acknowledgement 3ms
+     → expected [ …(6) ] to have a length of 5 but got 6
+   ✓ typed notification attention > clears typed attention only from its owning path and broadcasts the attention refresh idempotently 0ms
+ ✓ test/notification-current-visibility.test.ts (6 tests) 2ms
+ ✓ test/chat-current-scope-authorization.migration.test.ts (5 tests) 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/notification-attention.test.ts > typed notification attention > uses one current-scope authorization contract for attention, bell counts and acknowledgement
+AssertionError: expected [ …(6) ] to have a length of 5 but got 6
+
+- Expected
++ Received
+
+- 5
++ 6
+
+ ❯ test/notification-attention.test.ts:312:79
+    310|     expect(departurePlanExceptionMigration).toContain("notification_de…
+    311|     expect(departurePlanExceptionMigration).toContain("notification_so…
+    312|     expect(schoolServiceSource.match(/notification_is_currently_visibl…
+       |                                                                               ^
+    313|   });
+    314|
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 5 passed (6)
+      Tests  1 failed | 65 passed | 3 skipped (69)
+   Start at  13:00:10
+   Duration  8.22s (transform 820ms, setup 0ms, collect 2.20s, tests 5.31s, environment 0ms, prepare 182ms)

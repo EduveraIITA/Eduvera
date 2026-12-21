@@ -1,0 +1,20 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/notices-canonical-learning-http.integration.test.ts (1 test) 5127ms
+   ✓ Canonical adult learning notices through authenticated HTTP > publishes deduplicated native enrolments, records their own receipt, and revokes access with canonical identity  2310ms
+ ✓ test/notices-learner-http.integration.test.ts (1 test) 2819ms
+   ✓ Learner updates through authenticated ordinary HTTP > publishes an exact learner audience, records own responses, and protects guardian, unrelated and revoked access  1972ms
+ ✓ test/notification-bell.integration.test.ts (10 tests | 1 skipped) 3246ms
+   ✓ Notification bell real PostgreSQL list/count parity > matches every keyset page with timestamp ties, interspersed invisible rows, read history and a global unread count after the final row  1997ms
+   ✓ Notification bell real PostgreSQL list/count parity > keeps the assigned-work-only bell gate after ordinary exact-source invitation acceptance  747ms
+ ✓ test/notification-email.integration.test.ts (1 test) 314ms
+   ✓ Account notification email > requires verified opt-in, delivers only visible new updates and is idempotent  312ms
+ ✓ test/notification-push.integration.test.ts (1 test) 766ms
+   ✓ Account web push > registers a device, refuses unsafe endpoints, and sends only current generic notices once  765ms
+ ✓ test/invitation-queue.test.ts (2 tests) 5ms
+
+ Test Files  6 passed (6)
+      Tests  15 passed | 1 skipped (16)
+   Start at  12:00:34
+   Duration  16.42s (transform 1.10s, setup 0ms, collect 3.25s, tests 12.28s, environment 0ms, prepare 216ms)

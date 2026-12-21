@@ -1,0 +1,70 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ❯ test/api.integration.test.ts (45 tests | 1 failed | 44 skipped) 4040ms
+   ↓ ThatCampus API > serves reviewed import APIs with session, role, CSRF and private download enforcement
+   ↓ ThatCampus API > reports liveness and PostgreSQL readiness
+   ↓ ThatCampus API > protects monitoring metrics without converting authorization errors into 500s
+   ↓ ThatCampus API > isolates the maintenance lease from the publication cursor and browser roles
+   ↓ ThatCampus API > captures the committed watermark and drains newer buffered events after a full sync
+   ↓ ThatCampus API > checkpoints a newly initialized browser cursor with v2-0
+   ↓ ThatCampus API > replays missed SSE events only to their authorized audience
+   ↓ ThatCampus API > assigns a delivery cursor when a legacy publisher only sets published_at
+   ↓ ThatCampus API > drains a legacy publisher batch in cursor order when notifications arrive reversed
+   ↓ ThatCampus API > treats a legacy numeric Last-Event-ID as an incompatible cursor
+   ↓ ThatCampus API > assigns replay cursors in publication order when inserts commit out of order
+   ↓ ThatCampus API > requires a full sync when the cursor predates an expired event
+   ↓ ThatCampus API > deletes expired outbox rows in bounded batches before advancing the replay floor
+   ↓ ThatCampus API > re-checks revoked guardians and ignores stale teacher assignments for attendance events
+   ↓ ThatCampus API > rejects cross-school relational writes at the database boundary
+   ↓ ThatCampus API > enforces login CSRF and establishes a signed server-side session
+   ↓ ThatCampus API > supports demo sign-in, fail-safe logout, and immediate password sign-in in one browser
+   ↓ ThatCampus API > lists and switches only the four authenticated review profiles with CSRF and audit evidence
+   ↓ ThatCampus API > pins every school demo profile to Cambridge while keeping the company demo institution-free
+   ↓ ThatCampus API > requires registration CSRF and starts a new administrator at purpose selection in one private workspace
+   ↓ ThatCampus API > returns live parent aggregates, contacts, notifications, and guardian timetable data
+   ↓ ThatCampus API > scopes homework completion to linked children and updates the pending count
+   ↓ ThatCampus API > keeps clarification non-destructive and records the guardian note
+   ↓ ThatCampus API > creates a student leave and supporting document atomically in one multipart POST
+   ↓ ThatCampus API > enforces the medical-document threshold published by the attendance policy
+   ↓ ThatCampus API > auto-authorizes a linked guardian's own leave submission
+   ↓ ThatCampus API > atomically turns school-approved leave into excused attendance and live events
+   ↓ ThatCampus API > denies staff leave decisions and supporting-document mutations
+   ↓ ThatCampus API > answers attendance questions through the configured generic provider
+   ↓ ThatCampus API > serves a distinct live student home dashboard
+   ↓ ThatCampus API > does not invent class attendance ranking without sufficient accepted records
+   ↓ ThatCampus API > keeps unscheduled term assignments out of the daily queue and rejects attendance writes
+   ↓ ThatCampus API > denies direct register access outside the teacher's assigned classes
+   ↓ ThatCampus API > exposes future register availability without allowing an early submission
+   ↓ ThatCampus API > gives teachers an assigned register and persists an authorized bulk submission
+   ↓ ThatCampus API > accepts current offline-safe observations and quarantines expired or paper captures for review
+   ↓ ThatCampus API > limits staff student records to their current timetable assignments
+   ↓ ThatCampus API > revalidates teacher authority inside the attendance write transaction
+   ↓ ThatCampus API > keeps legacy direct attendance CRUD disabled; writes use reviewed register commands
+   ↓ ThatCampus API > lets a principal lock and reopen a register while blocking teacher corrections
+   ↓ ThatCampus API > restricts principal oversight and timetable control to school administrators
+   ↓ ThatCampus API > weights half days and excludes excused records from the principal daily attendance score
+   × ThatCampus API > deduplicates overdue register reminders and targets only the assigned teacher 305ms
+     → Cannot read properties of undefined (reading 'teacher_id')
+   ↓ ThatCampus API > automatically finalizes only through the configured participation kernel with software attribution
+   ↓ ThatCampus API > refreshes canonical half-day fractions without fabricating checkout times or changing source evidence
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/api.integration.test.ts > ThatCampus API > deduplicates overdue register reminders and targets only the assigned teacher
+TypeError: Cannot read properties of undefined (reading 'teacher_id')
+ ❯ test/api.integration.test.ts:2037:17
+    2035|         INSERT INTO school_memberships (user_id, school_id, role, is_a…
+    2036|         VALUES ($1, $3, 'staff', true), ($2, $3, 'admin', true)
+    2037|       `, [actor.teacher_id, actor.admin_id, schoolId]);
+       |                 ^
+    2038|       await pool.query(`
+    2039|         INSERT INTO institution_operating_rules(
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 44 skipped (45)
+   Start at  13:42:36
+   Duration  4.93s (transform 361ms, setup 0ms, collect 789ms, tests 4.04s, environment 0ms, prepare 22ms)

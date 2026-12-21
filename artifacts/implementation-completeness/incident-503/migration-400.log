@@ -1,0 +1,86 @@
+psql:backend/migrations/400_cached_notification_attention_plans.sql:40: NOTICE:  identifier "notification_attention_is_currently_authorized_before_durable_calendar" will be truncated to "notification_attention_is_currently_authorized_before_durable_c"
+psql:backend/migrations/400_cached_notification_attention_plans.sql:40: NOTICE:  identifier "notification_attention_is_currently_authorized_before_durable_calendar" will be truncated to "notification_attention_is_currently_authorized_before_durable_c"
+LINE 3:   RETURN (
+                 ^
+QUERY:  #variable_conflict use_column
+BEGIN
+  RETURN (
+  SELECT COALESCE((
+    SELECT CASE
+      WHEN notification.attention_source_kind='calendar_change' THEN EXISTS (
+        SELECT 1
+        FROM users account
+        JOIN school_memberships membership
+          ON membership.school_id=notification.attention_school_id
+          AND membership.user_id=notification.recipient_id
+          AND membership.is_active
+          AND membership.role::text=CASE notification.attention_portal
+            WHEN 'parent' THEN 'guardian'
+            WHEN 'teacher' THEN 'staff'
+            WHEN 'principal' THEN 'admin'
+            ELSE ''
+          END
+        JOIN calendar_attention_topics topic
+          ON topic.school_id=notification.attention_school_id
+          AND topic.date=CASE
+            WHEN COALESCE(
+              notification.metadata->>'date',notification.metadata->>'starts_on'
+            ) ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+            THEN COALESCE(
+              notification.metadata->>'date',notification.metadata->>'starts_on'
+            )::date
+            ELSE NULL
+          END
+          AND topic.source_id=notification.attention_source_id
+          AND topic.revision=notification.attention_source_revision
+          AND topic.change_kind=COALESCE(
+            NULLIF(notification.metadata->>'calendar_change_kind',''),
+            CASE WHEN notification.link LIKE '%calendar_change_kind=removed%'
+              THEN 'removed' ELSE 'created' END
+          )
+        WHERE account.id=notification.recipient_id
+          AND account.is_active
+          AND notification.recipient_id=actor
+          AND notification.attention_eligible
+      )
+      ELSE notification_attention_is_currently_authorized_before_durable_calendar(
+        notification.id,
+        actor
+      )
+    END
+    FROM notifications notification
+    WHERE notification.id=notification_id
+  ),false));
+END;
+psql:backend/migrations/400_cached_notification_attention_plans.sql:40: NOTICE:  identifier "notification_attention_is_currently_authorized_before_calendar_revision" will be truncated to "notification_attention_is_currently_authorized_before_calendar_"
+psql:backend/migrations/400_cached_notification_attention_plans.sql:40: NOTICE:  identifier "notification_attention_is_currently_authorized_before_calendar_revision" will be truncated to "notification_attention_is_currently_authorized_before_calendar_"
+LINE 3:   RETURN (
+                 ^
+QUERY:  #variable_conflict use_column
+BEGIN
+  RETURN (
+  SELECT notification_attention_is_currently_authorized_before_calendar_revision(
+    notification_id,
+    actor
+  ) AND EXISTS (
+    SELECT 1
+    FROM notifications notification
+    WHERE notification.id=notification_id
+      AND (
+        notification.attention_source_kind<>'calendar_change'
+        OR notification.attention_source_revision=(
+          SELECT count(*)::integer
+          FROM event_outbox event
+          WHERE event.school_id=notification.attention_school_id
+            AND event.event_type='calendar.updated'
+            AND COALESCE(event.payload->>'date',event.payload->>'starts_on')
+              =COALESCE(notification.metadata->>'date',notification.metadata->>'starts_on')
+        )
+      )
+  ));
+END;
+DO
+DO
+CREATE INDEX
+CREATE INDEX
+CREATE INDEX

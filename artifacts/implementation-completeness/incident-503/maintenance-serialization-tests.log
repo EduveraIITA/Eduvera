@@ -1,0 +1,9 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/activity-domain-worker.test.ts (3 tests) 3ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  13:38:42
+   Duration  1.24s (transform 263ms, setup 0ms, collect 1.06s, tests 3ms, environment 0ms, prepare 91ms)

@@ -1,0 +1,17 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/notification-attention.test.ts (28 tests) 4ms
+ ✓ test/notification-bell.integration.test.ts (10 tests | 1 skipped) 2335ms
+   ✓ Notification bell real PostgreSQL list/count parity > matches every keyset page with timestamp ties, interspersed invisible rows, read history and a global unread count after the final row  1412ms
+   ✓ Notification bell real PostgreSQL list/count parity > keeps the assigned-work-only bell gate after ordinary exact-source invitation acceptance  636ms
+ ✓ test/chat-current-scope.integration.test.ts (7 tests | 1 skipped) 1316ms
+   ✓ chat current relationship authorization > searches beyond the legacy100 cap and pages tied activity in current authorized scope  526ms
+ ✓ test/chat-class-source.integration.test.ts (13 tests | 1 skipped) 905ms
+ ✓ test/notification-current-visibility.test.ts (6 tests) 2ms
+ ✓ test/chat-current-scope-authorization.migration.test.ts (5 tests) 1ms
+
+ Test Files  6 passed (6)
+      Tests  66 passed | 3 skipped (69)
+   Start at  13:01:09
+   Duration  6.44s (transform 559ms, setup 0ms, collect 1.28s, tests 4.56s, environment 0ms, prepare 113ms)

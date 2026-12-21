@@ -1,0 +1,7 @@
+{
+  "oldRevision": "thatcampus-dt-r-e2cd750a8d6d-50698242716-1",
+  "image": "asia-south1-docker.pkg.dev/eduera-511111/thatcampus-dt/app@sha256:f6414e1f286e1bd16bd795c4f844b17c83d35f363aeb5ac60e595e930f4b5e87",
+  "emailEnabled": "true",
+  "eventIntervalMs": "2000",
+  "poolMax": "4"
+}

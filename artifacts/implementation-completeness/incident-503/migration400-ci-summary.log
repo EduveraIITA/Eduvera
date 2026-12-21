@@ -1,0 +1,9 @@
+verify	Strict source conformance, types and build	2026-12-21T07:37:33.0034451Z Deployment lint gate accepted 34 unchanged existing errors. Ordinary npm --prefix backend run lint remains nonzero; this is not clean-lint acceptance.
+verify	Native identity, role revocation and real isolated-world regressions	2026-12-21T07:48:44.7648403Z {"postgresTests":396,"passed":396,"skipped":0,"todo":0}
+verify	Universal application and release guard tests	2026-12-21T07:50:22.4411346Z ℹ tests 2479
+verify	Universal application and release guard tests	2026-12-21T07:50:22.4411916Z ℹ pass 2479
+verify	Universal application and release guard tests	2026-12-21T07:50:22.4412173Z ℹ fail 0
+verify	Universal application and release guard tests	2026-12-21T07:50:25.1027799Z ℹ tests 45
+verify	Universal application and release guard tests	2026-12-21T07:50:25.1028411Z ℹ pass 45
+verify	Universal application and release guard tests	2026-12-21T07:50:25.1028587Z ℹ fail 0
+verify	Build the sole release web application	2026-12-21T07:51:07.7502889Z {"origin":"https://app2.thatcampus.com","entry_scripts":3,"files":72,"canvaskit_sha256":"eb68c7a7f602d8cb89915352c4471a2d26edfd72000f78202cb1fe32ce1f9dc4"}

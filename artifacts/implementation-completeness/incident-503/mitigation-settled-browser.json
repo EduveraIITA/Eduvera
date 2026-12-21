@@ -1,0 +1,46 @@
+{
+  "origin": "https://app2.thatcampus.com",
+  "stage": "mitigation-settled",
+  "checks": [
+    {
+      "route": "/today",
+      "status": "passed",
+      "elapsedMs": 7427,
+      "screenshot": "artifacts/implementation-completeness/incident-503/mitigation-settled-today.png"
+    },
+    {
+      "route": "/work",
+      "status": "passed",
+      "elapsedMs": 4635,
+      "screenshot": "artifacts/implementation-completeness/incident-503/mitigation-settled-work.png"
+    },
+    {
+      "route": "/areas",
+      "status": "passed",
+      "elapsedMs": 4122,
+      "screenshot": "artifacts/implementation-completeness/incident-503/mitigation-settled-areas.png"
+    }
+  ],
+  "errors": [],
+  "apiErrors": [
+    {
+      "status": 503,
+      "path": "/api/v1/schools/5ee339b2-4900-44cc-b1a9-22717c28ab88/analytics/principal/teaching-periods/"
+    },
+    {
+      "status": 503,
+      "path": "/api/v1/schools/5ee339b2-4900-44cc-b1a9-22717c28ab88/institution-setup/preferences/"
+    },
+    {
+      "status": 503,
+      "path": "/api/v1/schools/5ee339b2-4900-44cc-b1a9-22717c28ab88/principal-insights/"
+    },
+    {
+      "status": 503,
+      "path": "/api/v1/notifications/"
+    }
+  ],
+  "status": "failed",
+  "failure": "locator.waitFor: Timeout 90000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText(/Institution snapshot|Trends & results|Choose a teaching period to view Insights/).first() to be visible\u001b[22m\n",
+  "logout": 204
+}
