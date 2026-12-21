@@ -50,7 +50,7 @@ const familyDefaults: Readonly<Record<string, readonly string[]>> = {
 };
 const allowedTargets = new Set(Object.values(groups).flat());
 
-export type CampusLiveRelay = { kind: 'changes'; targets: string[] } | { kind: 'sync' | 'authority' };
+export type CampusLiveRelay = { kind: 'changes'; targets: string[] } | { kind: 'sync' | 'authority' } | { kind: 'health'; healthy: boolean };
 
 /** Browser peers share only validated cache target names and an authority
  * change indication, never raw event payloads or identities/credentials. */
@@ -58,6 +58,7 @@ export function campusLiveRelay(value: unknown): CampusLiveRelay | null {
   const message = object(value);
   if (!message) return null;
   if (message.kind === 'sync' || message.kind === 'authority') return { kind: message.kind };
+  if (message.kind === 'health' && typeof message.healthy === 'boolean') return { kind: 'health', healthy: message.healthy };
   if (message.kind !== 'changes' || !Array.isArray(message.targets) || message.targets.length > allowedTargets.size
     || !message.targets.every(target => typeof target === 'string' && allowedTargets.has(target))) return null;
   return { kind: 'changes', targets: [...new Set(message.targets as string[])] };
@@ -87,6 +88,16 @@ export function campusEventMatchesQuery(queryKey: readonly unknown[], scopeKey: 
   if (queryKey[0] !== 'campus' || queryKey[1] !== scopeKey || typeof queryKey[2] !== 'string') return false;
   const key = queryKey[2];
   if (key === 'notifications') return targets.has('notifications');
+  if (key === 'important-calendar') {
+    if (queryKey[4] !== schoolId) return false;
+    const calendarTargets: Readonly<Record<string, readonly string[]>> = {
+      dates: ['calendar'], milestones: ['campus-dates'], events: ['campus-events'],
+      assessments: ['assessments'], services: ['dining'], sessions: ['calendar', 'day-plans', 'schedule-planning', 'learning/sessions'],
+    };
+    const category = queryKey[11];
+    return typeof category === 'string' && Object.hasOwn(calendarTargets, category)
+      && calendarTargets[category]!.some(target => targets.has(target));
+  }
   if (!key.startsWith('/api/v1/')) return false;
   let path = key.slice('/api/v1/'.length).split('?')[0]!;
   if (path.startsWith('schools/')) {

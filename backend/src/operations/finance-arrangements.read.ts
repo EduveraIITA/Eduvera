@@ -1,3 +1,4 @@
+import { financeWorkspaceDiscoveryFacts,financeWorkspaceDiscoveryResult,type FinanceDiscoveryFacts } from "./finance-workspace-discovery.js";
 import { ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { sql, type Transaction } from "kysely";
 import { executionNow } from "../campus-model-core/execution-time.runtime.js";
@@ -30,13 +31,8 @@ export class FinanceArrangementsReadService {
       let campus;
       try { campus = await this.access.campus(db, user, schoolId, true); }
       catch (error) { if (error instanceof ForbiddenException && error.message.includes("person/account link")) return { can_record_charge: false, accounts: [] }; throw error; }
-      const canRecord = Boolean(await this.access.manages(db, user, schoolId));
-      const own = (await sql<{ id: string }>`SELECT invoice.id FROM fee_invoices invoice WHERE invoice.school_id=${schoolId}::uuid AND invoice.person_id=${campus.actor.person_id}::uuid
-        AND EXISTS(SELECT 1 FROM fee_invoice_self_payer_entitlements e WHERE e.school_id=invoice.school_id AND e.invoice_id=invoice.id AND e.user_id=${user.id}::uuid
-          AND e.person_id=invoice.person_id AND ${campus.today}::date BETWEEN e.valid_from AND e.valid_until
-          AND NOT EXISTS(SELECT 1 FROM fee_invoice_self_payer_revocations r WHERE r.school_id=e.school_id AND r.entitlement_id=e.id)) LIMIT 1`.execute(db)).rows[0];
-      return { can_record_charge: canRecord, accounts: own ? [{ person_id: campus.actor.person_id, label: campus.actor.label,
-        href: `/areas/fees/account?scope=person&person_id=${campus.actor.person_id}` }] : [] };
+      const facts=(await sql<{facts:FinanceDiscoveryFacts}>`SELECT ${financeWorkspaceDiscoveryFacts(user.id,schoolId,campus.actor.person_id,executionNow())} AS facts`.execute(db)).rows[0]!.facts;
+      return financeWorkspaceDiscoveryResult(facts,campus.actor.person_id,campus.actor.label);
     });
   }
   private async owner(db: Transaction<Database>, schoolId: string) {

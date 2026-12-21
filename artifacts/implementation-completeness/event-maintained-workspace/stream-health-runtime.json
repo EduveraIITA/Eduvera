@@ -1,0 +1,10 @@
+{
+  "initialHealthy": true,
+  "degradedAfterMs": 19867,
+  "recoveredEventMs": 2836,
+  "workerRecoveryHealthy": true,
+  "brokerDisconnectClosedClient": true,
+  "brokerRecoveredHealthy": true,
+  "replayedAndContinued": true,
+  "status": "passed"
+}

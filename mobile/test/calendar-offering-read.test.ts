@@ -10,6 +10,7 @@ import type { WorkspaceAreaSurface, WorkspaceManifest } from '../../packages/con
 import { nativeCalendarContributedDestination, nativeCalendarSourceScope, resolveNativeScheduleAccess } from '../src/lib/schedule-access';
 import { loadNativeCalendarSource, nativeCalendarAssessmentEntries } from '../src/lib/native-calendar';
 import { ApiError } from '../src/lib/api-client';
+import * as StreamHealth from '../src/lib/campus-stream-health';
 
 const require = createRequire(import.meta.url), from = '2026-11-01', until = '2026-11-30', person = 'person-one';
 const course = { id: 'assessment-one', title: 'Distributed systems portfolio', scheduled_at: '2026-11-12T09:00:00Z', date: '2026-11-12',
@@ -63,7 +64,7 @@ async function mounted(work: (h: { text(): string; deny(): Promise<void>; rebind
   Object.assign(globalThis, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true });
   let current = person, mode = 'live', epoch = 0, denial = false, status = 'authenticated'; const paths: string[] = [];
   const client = new Query.QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
-  const dependencies = { '@tanstack/react-query': Query, 'expo-router': { useIsFocused: () => true },
+  const dependencies = { react: React, '../../lib/campus-stream-health': StreamHealth, '@tanstack/react-query': Query, 'expo-router': { useIsFocused: () => true },
     '../../auth/SessionProvider': { useSession: () => ({ scopeKey: `${mode}:${current}`, user: { id: `actor-${current}` }, status, environment: { mode } }) },
     '../../lib/api': { ApiError, captureApiContext: () => { const at = epoch; return { assertCurrent() { if (at !== epoch) throw new Error('The initiating account or world changed.'); } }; },
       apiFetch: async <T,>(path: string) => { paths.push(path); const query = new URL(path, 'https://local.test').searchParams;
@@ -100,4 +101,35 @@ test('actual Calendar query keys and callback guards separate canonical person a
     assert.ok(h.paths.some(path => path.includes('person_id=person-one'))); assert.ok(h.paths.some(path => path.includes('person_id=person-two')));
     assert.ok(h.client.getQueryCache().getAll().filter(query => query.queryKey.includes('person-two')).some(query => query.queryKey.includes('simulation:person-two')));
   }, pending);
+});
+
+test('healthy Live calendar milestones stop scheduled reads and use the original interval after a lost delivery lease', async () => {
+  const key='live:'+person;
+  try {
+    await mounted(async h=>{
+      const byCategory=(category:string)=>h.client.getQueryCache().getAll().find(query=>query.queryKey[2]==='important-calendar'&&query.queryKey[11]===category)!;
+      const interval=(category:string)=>{
+        const query=byCategory(category);
+        const policy=(query.options as Query.QueryObserverOptions).refetchInterval;
+        return typeof policy==='function' ? policy(query) : policy;
+      };
+      assert.equal(interval('milestones'),60000);
+      await act(async()=>StreamHealth.setCampusStreamHealthy(key,true));
+      await h.flush();
+      assert.equal(interval('milestones'),false);
+      assert.equal(interval('assessments'),60000);
+      await act(async()=>StreamHealth.setCampusStreamHealthy(key,false));
+      await h.flush();
+      assert.equal(interval('milestones'),60000);
+      await h.rebind('person-two','simulation');
+      await act(async()=>StreamHealth.setCampusStreamHealthy('simulation:person-two',true));
+      await h.flush();
+      const simulation=h.client.getQueryCache().getAll().find(query=>query.queryKey[1]==='simulation:person-two'&&query.queryKey[11]==='milestones')!;
+      const policy=(simulation.options as Query.QueryObserverOptions).refetchInterval;
+      assert.equal(typeof policy==='function'?policy(simulation):policy,60000);
+    });
+  }finally{
+    StreamHealth.setCampusStreamHealthy(key,false);
+    StreamHealth.setCampusStreamHealthy('simulation:person-two',false);
+  }
 });

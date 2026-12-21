@@ -5,6 +5,7 @@ import { useSession } from '../auth/SessionProvider';
 import { blockApiRequests, captureApiContext, readCampusEvents } from './api';
 import type { CampusApiContext } from './api-client';
 import { campusEventMatchesQuery, campusEventTargets, campusLiveRelay, campusSnapshotCovers, type CampusLiveRelay } from './campus-event-invalidation';
+import { setCampusStreamHealthy } from "./campus-stream-health";
 import type { CampusEventFrame } from './campus-event-stream';
 
 /** Foreground subscriber at the application boundary. Browser tabs in one
@@ -26,6 +27,7 @@ export function CampusLiveUpdates() {
     const pending = new Set<string>();
     let reconcile = false, forceReconcile = false, refreshing = 0;
     let batchCursor: string | undefined;
+    let ready = false, serverHealthy = false, localFailure = false;
     const browser = Platform.OS === 'web' && typeof document !== 'undefined';
     const shared = browser && typeof BroadcastChannel !== 'undefined' && typeof navigator !== 'undefined' && !!navigator.locks;
     const channelName = `thatcampus.live.v1.${scopeKey}`;
@@ -33,6 +35,11 @@ export function CampusLiveUpdates() {
     let isLeader = !shared;
     const foreground = () => browser ? document.visibilityState === 'visible' : AppState.currentState === 'active';
     const current = () => { if (stopped || suspended) return false; try { scope.assertCurrent(); return true; } catch { return false; } };
+    function health(healthy: boolean, share = false) {
+      serverHealthy = healthy;
+      setCampusStreamHealthy(scopeKey, healthy && !localFailure);
+      if (share) publish({ kind: 'health', healthy });
+    }
     function queue(targets: readonly string[] | null, eventCursor?: string, force = false) {
       if (!current()) return;
       if (targets === null) reconcile = true; else targets.forEach(target => pending.add(target));
@@ -60,8 +67,16 @@ export function CampusLiveUpdates() {
             await client.cancelQueries(filter);
             if (!current()) { cursor = undefined; return; }
             await client.invalidateQueries({ ...filter, refetchType: 'active' }, { cancelRefetch: true, throwOnError: true });
-          } catch { cursor = undefined; }
-          finally { refreshing--; }
+            if (current()) {
+              localFailure = false;
+              setCampusStreamHealthy(scopeKey, serverHealthy);
+            }
+          } catch {
+            cursor = undefined;
+            localFailure = true;
+            setCampusStreamHealthy(scopeKey, false);
+            if (isLeader) { health(false, true); stream?.abort(); }
+          } finally { refreshing--; }
         })();
       }, 100);
     }
@@ -69,17 +84,24 @@ export function CampusLiveUpdates() {
     function authorityChanged(share: boolean) {
       if (!current()) return;
       if (share) publish({ kind: 'authority' });
+      health(false, share);
       stream?.abort(); blockApiRequests(); client.removeQueries({ queryKey: ['campus', scopeKey] }); void refresh();
     }
     function receive(frame: CampusEventFrame) {
       if (!current()) return;
       if (frame.event === 'stream.ready') {
-        const ready = frame.data as { namespace_id?: unknown } | null;
-        if (!ready || ready.namespace_id !== namespaceId) { authorityChanged(true); return; }
+        const readyFrame = frame.data as { namespace_id?: unknown } | null;
+        if (!readyFrame || readyFrame.namespace_id !== namespaceId) { authorityChanged(true); return; }
         failures = 0;
+        ready = true;
         return;
       }
-      if (frame.event === 'stream.replaced') { replaced = true; stream?.abort(); return; }
+      if (frame.event === 'stream.health') {
+        const proof = frame.data as { healthy?: unknown } | null;
+        health(ready && proof?.healthy === true, true);
+        return;
+      }
+      if (frame.event === 'stream.replaced') { replaced = true; health(false, true); stream?.abort(); return; }
       if (frame.event === 'sync.required') {
         if (!frame.cursor) { stream?.abort(); return; }
         cursor = frame.cursor; publish({ kind: 'sync' });
@@ -98,14 +120,20 @@ export function CampusLiveUpdates() {
       if (value?.kind === 'authority') authorityChanged(false);
       else if (value?.kind === 'sync') queue(null);
       else if (value?.kind === 'changes') queue(value.targets);
+      else if (value?.kind === 'health') {
+        health(value.healthy);
+        if (value.healthy && localFailure) queue(null);
+      }
     };
     function start() {
       if (stopped || suspended || replaced || stream || !foreground() || !isLeader) return;
       if (!current()) return;
+      ready = false; localFailure = false; health(false, true);
       const active = new AbortController(); stream = active;
       void readCampusEvents(cursor, active.signal, receive, () => publish({ kind: 'authority' })).catch(() => {}).finally(() => {
         if (stream !== active) return;
         stream = undefined;
+        ready = false; health(false, true);
         if (!current() || replaced || !foreground()) return;
         failures++;
         const delay = Math.min(30_000, 1_000 * 2 ** Math.min(failures, 5)) + Math.random() * 500;
@@ -125,6 +153,7 @@ export function CampusLiveUpdates() {
     }
     function suspend() {
       suspended = true;
+      ready = false; health(false, isLeader);
       if (retryTimer) clearTimeout(retryTimer);
       if (batchTimer) clearTimeout(batchTimer);
       retryTimer = batchTimer = undefined;

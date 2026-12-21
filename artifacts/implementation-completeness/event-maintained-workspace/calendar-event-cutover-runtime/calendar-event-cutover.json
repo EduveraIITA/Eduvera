@@ -1,0 +1,46 @@
+{
+  "status": "passed",
+  "requests": [
+    {
+      "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/campus-dates",
+      "at": 1797861429203
+    },
+    {
+      "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/campus-dates",
+      "at": 1797861429208
+    },
+    {
+      "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/campus-dates",
+      "at": 1797861429260
+    },
+    {
+      "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/campus-dates",
+      "at": 1797861429264
+    },
+    {
+      "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/campus-dates",
+      "at": 1797861489311
+    },
+    {
+      "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/campus-dates",
+      "at": 1797861513146
+    },
+    {
+      "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/campus-dates",
+      "at": 1797861513147
+    },
+    {
+      "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/campus-dates",
+      "at": 1797861513681
+    },
+    {
+      "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/campus-dates",
+      "at": 1797861513684
+    }
+  ],
+  "errors": [],
+  "healthy": true,
+  "idleDateReads": 1,
+  "visibleMs": 356,
+  "cancelledAutomatically": true
+}

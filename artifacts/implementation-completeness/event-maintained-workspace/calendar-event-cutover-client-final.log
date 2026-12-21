@@ -1,0 +1,32 @@
+✔ canonical course dates use the independently contributed own-person read without fake student identity or staff detail (9.054958ms)
+✔ canonical contribution needs exact path, key and person scope; legacy family selectors remain separate (0.443833ms)
+✔ actual Calendar query composition removes a cached assessment on current-authority denial and unresolved identity (261.704208ms)
+✔ actual Calendar query keys and callback guards separate canonical person and selected world during a late response (92.451792ms)
+✔ healthy Live calendar milestones stop scheduled reads and use the original interval after a lost delivery lease (157.6935ms)
+✔ events resolve semantic hints within exact institution and namespace only (0.742042ms)
+✔ event refresh matches only affected cache family and current scope (0.135375ms)
+✔ informational calendar, notification, assessment and assigned work events target the appropriate view (0.114125ms)
+✔ browser relay carries only bounded semantic changes and accepts no forged path (0.089292ms)
+✔ known legacy source event without a refresh hint still reaches its owning view (0.0555ms)
+✔ complete snapshot covers only committed positions in the same cursor namespace (0.129333ms)
+✔ same-session peers accept only a boolean delivery-health proof (0.049292ms)
+✔ composite calendar sources refresh only their own campus and category (0.07025ms)
+✔ stream parser preserves UTF-8, CRLF and multiline JSON with 1-byte chunks (3.772875ms)
+✔ stream parser preserves UTF-8, CRLF and multiline JSON with 3-byte chunks (0.728334ms)
+✔ stream parser preserves UTF-8, CRLF and multiline JSON with 17-byte chunks (0.112958ms)
+✔ stream parser preserves UTF-8, CRLF and multiline JSON with 1024-byte chunks (0.06625ms)
+✔ partial event is withheld for replay and malformed or oversize input is rejected (0.920084ms)
+✔ native stream uses private current credential, scope, exact route and retained cursor (7.896708ms)
+✔ browser stream uses only same-origin cookies and never a Bearer token (0.43325ms)
+✔ rebind aborts active stream and prevents delivery of an old campus frame (0.46275ms)
+✔ server expiry/environment control uses the current session callback and blocks later frames (0.394458ms)
+✔ stream refuses HTML and ordinary JSON, and handles current 401 refusal (0.557167ms)
+✔ a healthy subscription lease applies only to its account and expires after a silent peer exits (0.818ms)
+ℹ tests 24
+ℹ suites 0
+ℹ pass 24
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 794.011375

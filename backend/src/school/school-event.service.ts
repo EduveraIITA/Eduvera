@@ -1222,6 +1222,12 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
     client.removeAllListeners("notification");
     this.broker = undefined;
     this.brokerReady = false;
+    // Do not present a live HTTP connection as a healthy subscription when
+    // its broker has disappeared. Clients reconnect with their committed
+    // cursors; simulation streams have their own selected-world mechanism.
+    for (const connected of this.clients.values()) {
+      if (connected.binding.kind === "live") this.closeClient(connected);
+    }
     if (!this.shuttingDown) this.scheduleReconnect();
     if (error) {
       // Idle-client errors do not guarantee that application code releases
@@ -1881,7 +1887,48 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
   }
 
   private async heartbeatAndValidateSessions(): Promise<void> {
-    await this.validateClientSessions(true, false);
+    try {
+      await this.validateClientSessions(true, true);
+      await this.checkLiveDeliveryHealth();
+    } catch {
+      for (const client of this.clients.values()) {
+        if (client.binding.kind === "live") this.send(client, "stream.health", { healthy: false });
+      }
+    }
+  }
+
+  /** One bounded health read per stream instance, not per device. Detect a
+   * missing wake-up even when the broker socket remains connected. A pending
+   * committed source event or a lagged delivery cursor makes the subscription
+   * unhealthy until its authoritative delivery checkpoint catches up. */
+  private async checkLiveDeliveryHealth(): Promise<void> {
+    const live = [...this.clients.values()].filter(client => !client.closed && client.binding.kind === "live");
+    if (!live.length) return;
+    const schools = [...new Set(live.map(client => client.binding.institution_id))];
+    let lagging = new Set<string>(schools), caughtUp = false;
+    try {
+      if (!this.brokerReady) throw new Error("Live broker is unavailable");
+      const result = (await sql<{ watermark: string; lagging_schools: string[] }>`
+        SELECT (SELECT last_sequence::text FROM event_delivery_cursor WHERE singleton) AS watermark,
+          ARRAY(SELECT school_id::text FROM unnest(${schools}::uuid[]) AS school(school_id) WHERE EXISTS (
+            SELECT 1 FROM event_outbox pending WHERE pending.school_id=school.school_id
+              AND pending.published_at IS NULL AND pending.suppressed_at IS NULL
+              AND (pending.dead_lettered_at IS NOT NULL OR pending.created_at<clock_timestamp()-interval '5 seconds')
+          )) AS lagging_schools`.execute(this.db)).rows[0];
+      const watermark = Number(result?.watermark);
+      if (!result || !Number.isSafeInteger(watermark) || watermark < 0) throw new Error("Live delivery checkpoint is unavailable");
+      caughtUp = this.brokerReady && this.brokerWatermark >= watermark;
+      lagging = new Set(result.lagging_schools);
+      if (this.brokerReady && !caughtUp) {
+        this.brokerDrainRequested = true;
+        this.queueBrokerDrain();
+      }
+    } catch (error) {
+      this.logger.warn(`SSE delivery health check failed: ${error instanceof Error ? error.message : String(error)}`);
+    }
+    for (const client of live) {
+      this.send(client, "stream.health", { healthy: caughtUp && !lagging.has(client.binding.institution_id) && !client.replaying });
+    }
   }
 
   private async validateClientSessions(sendHeartbeat: boolean, failClosed: boolean): Promise<void> {
@@ -1892,6 +1939,10 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
       const active = await sql<{ token_hash: string; namespace_id: string | null }>`
         SELECT s.token_hash,
           CASE
+            WHEN s.active_school_id IS NULL OR NOT EXISTS (
+              SELECT 1 FROM school_memberships membership
+              WHERE membership.school_id=s.active_school_id AND membership.user_id=s.user_id AND membership.is_active
+            ) THEN NULL
             WHEN environment.token_hash IS NOT NULL
               AND environment.expires_at > now()
               AND environment.school_id=s.active_school_id
@@ -1909,7 +1960,7 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
       const currentNamespace = new Map(active.rows.map((row) => [row.token_hash, row.namespace_id]));
       for (const client of connectedClients) {
         const selectedNamespace = currentNamespace.get(client.sessionHash);
-        if (!selectedNamespace) {
+        if (!currentNamespace.has(client.sessionHash)) {
           this.send(client, "session.expired", { reason: "session_invalid" });
           this.closeClient(client);
         } else if (selectedNamespace !== client.binding.namespace_id) {

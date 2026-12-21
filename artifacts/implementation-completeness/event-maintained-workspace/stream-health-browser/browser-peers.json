@@ -1,0 +1,42 @@
+{
+  "status": "passed",
+  "streams": [
+    {
+      "page": "first",
+      "status": 200,
+      "at": 1797860904496
+    },
+    {
+      "page": "peer",
+      "status": 200,
+      "at": 1797860923292
+    }
+  ],
+  "updates": [
+    {
+      "page": "peer",
+      "publishedMs": 883
+    },
+    {
+      "page": "first",
+      "publishedMs": 1387
+    },
+    {
+      "page": "peer-after-leader-close",
+      "publishedMs": 1443
+    }
+  ],
+  "errors": [],
+  "visibility": [
+    {
+      "state": "visible",
+      "locks": true
+    },
+    {
+      "state": "visible",
+      "locks": true
+    }
+  ],
+  "healthBeforeHandoff": true,
+  "healthAfterHandoff": true
+}

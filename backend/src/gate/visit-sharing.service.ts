@@ -1,3 +1,4 @@
+import { visitSharingDiscovery,type VisitSharingDiscovery } from "./visit-sharing-discovery.js";
 import { currentAccountEndpoints } from "../campus-model-core/human-agent-account-projections.js";
 import { resolveWorkspaceReadActor } from "../campus-model-core/workspace-read-authority.js";
 import { readVisitDestination } from './visit-destination.js';
@@ -349,20 +350,8 @@ export class VisitSharingService {
   }
   async discovery(user: AuthUser, school: string) {
     try { return await this.db.transaction().execute(async tx => {
-      const actor = await this.actor(tx, user, school, true), can_manage = await this.manages(tx, user.id, school);
-      const own = (await sql`SELECT 1 FROM gate_visit_shares share WHERE share.school_id=${school}::uuid AND share.organiser_person_id=${actor.person_id}::uuid
-        AND gate_visit_share_current(share.school_id,share.visit_id,share.organiser_person_id,${executionNow()}::timestamptz) LIMIT 1`.execute(tx)).rows.length > 0;
-      const registered = (await sql`SELECT 1 FROM gate_visit_onboarding_registrations registration JOIN gate_visit_onboarding_links link ON link.id=registration.link_id
-        WHERE registration.school_id=${school}::uuid AND registration.user_id=${user.id}::uuid AND registration.person_id=${actor.person_id}::uuid
-          AND link.action='issue' AND link.ends_at>${executionNow()} AND gate_visit_actor_can_manage(link.school_id,link.actor_user_id)
-          AND campus_model_account_person_is_active(link.school_id,link.actor_user_id,link.actor_person_id,${executionNow()}::timestamptz)
-          AND NOT EXISTS(SELECT 1 FROM gate_visit_onboarding_links later WHERE later.school_id=link.school_id AND later.visit_id=link.visit_id AND later.revision>link.revision) LIMIT 1`.execute(tx)).rows.length > 0;
-      const questions = can_manage && (await sql`SELECT 1 FROM gate_visit_questions question
-        JOIN LATERAL(SELECT * FROM gate_visit_shares candidate WHERE candidate.school_id=question.school_id AND candidate.visit_id=question.visit_id ORDER BY candidate.revision DESC LIMIT 1) share ON share.root_id=question.share_root_id
-        WHERE question.school_id=${school}::uuid AND question.state='waiting_for_review'
-          AND gate_visit_share_current(share.school_id,share.visit_id,share.organiser_person_id,${executionNow()}::timestamptz)
-          AND(share.owner_person_id=${actor.person_id}::uuid OR NOT gate_visit_share_owner_available(share.school_id,share.id,${executionNow()}::timestamptz)) LIMIT 1`.execute(tx)).rows.length > 0;
-      return { can_manage, has_shared: own, has_questions: Boolean(questions), has_registered: registered };
+      const actor = await this.actor(tx, user, school, true);
+      return (await sql<{discovery:VisitSharingDiscovery}>`SELECT ${visitSharingDiscovery(user.id,school,actor.person_id,executionNow())} AS discovery`.execute(tx)).rows[0]!.discovery;
     }); } catch (error) { if (error instanceof ForbiddenException) return { can_manage: false, has_shared: false, has_questions: false, has_registered: false }; throw error; }
   }
   async work(user: AuthUser, school: string, scope: { campus_id?: string } = {}): Promise<{ needs_me: VisitQuestionWorkRecord[]; waiting: VisitQuestionWorkRecord[] }> {

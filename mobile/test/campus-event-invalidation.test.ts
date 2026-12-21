@@ -70,3 +70,20 @@ test('complete snapshot covers only committed positions in the same cursor names
   assert.equal(campusSnapshotCovers({ read_cursor: 'v2-9999999999999999999' }, 'v2-10'), false);
   assert.equal(campusSnapshotCovers({}, 'v2-10'), false);
 });
+
+test('same-session peers accept only a boolean delivery-health proof', () => {
+  assert.deepEqual(campusLiveRelay({ kind: 'health', healthy: true }), { kind: 'health', healthy: true });
+  assert.deepEqual(campusLiveRelay({ kind: 'health', healthy: false }), { kind: 'health', healthy: false });
+  assert.equal(campusLiveRelay({ kind: 'health', healthy: 'healthy' }), null);
+});
+
+test('composite calendar sources refresh only their own campus and category', () => {
+  const key = (category: string, schoolId = school) => ['campus',scope,'important-calendar','actor',schoolId,'surface','','','Asia/Kolkata','2026-12-01','2026-12-31',category];
+  const targets = new Set(campusEventTargets(event(['calendar'],'campus_dates.published'),school,namespace)!);
+  assert.equal(campusEventMatchesQuery(key('milestones'),scope,school,targets),true);
+  assert.equal(campusEventMatchesQuery(key('assessments'),scope,school,targets),false);
+  assert.equal(campusEventMatchesQuery(key('milestones','another-school'),scope,school,targets),false);
+  const assessments = new Set(campusEventTargets(event(['assessments'],'assessment.updated'),school,namespace)!);
+  assert.equal(campusEventMatchesQuery(key('assessments'),scope,school,assessments),true);
+  assert.equal(campusEventMatchesQuery(key('milestones'),scope,school,assessments),false);
+});

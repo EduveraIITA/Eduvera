@@ -1,3 +1,4 @@
+import { restrictedCareDiscoveryFacts,type RestrictedCareDiscoveryFacts } from "./restricted-care-discovery.js";
 import { accountDisplayName } from '../common/person-display-name.js';
 import { executionEnvironmentStorage, executionNow } from "../campus-model-core/execution-time.runtime.js";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
@@ -82,7 +83,7 @@ export class RestrictedCareService {
     const membership = await db.selectFrom("school_memberships as member").innerJoin("users as account", "account.id", "member.user_id").select("member.role")
       .where("member.school_id", "=", schoolId).where("member.user_id", "=", user.id).where("member.is_active", "=", true).where("account.is_active", "=", true)
       .where(sql<boolean>`campus_model_account_person_is_active(${schoolId}::uuid,${user.id}::uuid,NULL,${executionNow()}::timestamptz)`)
-      .where("member.role", "in", ["admin", "staff"]).forShare(["member", "account"]).executeTakeFirst();
+      .where("member.role", "in", ["admin", "staff"]).orderBy(sql`member.role='admin'`,"desc").forShare(["member", "account"]).executeTakeFirst();
     if (!membership) throw new ForbiddenException("Active staff membership is required for the protected care route.");
     return membership.role as StaffRole;
   }
@@ -398,15 +399,10 @@ export class RestrictedCareService {
   /** Navigation eligibility only. No protected case contents or identifiers are
    * loaded to build the shared shell; each selected case still checks access. */
   async discovery(user: AuthUser, schoolId: string): Promise<RestrictedCareDiscovery> {
-    try {
-      const role = await this.membership(user, schoolId);
-      const assigned = await this.db.selectFrom("restricted_care_case_assignments").select("id")
-        .where("school_id", "=", schoolId).where("user_id", "=", user.id).where("revoked_at", "is", null).limit(1).executeTakeFirst();
-      return { can_report: true, can_manage_team: role === "admin", has_assignments: Boolean(assigned) };
-    } catch (error) {
-      if (error instanceof ForbiddenException) return { can_report: false, can_manage_team: false, has_assignments: false };
-      throw error;
-    }
+    uuid.parse(schoolId);
+    if (!user.is_active || user.active_school_id!==schoolId || executionEnvironmentStorage.getStore()?.institution_id && executionEnvironmentStorage.getStore()!.institution_id!==schoolId)
+      return {can_report:false,can_manage_team:false,has_assignments:false};
+    return (await sql<{facts:RestrictedCareDiscoveryFacts}>`SELECT ${restrictedCareDiscoveryFacts(user.id,schoolId,executionNow())} AS facts`.execute(this.db)).rows[0]!.facts;
   }
 
   /** The administrator recovers routing, not access to allegations or reports. */

@@ -21,18 +21,7 @@ export async function operationalFeeAccess(db: Kysely<Database> | Transaction<Da
   if (member?.role === "admin") return { role: "admin", sources: [{ permission: "fees.manage", source_type: "administrator", source_id: schoolId,
     source_name: "Protected campus administration", context_kind: "institution", scope_id: schoolId, scope_label: "Institution", starts_on: "", ends_on: null, revision: 1, role_id: null, role_revision: null }] };
   if (member?.role !== "staff") throw new ForbiddenException("Current institution-scoped Finance recording access is required.");
-  const sources = (await sql<OperationalFeeSource>`WITH campus AS (
-      SELECT (${executionNow()}::timestamptz AT TIME ZONE timezone)::date AS today FROM schools WHERE id=${schoolId}::uuid
-    ) SELECT 'fees.manage'::text AS permission,'assignment'::text AS source_type,binding.source_id,binding.role_name AS source_name,
-      'institution'::text AS context_kind,binding.scope_id,'Institution'::text AS scope_label,binding.starts_on::text,binding.ends_on::text,binding.revision,binding.role_id,role.revision AS role_revision
-    FROM staff_role_bindings binding JOIN staff_responsibility_types role ON role.school_id=binding.school_id AND role.id=binding.role_id CROSS JOIN campus WHERE binding.school_id=${schoolId}::uuid AND binding.user_id=${userId}::uuid
-      AND binding.context_kind='institution' AND binding.scope_id=${schoolId}::uuid AND binding.role_active AND binding.status='active'
-      AND 'fees.manage'=ANY(binding.permissions) AND campus.today BETWEEN binding.starts_on AND coalesce(binding.ends_on,'infinity'::date)
-    UNION ALL SELECT 'fees.manage','exception',exception.id,'Approved institution Finance access','institution',exception.school_id,'Institution',
-      exception.valid_from::text,exception.valid_until::text,exception.revision,NULL::uuid,NULL::integer FROM school_access_exceptions exception CROSS JOIN campus
-      WHERE exception.school_id=${schoolId}::uuid AND exception.user_id=${userId}::uuid AND exception.permission='fees.manage'
-        AND exception.scope_kind='institution' AND exception.status='active' AND campus.today BETWEEN exception.valid_from AND exception.valid_until
-    ORDER BY source_type,source_id`.execute(db)).rows;
+  const sources = (await operationalFeePermissionSources(userId,schoolId,executionNow()).execute(db)).rows;
   if (!sources.length) throw new ForbiddenException("Current institution-scoped Finance recording access is required.");
   if (lock) {
     const assignments = sources.filter(source => source.source_type === "assignment").map(source => source.source_id), roles = sources.flatMap(source => source.role_id ? [source.role_id] : []);
@@ -44,4 +33,20 @@ export async function operationalFeeAccess(db: Kysely<Database> | Transaction<Da
     if (JSON.stringify(current.sources) !== JSON.stringify(sources)) throw new ForbiddenException("Your Finance responsibility changed. Refresh before continuing.");
   }
   return { role: "staff", sources };
+}
+
+/** The current technical ledger source predicate is shared with the grouped discovery. */
+export function operationalFeePermissionSources(userId:string,schoolId:string,at:Date) {
+  return sql<OperationalFeeSource>`WITH campus AS (
+      SELECT (${at}::timestamptz AT TIME ZONE timezone)::date AS today FROM schools WHERE id=${schoolId}::uuid
+    ) SELECT 'fees.manage'::text AS permission,'assignment'::text AS source_type,binding.source_id,binding.role_name AS source_name,
+      'institution'::text AS context_kind,binding.scope_id,'Institution'::text AS scope_label,binding.starts_on::text,binding.ends_on::text,binding.revision,binding.role_id,role.revision AS role_revision
+    FROM staff_role_bindings binding JOIN staff_responsibility_types role ON role.school_id=binding.school_id AND role.id=binding.role_id CROSS JOIN campus WHERE binding.school_id=${schoolId}::uuid AND binding.user_id=${userId}::uuid
+      AND binding.context_kind='institution' AND binding.scope_id=${schoolId}::uuid AND binding.role_active AND binding.status='active'
+      AND 'fees.manage'=ANY(binding.permissions) AND campus.today BETWEEN binding.starts_on AND coalesce(binding.ends_on,'infinity'::date)
+    UNION ALL SELECT 'fees.manage','exception',exception.id,'Approved institution Finance access','institution',exception.school_id,'Institution',
+      exception.valid_from::text,exception.valid_until::text,exception.revision,NULL::uuid,NULL::integer FROM school_access_exceptions exception CROSS JOIN campus
+      WHERE exception.school_id=${schoolId}::uuid AND exception.user_id=${userId}::uuid AND exception.permission='fees.manage'
+        AND exception.scope_kind='institution' AND exception.status='active' AND campus.today BETWEEN exception.valid_from AND exception.valid_until
+    ORDER BY source_type,source_id`;
 }

@@ -1,3 +1,8 @@
+import { financeWorkspaceDiscoveryFacts,financeWorkspaceDiscoveryResult,type FinanceDiscoveryFacts } from "../operations/finance-workspace-discovery.js";
+import { visitSharingDiscovery,type VisitSharingDiscovery } from "../gate/visit-sharing-discovery.js";
+import { restrictedCareDiscoveryFacts,type RestrictedCareDiscoveryFacts } from "../restricted-care/restricted-care-discovery.js";
+import { scopedSchoolPermissionPredicate } from "../roles/authorization.js";
+import { workspaceHiddenTransition } from "./workspace-temporal-projection.js";
 import {workspaceCommunityProjection,type WorkspaceCommunityProjection,type WorkspaceCommunityProjectionInput} from "./workspace-community-projection.js";
 import { sql, type Kysely, type Transaction } from "kysely";
 import type { Database } from "../database/types.js";
@@ -55,8 +60,14 @@ export async function operationalDiscovery(db: Kysely<Database> | Transaction<Da
   const access=await workspaceReadSchoolAccess(db,user.id,schoolId);
   const manages=(permission:string)=> access.role==="admin" || access.sources.some(source=>source.permission===permission && source.scope_kind==="institution");
   const row=(await sql<{
-    has_loans:boolean; has_repairs:boolean; work_only:boolean; has_stays:boolean; has_services:boolean; has_published_sessions:boolean; fee_authority_possible:boolean; work_sources:WorkspaceWorkSourcePresence; legacy_sources:Record<string,boolean>; community:WorkspaceCommunityProjection|null;
-  }>`SELECT ${workspaceCommunityProjection(db,schoolId,user.id,community)} AS community,${resourceLoanPresence(schoolId,personId)} AS has_loans,
+    has_loans:boolean; has_repairs:boolean; work_only:boolean; has_stays:boolean; has_services:boolean; has_published_sessions:boolean; fee_authority_possible:boolean; work_sources:WorkspaceWorkSourcePresence; legacy_sources:Record<string,boolean>; finance:FinanceDiscoveryFacts; visits:VisitSharingDiscovery; care:RestrictedCareDiscoveryFacts; departure_manager:boolean; next_transition:Date|null; community:WorkspaceCommunityProjection|null;
+  }>`SELECT ${financeWorkspaceDiscoveryFacts(user.id,schoolId,personId,at)} AS finance,
+    ${visitSharingDiscovery(user.id,schoolId,personId,at)} AS visits,
+    ${restrictedCareDiscoveryFacts(user.id,schoolId,at)} AS care,
+    ${scopedSchoolPermissionPredicate(user.id,schoolId,"departure.manage","institution",sql`${schoolId}::uuid`,at)} AS departure_manager,
+    ${workspaceHiddenTransition({schoolId,userId:user.id,personId,at,
+    institutionCommunication:manages("messages.send"),sis:access.role==="admin"||access.sources.some(source=>source.permission==="sis.manage"),
+    admin:access.role==="admin",effectiveUntil:authority.actor.effective_until})} AS next_transition,${workspaceCommunityProjection(db,schoolId,user.id,community)} AS community,${resourceLoanPresence(schoolId,personId)} AS has_loans,
     ${facilityRepairPresence(schoolId,personId,at)} AS has_repairs,
     ${workOnlyMembership(schoolId,user.id)} AS work_only,
     ${accommodationStayPresence(schoolId,personId)} AS has_stays,
@@ -139,7 +150,12 @@ export async function operationalDiscovery(db: Kysely<Database> | Transaction<Da
   return {
     workSources:row.work_sources,
     legacySources:row.legacy_sources,
+    nextTransition:row.next_transition ? new Date(row.next_transition).toISOString() : null,
     community:row.community,
+    finance:financeWorkspaceDiscoveryResult(row.finance,personId,authority.actor.label),
+    visits:row.visits,
+    care:row.care,
+    departure:{can_manage:row.departure_manager},
     feeAuthorityPossible:row.fee_authority_possible,
     resources: {can_manage:resourcesManager,can_issue:resourcesManager,borrower:!row.work_only && row.has_loans,has_loans:!row.work_only && row.has_loans},
     facilities: {can_manage:manages("facilities.manage"),can_report:!row.work_only,has_repairs:row.has_repairs},

@@ -85,7 +85,7 @@ export function recentWorkspaceOutcomes(records: readonly WorkspaceRecord[]): Wo
 export function nextKnownWorkspaceTransition(
   at: Date, timeZone: string, agenda: readonly WorkspaceRecord[],
   work: readonly WorkspaceWorkRecord[], assignments: readonly ResponsibilityAssignmentProjection[],
-  messages: readonly OwnedMessageProjection[],
+  messages: readonly OwnedMessageProjection[], sourceTransition?: string | null,
 ): string {
   const civil = new Intl.DateTimeFormat("en-CA", { timeZone, calendar: "gregory", year: "numeric", month: "numeric", day: "numeric" });
   const now = at.getTime(), day = civil.format(at);
@@ -101,6 +101,7 @@ export function nextKnownWorkspaceTransition(
     const instant = Date.parse(value) + offset;
     if (instant > now && instant < next) next = instant;
   }
+  consider(sourceTransition);
   for (const record of agenda) {
     consider(record.starts_at);
     consider(record.ends_at);

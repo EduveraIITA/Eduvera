@@ -1,0 +1,82 @@
+
+> thatcampus-mobile@0.1.0 export:web
+> npm run web:prepare && expo export --platform web
+
+
+> thatcampus-mobile@0.1.0 web:prepare
+> node scripts/prepare-campus-skia-web.cjs
+
+{"version":"0.41.0","path":"/skia/canvaskit-0.41.0-eb68c7a7f602.wasm","sha256":"eb68c7a7f602d8cb89915352c4471a2d26edfd72000f78202cb1fe32ce1f9dc4","bytes":8076553}
+Starting Metro Bundler
+
+| (node:53044) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+| (Use `node --trace-warnings ...` to show where the warning was created)
+| (node:53044) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+| (Use `node --trace-warnings ...` to show where the warning was created)
+| (node:53044) Warning: The 'NO_COLOR' env is ignored due to the 'FORCE_COLOR' env being set.
+| (Use `node --trace-warnings ...` to show where the warning was created)
+Web Bundled 1519ms ../../../mobile/node_modules/expo-router/entry.js (2814 modules)
+
+› Assets (21):
+../../../mobile/node_modules/expo-router/assets/arrow_down.017bc6ba3fc25503e5eb5e53826d48a8.png (9.5KB)
+../../../mobile/node_modules/expo-router/assets/error.d1ea1496f9057eb392d5bbf3732a61b7.png (469B)
+../../../mobile/node_modules/expo-router/assets/file.19eeb73b9593a38f8e9f418337fc7d10.png (138B)
+../../../mobile/node_modules/expo-router/assets/forward.d8b800c443b8972542883e0b9de2bdc6.png (188B)
+../../../mobile/node_modules/expo-router/assets/pkg.ab19f4cbc543357183a20571f68380a3.png (364B)
+../../../mobile/node_modules/expo-router/assets/react-navigation/elements/back-icon-mask.0a328cd9c1afd0afe8e3b1ec5165b1b4.png (653B)
+../../../mobile/node_modules/expo-router/assets/react-navigation/elements/back-icon.35ba0eaec5a4f5ed12ca16fabeae451d.png (207B)
+../../../mobile/node_modules/expo-router/assets/react-navigation/elements/clear-icon.c94f6478e7ae0cdd9f15de1fcb9e5e55.png (4 variations | 425B)
+../../../mobile/node_modules/expo-router/assets/react-navigation/elements/close-icon.808e1b1b9b53114ec2838071a7e6daa7.png (4 variations | 235B)
+../../../mobile/node_modules/expo-router/assets/react-navigation/elements/search-icon.286d67d3f74808a60a78d3ebf1a5fb57.png (928B)
+../../../mobile/node_modules/expo-router/assets/sitemap.412dd9275b6b48ad28f5e3d81bb1f626.png (465B)
+../../../mobile/node_modules/expo-router/assets/unmatched.20e71bdf79e3a97bf55fd9e164041578.png (4.8KB)
+assets/fonts/DejaVuSans.18756952572508cb0948b3a884128a0f.ttf (760KB)
+assets/wordmark-dark.e38241d7986e4dcb10835e5d2b0bd9ef.png (143KB)
+assets/wordmark-light.3aa71ca23537b3497a942aefd4139f0a.png (149KB)
+
+› web bundles (39):
+_expo/static/js/web/__common-7f6aab4b0439d2290e41a39ec36ec0f8.js (6.1MB)
+_expo/static/js/web/__expo-metro-runtime-8c088df87a31e4e6accd81c554ec290d.js (3.8KB)
+_expo/static/js/web/_layout-524c8631bc6b6791aef62c6fe412137f.js (204B)
+_expo/static/js/web/_layout-5bceb059dee7622296c9d5c87af25ce2.js (16KB)
+_expo/static/js/web/_layout-6f9805ee7ee883e3418646529fd5643d.js (939B)
+_expo/static/js/web/_layout-70b9f0a3ca869ec044376b3e5a155096.js (204B)
+_expo/static/js/web/_layout-78a9ecd7929dd3a3b2c93f3af1e6e9a3.js (315B)
+_expo/static/js/web/_layout-7ec752e81f7146793074cd8fa785fd5a.js (315B)
+_expo/static/js/web/_layout-b4479ae95456a0e76c45d2383b156c7a.js (315B)
+_expo/static/js/web/_layout-c99c7a22d0fc9c5f1523af7ea659230e.js (315B)
+_expo/static/js/web/_layout-ed252847661da91992c6f10b19b5777e.js (338B)
+_expo/static/js/web/[...path]-7a24cecb4c9845294dc8c1cf0c6881c5.js (266B)
+_expo/static/js/web/[...path]-7f2d229ac8c4b1e670de88e18dd1d413.js (267B)
+_expo/static/js/web/[...path]-e295f4cae86e54865661e1a7fe6805d0.js (266B)
+_expo/static/js/web/[id]-be300b071857d436cb64446081183929.js (324B)
+_expo/static/js/web/+not-found-70b82dee685d84d2659e1d4dd4819389.js (580B)
+_expo/static/js/web/CampusSkiaMap-187540e1a8968e98b2a1230676931a51.js (645KB)
+_expo/static/js/web/canvaskit-1e1f1b1a370c2e63bd7e864e63201029.js (122KB)
+_expo/static/js/web/conversation-9e36b366d43ec9016490c4f9d9ca7066.js (501B)
+_expo/static/js/web/demo-44d2f7db8078bb7b838d5367051f10c6.js (3.5KB)
+_expo/static/js/web/entry-5ddf9f40fac4dce7b962f6967d52b2d7.js (1.1MB)
+_expo/static/js/web/forgot-password-7985a650fb1073de962192307048e13b.js (271B)
+_expo/static/js/web/ImagePicker-1bc1e7076b303eef8ba4f28a81190345.js (8.6KB)
+_expo/static/js/web/index-3cec87f2c4dcc45af4e20629ef176621.js (351B)
+_expo/static/js/web/index-55b1b1fb709b7b144107a967c4f96c92.js (45KB)
+_expo/static/js/web/index-85c1842adfa5e239c5fc553a33a4c9eb.js (349B)
+_expo/static/js/web/index-8adfe12551ff739c99965936b650b70a.js (528B)
+_expo/static/js/web/index-a9ae1bd98cdefa1b5332e2e5593f5485.js (206B)
+_expo/static/js/web/index-aab0eb2685ea83776ad72699c449bafe.js (949B)
+_expo/static/js/web/index-c652aa8cc6009f64d5140fa85bbfd0df.js (444B)
+_expo/static/js/web/join-3ebf4b27a5ab9771a82022b4245fa15f.js (13KB)
+_expo/static/js/web/large-action-store-c4a7eaf63600543c53c25aebbd7aaf3f.js (824B)
+_expo/static/js/web/login-4b5bec109c8f239cf106bdb13fd39ee5.js (208B)
+_expo/static/js/web/reset-password-e559d08203bae7b3ac12fa3ffb248c08.js (953B)
+_expo/static/js/web/security-ecc5292d9b9f9766e29d9f261e5c0bc2.js (1.7KB)
+_expo/static/js/web/signup-b319ec5a20d3aded230047875764d995.js (271B)
+_expo/static/js/web/start-f692bc019cb03c7098db7f4bb6615e57.js (2.3KB)
+_expo/static/js/web/visit-join-914fb57650a21026c8aa8fdbdc2be1ff.js (17KB)
+_expo/static/js/web/workspace-144dc41966c37fcfe9bd21e69e50cfc2.js (458B)
+
+› Files (2):
+index.html (1.4KB)
+metadata.json (49B)
+
+Exported: dist

@@ -1248,18 +1248,18 @@ export class WorkspaceService {
     const [assignmentReadiness, financeDiscovery, resourcesDiscovery, facilitiesDiscovery, accommodationDiscovery,
       diningDiscovery, visitsDiscovery, careDiscovery, assessmentDiscovery, staffDiscovery, departureDiscovery] = await Promise.all([
       this.projectionReads.run(() => !limited && this.learning ? this.learning.readiness(user) : null),
-      this.projectionReads.run(() => !limited && this.financeArrangements?.discovery ? this.financeArrangements.discovery(user, schoolId) : { can_record_charge: false, accounts: [] }),
+      operationPresence.then(presence => !limited && presence ? presence.finance : this.projectionReads.run(() => !limited && this.financeArrangements?.discovery ? this.financeArrangements.discovery(user, schoolId) : { can_record_charge: false, accounts: [] })),
       operationPresence.then(presence => presence?.resources ?? this.projectionReads.run(() => !limited && this.resources ? this.resources.discovery(user, schoolId) : { can_manage: false, can_issue: false, borrower: false, has_loans: false })),
       operationPresence.then(presence => presence?.facilities ?? this.projectionReads.run(() => this.facilities ? this.facilities.discovery(user, schoolId) : { can_manage: false, can_report: false, has_repairs: false })),
       operationPresence.then(presence => presence?.accommodation ?? this.projectionReads.run(() => !limited && this.accommodation ? this.accommodation.discovery(user, schoolId) : { can_manage: false, can_offer: false, has_stays: false })),
       operationPresence.then(presence => presence?.dining ?? this.projectionReads.run(() => !limited && this.dining ? this.dining.discovery(user, schoolId) : { can_manage: false, has_services: false, has_published_sessions: false })),
-      this.projectionReads.run(() => this.visits ? this.visits.discovery(user, schoolId) : { can_manage: false, has_shared: false, has_questions: false }),
-      this.projectionReads.run(() => !limited && this.care ? this.care.discovery(user, schoolId) : { can_report: false, can_manage_team: false, has_assignments: false }),
+      operationPresence.then(presence => presence?.visits ?? this.projectionReads.run(() => this.visits ? this.visits.discovery(user, schoolId) : { can_manage: false, has_shared: false, has_questions: false })),
+      operationPresence.then(presence => !limited && presence ? presence.care : this.projectionReads.run(() => !limited && this.care ? this.care.discovery(user, schoolId) : { can_report: false, can_manage_team: false, has_assignments: false })),
       this.projectionReads.run(() => !limited && snapshot.membership_roles.includes("staff") && !snapshot.membership_roles.includes("admin") && this.assessments ? this.assessments.discovery(user, schoolId) : { has_assigned: false, can_plan_class_test: false, can_plan_course: false }),
       this.projectionReads.run(() => !limited && this.staffLeave ? this.staffLeave.discovery(user, schoolId, at) : {
         has_personal_staff_work: false, can_review_staff_leave: false, coverage_available: false, source_revisions: [],
       } satisfies StaffLeaveDiscovery),
-      this.projectionReads.run(() => !limited && this.departure ? this.departure.discovery(user, schoolId) : { can_manage: false }),
+      operationPresence.then(presence => !limited && presence ? presence.departure : this.projectionReads.run(() => !limited && this.departure ? this.departure.discovery(user, schoolId) : { can_manage: false })),
     ]);
     nativeSources.push(...Object.entries({ finance: financeDiscovery, resources: resourcesDiscovery, facilities: facilitiesDiscovery,
       accommodation: accommodationDiscovery, dining: diningDiscovery, visits: visitsDiscovery, care: careDiscovery,
@@ -1558,7 +1558,7 @@ export class WorkspaceService {
     return {
       revision,
       generated_at: reading.iso_instant,
-      ...(environmentView.mode === "live" && limitations.length === 0 ? { next_known_transition_at: nextKnownWorkspaceTransition(at, operatingTimeZone, [...now, ...next], workItems, snapshot.assignments, snapshot.messages) } : {}),
+      ...(environmentView.mode === "live" && limitations.length === 0 ? { next_known_transition_at: nextKnownWorkspaceTransition(at, operatingTimeZone, [...now, ...next], workItems, snapshot.assignments, snapshot.messages, (await operationPresence)?.nextTransition) } : {}),
       ...(snapshot.read_cursor && limitations.length === 0 ? { read_cursor: snapshot.read_cursor } : {}),
       context: {
         actor_user_id: user.id,

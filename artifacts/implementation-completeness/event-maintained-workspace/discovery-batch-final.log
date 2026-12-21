@@ -1,0 +1,48 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/today-campus-customer.ruefVQ/backend
+
+ ✓ test/visit-onboarding.integration.test.ts (9 tests) 10002ms
+   ✓ Reusable visit link and independent visitor identities > issues one reusable hash-only locator, preserves exact replay and rejects stale/changed commands  646ms
+   ✓ Reusable visit link and independent visitor identities > retains an entire-campus destination in the public preview and own registered view without a fabricated room  512ms
+   ✓ Reusable visit link and independent visitor identities > lets multiple verified accounts self-register without changing plan, movement, organiser thread or existing authority  561ms
+   ✓ Reusable visit link and independent visitor identities > creates a neutral account only after independent proof, then binds exactly its self-declared person with assigned-work scope  505ms
+   ✓ Reusable visit link and independent visitor identities > bounds mailbox resend and removes expired private challenges before issuing a new confirmation  341ms
+   ✓ Reusable visit link and independent visitor identities > revocation and rotation invalidate old links/own access without deleting account/history or restoring old grants  430ms
+   ✓ Reusable visit link and independent visitor identities > refuses unverified accounts, changed claim IDs, cancelled sources and forged native registrations  420ms
+   ✓ Reusable visit link and independent visitor identities > rechecks issuer authority and exact expiry for preview, reveal, new joins and retained participant reads  380ms
+   ✓ Visitor registration source in actual isolated worlds > retains safe captured self view and branch-only revocation, blocks real onboarding and leaves Live/sibling unchanged  6206ms
+ ✓ test/workspace-campus-http.integration.test.ts (6 tests) 7565ms
+   ✓ Campus filtering through authenticated Today and Work > filters authorized schedules and repair work while retaining unlocated reports  2036ms
+   ✓ Campus filtering through authenticated Today and Work > projects the selected campus day and keeps each activity on its published clock  800ms
+   ✓ Campus filtering through authenticated Today and Work > prepares an unplaced class on the selected campus day and projects the accepted clock  583ms
+   ✓ Campus filtering through authenticated Today and Work > filters assignment submissions and reviews by the current class placement without changing exact access  1313ms
+   ✓ Campus filtering through authenticated Today and Work > anchors a repair to its reported room when linked equipment moves to a sibling campus  885ms
+   ✓ Campus filtering through authenticated Today and Work > keeps unlocated attendance work and filters positioned reviews without changing exact source access  1245ms
+ ✓ test/visit-arrangements.integration.test.ts (12 tests) 7426ms
+   ✓ Arranged visits remain separate from identity, authority and observed movement > connects individually recorded checkpoint visitors to the exact arranged visit without inventing group attendance  464ms
+   ✓ Arranged visits remain separate from identity, authority and observed movement > qualifies unpublished meeting places by their campus, parent and code and retains the exact choice  300ms
+   ✓ Arranged visits remain separate from identity, authority and observed movement > keeps both selected people beyond a full directory page with their current account state  353ms
+   ✓ Arranged visits remain separate from identity, authority and observed movement > retains an explicit entire-campus destination, exact history and replay without creating a synthetic room  380ms
+   ✓ Arranged visits remain separate from identity, authority and observed movement > uses an explicit current Person, never a name match, and refuses stale or foreign identity/place references  442ms
+   ✓ Arranged visits remain separate from identity, authority and observed movement > retains exact edits, rejects stale races and leaves cancellation distinct from departure  413ms
+   ✓ Arranged visits remain separate from identity, authority and observed movement > corrects only the latest exact headcount and retains the original observation and history  470ms
+   ✓ Arranged visits remain separate from identity, authority and observed movement > records what was actually observed, including departure first and extra guests, without inventing missing arrivals or rewriting counts  535ms
+   ✓ Visitor arrangements through actual selected COW worlds > creates, changes, records and cancels only one branch, retaining virtual time and unchanged Live and sibling state  3321ms
+ ✓ test/finance-arrangements.integration.test.ts (8 tests) 7530ms
+   ✓ private Finance instalment agreements through current Core and native ledger > routes one guardian proposal, records one exact decision/replay and never creates charges, payments or receipts  622ms
+   ✓ private Finance instalment agreements through current Core and native ledger > enables only explicitly attested dated invoice self-service and preserves withdrawal after revocation  507ms
+   ✓ private Finance instalment agreements through current Core and native ledger > rejects stale ledger proposals and approvals, while allowing an explained decline and a fresh balance  437ms
+   ✓ private Finance instalment agreements through current Core and native ledger > fails closed for missing authority, amount limits, changed route, stale source and ended current identities  500ms
+   ✓ private Finance instalment agreements through current Core and native ledger > confirms the exact actor/source receipt before stale basis checks and never unlocks an existing pending command  510ms
+   ✓ private Finance instalment agreements through current Core and native ledger > projects current agreed dates and only overdue instalments for self and guardian reads, then flags credit/refund divergence  319ms
+   ✓ private Finance instalment agreements through current Core and native ledger > approves, allocates actual money and safely withdraws verified expired work in one COW world only  4385ms
+ ✓ test/restricted-care.integration.test.ts (7 tests) 1756ms
+ ✓ test/workspace-operational-discovery.integration.test.ts (2 tests) 1187ms
+   ✓ Core batched operational discovery > keeps canonical recipient batches identical to exact current identity and rejects revoked membership  416ms
+   ✓ Core batched operational discovery > matches four independent owning-domain projections for the actual director and neutral member  770ms
+ ✓ test/workspace-manifest.test.ts (56 tests) 39ms
+
+ Test Files  7 passed (7)
+      Tests  100 passed (100)
+   Start at  19:29:04
+   Duration  38.29s (transform 799ms, setup 0ms, collect 2.10s, tests 35.50s, environment 0ms, prepare 133ms)

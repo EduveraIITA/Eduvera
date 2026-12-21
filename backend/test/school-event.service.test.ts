@@ -56,6 +56,9 @@ describe("SchoolEventService broker scheduling", () => {
     (events as any).scheduleReconnect = scheduleReconnect;
     (events as any).broker = activeBroker;
     (events as any).brokerReady = true;
+    const liveEnd=vi.fn(), simulationEnd=vi.fn();
+    (events as any).clients.set("live-client", {id:"live-client",closed:false,binding:{kind:"live"},reply:{raw:{writableEnded:false,end:liveEnd}}});
+    (events as any).clients.set("simulation-client", {id:"simulation-client",closed:false,binding:{kind:"simulation"},reply:{raw:{writableEnded:false,end:simulationEnd}}});
 
     (events as any).handleBrokerDisconnect(activeBroker, new Error("connection lost"));
 
@@ -64,6 +67,8 @@ describe("SchoolEventService broker scheduling", () => {
     expect((events as any).broker).toBeUndefined();
     expect((events as any).brokerReady).toBe(false);
     expect(scheduleReconnect).toHaveBeenCalledTimes(1);
+    expect(liveEnd).toHaveBeenCalledTimes(1);
+    expect(simulationEnd).not.toHaveBeenCalled();
 
     (events as any).broker = replacementBroker;
     (events as any).brokerReady = true;

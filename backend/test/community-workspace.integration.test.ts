@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { workspaceHiddenTransition } from "../src/campus-model-core/workspace-temporal-projection.js";
 import { randomUUID } from "node:crypto";
 import { sql } from "kysely";
 import { afterAll, describe, expect, it } from "vitest";
@@ -45,6 +46,19 @@ describe.skipIf(!isolated)("Community Workspace owner reads",()=>{
     // remains accessible with their staff membership alone.
     expect((await notices.workspaceSources(f.owner,schoolId,today,zone,true)).direct_updates).toBe(true);
     const staffNotice = await publish("acknowledgement","school_staff");
+    const at=new Date();
+    const ownerIdentity=await db.transaction().execute(tx=>f.core.resolveAccountEndpoint(tx,{school_id:schoolId,user_id:f.owner.id,at:at.toISOString()}));
+    const guardianIdentity=await db.transaction().execute(tx=>f.core.resolveAccountEndpoint(tx,{school_id:schoolId,user_id:f.guardian.id,at:at.toISOString()}));
+    expect(ownerIdentity.acting&&guardianIdentity.acting).toBe(true);
+    if(!ownerIdentity.acting||!guardianIdentity.acting)throw Error("Fixture identities are unavailable");
+    const next=async(userId:string,personId:string,admin:boolean)=>(await sql<{next:Date|null}>`SELECT ${workspaceHiddenTransition({
+      schoolId,userId,personId,at,institutionCommunication:admin,sis:admin,admin,effectiveUntil:null
+    })} AS next`.execute(db)).rows[0]!.next;
+    const {due_at:due}=await db.selectFrom("school_notices").select("due_at").where("id","=",staffNotice.id).executeTakeFirstOrThrow();
+    expect((await next(f.owner.id,ownerIdentity.person_id,true))?.toISOString()).toBe(new Date(new Date(due!).getTime()+1).toISOString());
+    expect(await next(f.guardian.id,guardianIdentity.person_id,false)).toBeNull();
+    expect((await read(f.owner)).items).not.toContainEqual(expect.objectContaining({notice_id:staffNotice.id,kind:"follow_up"}));
+
     const bell = await db.selectFrom("notifications").select("routine_category").where("recipient_id","=",f.otherTeacher.id)
       .where("dedupe_key","like",`notice:${staffNotice.id}:recipient:%`).executeTakeFirstOrThrow();
     expect(bell.routine_category).toBeNull();

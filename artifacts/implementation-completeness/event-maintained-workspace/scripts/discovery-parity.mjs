@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict';
+import { NestFactory } from '@nestjs/core';
+import { AppModule } from './dist/app.module.js';
+import { DatabaseService } from './dist/database/database.service.js';
+import { FinanceArrangementsReadService } from './dist/operations/finance-arrangements.read.js';
+import { VisitSharingService } from './dist/gate/visit-sharing.service.js';
+import { RestrictedCareService } from './dist/restricted-care/restricted-care.service.js';
+import { DepartureCoordinationService } from './dist/departure-coordination/departure-coordination.service.js';
+import { RequestsService } from './dist/requests/requests.service.js';
+import { WorkspaceRepository } from './dist/workspace/workspace.repository.js';
+import { liveSessionExecutionEnvironment } from './dist/auth/session-execution-environment.js';
+import { executionEnvironmentStorage } from './dist/campus-model-core/execution-time.runtime.js';
+import { runWorkspaceReadAuthority } from './dist/campus-model-core/workspace-read-authority.js';
+
+if (!process.env.DATABASE_URL?.includes('thatcampus_event_projection_test_')) throw new Error('Use the explicitly isolated synthetic fixture.');
+const app = await NestFactory.createApplicationContext(AppModule,{logger:false});
+try {
+  const db=app.get(DatabaseService), repository=app.get(WorkspaceRepository), requests=app.get(RequestsService);
+  for (const username of ['dc_admin','dc_teacher','dc_ops','dc_counsellor','dc_reception','dc_parent','dc_student']) {
+    const school = await db.selectFrom('schools').select('id').where('name','=','Aaroh Learning Centre').executeTakeFirstOrThrow();
+    const user = await db.selectFrom('users').select(['id','username','email','first_name','last_name','role','is_active']).where('username','=',username).executeTakeFirstOrThrow();
+    const actor={...user,active_school_id:school.id};
+    const {environment}=liveSessionExecutionEnvironment(school.id);
+    await executionEnvironmentStorage.run(environment,async()=>{
+      const at = new Date(), snapshot=await repository.load({user_id:user.id,school_id:school.id,at,execution_environment:environment});
+      assert.ok(snapshot.read_authority);
+      await runWorkspaceReadAuthority(snapshot.read_authority,async()=>{
+        const discovery=await repository.operationalDiscovery(actor,snapshot,at);
+        assert.ok(discovery?.legacySources);
+        assert.deepEqual(discovery.finance,await app.get(FinanceArrangementsReadService).discovery(actor,school.id));
+        assert.deepEqual(discovery.visits,await app.get(VisitSharingService).discovery(actor,school.id));
+        assert.deepEqual(discovery.care,await app.get(RestrictedCareService).discovery(actor,school.id));
+        assert.deepEqual(discovery.departure,await app.get(DepartureCoordinationService).discovery(actor,school.id));
+        const context={school_id:school.id,environment_namespace_id:snapshot.environment_namespace_id,
+          recorded_at:at.toISOString(),school_name:snapshot.institution.name,timezone:snapshot.institution.timezone,
+          membership_roles:snapshot.membership_roles,relationships:snapshot.relationships,assignments:snapshot.assignments,
+          coveredKinds:new Set(['notice_response','notice_exception','assessment_work','assessment_moderation','assessment_publish','report_card_review','teacher_feedback','departure_change','transport_assignment','collector_duty_gap','departure_plan_exception','fee_review'])};
+        const raw=await requests.workspaceItems(actor,context);
+        const grouped=await requests.workspaceItems(actor,{...context,sourcePresence:discovery.legacySources});
+        assert.deepEqual(grouped,raw);
+        console.log(JSON.stringify({role:username,items:raw.length,negativeSources:Object.values(discovery.legacySources).filter(value=>!value).length,parity:true}));
+      });
+      await repository.assertReadAuthority(snapshot.read_authority);
+    });
+  }
+} finally { await app.close(); }

@@ -1,0 +1,9 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/today-campus-customer.ruefVQ/backend
+
+ ✓ test/school-event.service.test.ts (3 tests) 5ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  19:15:03
+   Duration  999ms (transform 94ms, setup 0ms, collect 714ms, tests 5ms, environment 0ms, prepare 172ms)

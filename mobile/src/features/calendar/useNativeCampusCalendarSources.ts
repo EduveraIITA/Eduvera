@@ -1,3 +1,5 @@
+import { useCallback, useSyncExternalStore } from "react";
+import { campusStreamHealthy, subscribeCampusStreamHealth } from "../../lib/campus-stream-health";
 import { useQueries } from '@tanstack/react-query';
 import { useIsFocused } from 'expo-router';
 import type { CalendarCategory, CalendarEntry, CalendarSourceResult, CampusCalendarScope } from '../../../../packages/contracts/src/wire/features/calendar/campusCalendarSources';
@@ -12,13 +14,23 @@ type SourceResult = CalendarSourceResult & { campusDays?: ApiSchoolCalendarDay[]
 export function useNativeCampusCalendarSources(scope: CampusCalendarScope, from: string, until: string, browsing = true, includeSessions = false) {
   const { scopeKey, user, status, environment } = useSession();
   const focused = useIsFocused();
+  const liveHealthy = useSyncExternalStore(
+    useCallback(listener => subscribeCampusStreamHealth(scopeKey, listener), [scopeKey]),
+    useCallback(() => campusStreamHealthy(scopeKey), [scopeKey]),
+    () => false,
+  );
   const unavailable = Boolean(environment.unavailable);
   const authenticated = status === 'authenticated' && Boolean(user);
   const categories: CalendarCategory[] = ['milestones', 'dates', ...(scope.eventHref ? ['events' as const] : []), ...(scope.assessmentHref ? ['assessments' as const] : []), ...(scope.includeDining ? ['services' as const] : []), ...(includeSessions && scope.timetablePortal ? ['sessions' as const] : [])];
   const queries = useQueries({ queries: categories.map(category => ({
     queryKey: ['campus', scopeKey, 'important-calendar', user?.id, scope.schoolId, scope.surfaceKey, scope.studentId ?? '', scope.personId ?? '', scope.timeZone, from, until, category, category === 'events' ? scope.eventHref : category === 'assessments' ? scope.assessmentHref : ''],
     enabled: browsing && focused && authenticated && !unavailable,
-    staleTime: 15_000, retry: false, refetchInterval: 60_000,
+    staleTime: 15_000, retry: false,
+    // Institution-wide published date entries have exact source event
+    // coverage and no wall-clock eligibility. Other calendar sources carry
+    // additional schedule/visibility dependencies and keep reconciliation.
+    refetchInterval: (query: { state: { status: string; data?: unknown } }) => category === 'milestones' && environment.mode === 'live' && liveHealthy
+      && query.state.status === 'success' && (query.state.data as SourceResult | undefined)?.partial === false ? false : 60_000,
     queryFn: async ({ signal }: { signal: AbortSignal }): Promise<SourceResult> => {
       const context = captureApiContext();
       const fetcher = async <T,>(path: string, options?: { signal?: AbortSignal }) => { context.assertCurrent(); const result = await apiFetch<T>(path, options); context.assertCurrent(); return result; };
