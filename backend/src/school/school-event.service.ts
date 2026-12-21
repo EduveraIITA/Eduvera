@@ -25,7 +25,7 @@ import { postgresClientConnectionConfig } from "../database/connection-policy.js
 import type { Database } from "../database/types.js";
 import { ExecutionDataPlaneScope } from "../database/execution-data-plane.js";
 import { CAMPUS_MODEL_CORE_PORT, type CampusModelCorePort } from "../campus-model-core/campus-model-core.port.js";
-import { acceptedSourceEventExists, COORDINATION_RUNTIME_PORT, type CoordinationRuntimePort } from "../campus-model-core/coordination-runtime.port.js";
+import { acceptedSourceEventExists, COORDINATION_RUNTIME_PORT, retainedCoreSourceEventIds, type CoordinationRuntimePort } from "../campus-model-core/coordination-runtime.port.js";
 import {
   executionRealtimeBinding,
   executionRealtimeCursor,
@@ -1919,12 +1919,7 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
         ), retained AS MATERIALIZED (
           -- Restrictive foreign keys pin durable source evidence beyond the
           -- live replay window. Skip those event rows before the bounded delete.
-          SELECT source_outbox_event_id AS id FROM campus_model_events
-          UNION ALL SELECT source_outbox_event_id FROM campus_model_coordination_exceptions
-          UNION ALL SELECT source_outbox_event_id FROM campus_model_operational_message_outcomes
-          UNION ALL SELECT source_outbox_event_id FROM campus_model_operational_messages
-          UNION ALL SELECT dispatch_outbox_event_id FROM campus_model_operational_messages
-          UNION ALL SELECT source_outbox_event_id FROM campus_model_reactions
+          ${retainedCoreSourceEventIds()}
           UNION ALL SELECT response_outbox_event_id FROM assessment_invigilation_commands
           UNION ALL SELECT response_outbox_event_id FROM assessment_invigilation_offer_bindings
           UNION ALL SELECT source_outbox_event_id FROM assessment_invigilation_offer_bindings
