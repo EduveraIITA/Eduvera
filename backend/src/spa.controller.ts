@@ -44,6 +44,12 @@ export class SpaController {
   }
 
   @Public()
+  @Get("notification-worker.js")
+  async notificationWorker(@Res() reply: FastifyReply) {
+    return this.serveAsset(reply, "notification-worker.js", "application/javascript; charset=utf-8");
+  }
+
+  @Public()
   @Get("favicon.svg")
   async favicon(@Res() reply: FastifyReply) {
     try {
