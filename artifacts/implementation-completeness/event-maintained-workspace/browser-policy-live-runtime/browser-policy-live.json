@@ -1,0 +1,123 @@
+{
+  "status": "passed",
+  "updates": [
+    {
+      "role": "dc_ops",
+      "label": "policy-published-ops",
+      "ms": 813,
+      "reads": 1
+    },
+    {
+      "role": "dc_teacher",
+      "label": "policy-published-teacher",
+      "ms": 814,
+      "reads": 1
+    },
+    {
+      "role": "dc_teacher",
+      "label": "policy-acknowledged",
+      "ms": 815,
+      "reads": 1
+    },
+    {
+      "role": "dc_ops",
+      "label": "policy-old-audience-retired",
+      "ms": 803,
+      "reads": 1
+    },
+    {
+      "role": "dc_student",
+      "label": "policy-new-audience-published",
+      "ms": 805,
+      "reads": 1
+    },
+    {
+      "role": "dc_student",
+      "label": "policy-learner-acknowledged",
+      "ms": 818,
+      "reads": 1
+    }
+  ],
+  "reads": [
+    {
+      "role": "dc_teacher",
+      "path": "/api/v1/events/stream/",
+      "status": 200,
+      "at": 1797866549454
+    },
+    {
+      "role": "dc_teacher",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797866549742
+    },
+    {
+      "role": "dc_ops",
+      "path": "/api/v1/events/stream/",
+      "status": 200,
+      "at": 1797866550667
+    },
+    {
+      "role": "dc_ops",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797866550768
+    },
+    {
+      "role": "dc_student",
+      "path": "/api/v1/events/stream/",
+      "status": 200,
+      "at": 1797866552000
+    },
+    {
+      "role": "dc_student",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797866552217
+    },
+    {
+      "role": "dc_ops",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797866553255
+    },
+    {
+      "role": "dc_teacher",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797866553255
+    },
+    {
+      "role": "dc_teacher",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797866554207
+    },
+    {
+      "role": "dc_ops",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797866554742
+    },
+    {
+      "role": "dc_teacher",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797866554760
+    },
+    {
+      "role": "dc_student",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797866554810
+    },
+    {
+      "role": "dc_student",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797866555712
+    }
+  ],
+  "errors": [],
+  "exactAudience": true
+}

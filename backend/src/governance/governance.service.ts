@@ -348,11 +348,18 @@ export class GovernanceService implements GovernanceDecisionAuthorityPort {
     await db.insertInto("institution_governance_audits").values({ school_id: schoolId, actor_id: user.id, action, target_type: targetType, target_id: targetId, metadata }).execute();
   }
 
-  private async enqueue(db: Transaction<Database>, schoolId: string, eventType: string, versionId: string, revision: number, audience: string[], notification: Record<string, unknown> | null = null, idempotencySuffix = "") {
+  private async policyAudience(db:Transaction<Database>,schoolId:string,roles:readonly string[]) {
+    const rows=await db.selectFrom("school_memberships as membership").innerJoin("users as account","account.id","membership.user_id")
+      .select("membership.user_id").where("membership.school_id","=",schoolId).where("membership.is_active","=",true).where("account.is_active","=",true)
+      .where("membership.role","in",roles as MemberRole[]).where(sql<boolean>`(membership.role<>'member' OR membership.access_scope='campus')`).execute();
+    return [...new Set(rows.map(row=>row.user_id))];
+  }
+
+  private async enqueue(db: Transaction<Database>, schoolId: string, eventType: string, versionId: string, revision: number, audience: string[], notification: Record<string, unknown> | null = null, idempotencySuffix = "", notificationAudience = audience) {
     await db.insertInto("event_outbox").values({
       school_id: schoolId, event_type: eventType, aggregate_type: "institution_policy_version", aggregate_id: versionId,
       audience_user_ids: [...new Set(audience)], payload: { version_id: versionId, revision, refresh: ["governance", "policies", "notifications", "attention", "requests", "workspace"] },
-      idempotency_key: `${eventType}:${versionId}:${revision}${idempotencySuffix ? `:${idempotencySuffix}` : ""}`, notification_user_ids: [...new Set(audience)], notification_payload: notification as any,
+      idempotency_key: `${eventType}:${versionId}:${revision}${idempotencySuffix ? `:${idempotencySuffix}` : ""}`, notification_user_ids: notification ? [...new Set(notificationAudience)] : [], notification_payload: notification as any,
     }).onConflict((conflict) => conflict.column("idempotency_key").doNothing()).execute();
   }
 
@@ -705,7 +712,7 @@ export class GovernanceService implements GovernanceDecisionAuthorityPort {
         { family_code: code, version: 1, revision: 1, custom: true });
       const eventKey = `governance.custom_policy:${input.family_id}`;
       await trx.insertInto("event_outbox").values({ school_id: schoolId, event_type: "governance.policy.draft_saved",
-        aggregate_type: "policy_family", aggregate_id: input.family_id, audience_user_ids: [req.authUser.id],
+        aggregate_type: "policy_family", aggregate_id: input.family_id, audience_user_ids: await this.policyAudience(trx,schoolId,["admin"]),
         payload: { version_id: versionId, revision: 1, refresh: ["governance", "policies"] }, idempotency_key: eventKey,
         notification_user_ids: [], notification_payload: null }).execute();
       const outbox = await trx.selectFrom("event_outbox").select("id").where("idempotency_key", "=", eventKey).executeTakeFirstOrThrow();
@@ -743,6 +750,7 @@ export class GovernanceService implements GovernanceDecisionAuthorityPort {
       }
       if (!version) throw new ConflictException("The policy draft changed. Reload and try again.");
       await this.audit(trx, user, schoolId, "governance.policy.draft_saved", "policy_version", version.id, { family_code: code, version: version.version, revision: version.revision });
+      await this.enqueue(trx,schoolId,"governance.policy.draft_saved",version.id,version.revision,await this.policyAudience(trx,schoolId,["admin"]));
       return version;
     });
   }
@@ -805,13 +813,18 @@ export class GovernanceService implements GovernanceDecisionAuthorityPort {
         });
         return rejected;
       }
-      await trx.updateTable("institution_policy_versions").set({ status: "retired", retired_at: executionNow() }).where("family_id", "=", current.family_id).where("status", "=", "published").execute();
+      const retired=await trx.updateTable("institution_policy_versions").set({status:"retired",retired_at:executionNow()})
+        .where("family_id","=",current.family_id).where("school_id","=",schoolId).where("status","=","published")
+        .returning(["id","revision","audience_roles"]).execute();
+      for(const previous of retired)await this.enqueue(trx,schoolId,"governance.policy.retired",previous.id,previous.revision,
+        await this.policyAudience(trx,schoolId,[...previous.audience_roles,"admin"]));
       const published = await trx.updateTable("institution_policy_versions").set({ status: "published", reviewed_by: user.id, reviewed_at: executionNow(), review_note: input.note, review_separation_met: separated, review_override_reason: separated ? "" : input.override_reason, published_at: executionNow(), effective_on: current.effective_on ?? executionNow().toISOString().slice(0, 10) })
         .where("id", "=", versionId).where("revision", "=", input.expected_revision).returningAll().executeTakeFirst();
       if (!published) throw new ConflictException("The review changed. Reload and try again.");
-      const audience = await trx.selectFrom("school_memberships").select("user_id").where("school_id", "=", schoolId).where("is_active", "=", true).where("role", "in", published.audience_roles as MemberRole[]).where(sql<boolean>`(role<>'member' OR access_scope='campus')`).execute();
+      const audience=await this.policyAudience(trx,schoolId,published.audience_roles);
+      const admins=await this.policyAudience(trx,schoolId,["admin"]);
       await this.audit(trx, user, schoolId, "governance.policy.published", "policy_version", versionId, { family_code: current.code, version: published.version, revision: published.revision, review_separation_met: separated });
-      await this.enqueue(trx, schoolId, "governance.policy.published", versionId, published.revision, audience.map((item) => item.user_id), {
+      await this.enqueue(trx, schoolId, "governance.policy.published", versionId, published.revision, [...audience,...admins], {
         kind: "general", title: "New institution policy", body: published.title,
         link: `/more/policies?policy=${versionId}&policy_revision=${published.revision}`,
         parent_link: `/more/policies?policy=${versionId}&policy_revision=${published.revision}`,
@@ -819,7 +832,7 @@ export class GovernanceService implements GovernanceDecisionAuthorityPort {
         attention_eligible: true, attention_module: "policies", attention_source_kind: "policy_publication",
         attention_source_id: versionId, attention_source_revision: published.revision,
         attention_topic_key: `policy-family:${published.family_id}`,
-      });
+      },"",audience);
       return published;
     });
   }
@@ -849,7 +862,7 @@ export class GovernanceService implements GovernanceDecisionAuthorityPort {
     return this.db.transaction().execute(async (trx) => {
       await this.memberships(user, schoolId, trx);
       const input = acknowledgementInput.parse(body); uuid.parse(versionId);
-      const version = await trx.selectFrom("institution_policy_versions").selectAll().where("school_id", "=", schoolId).where("id", "=", versionId).where("status", "=", "published").executeTakeFirst();
+      const version = await trx.selectFrom("institution_policy_versions").selectAll().where("school_id", "=", schoolId).where("id", "=", versionId).where("status", "=", "published").forShare().executeTakeFirst();
       if (!version) throw new NotFoundException("Published policy version was not found.");
       // Acknowledge only the explicitly published current membership audience.
       const membershipRole = (await trx.selectFrom("school_memberships").select("role")
@@ -862,7 +875,7 @@ export class GovernanceService implements GovernanceDecisionAuthorityPort {
       const acknowledgement = inserted ?? await trx.selectFrom("institution_policy_acknowledgements").selectAll().where("policy_version_id", "=", versionId).where("user_id", "=", user.id).executeTakeFirstOrThrow();
       if (inserted) {
         await this.audit(trx, user, schoolId, "governance.policy.acknowledged", "policy_acknowledgement", inserted.id, { policy_version_id: versionId, version: version.version, membership_role: membershipRole });
-        await this.enqueue(trx, schoolId, "governance.policy.acknowledged", versionId, version.revision, [user.id], null, user.id);
+        await this.enqueue(trx, schoolId, "governance.policy.acknowledged", versionId, version.revision, [user.id,...await this.policyAudience(trx,schoolId,["admin"])], null, user.id);
       }
       return acknowledgement;
     });

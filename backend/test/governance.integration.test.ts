@@ -239,6 +239,45 @@ suite("institution governance and policy lifecycle against disposable PostgreSQL
     expect((await request(staffCookies, path("policies"))).data.policies).toContainEqual(historical);
   });
 
+  it("refreshes the register and only the correct policy audience across acknowledgement and replacement",async()=>{
+    const familyId=randomUUID();
+    const created=await request(adminCookies,path("custom-policies"),{family_id:familyId,title:"Fixture resource care",risk_level:"standard"});
+    expect(created.status).toBe(201);
+    const family=(await request(adminCookies,path("workspace"))).data.families.find((item:{id:string})=>item.id===familyId);
+    const publish=async(audience:string[],revision?:number)=>{
+      const draft=await request(adminCookies,path(`policies/${family.code}/draft`),{
+        title:"Fixture resource care",summary:"Synthetic policy audience lifecycle",body_markdown:"A fictional policy for checking exact source refresh and acknowledgement scope.",
+        audience_roles:audience,requires_acknowledgement:true,effective_on:null,review_due_on:null,source_note:"",...(revision?{expected_revision:revision}:{})});
+      expect(draft.status,JSON.stringify(draft.data)).toBe(201);
+      const submitted=await request(adminCookies,path(`policy-versions/${draft.data.id}/submit`),{expected_revision:draft.data.revision});
+      expect(submitted.status).toBe(201);
+      const published=await request(adminCookies,path(`policy-versions/${draft.data.id}/review`),{decision:"publish",expected_revision:submitted.data.revision,note:"Synthetic review accepted.",override_reason:"Review solely for an isolated test institution."});
+      expect(published.status,JSON.stringify(published.data)).toBe(201);return published.data;
+    };
+    const first=await publish(["staff"],family.work_revision);
+    const event=async(id:string,name:string)=>(await pool.query("SELECT event_type,aggregate_type,aggregate_id,audience_user_ids,notification_user_ids,payload FROM event_outbox WHERE school_id=$1 AND aggregate_id=$2 AND event_type=$3",[schoolId,id,name])).rows[0]!;
+    const authorized=async(row:any,candidate:string)=>(await pool.query("SELECT event_user_is_authorized($1,$2,$3::jsonb,$4) AND event_source_is_valid($1,$2,$5,$6,$3::jsonb) AS value",[schoolId,row.event_type,JSON.stringify(row.payload),candidate,row.aggregate_type,row.aggregate_id])).rows[0]!.value;
+    const publication=await event(first.id,"governance.policy.published");
+    expect(publication.audience_user_ids).toEqual(expect.arrayContaining([adminId,staffId]));
+    expect(publication.notification_user_ids).toEqual([staffId]);
+    expect(await authorized(publication,adminId)).toBe(true);expect(await authorized(publication,staffId)).toBe(true);
+    const acknowledged=await request(staffCookies,path(`policy-versions/${first.id}/acknowledgements`),{acknowledgement_text:"I acknowledge this synthetic policy."});
+    expect(acknowledged.status).toBe(201);
+    const acknowledgement=await event(first.id,"governance.policy.acknowledged");
+    expect(acknowledgement.audience_user_ids).toEqual(expect.arrayContaining([adminId,staffId]));
+    expect(acknowledgement.notification_user_ids).toEqual([]);
+    expect(await authorized(acknowledgement,adminId)).toBe(true);expect(await authorized(acknowledgement,staffId)).toBe(true);
+    const second=await publish(["admin"]);
+    const retirement=await event(first.id,"governance.policy.retired"), replacement=await event(second.id,"governance.policy.published");
+    expect(retirement.audience_user_ids).toEqual(expect.arrayContaining([staffId,adminId]));
+    expect(retirement.notification_user_ids).toEqual([]);
+    expect(retirement.payload.version_id).toBe(first.id);expect(JSON.stringify(retirement.payload)).not.toContain(second.id);
+    expect(await authorized(retirement,staffId)).toBe(true);expect(await authorized(replacement,staffId)).toBe(false);
+    expect(await authorized(publication,staffId)).toBe(false);
+    expect((await request(staffCookies,path("policies"))).data.policies.some((item:{id:string})=>[first.id,second.id].includes(item.id))).toBe(false);
+    const forged={...retirement,aggregate_id:second.id};expect(await authorized(forged,staffId)).toBe(false);
+  });
+
   it("asks for regulatory review when an unreviewed legacy India default conflicts with completed setup", async () => {
     const legacySchool = (await pool.query<{ id: string }>("INSERT INTO schools(name,code) VALUES('Legacy setup institution',$1) RETURNING id",
       [`legacy-${suffix.slice(0, 12)}`])).rows[0]!.id;
