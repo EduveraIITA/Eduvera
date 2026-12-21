@@ -1,0 +1,14 @@
+{
+  "traffic": [
+    {
+      "percent": 100,
+      "revisionName": "thatcampus-dt-r-fb2e7dfccd27-50752359473-1"
+    }
+  ],
+  "settings": {
+    "RELEASE_SHA": "fb2e7dfccd273f9c2bf1789bbabcd2321a4e0ee5",
+    "INVITATION_EMAIL_ENABLED": "true",
+    "DATABASE_POOL_MAX": "4",
+    "EVENT_WORKER_INTERVAL_MS": "5000"
+  }
+}

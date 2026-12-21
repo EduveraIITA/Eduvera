@@ -1,0 +1,34 @@
+{
+  "origin": "https://app2.thatcampus.com",
+  "stage": "final-mobile",
+  "checks": [
+    {
+      "route": "/today",
+      "status": "passed",
+      "elapsedMs": 5675,
+      "screenshot": "artifacts/implementation-completeness/incident-503/final-mobile-today.png"
+    },
+    {
+      "route": "/work",
+      "status": "passed",
+      "elapsedMs": 4454,
+      "screenshot": "artifacts/implementation-completeness/incident-503/final-mobile-work.png"
+    },
+    {
+      "route": "/areas",
+      "status": "passed",
+      "elapsedMs": 3945,
+      "screenshot": "artifacts/implementation-completeness/incident-503/final-mobile-areas.png"
+    },
+    {
+      "route": "/areas/insights",
+      "status": "passed",
+      "elapsedMs": 6442,
+      "screenshot": "artifacts/implementation-completeness/incident-503/final-mobile-insights.png"
+    }
+  ],
+  "errors": [],
+  "apiErrors": [],
+  "status": "passed",
+  "logout": 204
+}

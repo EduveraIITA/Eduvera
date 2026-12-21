@@ -1,0 +1,14 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/notification-email.integration.test.ts (1 test) 245ms
+ ✓ test/notification-bell.integration.test.ts (10 tests | 1 skipped) 1765ms
+   ✓ Notification bell real PostgreSQL list/count parity > matches every keyset page with timestamp ties, interspersed invisible rows, read history and a global unread count after the final row  803ms
+   ✓ Notification bell real PostgreSQL list/count parity > keeps the assigned-work-only bell gate after ordinary exact-source invitation acceptance  603ms
+ ✓ test/notification-push.integration.test.ts (1 test) 217ms
+ ✓ test/invitation-queue.test.ts (2 tests) 3ms
+
+ Test Files  4 passed (4)
+      Tests  13 passed | 1 skipped (14)
+   Start at  11:56:32
+   Duration  4.41s (transform 758ms, setup 0ms, collect 1.78s, tests 2.23s, environment 0ms, prepare 102ms)

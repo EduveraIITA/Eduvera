@@ -1,0 +1,385 @@
+{
+  "cpu/utilization": [
+    {
+      "metric": {},
+      "points": [
+        {
+          "end": "2026-12-21T07:24:00Z",
+          "value": {
+            "doubleValue": 0.22482104713174825
+          }
+        },
+        {
+          "end": "2026-12-21T07:23:00Z",
+          "value": {
+            "doubleValue": 0.37461276917359404
+          }
+        },
+        {
+          "end": "2026-12-21T07:22:00Z",
+          "value": {
+            "doubleValue": 0.5165054874435251
+          }
+        },
+        {
+          "end": "2026-12-21T07:21:00Z",
+          "value": {
+            "doubleValue": 0.4075768132737115
+          }
+        },
+        {
+          "end": "2026-12-21T07:20:00Z",
+          "value": {
+            "doubleValue": 0.26556930552263414
+          }
+        },
+        {
+          "end": "2026-12-21T07:19:00Z",
+          "value": {
+            "doubleValue": 0.1931303499703669
+          }
+        },
+        {
+          "end": "2026-12-21T07:18:00Z",
+          "value": {
+            "doubleValue": 0.16319213796408197
+          }
+        },
+        {
+          "end": "2026-12-21T07:17:00Z",
+          "value": {
+            "doubleValue": 0.16156427020214323
+          }
+        },
+        {
+          "end": "2026-12-21T07:16:00Z",
+          "value": {
+            "doubleValue": 0.16738429391389217
+          }
+        },
+        {
+          "end": "2026-12-21T07:15:00Z",
+          "value": {
+            "doubleValue": 0.1903215912703672
+          }
+        },
+        {
+          "end": "2026-12-21T07:14:00Z",
+          "value": {
+            "doubleValue": 0.17864362417943389
+          }
+        },
+        {
+          "end": "2026-12-21T07:13:00Z",
+          "value": {
+            "doubleValue": 0.151390918187523
+          }
+        },
+        {
+          "end": "2026-12-21T07:12:00Z",
+          "value": {
+            "doubleValue": 0.15421291599607986
+          }
+        },
+        {
+          "end": "2026-12-21T07:11:00Z",
+          "value": {
+            "doubleValue": 0.1581224784812851
+          }
+        },
+        {
+          "end": "2026-12-21T07:10:00Z",
+          "value": {
+            "doubleValue": 0.17069782663390165
+          }
+        },
+        {
+          "end": "2026-12-21T07:09:00Z",
+          "value": {
+            "doubleValue": 0.16775585990344552
+          }
+        },
+        {
+          "end": "2026-12-21T07:08:00Z",
+          "value": {
+            "doubleValue": 0.1551481535650358
+          }
+        },
+        {
+          "end": "2026-12-21T07:07:00Z",
+          "value": {
+            "doubleValue": 0.15222336604244144
+          }
+        },
+        {
+          "end": "2026-12-21T07:06:00Z",
+          "value": {
+            "doubleValue": 0.15405642436847605
+          }
+        },
+        {
+          "end": "2026-12-21T07:05:00Z",
+          "value": {
+            "doubleValue": 0.16845537185551318
+          }
+        }
+      ]
+    }
+  ],
+  "database/postgresql/num_backends": [
+    {
+      "metric": {
+        "database": "thatcampus_dt"
+      },
+      "points": [
+        {
+          "end": "2026-12-21T07:25:00Z",
+          "value": {
+            "int64Value": "5"
+          }
+        },
+        {
+          "end": "2026-12-21T07:24:00Z",
+          "value": {
+            "int64Value": "5"
+          }
+        },
+        {
+          "end": "2026-12-21T07:23:00Z",
+          "value": {
+            "int64Value": "5"
+          }
+        },
+        {
+          "end": "2026-12-21T07:22:00Z",
+          "value": {
+            "int64Value": "5"
+          }
+        },
+        {
+          "end": "2026-12-21T07:21:00Z",
+          "value": {
+            "int64Value": "5"
+          }
+        },
+        {
+          "end": "2026-12-21T07:20:00Z",
+          "value": {
+            "int64Value": "5"
+          }
+        },
+        {
+          "end": "2026-12-21T07:19:00Z",
+          "value": {
+            "int64Value": "10"
+          }
+        },
+        {
+          "end": "2026-12-21T07:18:00Z",
+          "value": {
+            "int64Value": "5"
+          }
+        },
+        {
+          "end": "2026-12-21T07:17:00Z",
+          "value": {
+            "int64Value": "5"
+          }
+        },
+        {
+          "end": "2026-12-21T07:16:00Z",
+          "value": {
+            "int64Value": "5"
+          }
+        },
+        {
+          "end": "2026-12-21T07:15:00Z",
+          "value": {
+            "int64Value": "5"
+          }
+        },
+        {
+          "end": "2026-12-21T07:14:00Z",
+          "value": {
+            "int64Value": "5"
+          }
+        },
+        {
+          "end": "2026-12-21T07:13:00Z",
+          "value": {
+            "int64Value": "5"
+          }
+        },
+        {
+          "end": "2026-12-21T07:12:00Z",
+          "value": {
+            "int64Value": "5"
+          }
+        },
+        {
+          "end": "2026-12-21T07:11:00Z",
+          "value": {
+            "int64Value": "5"
+          }
+        },
+        {
+          "end": "2026-12-21T07:10:00Z",
+          "value": {
+            "int64Value": "5"
+          }
+        },
+        {
+          "end": "2026-12-21T07:09:00Z",
+          "value": {
+            "int64Value": "5"
+          }
+        },
+        {
+          "end": "2026-12-21T07:08:00Z",
+          "value": {
+            "int64Value": "5"
+          }
+        },
+        {
+          "end": "2026-12-21T07:07:00Z",
+          "value": {
+            "int64Value": "5"
+          }
+        },
+        {
+          "end": "2026-12-21T07:06:00Z",
+          "value": {
+            "int64Value": "5"
+          }
+        }
+      ]
+    }
+  ],
+  "memory/utilization": [
+    {
+      "metric": {},
+      "points": [
+        {
+          "end": "2026-12-21T07:24:00Z",
+          "value": {
+            "doubleValue": 1
+          }
+        },
+        {
+          "end": "2026-12-21T07:23:00Z",
+          "value": {
+            "doubleValue": 1
+          }
+        },
+        {
+          "end": "2026-12-21T07:22:00Z",
+          "value": {
+            "doubleValue": 1
+          }
+        },
+        {
+          "end": "2026-12-21T07:21:00Z",
+          "value": {
+            "doubleValue": 1
+          }
+        },
+        {
+          "end": "2026-12-21T07:20:00Z",
+          "value": {
+            "doubleValue": 1
+          }
+        },
+        {
+          "end": "2026-12-21T07:19:00Z",
+          "value": {
+            "doubleValue": 1
+          }
+        },
+        {
+          "end": "2026-12-21T07:18:00Z",
+          "value": {
+            "doubleValue": 1
+          }
+        },
+        {
+          "end": "2026-12-21T07:17:00Z",
+          "value": {
+            "doubleValue": 1
+          }
+        },
+        {
+          "end": "2026-12-21T07:16:00Z",
+          "value": {
+            "doubleValue": 1
+          }
+        },
+        {
+          "end": "2026-12-21T07:15:00Z",
+          "value": {
+            "doubleValue": 1
+          }
+        },
+        {
+          "end": "2026-12-21T07:14:00Z",
+          "value": {
+            "doubleValue": 1
+          }
+        },
+        {
+          "end": "2026-12-21T07:13:00Z",
+          "value": {
+            "doubleValue": 1
+          }
+        },
+        {
+          "end": "2026-12-21T07:12:00Z",
+          "value": {
+            "doubleValue": 1
+          }
+        },
+        {
+          "end": "2026-12-21T07:11:00Z",
+          "value": {
+            "doubleValue": 1
+          }
+        },
+        {
+          "end": "2026-12-21T07:10:00Z",
+          "value": {
+            "doubleValue": 1
+          }
+        },
+        {
+          "end": "2026-12-21T07:09:00Z",
+          "value": {
+            "doubleValue": 1
+          }
+        },
+        {
+          "end": "2026-12-21T07:08:00Z",
+          "value": {
+            "doubleValue": 1
+          }
+        },
+        {
+          "end": "2026-12-21T07:07:00Z",
+          "value": {
+            "doubleValue": 1
+          }
+        },
+        {
+          "end": "2026-12-21T07:06:00Z",
+          "value": {
+            "doubleValue": 1
+          }
+        },
+        {
+          "end": "2026-12-21T07:05:00Z",
+          "value": {
+            "doubleValue": 1
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+Deploying container to Cloud Run service [thatcampus-dt] in project [eduera-511111] region [asia-south1]
+Deploying...
+Creating Revision...................................................................................................................................done
+Done.
+Service [thatcampus-dt] revision [thatcampus-dt-incident-mail-restored-a28d3617] has been deployed and is serving 0 percent of traffic.
+The revision can be reached directly at https://incident-email-restored---thatcampus-dt-g4mo4unk4a-el.a.run.app

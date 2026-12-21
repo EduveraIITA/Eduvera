@@ -1,0 +1,10 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/api.integration.test.ts (45 tests | 44 skipped) 1578ms
+   ✓ ThatCampus API > deduplicates overdue register reminders and targets only the assigned teacher  821ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed | 44 skipped (45)
+   Start at  13:43:28
+   Duration  2.29s (transform 363ms, setup 0ms, collect 605ms, tests 1.58s, environment 0ms, prepare 22ms)

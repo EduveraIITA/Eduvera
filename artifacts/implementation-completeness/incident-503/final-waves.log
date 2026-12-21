@@ -1,0 +1,25 @@
+faculty 1 /api/v1/workspace 200 2759
+director 1 /api/v1/auth/me/ 200 190
+director 1 /api/v1/workspace 200 2951
+director 1 /api/v1/auth/pro-features/ 200 126
+faculty 1 /api/v1/auth/me/ 200 198
+faculty 1 /api/v1/auth/pro-features/ 200 131
+director 1 /api/v1/notifications/?limit=1 200 1476
+faculty 1 /api/v1/notifications/?limit=1 200 3681
+faculty 2 /api/v1/workspace 200 3469
+director 2 /api/v1/workspace 200 3902
+director 2 /api/v1/auth/me/ 200 495
+faculty 2 /api/v1/auth/me/ 200 182
+director 2 /api/v1/auth/pro-features/ 200 145
+faculty 2 /api/v1/auth/pro-features/ 200 128
+director 2 /api/v1/notifications/?limit=1 200 1214
+faculty 2 /api/v1/notifications/?limit=1 200 3228
+faculty 3 /api/v1/workspace 200 2499
+director 3 /api/v1/auth/me/ 200 201
+director 3 /api/v1/workspace 200 2803
+director 3 /api/v1/auth/pro-features/ 200 276
+faculty 3 /api/v1/auth/pro-features/ 200 151
+faculty 3 /api/v1/auth/me/ 200 571
+director 3 /api/v1/notifications/?limit=1 200 2332
+faculty 3 /api/v1/notifications/?limit=1 200 4056
+passed {'requests': 24, 'p95Ms': 3902, 'maxMs': 4056, 'failures': 0}

@@ -1,0 +1,9 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/workspace-projection-reads.test.ts (6 tests) 11ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  12:16:31
+   Duration  503ms (transform 129ms, setup 0ms, collect 374ms, tests 11ms, environment 0ms, prepare 30ms)

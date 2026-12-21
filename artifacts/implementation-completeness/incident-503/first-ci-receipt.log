@@ -1,0 +1,7 @@
+verify	Strict source conformance, types and build	2026-12-21T06:35:19.0567141Z Deployment lint gate accepted 34 unchanged existing errors. Ordinary npm --prefix backend run lint remains nonzero; this is not clean-lint acceptance.
+verify	Native identity, role revocation and real isolated-world regressions	2026-12-21T06:37:10.3923384Z   console.log(JSON.stringify({ postgresTests: summary.numTotalTests, passed: summary.numPassedTests, skipped: summary.numPendingTests, todo: summary.numTodoTests }));
+verify	Native identity, role revocation and real isolated-world regressions	2026-12-21T06:49:26.9116402Z {"postgresTests":373,"passed":373,"skipped":0,"todo":0}
+verify	Universal application and release guard tests	2026-12-21T06:51:34.1437255Z ℹ tests 2479
+verify	Universal application and release guard tests	2026-12-21T06:51:34.1437758Z ℹ pass 2479
+verify	Universal application and release guard tests	2026-12-21T06:51:34.1438139Z ℹ fail 0
+verify	Universal application and release guard tests	2026-12-21T06:51:37.8971018Z   68 !== 66

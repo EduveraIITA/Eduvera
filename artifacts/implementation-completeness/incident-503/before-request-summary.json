@@ -1,0 +1,45 @@
+{
+  "revision": "thatcampus-dt-r-e2cd750a8d6d-50698242716-1",
+  "from": "2026-12-21T06:10:00Z",
+  "until": "2026-12-21T06:24:00Z",
+  "requestCount": 113,
+  "truncated": false,
+  "statusCounts": {
+    "401": 1,
+    "503": 27,
+    "200": 76,
+    "409": 3,
+    "201": 4,
+    "429": 2
+  },
+  "coreRoutes": {
+    "/api/v1/auth/me/": {
+      "count": 15,
+      "errors5xx": 2,
+      "medianMs": 1712,
+      "p95Ms": 21383,
+      "maxMs": 21383
+    },
+    "/api/v1/workspace": {
+      "count": 13,
+      "errors5xx": 12,
+      "medianMs": 84098,
+      "p95Ms": 285935,
+      "maxMs": 285935
+    },
+    "/api/v1/notifications/": {
+      "count": 10,
+      "errors5xx": 4,
+      "medianMs": 7191,
+      "p95Ms": 11659,
+      "maxMs": 11659
+    },
+    "/api/v1/auth/pro-features/": {
+      "count": 23,
+      "errors5xx": 4,
+      "medianMs": 2171,
+      "p95Ms": 12674,
+      "maxMs": 17159
+    }
+  }
+}

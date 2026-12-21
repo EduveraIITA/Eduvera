@@ -9283,3 +9283,104 @@ real payment was sent as part of acceptance. Existing safeguarding records and
 provider boundaries remain protected. New Assistant and Simulation development
 were explicitly excluded. Production customer personal-account writes and a new
 physical iPhone installation were outside this release verification.
+
+### Customer API reliability incident — 21 December 2026
+
+The [incident evidence directory](../artifacts/implementation-completeness/incident-503/)
+records the customer `app2.thatcampus.com` outage and successive remediation
+attempts. The initial HTTP request sample contained 27 service-unavailable
+responses in 113 requests. Workspace returned 503 for 12 of 13 observations,
+with a median 84.1 seconds and a maximum 285.9 seconds. The four-client pool
+had 241 acquisition failures, with up to ten queued readers and a 48-second
+oldest lease. Notification dispatch processed an expensive nested authorization
+query even when its external delivery audience was empty.
+
+The first deployed remediation added empty-audience guards and bounded
+read admission, serialized periodic maintenance, cached the existing visibility
+and schedule predicates (migrations 398 and 399), used the existing planned
+class schedule for expected-register analytics, and staged the Insights
+supplemental read. The isolated predicate comparison covered 15,756
+notification/event actor pairs and 657 fixture school-days with zero differences.
+The first release `a28d3617aa182e28d3eeb2ba8733cd2507e36a2c` passed
+[deployment 50746729464](https://github.com/EduveraIITA/Eduvera/actions/runs/50746729464)
+and 396 PostgreSQL, 2,479 mobile and 45 release/edge tests. The temporary email
+mitigation was reversed before the authenticated live checks. Term analytics
+returned in 1.302 seconds, and 24 concurrent API reads and four rendered mobile
+routes passed. Longer desktop checks subsequently reproduced the remaining
+intermittent issue, including eight 5xx responses and another delayed workspace
+read, so the first release was not accepted as the complete incident resolution.
+
+The extended database diagnosis sampled a 28-second bell query and six
+read-only visibility counts that each exceeded 12 seconds, including
+JIT-off and forced-custom-plan diagnostics. Timeout stacks identified the
+older typed-attention and chat authorization wrappers. Migration 400 caches
+those scalar execution plans and indexes the existing text-form durable key
+lookups and calendar attention event predicate. The original typed and current
+visibility contracts retain their source predicates and default arguments.
+Local verification compared 1,348 typed-attention/actor cases, 337 bell cases,
+and 408 chat actor/action cases with zero differences. The chat comparison
+fell from 460 to 82 milliseconds. A focused six-suite run passed 66 cases with
+three environment-conditioned skips. The failed desktop synthetic session was
+revoked by its precisely identified creation timestamp, last-seen time, actor
+and browser identity after its HTTP logout was unavailable.
+
+The next release `fb2e7dfccd273f9c2bf1789bbabcd2321a4e0ee5` passed
+[deployment 50752359473](https://github.com/EduveraIITA/Eduvera/actions/runs/50752359473),
+including migration `thatcampus-dt-migrate-dz8dl`, 396 PostgreSQL, 2,479 mobile
+and 45 release/edge tests. Live readback confirmed all 12 newly cached functions
+and three lookup indexes. Sixty-four parallel authenticated API reads passed
+across eight waves, with no acquisition failures, and eight phone/desktop
+screens settled. A further repeated desktop run exposed late Workspace 503s,
+with a 44-second read followed by 76-second and failed reads. This extended
+acceptance intentionally retained the failed browser and raw timings.
+
+The subsequent diagnosis identified two minute-by-minute maintenance defects.
+A read-only query returned 400 bounded overdue coordination candidates, all
+400 already accepted in DT Core. The old loop issued a separate lookup for
+each candidate every minute, even though it produced zero actionable work.
+The new set-based predicate, owned by the existing DT Core coordination
+contract, filters accepted events before the work limit and locks only selected
+unprocessed rows. The exact eligible unaccepted live count was zero.
+Meanwhile every minute the retention cleanup attempted to delete source events
+referenced by restrictive foreign keys, rolled back the entire batch, then
+repeated. Of 5,489 expired published rows, 1,467 were pinned and 4,022 were
+eligible for deletion. The new cleanup selects unpinned rows using all 17
+restrictive reference columns verified against the actual database catalogue.
+It preserves source records and expired-event replay filtering, and runs after
+the registered attendance/operational maintenance work through one scheduled
+pass rather than competing for another pool lease. Actual isolated service
+execution removed two expired disposable rows, preserved the pinned core
+source, and suppressed a duplicate cleanup within the lease. The focused
+coordination/worker suites passed 16 checks, and the real overdue reminder
+regression passed after adding the two required legacy test actors to the
+disposable database. The affected source and tests passed targeted lint.
+The release gate additionally enforced the Core persistence boundary. The
+retained Core event IDs are supplied by its existing coordination port; the
+school event service owns the expiry operation and the domain foreign-key
+checks. The targeted Core-boundary/worker suite passed 18 checks and all 626
+fast cases passed with the final source. The exact isolated retention service
+check passed again after this ownership correction.
+
+**Current serving release and remaining acceptance gate.**
+`3fd36ccdb94bb580a772fb181631d3e83261ced8` is deployed at 100% customer
+traffic through [workflow 50759827551](https://github.com/EduveraIITA/Eduvera/actions/runs/50759827551),
+migration job `thatcampus-dt-migrate-ws79f`, with email enabled. CI passed
+396 PostgreSQL checks, 2,479 mobile checks, and 45 release/edge checks. The
+live retention count fell from 4,022 removable expired rows to zero while
+all 1,467 pinned records remained. No retention or scheduled-work failure
+was logged for the new revision during the sampled period. The initial
+native director check returned Workspace in 2.338 seconds and term analytics
+in 1.389 seconds. All 32 authenticated reads across four concurrent-request
+waves passed (p95 3.952 seconds), and all eight desktop/mobile route captures
+settled. The final release still failed the longer sustained verification:
+three API reads timed out at the 40-second client deadline and a second desktop
+Today load reached the recovery UI. The serving log recorded HTTP 200 for
+some abandoned client requests after up to 159.2 seconds; those responses are
+not evidence of customer-visible success. The live PostgreSQL sample again
+showed long-running bell/maintenance statements with no reported wait event.
+The production Cloud SQL remains the shared-core `db-f1-micro` development
+tier, under the existing owner capacity restriction. Dedicated production CPU
+capacity, with its billing and shared-database restart implications, requires
+the owner's approval and another sustained acceptance run. This incident is
+therefore improved and software remediation deployed, but sustained reliability
+is still an open acceptance gate.

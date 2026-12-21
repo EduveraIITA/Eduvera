@@ -1,0 +1,30 @@
+faculty 1 /api/v1/auth/me/ 200 215
+director 1 /api/v1/auth/me/ 200 216
+faculty 1 /api/v1/auth/pro-features/ 200 123
+director 1 /api/v1/auth/pro-features/ 200 123
+director 1 /api/v1/notifications/?limit=1 200 700
+faculty 1 /api/v1/notifications/?limit=1 200 1284
+faculty 1 /api/v1/workspace 200 3008
+director 1 /api/v1/workspace 200 3289
+director 2 /api/v1/auth/me/ 200 221
+director 2 /api/v1/auth/pro-features/ 200 127
+faculty 2 /api/v1/auth/pro-features/ 200 119
+faculty 2 /api/v1/auth/me/ 200 513
+director 2 /api/v1/notifications/?limit=1 200 942
+faculty 2 /api/v1/notifications/?limit=1 200 2026
+faculty 2 /api/v1/workspace 200 6050
+director 2 /api/v1/workspace 200 9288
+faculty 3 /api/v1/auth/me/ 200 3064
+director 3 /api/v1/auth/me/ 200 3521
+director 3 /api/v1/auth/pro-features/ 200 921
+faculty 3 /api/v1/auth/pro-features/ 200 718
+director 3 /api/v1/notifications/?limit=1 200 12266
+director 3 /api/v1/workspace 0 40040
+faculty 3 /api/v1/workspace 0 40041
+faculty 3 /api/v1/notifications/?limit=1 0 40039
+failed None
+Traceback (most recent call last):
+  File "/Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/completeness/incident-503-sustained-waves.py", line 50, in <module>
+    assert report['status']=='passed'
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError

@@ -1,0 +1,6 @@
+398_cached_event_visibility_plans.sql
+399_cached_schedule_projection_plans.sql
+effective_school_schedule|plpgsql
+event_user_is_authorized|plpgsql
+notification_is_currently_visible|plpgsql
+planned_school_schedule_v2|plpgsql

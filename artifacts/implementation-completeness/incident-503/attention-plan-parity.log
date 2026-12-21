@@ -1,0 +1,33 @@
+Timing is on.
+SET
+Time: 0.846 ms
+BEGIN
+Time: 0.081 ms
+SELECT 1348
+Time: 107.801 ms
+SELECT 337
+Time: 228.870 ms
+SELECT 408
+Time: 459.764 ms
+DO
+Time: 3.871 ms
+ count | count
+-------+-------
+  1348 |     0
+(1 row)
+
+Time: 69.042 ms
+ count | count
+-------+-------
+   337 |     0
+(1 row)
+
+Time: 216.269 ms
+ count | count
+-------+-------
+   408 |     0
+(1 row)
+
+Time: 82.409 ms
+ROLLBACK
+Time: 0.993 ms

@@ -1,0 +1,38 @@
+{
+  "origin": "https://app2.thatcampus.com",
+  "status": "failed",
+  "checks": [
+    {
+      "path": "/readyz",
+      "status": 200,
+      "ms": 197
+    },
+    {
+      "path": "/api/v1/auth/native/login/",
+      "status": 200,
+      "ms": 296
+    },
+    {
+      "path": "/api/v1/auth/pro-features/",
+      "status": 200,
+      "ms": 142
+    },
+    {
+      "path": "/api/v1/auth/me/",
+      "status": 200,
+      "ms": 219
+    },
+    {
+      "path": "/api/v1/workspace",
+      "status": 400,
+      "ms": 139,
+      "error_code": "request_error",
+      "detail": "Choose an institution before opening your workspace."
+    },
+    {
+      "path": "/api/v1/auth/native/logout/",
+      "status": 204,
+      "ms": 161
+    }
+  ]
+}

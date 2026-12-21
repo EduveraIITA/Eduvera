@@ -1,0 +1,12 @@
+{
+  "origin": "https://app2.thatcampus.com",
+  "stage": "final-desktop",
+  "checks": [],
+  "errors": [],
+  "apiErrors": [],
+  "status": "failed",
+  "failure": "locator.waitFor: Timeout 25000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText(/Today.s schedule|Campus at a glance|Coming up|Your day/).first() to be visible\u001b[22m\n",
+  "route": "/today",
+  "visibleText": "AIO\nAaranya Institute of Technology\nToday\nWork\nAreas\nMore\nYour workspace\nAaranya Institute of Technology\nTools available through your responsibilities.\n54\nLoading campus data…",
+  "logout": 204
+}

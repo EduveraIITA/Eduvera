@@ -1,0 +1,18 @@
+{
+  "status": 200,
+  "checkedAt": "2026-12-21T06:38:53.202547+00:00",
+  "pool": {
+    "thatcampus_database_pool_total": 4.0,
+    "thatcampus_database_pool_idle": 0.0,
+    "thatcampus_database_pool_waiting": 1.0,
+    "thatcampus_database_pool_acquired": 4.0,
+    "thatcampus_database_pool_oldest_checkout_seconds": 21.997794985000045,
+    "thatcampus_database_pool_acquisitions_total": 6123.0,
+    "thatcampus_database_pool_releases_total": 6119.0,
+    "thatcampus_database_pool_removed_total": 17.0,
+    "thatcampus_database_pool_acquisition_failures_total": 26.0,
+    "thatcampus_database_pool_checkout_duration_seconds_sum": 1249.7940399119975,
+    "thatcampus_database_pool_checkout_duration_seconds_count": 6119.0,
+    "thatcampus_database_pool_checkout_duration_seconds_max": 70.75532120899999
+  }
+}

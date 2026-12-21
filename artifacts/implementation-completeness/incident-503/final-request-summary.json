@@ -1,0 +1,62 @@
+{
+  "revision": "thatcampus-dt-incident-mail-restored-a28d3617",
+  "from": "2026-12-21T07:19:28Z",
+  "until": "2026-12-21T07:22:25Z",
+  "requestCount": 88,
+  "truncated": false,
+  "statusCounts": {
+    "200": 83,
+    "204": 5
+  },
+  "coreRoutes": {
+    "/api/v1/notifications/": {
+      "count": 13,
+      "errors5xx": 0,
+      "medianMs": 1869,
+      "p95Ms": 23861,
+      "maxMs": 23861
+    },
+    "/api/v1/workspace": {
+      "count": 13,
+      "errors5xx": 0,
+      "medianMs": 2373,
+      "p95Ms": 35628,
+      "maxMs": 35628
+    },
+    "/api/v1/auth/pro-features/": {
+      "count": 13,
+      "errors5xx": 0,
+      "medianMs": 16,
+      "p95Ms": 162,
+      "maxMs": 162
+    },
+    "/api/v1/auth/me/": {
+      "count": 13,
+      "errors5xx": 0,
+      "medianMs": 68,
+      "p95Ms": 429,
+      "maxMs": 429
+    },
+    "/api/v1/schools/{id}/principal-insights/": {
+      "count": 2,
+      "errors5xx": 0,
+      "medianMs": 264,
+      "p95Ms": 264,
+      "maxMs": 264
+    },
+    "/api/v1/schools/{id}/analytics/principal/": {
+      "count": 2,
+      "errors5xx": 0,
+      "medianMs": 1177,
+      "p95Ms": 1177,
+      "maxMs": 1177
+    },
+    "/api/v1/schools/{id}/analytics/principal/teaching-periods/": {
+      "count": 2,
+      "errors5xx": 0,
+      "medianMs": 25,
+      "p95Ms": 25,
+      "maxMs": 25
+    }
+  }
+}

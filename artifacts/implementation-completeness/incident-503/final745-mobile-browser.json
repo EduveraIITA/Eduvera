@@ -1,0 +1,131 @@
+{
+  "origin": "https://app2.thatcampus.com",
+  "stage": "final745-mobile",
+  "checks": [
+    {
+      "route": "/today",
+      "status": "passed",
+      "elapsedMs": 5028,
+      "screenshot": "artifacts/implementation-completeness/incident-503/final745-mobile-today.png"
+    },
+    {
+      "route": "/work",
+      "status": "passed",
+      "elapsedMs": 4134,
+      "screenshot": "artifacts/implementation-completeness/incident-503/final745-mobile-work.png"
+    },
+    {
+      "route": "/areas",
+      "status": "passed",
+      "elapsedMs": 3590,
+      "screenshot": "artifacts/implementation-completeness/incident-503/final745-mobile-areas.png"
+    },
+    {
+      "route": "/areas/insights",
+      "status": "passed",
+      "elapsedMs": 6339,
+      "screenshot": "artifacts/implementation-completeness/incident-503/final745-mobile-insights.png"
+    }
+  ],
+  "errors": [],
+  "apiErrors": [],
+  "criticalRequests": [
+    {
+      "path": "/api/v1/auth/me/",
+      "status": 200,
+      "ms": 124
+    },
+    {
+      "path": "/api/v1/auth/pro-features/",
+      "status": 200,
+      "ms": 67
+    },
+    {
+      "path": "/api/v1/notifications/",
+      "status": 200,
+      "ms": 753
+    },
+    {
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "ms": 1501
+    },
+    {
+      "path": "/api/v1/auth/me/",
+      "status": 200,
+      "ms": 122
+    },
+    {
+      "path": "/api/v1/auth/pro-features/",
+      "status": 200,
+      "ms": 69
+    },
+    {
+      "path": "/api/v1/notifications/",
+      "status": 200,
+      "ms": 193
+    },
+    {
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "ms": 2169
+    },
+    {
+      "path": "/api/v1/auth/me/",
+      "status": 200,
+      "ms": 127
+    },
+    {
+      "path": "/api/v1/auth/pro-features/",
+      "status": 200,
+      "ms": 81
+    },
+    {
+      "path": "/api/v1/notifications/",
+      "status": 200,
+      "ms": 217
+    },
+    {
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "ms": 1543
+    },
+    {
+      "path": "/api/v1/auth/me/",
+      "status": 200,
+      "ms": 152
+    },
+    {
+      "path": "/api/v1/auth/pro-features/",
+      "status": 200,
+      "ms": 74
+    },
+    {
+      "path": "/api/v1/notifications/",
+      "status": 200,
+      "ms": 256
+    },
+    {
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "ms": 1482
+    },
+    {
+      "path": "/api/v1/schools/{id}/analytics/principal/teaching-periods/",
+      "status": 200,
+      "ms": 85
+    },
+    {
+      "path": "/api/v1/schools/{id}/analytics/principal/",
+      "status": 200,
+      "ms": 1187
+    },
+    {
+      "path": "/api/v1/schools/{id}/principal-insights/",
+      "status": 200,
+      "ms": 279
+    }
+  ],
+  "status": "passed",
+  "logout": 204
+}

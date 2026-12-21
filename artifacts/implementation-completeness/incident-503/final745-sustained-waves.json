@@ -1,0 +1,212 @@
+{
+  "origin": "https://app2.thatcampus.com",
+  "stage": "final745-sustained",
+  "startedAt": "2026-12-21T08:57:32.621128+00:00",
+  "maxConcurrent": 4,
+  "requests": [
+    {
+      "role": "faculty",
+      "wave": 1,
+      "path": "/api/v1/auth/me/",
+      "status": 200,
+      "ms": 215
+    },
+    {
+      "role": "director",
+      "wave": 1,
+      "path": "/api/v1/auth/me/",
+      "status": 200,
+      "ms": 216
+    },
+    {
+      "role": "faculty",
+      "wave": 1,
+      "path": "/api/v1/auth/pro-features/",
+      "status": 200,
+      "ms": 123
+    },
+    {
+      "role": "director",
+      "wave": 1,
+      "path": "/api/v1/auth/pro-features/",
+      "status": 200,
+      "ms": 123
+    },
+    {
+      "role": "director",
+      "wave": 1,
+      "path": "/api/v1/notifications/?limit=1",
+      "status": 200,
+      "ms": 700
+    },
+    {
+      "role": "faculty",
+      "wave": 1,
+      "path": "/api/v1/notifications/?limit=1",
+      "status": 200,
+      "ms": 1284
+    },
+    {
+      "role": "faculty",
+      "wave": 1,
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "ms": 3008,
+      "workspaceShape": true,
+      "areaCount": 13
+    },
+    {
+      "role": "director",
+      "wave": 1,
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "ms": 3289,
+      "workspaceShape": true,
+      "areaCount": 18
+    },
+    {
+      "role": "director",
+      "wave": 2,
+      "path": "/api/v1/auth/me/",
+      "status": 200,
+      "ms": 221
+    },
+    {
+      "role": "director",
+      "wave": 2,
+      "path": "/api/v1/auth/pro-features/",
+      "status": 200,
+      "ms": 127
+    },
+    {
+      "role": "faculty",
+      "wave": 2,
+      "path": "/api/v1/auth/pro-features/",
+      "status": 200,
+      "ms": 119
+    },
+    {
+      "role": "faculty",
+      "wave": 2,
+      "path": "/api/v1/auth/me/",
+      "status": 200,
+      "ms": 513
+    },
+    {
+      "role": "director",
+      "wave": 2,
+      "path": "/api/v1/notifications/?limit=1",
+      "status": 200,
+      "ms": 942
+    },
+    {
+      "role": "faculty",
+      "wave": 2,
+      "path": "/api/v1/notifications/?limit=1",
+      "status": 200,
+      "ms": 2026
+    },
+    {
+      "role": "faculty",
+      "wave": 2,
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "ms": 6050,
+      "workspaceShape": true,
+      "areaCount": 13
+    },
+    {
+      "role": "director",
+      "wave": 2,
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "ms": 9288,
+      "workspaceShape": true,
+      "areaCount": 18
+    },
+    {
+      "role": "faculty",
+      "wave": 3,
+      "path": "/api/v1/auth/me/",
+      "status": 200,
+      "ms": 3064
+    },
+    {
+      "role": "director",
+      "wave": 3,
+      "path": "/api/v1/auth/me/",
+      "status": 200,
+      "ms": 3521
+    },
+    {
+      "role": "director",
+      "wave": 3,
+      "path": "/api/v1/auth/pro-features/",
+      "status": 200,
+      "ms": 921
+    },
+    {
+      "role": "faculty",
+      "wave": 3,
+      "path": "/api/v1/auth/pro-features/",
+      "status": 200,
+      "ms": 718
+    },
+    {
+      "role": "director",
+      "wave": 3,
+      "path": "/api/v1/notifications/?limit=1",
+      "status": 200,
+      "ms": 12266
+    },
+    {
+      "role": "director",
+      "wave": 3,
+      "path": "/api/v1/workspace",
+      "status": 0,
+      "ms": 40040
+    },
+    {
+      "role": "faculty",
+      "wave": 3,
+      "path": "/api/v1/workspace",
+      "status": 0,
+      "ms": 40041
+    },
+    {
+      "role": "faculty",
+      "wave": 3,
+      "path": "/api/v1/notifications/?limit=1",
+      "status": 0,
+      "ms": 40039
+    }
+  ],
+  "metrics": [
+    {
+      "label": "before",
+      "status": 200,
+      "ms": 110,
+      "pool": {
+        "total": 4.0,
+        "idle": 4.0,
+        "waiting": 0.0,
+        "acquired": 0.0,
+        "oldest_checkout_seconds": 0.0,
+        "acquisitions_total": 3640.0,
+        "releases_total": 3640.0,
+        "removed_total": 3.0,
+        "acquisition_failures_total": 0.0,
+        "checkout_duration_seconds_sum": 90.81651755100005,
+        "checkout_duration_seconds_count": 3640.0,
+        "checkout_duration_seconds_max": 1.9272598119999893
+      }
+    }
+  ],
+  "status": "failed",
+  "failure": "[{'role': 'director', 'wave': 3, 'path': '/api/v1/workspace', 'status': 0, 'ms': 40040}, {'role': 'faculty', 'wave': 3, 'path': '/api/v1/workspace', 'status': 0, 'ms': 40041}, {'role': 'director', 'wave': 3, 'path': '/api/v1/auth/me/', 'status': 200, 'ms': 3521}, {'role': 'faculty', 'wave': 3, 'path': '/api/v1/auth/me/', 'status': 200, 'ms': 3064}, {'role': 'director', 'wave': 3, 'path': '/api/v1/auth/pro-features/', 'status': 200, 'ms': 921}, {'role': 'faculty', 'wave': 3, 'path': '/api/v1/auth/pro-features/', 'status': 200, 'ms': 718}, {'role': 'director', 'wave': 3, 'path': '/api/v1/notifications/?limit=1', 'status': 200, 'ms': 12266}, {'role': 'faculty', 'wave': 3, 'path': '/api/v1/notifications/?limit=1', 'status': 0, 'ms': 40039}]",
+  "logout": {
+    "director": 204,
+    "faculty": 204
+  },
+  "finishedAt": "2026-12-21T08:59:39.821096+00:00"
+}
