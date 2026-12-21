@@ -239,6 +239,10 @@ jobs:
           # Use the short-lived impersonated token for the long Cloud Build wait,
           # rather than refreshing from an expired five-minute GitHub OIDC JWT.
           CLOUDSDK_AUTH_ACCESS_TOKEN: ${{ steps.google-auth.outputs.access_token }}
+          DT_RELEASE_RUNTIME_TOPOLOGY: ${{ vars.DT_RELEASE_RUNTIME_TOPOLOGY || 'combined' }}
+          DT_SPLIT_CONNECTION_BUDGET: ${{ vars.DT_SPLIT_CONNECTION_BUDGET }}
+          DT_API_ORIGIN_URL: ${{ vars.DT_API_ORIGIN_URL }}
+          DT_STREAM_ORIGIN_URL: ${{ vars.DT_STREAM_ORIGIN_URL }}
         run: node deploy/dt/release.mjs
       - name: Retain the exact bounded release outcome
         if: always()

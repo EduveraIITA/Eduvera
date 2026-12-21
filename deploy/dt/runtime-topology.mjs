@@ -117,9 +117,9 @@ export async function verifySplitRuntime({ origins }, sha, fetcher, authorizatio
   const result = {};
   for (const [role, limits] of Object.entries(roleSpecs)) {
     const headers = await authorizationHeaders(role);
-    const request = async path => fetcher(new URL(path, origins[role]), { headers, redirect: 'manual' });
+    const request = async path => fetcher(new URL(path, origins[role]), { headers, redirect: 'manual', signal: AbortSignal.timeout(30_000) });
     if (role === 'worker' || role === 'outbox') {
-      const anonymous = await fetcher(new URL('/readyz', origins[role]), { redirect: 'manual' });
+      const anonymous = await fetcher(new URL('/readyz', origins[role]), { redirect: 'manual', signal: AbortSignal.timeout(30_000) });
       requireCondition([401, 403].includes(anonymous.status), `${role} readiness is publicly accessible.`);
     }
     const response = await request('/readyz');
@@ -135,10 +135,35 @@ export async function verifySplitRuntime({ origins }, sha, fetcher, authorizatio
       requireCondition((await request('/api/v1/events/stream')).status === 404, 'The API accepted a dedicated stream request.');
     } else {
       requireCondition((await request('/api/v1/workspace')).status === 404, `${role} accepted an ordinary workspace request.`);
+      if (role === 'stream') requireCondition((await request('/api/v1/events/stream')).status === 401, 'The dedicated stream did not enforce sign-in.');
     }
     result[role] = { ready: true, releaseSha: sha };
   }
-  const publicWake = await fetcher(new URL('/internal/outbox/drain', TARGET.origin), { method: 'POST', redirect: 'manual' });
+  const publicStream = await fetcher(new URL('/api/v1/events/stream', TARGET.origin), { redirect: 'manual', signal: AbortSignal.timeout(30_000) });
+  requireCondition(publicStream.status === 401, 'The public edge did not reach the authenticated stream role.');
+  const publicWake = await fetcher(new URL('/internal/outbox/drain', TARGET.origin), { method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(30_000) });
   requireCondition(publicWake.status === 404, 'The public edge exposed the internal wake route.');
   return result;
+}
+
+/** The committed outbox is durable, but the nonresident publisher requires
+ * both its managed wake subscription and an independent reconciliation job. */
+export function inspectManagedWake(subscription, scheduler, outboxOrigin) {
+  const drain = new URL('/internal/outbox/drain', outboxOrigin).href;
+  requireCondition(subscription?.name === `projects/${TARGET.project}/subscriptions/thatcampus-dt-outbox-push`
+    && subscription.topic === topic && subscription.state === 'ACTIVE'
+    && subscription.pushConfig?.pushEndpoint === drain && subscription.pushConfig?.oidcToken?.serviceAccountEmail === invoker
+    && subscription.pushConfig?.oidcToken?.audience === outboxOrigin
+    && !subscription.filter && Number.isSafeInteger(subscription.ackDeadlineSeconds)
+    && subscription.ackDeadlineSeconds >= 60 && subscription.ackDeadlineSeconds <= 600,
+  'The active managed outbox push subscription must target the exact authenticated worker.');
+  requireCondition(scheduler?.name === `projects/${TARGET.project}/locations/${TARGET.region}/jobs/thatcampus-dt-outbox-reconcile`
+    && scheduler.state === 'ENABLED' && scheduler.schedule === '* * * * *'
+    && scheduler.httpTarget?.uri === drain && scheduler.httpTarget?.httpMethod === 'POST'
+    && scheduler.httpTarget?.oidcToken?.serviceAccountEmail === invoker
+    && scheduler.httpTarget?.oidcToken?.audience === outboxOrigin
+    && /^[0-9]+s$/.test(scheduler.attemptDeadline ?? '')
+    && Number(scheduler.attemptDeadline.slice(0, -1)) >= 60,
+  'The enabled minute reconciliation job must target the exact authenticated worker.');
+  return { subscription: subscription.name, scheduler: scheduler.name, intervalSeconds: 60 };
 }

@@ -96,6 +96,7 @@ test('the role smoke checks require exact release, readiness and route isolation
   const fetcher = async (url, init) => {
     const role = Object.keys(origins).find(key => origins[key] === url.origin);
     calls.push({ role, path: url.pathname, private: Boolean(init.headers?.Authorization) });
+    if (url.pathname === '/api/v1/events/stream' && (role === 'stream' || url.origin === TARGET.origin)) return new Response(null, { status: 401 });
     if (url.origin === TARGET.origin && url.pathname === '/internal/outbox/drain') return new Response(null, { status: 404 });
     if ((role === 'worker' || role === 'outbox') && !init.headers?.Authorization) return new Response(null, { status: 403 });
     if (url.pathname === '/readyz') return Response.json({ status: 'ready', database: 'ok', events: events[role], runtime_role: role });
@@ -105,7 +106,7 @@ test('the role smoke checks require exact release, readiness and route isolation
   const topology = inspectSplitTopology(services(), options);
   const verified = await verifySplitRuntime(topology, sha, fetcher, role => role === 'worker' || role === 'outbox' ? { Authorization: 'Bearer fixture' } : {});
   assert.equal(Object.keys(verified).length, 4);
-  assert.equal(calls.length, 15);
+  assert.equal(calls.length, 17);
   assert.equal(calls.filter(call => call.private).length, 6);
   await assert.rejects(verifySplitRuntime(topology, sha, async (url, init) => url.pathname === '/releasez'
     ? Response.json({ release_sha: 'c'.repeat(40), environment: 'production' }) : fetcher(url, init)), /different release/);

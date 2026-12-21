@@ -62,8 +62,10 @@ function secretReference(env, key, expected) {
   }
   return secret.name;
 }
-export function assertRuntime(resource, binding, { job = false, image } = {}) {
-  if (resource?.metadata?.name !== (job ? TARGET.job : TARGET.service)) throw new Error('Unexpected Cloud Run resource.');
+export function assertRuntime(resource, binding, { job = false, image, splitRole } = {}) {
+  const splitNames = { api: TARGET.service, stream: 'thatcampus-dt-stream', worker: 'thatcampus-dt-worker', outbox: 'thatcampus-dt-outbox' };
+  if (splitRole && (job || !Object.hasOwn(splitNames, splitRole))) throw new Error('Unexpected independent role.');
+  if (resource?.metadata?.name !== (job ? TARGET.job : splitRole ? splitNames[splitRole] : TARGET.service)) throw new Error('Unexpected Cloud Run resource.');
   const template = templateOf(resource, job), spec = template?.spec, containers = spec?.containers;
   if (spec?.serviceAccountName !== account(job ? 'migrator' : 'runtime') || containers?.length !== 1) throw new Error('Unexpected runtime identity or container count.');
   if (!containers[0].image?.startsWith(`${TARGET.image}@`) || image && containers[0].image !== image) throw new Error('Unexpected deployed Digital Twin image.');
@@ -83,12 +85,12 @@ export function assertRuntime(resource, binding, { job = false, image } = {}) {
     return;
   }
   const serviceAnnotations = resource.metadata.annotations ?? {};
-  if (serviceAnnotations['run.googleapis.com/minScale'] !== '1' || serviceAnnotations['run.googleapis.com/maxScale'] !== '1'
+  if (!splitRole && (serviceAnnotations['run.googleapis.com/minScale'] !== '1' || serviceAnnotations['run.googleapis.com/maxScale'] !== '1'
     || annotations['autoscaling.knative.dev/maxScale'] !== '1'
     || ![undefined, '0'].includes(annotations['autoscaling.knative.dev/minScale'])
     || ![undefined, 'automatic'].includes(serviceAnnotations['run.googleapis.com/scalingMode'])
     || serviceAnnotations['run.googleapis.com/manualInstanceCount'] !== undefined
-    || annotations['run.googleapis.com/cpu-throttling'] !== 'false') throw new Error('Digital Twin requires one service instance, bounded revisions and always-allocated CPU.');
+    || annotations['run.googleapis.com/cpu-throttling'] !== 'false')) throw new Error('Digital Twin requires one service instance, bounded revisions and always-allocated CPU.');
   const database = secretReference(env, 'DATABASE_URL', 'thatcampus-dt-database-url'), simulation = secretReference(env, 'CAMPUS_SIMULATION_DATABASE_URL', 'thatcampus-dt-simulation-database-url');
   if (database === simulation) throw new Error('Live and Simulation database secrets must be distinct.');
   if (secretReference(env, 'EVENT_DATABASE_URL', 'thatcampus-dt-database-url') !== database) throw new Error('Events must bind to the same new Digital Twin application database.');
@@ -113,7 +115,7 @@ export function assertRuntime(resource, binding, { job = false, image } = {}) {
   for (const key of ['DEMO_MODE', 'PUBLIC_DEMO_ENABLED', 'DEMO_PROFILE_SWITCHER_ENABLED', 'HOSTED_CAMPUS_SIMULATOR_ENABLED']) {
     if (env[key]?.value && env[key].value !== 'false') throw new Error(`The ordinary Digital Twin deployment must not enable ${key}.`);
   }
-  for (const [key, value] of Object.entries({ PUBLIC_URL: TARGET.origin, ALLOWED_ORIGINS: TARGET.origin, SESSION_COOKIE_NAME: TARGET.cookie, COOKIE_SECURE: 'true', UPLOAD_DIR: TARGET.filesMount, DATABASE_POOL_MAX: '4', SIMULATION_MAX_RUNNING_RUNS_PER_INSTITUTION: '1', SIMULATION_MAX_LEASES_PER_INSTITUTION: '1', SIMULATION_WORKER_MAX_RUNS_PER_POLL: '1' })) {
+  for (const [key, value] of Object.entries({ PUBLIC_URL: TARGET.origin, ALLOWED_ORIGINS: TARGET.origin, SESSION_COOKIE_NAME: TARGET.cookie, COOKIE_SECURE: 'true', UPLOAD_DIR: TARGET.filesMount, DATABASE_POOL_MAX: splitRole && splitRole !== 'api' ? '2' : '4', SIMULATION_MAX_RUNNING_RUNS_PER_INSTITUTION: '1', SIMULATION_MAX_LEASES_PER_INSTITUTION: '1', SIMULATION_WORKER_MAX_RUNS_PER_POLL: '1' })) {
     if (env[key]?.value !== value) throw new Error(`Unexpected Digital Twin ${key}.`);
   }
   const mounts = containers[0].volumeMounts ?? [], volumes = spec.volumes ?? [];
@@ -157,13 +159,13 @@ export function immutableImage(build, sha) {
 function assertImage(image) {
   if (!image?.startsWith(`${TARGET.image}@`) || !digestPattern.test(image.slice(TARGET.image.length + 1))) throw new Error('Only the new Digital Twin image digest can deploy.');
 }
-function candidateOrigin(service, binding) {
+function candidateOrigin(service, binding, serviceName = TARGET.service) {
   if (service?.status?.latestCreatedRevisionName !== binding.revision) throw new Error('The expected candidate revision was not created.');
   const candidate = service.status.traffic?.find(row => row.tag === TARGET.candidateTag && row.revisionName === binding.revision);
   if (!candidate || Number(candidate.percent ?? 0) !== 0 || service.status.traffic.some(row => Number(row.percent ?? 0) > 0 && (row.revisionName === binding.revision || row.latestRevision === true))) throw new Error('Candidate must have a tag and zero production traffic.');
   const url = new URL(candidate.url);
-  if (url.protocol !== 'https:' || url.username || url.password || url.pathname !== '/' || url.search || url.hash
-    || !url.hostname.startsWith(`${TARGET.candidateTag}---${TARGET.service}-`) || !url.hostname.endsWith('.run.app')) throw new Error('Unexpected candidate URL.');
+  if (url.protocol !== 'https:' || url.username || url.password || url.port || url.pathname !== '/' || url.search || url.hash
+    || !url.hostname.startsWith(`${TARGET.candidateTag}---${serviceName}-`) || !url.hostname.endsWith('.run.app')) throw new Error('Unexpected candidate URL.');
   return url.origin;
 }
 export async function webAssemblyManifest(directory = 'mobile/public/skia') {
@@ -249,8 +251,14 @@ function assertExecution(execution) {
 /** No general retry wrapper surrounds cloud mutations or migration execution.
  * Failure leaves traffic unchanged until the explicit promotion step. Database
  * rollback is never attempted, including after partial migration or uncertainty. */
-export async function release(env, { execute = defaultExecute, fetcher = fetch, wasm, buildFile, onPhase = () => {} } = {}) {
-  const binding = guard(env), flags = ['--project', TARGET.project, '--region', TARGET.region, '--format=json'];
+export async function release(env, { execute = defaultExecute, fetcher = fetch, wasm, buildFile, onPhase = () => {}, authorizationHeaders } = {}) {
+  const topology = env.DT_RELEASE_RUNTIME_TOPOLOGY ?? 'combined';
+  if (!['combined', 'split'].includes(topology)) throw new Error('Unexpected production runtime topology.');
+  const binding = guard(env);
+  if (topology === 'split') {
+    return releaseSplit(env, binding, { execute, fetcher, wasm, buildFile, onPhase, authorizationHeaders });
+  }
+  const flags = ['--project', TARGET.project, '--region', TARGET.region, '--format=json'];
   if (!buildFile || !wasm) throw new Error('Reviewed build configuration and WebAssembly manifest are required.');
   const command = args => execute([...args, ...flags]);
   onPhase('preflight');
@@ -278,6 +286,104 @@ export async function release(env, { execute = defaultExecute, fetcher = fetch, 
   return { status: 'passed', sha: binding.sha, revision: binding.revision, image, buildId: built.id, candidateOrigin: origin, publicOrigin: TARGET.origin, migrationExecution: execution.metadata.name, before, after, publicSmoke };
 }
 
+
+/** Recurrent releases of the already provisioned, separately approved split
+ * topology. A rollout does not provision a service, change its capacity, or
+ * change IAM/edge configuration. Roles share the same immutable build. */
+async function releaseSplit(env, binding, { execute, fetcher, wasm, buildFile, onPhase, authorizationHeaders }) {
+  const { inspectSplitTopology, inspectManagedWake, verifySplitRuntime } = await import('./runtime-topology.mjs');
+  const roleNames = { api: TARGET.service, stream: 'thatcampus-dt-stream', worker: 'thatcampus-dt-worker', outbox: 'thatcampus-dt-outbox' };
+  const command = args => execute([...args, '--project', TARGET.project, '--region', TARGET.region, '--format=json']);
+  if (!buildFile || !wasm || typeof authorizationHeaders !== 'function') throw new Error('Split release requires reviewed build artifacts and private-role smoke authentication.');
+  const budget = Number(env.DT_SPLIT_CONNECTION_BUDGET);
+  const options = { approvedDtConnections: budget, edgeApiOrigin: env.DT_API_ORIGIN_URL, edgeStreamOrigin: env.DT_STREAM_ORIGIN_URL };
+  const describe = async () => Object.fromEntries(await Promise.all(Object.entries(roleNames).map(async ([role, name]) => [role, await command(['run', 'services', 'describe', name])])));
+  const inspect = (services, expectedImage, candidate = false) => {
+    assertImage(expectedImage);
+    const topology = inspectSplitTopology(Object.values(services), { ...options, expectedImage });
+    for (const [role, service] of Object.entries(services)) {
+      assertRuntime(service, binding, { splitRole: role, ...(candidate ? { image: expectedImage } : {}) });
+    }
+    return topology;
+  };
+  onPhase('split-preflight');
+  const existing = await describe();
+  const baseImage = existing.api.spec?.template?.spec?.containers?.[0]?.image;
+  const configured = inspect(existing, baseImage);
+  const managedWake = inspectManagedWake(
+    await execute(['pubsub', 'subscriptions', 'describe', 'thatcampus-dt-outbox-push', '--project', TARGET.project, '--format=json']),
+    await execute(['scheduler', 'jobs', 'describe', 'thatcampus-dt-outbox-reconcile', '--location', TARGET.region, '--project', TARGET.project, '--format=json']),
+    configured.origins.outbox,
+  );
+  const currentRelease = existing.api.spec.template.spec.containers[0].env.find(row => row.name === 'RELEASE_SHA')?.value;
+  const auth = role => authorizationHeaders(role, configured.origins[role]);
+  await verifySplitRuntime(configured, currentRelease, fetcher, auth);
+  assertRuntime(await command(['run', 'jobs', 'describe', TARGET.job]), binding, { job: true });
+  onPhase('build');
+  const built = await command(['builds', 'submit', '.', '--config', buildFile, '--ignore-file', join(dirname(buildFile), 'source.ignore'), '--gcs-source-staging-dir', TARGET.sourceStaging, '--suppress-logs', '--service-account', `projects/${TARGET.project}/serviceAccounts/${account('builder')}`]);
+  const image = immutableImage(built, binding.sha);
+  assertImage(image);
+  const revisions = Object.fromEntries(Object.entries(roleNames).map(([role, name]) => [role, `${name}-${binding.suffix}`]));
+  for (const revision of Object.values(revisions)) if (revision.length > 63) throw new Error('A role revision name is too long.');
+  onPhase('split-candidates');
+  for (const name of Object.values(roleNames)) {
+    await command(['run', 'deploy', name, '--image', image, '--service-account', account('runtime'), '--revision-suffix', binding.suffix, '--tag', TARGET.candidateTag, '--no-traffic',
+      '--update-env-vars', `RELEASE_SHA=${binding.sha}`, '--update-secrets', Object.entries(pushSecrets).map(([key,name]) => `${key}=${name}:1`).join(',')]);
+  }
+  const candidates = await describe();
+  inspect(candidates, image, true);
+  const candidateOrigins = Object.fromEntries(Object.entries(candidates).map(([role, service]) => [role, candidateOrigin(service, { ...binding, revision: revisions[role] }, roleNames[role])]));
+  onPhase('candidate-smoke');
+  // Worker and publisher candidates must not be warmed before migration.
+  const before = await verify(candidateOrigins.api, binding.sha, wasm, fetcher);
+  onPhase('migration');
+  const migration = await command(['run', 'jobs', 'update', TARGET.job, '--image', image, '--service-account', account('migrator'), '--command=node', '--args=dist/database/migrate.js', '--tasks=1', '--parallelism=1', '--max-retries=0', '--task-timeout=1200s', '--update-env-vars', `RELEASE_SHA=${binding.sha}`]);
+  assertRuntime(migration, binding, { job: true, image });
+  const execution = await command(['run', 'jobs', 'execute', TARGET.job, '--wait']);
+  assertExecution(execution);
+  onPhase('split-post-migration-smoke');
+  const after = await verifySplitRuntime({ origins: candidateOrigins }, binding.sha, fetcher, auth);
+  await verify(candidateOrigins.api, binding.sha, wasm, fetcher);
+  onPhase('split-promote');
+  const promoted = [];
+  const assertServing = (role, service) => {
+    const traffic = service.status?.traffic ?? [];
+    if (traffic.filter(row => Number(row.percent ?? 0) > 0).length !== 1 || !traffic.some(row => row.revisionName === revisions[role] && Number(row.percent) === 100)) throw new Error(`Unexpected serving revision for ${role}.`);
+  };
+  for (const role of ['outbox', 'worker', 'stream', 'api']) {
+    await command(['run', 'services', 'update-traffic', roleNames[role], '--to-revisions', `${revisions[role]}=100`, '--remove-tags', TARGET.candidateTag]);
+    assertServing(role, await command(['run', 'services', 'describe', roleNames[role]]));
+    promoted.push(role);
+    onPhase(`split-promoted-${role}`);
+  }
+  onPhase('public-smoke');
+  const publicSmoke = await verify(TARGET.origin, binding.sha, wasm, fetcher);
+  const roleSmoke = await verifySplitRuntime(configured, binding.sha, fetcher, auth);
+  const final = await describe();
+  inspect(final, image, true);
+  for (const role of promoted) assertServing(role, final[role]);
+  onPhase('complete');
+  return { status: 'passed', sha: binding.sha, topology: 'split', revisions, image, buildId: built.id, candidateOrigins,
+    publicOrigin: TARGET.origin, migrationExecution: execution.metadata.name, before, after, publicSmoke, roleSmoke, managedWake };
+}
+
+/** The release account is checked before any cloud mutation. The identity
+ * token uses the stable service URL even for a candidate traffic tag. */
+async function roleAuthorization(role, audience) {
+  if (role !== 'worker' && role !== 'outbox') return {};
+  const accessToken = process.env.CLOUDSDK_AUTH_ACCESS_TOKEN;
+  if (!accessToken) throw new Error('The release account access token is missing.');
+  const response = await fetch(`https://iamcredentials.googleapis.com/v1/projects/-/serviceAccounts/${account('deployer')}:generateIdToken`, {
+    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(15_000),
+    headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ audience, includeEmail: true }),
+  });
+  if (!response.ok) throw new Error(`Cannot acquire the private ${role} smoke identity.`);
+  const value = await response.json();
+  if (typeof value.token !== 'string' || !value.token) throw new Error('The private smoke identity response was invalid.');
+  return { Authorization: `Bearer ${value.token}` };
+}
+
 async function main() {
   guard(process.env);
   const directory = await mkdtemp(join(tmpdir(), 'thatcampus-dt-release-')), buildFile = join(directory, 'cloudbuild.json');
@@ -285,7 +391,7 @@ async function main() {
   try {
     await writeFile(buildFile, JSON.stringify(buildConfig(process.env.GITHUB_SHA)));
     await writeFile(join(directory, 'source.ignore'), sourceIgnore());
-    receipt = await release(process.env, { buildFile, wasm: await webAssemblyManifest(), onPhase: value => { phase = value; process.stdout.write(`Digital Twin release: ${value}\n`); } });
+    receipt = await release(process.env, { buildFile, wasm: await webAssemblyManifest(), authorizationHeaders: roleAuthorization, onPhase: value => { phase = value; process.stdout.write(`Digital Twin release: ${value}\n`); } });
   } catch (error) {
     receipt = { status: 'failed', sha: process.env.GITHUB_SHA, phase, message: error instanceof Error ? error.message : 'Release failed.', databaseRollbackAttempted: false };
     process.exitCode = 1;

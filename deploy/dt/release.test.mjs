@@ -303,3 +303,114 @@ test('the actual workflow summary gate rejects missing, skipped, todo, failed or
   for (const summary of [{}, { ...accepted, numTotalTests: 224, numPassedTests: 224 }, { ...accepted, numPassedTests: 224 },
     { ...accepted, numPendingTests: 1 }, { ...accepted, numTodoTests: 1 }]) assert.throws(() => check(summary), /225/u);
 });
+
+test('split release reuses the immutable build and migrates once before warming and promoting the private roles', async () => {
+  const oldSha = 'e'.repeat(40), oldImage = `${TARGET.image}@sha256:${'d'.repeat(64)}`;
+  const names = { api: TARGET.service, stream: 'thatcampus-dt-stream', worker: 'thatcampus-dt-worker', outbox: 'thatcampus-dt-outbox' };
+  const pool = { api: '4', stream: '2', worker: '2', outbox: '2' };
+  const concurrency = { api: 16, stream: 32, worker: 1, outbox: 1 };
+  const eventModes = { api: 'external', stream: 'ok', worker: 'publisher', outbox: 'publisher-request' };
+  const origins = Object.fromEntries(Object.entries(names).map(([role, name]) => [role, `https://${name}-fixture.asia-south1.run.app`]));
+  const revision = role => `${names[role]}-${binding.suffix}`;
+  const tag = role => `https://dt-candidate---${names[role]}-fixture.asia-south1.run.app`;
+  const shape = role => {
+    const value = runtime();
+    value.metadata.name = names[role];
+    value.metadata.annotations['run.googleapis.com/minScale'] = role === 'worker' ? '1' : '0';
+    value.spec.template.metadata.annotations['run.googleapis.com/cpu-throttling'] = role === 'worker' ? 'false' : 'true';
+    const spec = value.spec.template.spec;
+    spec.containerConcurrency = concurrency[role];
+    spec.containers[0].image = oldImage;
+    const rows = spec.containers[0].env;
+    rows.find(row => row.name === 'DATABASE_POOL_MAX').value = pool[role];
+    rows.push(...Object.entries({
+      CAMPUS_RUNTIME_ROLE: role, CAMPUS_OUTBOX_RESIDENT: 'false', RELEASE_SHA: oldSha,
+      ...(role === 'api' || role === 'worker' ? { OUTBOX_WAKE_PUBSUB_TOPIC: `projects/${TARGET.project}/topics/thatcampus-dt-outbox-wake` } : {}),
+      ...(role === 'outbox' ? { OUTBOX_WORKER_AUDIENCE: origins.outbox, OUTBOX_WORKER_INVOKER_EMAIL: `dt-outbox-invoker@${TARGET.project}.iam.gserviceaccount.com` } : {}),
+      ...(role === 'stream' ? { SSE_MAX_CONNECTIONS: '28', SSE_MAX_CONNECTIONS_PER_SESSION: '1' } : {}),
+    }).map(([name, value]) => ({ name, value })));
+    value.status = { url: origins[role], conditions: [{ type: 'Ready', status: 'True' }], traffic: [{ revisionName: `${names[role]}-old`, percent: 100 }] };
+    return value;
+  };
+  const seed = () => Object.fromEntries(Object.keys(names).map(role => [role, shape(role)]));
+  const splitEnv = { ...env, DT_RELEASE_RUNTIME_TOPOLOGY: 'split', DT_SPLIT_CONNECTION_BUDGET: '22', DT_API_ORIGIN_URL: origins.api, DT_STREAM_ORIGIN_URL: origins.stream };
+  const run = async ({ unsafeBudget = false, refuseCandidate = false, wrongTraffic = false, missingWake = false } = {}) => {
+    const resources = seed(), calls = [], trace = [];
+    const execute = async args => {
+      calls.push(args);
+      const operation = args.slice(0, 3).join(' '), role = Object.keys(names).find(role => names[role] === args[3]);
+      if (operation === 'run services describe') return structuredClone(resources[role]);
+      const identity = { serviceAccountEmail: `dt-outbox-invoker@${TARGET.project}.iam.gserviceaccount.com`, audience: origins.outbox };
+      if (operation === 'pubsub subscriptions describe') return { name: `projects/${TARGET.project}/subscriptions/thatcampus-dt-outbox-push`, topic: `projects/${TARGET.project}/topics/thatcampus-dt-outbox-wake`, state: missingWake ? 'RESOURCE_ERROR' : 'ACTIVE', ackDeadlineSeconds: 60, pushConfig: { pushEndpoint: origins.outbox + '/internal/outbox/drain', oidcToken: identity } };
+      if (operation === 'scheduler jobs describe') return { name: `projects/${TARGET.project}/locations/${TARGET.region}/jobs/thatcampus-dt-outbox-reconcile`, state:'ENABLED', schedule:'* * * * *', attemptDeadline:'60s', httpTarget:{uri: origins.outbox + '/internal/outbox/drain', httpMethod:'POST',oidcToken:identity} };
+
+      if (operation === 'run jobs describe' || operation === 'run jobs update') return runtime(true);
+      if (args[0] === 'builds') return built();
+      if (args.slice(0,2).join(' ') === 'run deploy') {
+        const target = Object.keys(names).find(role => names[role] === args[2]), resource = resources[target];
+        trace.push(`deploy:${target}`);
+        resource.spec.template.spec.containers[0].image = `${TARGET.image}@${digest}`;
+        const rows = resource.spec.template.spec.containers[0].env;
+        rows.find(row => row.name === 'RELEASE_SHA').value = sha;
+        rows.push(secret('WEB_PUSH_PUBLIC_KEY','thatcampus-dt-web-push-public-key'), secret('WEB_PUSH_PRIVATE_KEY','thatcampus-dt-web-push-private-key'), secret('WEB_PUSH_SUBJECT','thatcampus-dt-web-push-subject'));
+        resource.status.latestCreatedRevisionName = revision(target);
+        resource.status.traffic.push({ revisionName: revision(target), percent: 0, tag: TARGET.candidateTag, url: tag(target) });
+        return {};
+      }
+      if (operation === 'run jobs execute') { trace.push('migration'); return execution(); }
+      if (operation === 'run services update-traffic') {
+        trace.push(`promote:${role}`);
+        resources[role].status.traffic = [{ revisionName: wrongTraffic && role === 'stream' ? `${names[role]}-old` : revision(role), percent: 100 }];
+        return {};
+      }
+      throw Error(`Unexpected cloud operation ${operation}`);
+    };
+    const ordinary = publicFetch().fetcher;
+    const fetcher = async (input, init) => {
+      const url = new URL(input);
+      const role = Object.keys(names).find(role => url.origin === origins[role] || url.origin === tag(role));
+      const isTag = role && url.origin === tag(role);
+      if (url.origin === TARGET.origin && url.pathname === '/internal/outbox/drain') return new Response(null, { status: 404 });
+      if (url.pathname === '/api/v1/events/stream' && (url.origin === TARGET.origin || role === 'stream')) return new Response(null, { status: 401 });
+      if ((role === 'worker' || role === 'outbox') && !init.headers?.Authorization) return new Response(null, { status: 403 });
+      if (role && url.pathname === '/readyz') {
+        if (isTag && role !== 'api') trace.push(`warm:${role}`);
+        if (isTag && refuseCandidate && role === 'stream') return new Response(null, { status: 503 });
+        return Response.json({ status: 'ready', database: 'ok', events: eventModes[role], runtime_role: role });
+      }
+      if (role && url.pathname === '/releasez') {
+        const serving = isTag || resources[role].status.traffic.some(row => row.revisionName === revision(role) && Number(row.percent) === 100);
+        return Response.json({ release_sha: serving ? sha : oldSha, environment: 'production' });
+      }
+      if (role !== 'api' && role && url.pathname === '/api/v1/workspace') return new Response(null, { status: 404 });
+      if (role === 'api' && url.pathname === '/api/v1/events/stream') return new Response(null, { status: 404 });
+      return ordinary(input, init);
+    };
+    const result = release({ ...splitEnv, ...(unsafeBudget ? { DT_SPLIT_CONNECTION_BUDGET: '21' } : {}) }, {
+      execute, fetcher, wasm, buildFile: '/reviewed/config.json',
+      authorizationHeaders: (role, audience) => {
+        assert.equal(audience, origins[role]);
+        return ['worker','outbox'].includes(role) ? { Authorization:'Bearer test' } : {};
+      },
+    });
+    return { result, calls, trace };
+  };
+  const success = await run();
+  assert.equal((await success.result).topology, 'split');
+  assert.equal(success.calls.filter(args => args[0] === 'builds').length, 1);
+  assert.equal(success.trace.filter(value => value === 'migration').length, 1);
+  assert.ok(success.trace.indexOf('migration') < success.trace.indexOf('warm:outbox'));
+  assert.deepEqual(success.trace.filter(value => value.startsWith('promote:')), ['promote:outbox','promote:worker','promote:stream','promote:api']);
+  const budget = await run({ unsafeBudget: true });
+  await assert.rejects(budget.result, /revision overlap/);
+  assert.equal(budget.calls.some(args => args[0] === 'builds'), false);
+  const absentWake = await run({ missingWake: true });
+  await assert.rejects(absentWake.result, /managed outbox push/);
+  assert.equal(absentWake.calls.some(args => args[0] === 'builds'), false);
+  const failed = await run({ refuseCandidate: true });
+  await assert.rejects(failed.result, /stream readiness failed/);
+  assert.equal(failed.trace.some(value => value.startsWith('promote:')), false);
+  const drift = await run({ wrongTraffic: true });
+  await assert.rejects(drift.result, /different release|serving revision/);
+  assert.equal(drift.trace.includes('promote:api'), false);
+});
