@@ -1,0 +1,26 @@
+{
+  "incidentId": "0.oggtzv25b2uc",
+  "opened": "2026-12-21T10:27:40Z",
+  "observed": "2026-12-21T10:44:07Z",
+  "observedState": "OPEN",
+  "observedIn": "Cloud Monitoring console",
+  "threshold": 0,
+  "observedCpuUtilization": 0.13,
+  "notificationChannel": "projects/eduera-511111/notificationChannels/1384769929533444891",
+  "inboxDeliveryConfirmed": true,
+  "inboxObservedAt": "2026-12-21T10:45:08.113057+00:00",
+  "inboxEvidence": {
+    "recipient": "designated operations Gmail account",
+    "label": "Inbox",
+    "unread": true,
+    "sender": "Google Cloud Alerting",
+    "subject": "[ALERT - No severity] Intentional test signal from existing database CPU telemetry on eduera-511111 eduera-db",
+    "receivedLocalTime": "2026-12-21 15:57 IST",
+    "policyNameInPreview": "ThatCampus ALERT DELIVERY TEST (scheduled verification)"
+  },
+  "ownerConfirmation": {
+    "confirmed": true,
+    "answer": "Received the test alert",
+    "recordedAt": "2026-12-21T11:00:04.227722+00:00"
+  }
+}

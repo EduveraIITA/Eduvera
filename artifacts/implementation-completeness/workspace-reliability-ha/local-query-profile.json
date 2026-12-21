@@ -1,0 +1,112 @@
+{
+  "fixture": "Local isolated sales-demo database copy, real Nest application and DT Core services, four synthetic account roles. Query executions attributed to a manifest invocation by async context. No background query count or SQL content in receipt.",
+  "before": [
+    {
+      "role": "admin",
+      "total": 225,
+      "elapsedMs": 393.6305000000001,
+      "areas": 17,
+      "work": 2,
+      "limitations": []
+    },
+    {
+      "role": "staff",
+      "total": 242,
+      "elapsedMs": 364.471041,
+      "areas": 6,
+      "work": 2,
+      "limitations": []
+    },
+    {
+      "role": "student",
+      "total": 237,
+      "elapsedMs": 223.3895,
+      "areas": 12,
+      "work": 7,
+      "limitations": []
+    },
+    {
+      "role": "guardian",
+      "total": 201,
+      "elapsedMs": 205.6951250000002,
+      "areas": 11,
+      "work": 1,
+      "limitations": []
+    }
+  ],
+  "after": [
+    {
+      "role": "admin",
+      "view": "agenda",
+      "total": 147,
+      "elapsedMs": 353.99633299999994,
+      "areas": 17,
+      "work": 3,
+      "limitations": []
+    },
+    {
+      "role": "admin",
+      "view": "navigation",
+      "total": 121,
+      "elapsedMs": 262.15808300000003,
+      "areas": 17,
+      "work": 3,
+      "limitations": []
+    },
+    {
+      "role": "staff",
+      "view": "agenda",
+      "total": 154,
+      "elapsedMs": 259.4532089999998,
+      "areas": 6,
+      "work": 2,
+      "limitations": []
+    },
+    {
+      "role": "staff",
+      "view": "navigation",
+      "total": 130,
+      "elapsedMs": 259.98074999999994,
+      "areas": 6,
+      "work": 2,
+      "limitations": []
+    },
+    {
+      "role": "student",
+      "view": "agenda",
+      "total": 164,
+      "elapsedMs": 109.47083300000008,
+      "areas": 12,
+      "work": 7,
+      "limitations": []
+    },
+    {
+      "role": "student",
+      "view": "navigation",
+      "total": 136,
+      "elapsedMs": 65.1489160000001,
+      "areas": 12,
+      "work": 7,
+      "limitations": []
+    },
+    {
+      "role": "guardian",
+      "view": "agenda",
+      "total": 128,
+      "elapsedMs": 78.78212500000018,
+      "areas": 11,
+      "work": 1,
+      "limitations": []
+    },
+    {
+      "role": "guardian",
+      "view": "navigation",
+      "total": 100,
+      "elapsedMs": 43.32866700000022,
+      "areas": 11,
+      "work": 1,
+      "limitations": []
+    }
+  ],
+  "navigationParity": "Exact Work IDs and Areas matched agenda projections for all four roles."
+}

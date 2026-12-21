@@ -9420,3 +9420,9 @@ The final desktop/mobile browser checks also passed Today, Work, Areas, and
 Insights, with eight screenshots and logout HTTP 204. Source, deployment,
 resource observations, monitoring definitions and the reusable acceptance
 program are retained in the incident evidence folder.
+
+## 21 December 2026 — DT Core Workspace and regional database resilience
+
+The [reliability audit and acceptance evidence](../artifacts/implementation-completeness/workspace-reliability-ha/README.md) records the architecture, exact SQL telemetry, immutable customer deployment, alert delivery and controlled regional failover. Workspace full reads averaged 179.5 SQL executions (previous full mean 266.5); the navigation projection averaged 154.5, retaining Work and Areas parity. The new DT Core authority facts are request-bound and fenced before response; command authorization remains independently verified.
+
+The customer release passed the gated CI and served 100% traffic. 192 concurrent requests at 4–16 inflight and another 64 post-failover returned valid 200s. A real Cloud SQL regional failover completed in 30.53 seconds; readiness and same-session reads reached three consecutive healthy waves within 52 seconds. The real failover email was received in the operations inbox. Both 393×852 and 1280×800 browser sessions loaded Today, Work, Areas and Insights after recovery. All acceptance sessions logged out.

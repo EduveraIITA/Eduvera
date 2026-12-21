@@ -1,0 +1,38 @@
+{
+  "spec": {
+    "displayName": "ThatCampus shared database failover event",
+    "enabled": true,
+    "combiner": "OR",
+    "conditions": [
+      {
+        "displayName": "Primary or automatic database failover",
+        "conditionMatchedLog": {
+          "filter": "resource.type=\"cloudsql_database\" AND resource.labels.database_id=\"eduera-511111:eduera-db\" AND (protoPayload.methodName=\"cloudsql.instances.failover\" OR protoPayload.methodName=\"cloudsql.instances.autoFailover\")"
+        }
+      }
+    ],
+    "notificationChannels": [
+      "projects/eduera-511111/notificationChannels/1384769929533444891"
+    ],
+    "alertStrategy": {
+      "notificationRateLimit": {
+        "period": "300s"
+      },
+      "autoClose": "1800s"
+    },
+    "documentation": {
+      "mimeType": "text/markdown",
+      "content": "Cloud SQL logged a failover of the approved shared production instance. This includes controlled drills. Confirm primary/standby state, application readiness, authenticated reads, automatic connection recovery, and audit the recovery window."
+    },
+    "userLabels": {
+      "application": "thatcampus-dt",
+      "scope": "customer-reliability"
+    }
+  },
+  "name": "projects/eduera-511111/alertPolicies/12327359241767442459",
+  "enabled": true,
+  "validity": null,
+  "notificationChannels": [
+    "projects/eduera-511111/notificationChannels/1384769929533444891"
+  ]
+}

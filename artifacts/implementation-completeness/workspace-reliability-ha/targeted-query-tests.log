@@ -1,0 +1,11 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/today-campus-customer.ruefVQ/backend
+
+ ✓ test/workspace-manifest.test.ts (55 tests) 35ms
+ ✓ test/requests.test.ts (23 tests) 10ms
+ ✓ test/workspace-read-authority.test.ts (3 tests) 3ms
+
+ Test Files  3 passed (3)
+      Tests  81 passed (81)
+   Start at  16:05:43
+   Duration  1.16s (transform 220ms, setup 0ms, collect 792ms, tests 47ms, environment 0ms, prepare 110ms)

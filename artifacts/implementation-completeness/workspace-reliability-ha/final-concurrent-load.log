@@ -1,0 +1,5 @@
+{'concurrency': 4, 'requests': 48, 'p95Ms': 2845, 'maxMs': 3186, 'failures': 0}
+{'concurrency': 8, 'requests': 48, 'p95Ms': 2975, 'maxMs': 3353, 'failures': 0}
+{'concurrency': 12, 'requests': 48, 'p95Ms': 3158, 'maxMs': 3702, 'failures': 0}
+{'concurrency': 16, 'requests': 48, 'p95Ms': 3487, 'maxMs': 3861, 'failures': 0}
+passed None

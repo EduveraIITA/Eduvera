@@ -1,0 +1,8 @@
+{
+  "name": "projects/eduera-511111/alertPolicies/10014340880249952134",
+  "displayName": "ThatCampus ALERT DELIVERY TEST (scheduled verification)",
+  "enabled": true,
+  "notificationChannels": [
+    "projects/eduera-511111/notificationChannels/1384769929533444891"
+  ]
+}

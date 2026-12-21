@@ -1,0 +1,23 @@
+{
+  "channel": "projects/eduera-511111/notificationChannels/1384769929533444891",
+  "type": "email",
+  "enabled": true,
+  "verificationStatus": "unspecified",
+  "policies": [
+    {
+      "name": "projects/eduera-511111/alertPolicies/12269448152856033089",
+      "displayName": "ThatCampus shared database sustained resource pressure",
+      "channelAttached": true
+    },
+    {
+      "name": "projects/eduera-511111/alertPolicies/8793956570559189649",
+      "displayName": "ThatCampus customer API repeated server errors",
+      "channelAttached": true
+    },
+    {
+      "name": "projects/eduera-511111/alertPolicies/8793956570559189998",
+      "displayName": "ThatCampus customer service sustained slow responses",
+      "channelAttached": true
+    }
+  ]
+}

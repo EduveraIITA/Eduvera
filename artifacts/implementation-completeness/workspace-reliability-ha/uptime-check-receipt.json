@@ -1,0 +1,34 @@
+{
+  "spec": {
+    "displayName": "ThatCampus customer application readiness",
+    "monitoredResource": {
+      "type": "uptime_url",
+      "labels": {
+        "host": "app2.thatcampus.com",
+        "project_id": "eduera-511111"
+      }
+    },
+    "httpCheck": {
+      "useSsl": true,
+      "validateSsl": true,
+      "path": "/readyz",
+      "port": 443,
+      "requestMethod": "GET"
+    },
+    "period": "60s",
+    "timeout": "10s",
+    "contentMatchers": [
+      {
+        "content": "\"status\":\"ready\"",
+        "matcher": "CONTAINS_STRING"
+      }
+    ],
+    "selectedRegions": [
+      "ASIA_PACIFIC",
+      "EUROPE",
+      "USA"
+    ]
+  },
+  "name": "projects/eduera-511111/uptimeCheckConfigs/thatcampus-customer-application-readiness-qakum8rn2qk",
+  "displayName": "ThatCampus customer application readiness"
+}

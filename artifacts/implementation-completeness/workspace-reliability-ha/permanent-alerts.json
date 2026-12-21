@@ -1,0 +1,42 @@
+[
+  {
+    "name": "projects/eduera-511111/alertPolicies/12269448152856033089",
+    "displayName": "ThatCampus shared database sustained resource pressure",
+    "notificationChannels": [
+      "projects/eduera-511111/notificationChannels/1384769929533444891"
+    ],
+    "enabled": true
+  },
+  {
+    "name": "projects/eduera-511111/alertPolicies/12327359241767442459",
+    "displayName": "ThatCampus shared database failover event",
+    "notificationChannels": [
+      "projects/eduera-511111/notificationChannels/1384769929533444891"
+    ],
+    "enabled": true
+  },
+  {
+    "name": "projects/eduera-511111/alertPolicies/7090863286377090841",
+    "displayName": "ThatCampus customer readiness unavailable",
+    "notificationChannels": [
+      "projects/eduera-511111/notificationChannels/1384769929533444891"
+    ],
+    "enabled": true
+  },
+  {
+    "name": "projects/eduera-511111/alertPolicies/8793956570559189649",
+    "displayName": "ThatCampus customer API repeated server errors",
+    "notificationChannels": [
+      "projects/eduera-511111/notificationChannels/1384769929533444891"
+    ],
+    "enabled": true
+  },
+  {
+    "name": "projects/eduera-511111/alertPolicies/8793956570559189998",
+    "displayName": "ThatCampus customer service sustained slow responses",
+    "notificationChannels": [
+      "projects/eduera-511111/notificationChannels/1384769929533444891"
+    ],
+    "enabled": true
+  }
+]

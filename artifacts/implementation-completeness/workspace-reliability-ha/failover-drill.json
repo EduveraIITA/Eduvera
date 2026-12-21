@@ -1,0 +1,263 @@
+{
+  "origin": "https://app2.thatcampus.com",
+  "mode": "failover",
+  "startedAt": "2026-12-21T11:11:47.767976+00:00",
+  "status": "passed",
+  "measurements": [
+    {
+      "role": "",
+      "session": "-",
+      "path": "/readyz",
+      "phase": "failover",
+      "wave": 0,
+      "status": 200,
+      "ms": 107,
+      "shape": true,
+      "at": "2026-12-21T11:11:49.724893+00:00"
+    },
+    {
+      "role": "director",
+      "session": "director-1",
+      "path": "/api/v1/workspace?view=navigation",
+      "phase": "failover",
+      "wave": 0,
+      "status": 200,
+      "ms": 1391,
+      "shape": true,
+      "at": "2026-12-21T11:11:51.010102+00:00"
+    },
+    {
+      "role": "faculty",
+      "session": "faculty-1",
+      "path": "/api/v1/workspace?view=navigation",
+      "phase": "failover",
+      "wave": 0,
+      "status": 200,
+      "ms": 1272,
+      "shape": true,
+      "at": "2026-12-21T11:11:50.890705+00:00"
+    },
+    {
+      "role": "",
+      "session": "-",
+      "path": "/readyz",
+      "phase": "failover",
+      "wave": 1,
+      "status": 200,
+      "ms": 417,
+      "shape": true,
+      "at": "2026-12-21T11:11:52.793727+00:00"
+    },
+    {
+      "role": "director",
+      "session": "director-1",
+      "path": "/api/v1/workspace?view=navigation",
+      "phase": "failover",
+      "wave": 1,
+      "status": 200,
+      "ms": 2201,
+      "shape": true,
+      "at": "2026-12-21T11:11:54.578247+00:00"
+    },
+    {
+      "role": "faculty",
+      "session": "faculty-1",
+      "path": "/api/v1/workspace?view=navigation",
+      "phase": "failover",
+      "wave": 1,
+      "status": 200,
+      "ms": 960,
+      "shape": true,
+      "at": "2026-12-21T11:11:53.336883+00:00"
+    },
+    {
+      "role": "",
+      "session": "-",
+      "path": "/readyz",
+      "phase": "failover",
+      "wave": 2,
+      "status": 503,
+      "ms": 5118,
+      "shape": false,
+      "at": "2026-12-21T11:12:05.375588+00:00"
+    },
+    {
+      "role": "director",
+      "session": "director-1",
+      "path": "/api/v1/workspace?view=navigation",
+      "phase": "failover",
+      "wave": 2,
+      "status": 503,
+      "ms": 5125,
+      "shape": false,
+      "at": "2026-12-21T11:12:05.383132+00:00"
+    },
+    {
+      "role": "faculty",
+      "session": "faculty-1",
+      "path": "/api/v1/workspace?view=navigation",
+      "phase": "failover",
+      "wave": 2,
+      "status": 503,
+      "ms": 13577,
+      "shape": false,
+      "at": "2026-12-21T11:12:13.835101+00:00"
+    },
+    {
+      "role": "",
+      "session": "-",
+      "path": "/readyz",
+      "phase": "failover",
+      "wave": 3,
+      "status": 503,
+      "ms": 828,
+      "shape": false,
+      "at": "2026-12-21T11:12:20.244784+00:00"
+    },
+    {
+      "role": "director",
+      "session": "director-1",
+      "path": "/api/v1/workspace?view=navigation",
+      "phase": "failover",
+      "wave": 3,
+      "status": 200,
+      "ms": 2887,
+      "shape": true,
+      "at": "2026-12-21T11:12:22.304309+00:00"
+    },
+    {
+      "role": "faculty",
+      "session": "faculty-1",
+      "path": "/api/v1/workspace?view=navigation",
+      "phase": "failover",
+      "wave": 3,
+      "status": 200,
+      "ms": 3173,
+      "shape": true,
+      "at": "2026-12-21T11:12:22.590985+00:00"
+    },
+    {
+      "role": "",
+      "session": "-",
+      "path": "/readyz",
+      "phase": "failover",
+      "wave": 4,
+      "status": 200,
+      "ms": 143,
+      "shape": true,
+      "at": "2026-12-21T11:12:28.430550+00:00"
+    },
+    {
+      "role": "director",
+      "session": "director-1",
+      "path": "/api/v1/workspace?view=navigation",
+      "phase": "failover",
+      "wave": 4,
+      "status": 200,
+      "ms": 900,
+      "shape": true,
+      "at": "2026-12-21T11:12:29.208474+00:00"
+    },
+    {
+      "role": "faculty",
+      "session": "faculty-1",
+      "path": "/api/v1/workspace?view=navigation",
+      "phase": "failover",
+      "wave": 4,
+      "status": 200,
+      "ms": 1815,
+      "shape": true,
+      "at": "2026-12-21T11:12:30.102888+00:00"
+    },
+    {
+      "role": "",
+      "session": "-",
+      "path": "/readyz",
+      "phase": "failover",
+      "wave": 5,
+      "status": 200,
+      "ms": 149,
+      "shape": true,
+      "at": "2026-12-21T11:12:35.890609+00:00"
+    },
+    {
+      "role": "director",
+      "session": "director-1",
+      "path": "/api/v1/workspace?view=navigation",
+      "phase": "failover",
+      "wave": 5,
+      "status": 200,
+      "ms": 872,
+      "shape": true,
+      "at": "2026-12-21T11:12:36.614685+00:00"
+    },
+    {
+      "role": "faculty",
+      "session": "faculty-1",
+      "path": "/api/v1/workspace?view=navigation",
+      "phase": "failover",
+      "wave": 5,
+      "status": 200,
+      "ms": 1121,
+      "shape": true,
+      "at": "2026-12-21T11:12:36.864380+00:00"
+    },
+    {
+      "role": "",
+      "session": "-",
+      "path": "/readyz",
+      "phase": "failover",
+      "wave": 6,
+      "status": 200,
+      "ms": 115,
+      "shape": true,
+      "at": "2026-12-21T11:12:42.638593+00:00"
+    },
+    {
+      "role": "director",
+      "session": "director-1",
+      "path": "/api/v1/workspace?view=navigation",
+      "phase": "failover",
+      "wave": 6,
+      "status": 200,
+      "ms": 827,
+      "shape": true,
+      "at": "2026-12-21T11:12:43.351379+00:00"
+    },
+    {
+      "role": "faculty",
+      "session": "faculty-1",
+      "path": "/api/v1/workspace?view=navigation",
+      "phase": "failover",
+      "wave": 6,
+      "status": 200,
+      "ms": 1067,
+      "shape": true,
+      "at": "2026-12-21T11:12:43.591962+00:00"
+    }
+  ],
+  "routeMetrics": [],
+  "phases": [],
+  "failoverOperation": {
+    "name": "ce32190d-7fd3-496a-9f61-95840000002f",
+    "operationType": "FAILOVER",
+    "status": "RUNNING",
+    "targetId": "eduera-db"
+  },
+  "failoverCompleted": {
+    "endTime": "2026-12-21T11:12:22.686Z",
+    "name": "ce32190d-7fd3-496a-9f61-95840000002f",
+    "startTime": "2026-12-21T11:11:52.156Z",
+    "status": "DONE"
+  },
+  "recovery": {
+    "elapsedSeconds": 52,
+    "failureObserved": true,
+    "consecutiveRecoveryWaves": 3
+  },
+  "logout": {
+    "director-1": 204,
+    "faculty-1": 204
+  },
+  "finishedAt": "2026-12-21T11:12:44.343363+00:00"
+}

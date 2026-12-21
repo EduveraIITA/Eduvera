@@ -1,0 +1,6 @@
+{
+  "name": "b26a0120-8fbd-4c8c-8e72-485e0000002f",
+  "operationType": "BACKUP_VOLUME",
+  "status": "RUNNING",
+  "targetId": "eduera-db"
+}

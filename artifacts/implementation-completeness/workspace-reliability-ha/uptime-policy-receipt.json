@@ -1,0 +1,48 @@
+{
+  "spec": {
+    "displayName": "ThatCampus customer readiness unavailable",
+    "combiner": "OR",
+    "enabled": true,
+    "conditions": [
+      {
+        "displayName": "At least two readiness regions report failure for two minutes",
+        "conditionThreshold": {
+          "filter": "metric.type=\"monitoring.googleapis.com/uptime_check/check_passed\" AND metric.label.check_id=\"thatcampus-customer-application-readiness-qakum8rn2qk\" AND resource.type=\"uptime_url\"",
+          "comparison": "COMPARISON_GT",
+          "thresholdValue": 1,
+          "duration": "120s",
+          "aggregations": [
+            {
+              "alignmentPeriod": "60s",
+              "perSeriesAligner": "ALIGN_NEXT_OLDER",
+              "crossSeriesReducer": "REDUCE_COUNT_FALSE",
+              "groupByFields": [
+                "resource.label.*"
+              ]
+            }
+          ],
+          "trigger": {
+            "count": 1
+          }
+        }
+      }
+    ],
+    "notificationChannels": [
+      "projects/eduera-511111/notificationChannels/1384769929533444891"
+    ],
+    "documentation": {
+      "mimeType": "text/markdown",
+      "content": "Public customer readiness failed across multiple check locations. Check Cloud SQL failover/availability, Cloud Run readiness and dependency recovery. Verify authenticated Today, Work, Areas and Insights."
+    },
+    "userLabels": {
+      "application": "thatcampus-dt",
+      "scope": "customer-reliability"
+    }
+  },
+  "name": "projects/eduera-511111/alertPolicies/7090863286377090841",
+  "enabled": true,
+  "validity": null,
+  "notificationChannels": [
+    "projects/eduera-511111/notificationChannels/1384769929533444891"
+  ]
+}
