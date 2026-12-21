@@ -1,3 +1,4 @@
+import { executionRealtimeBinding, executionRealtimeCursor } from "../school/execution-realtime.js";
 import { liveSessionExecutionEnvironment } from "../auth/session-execution-environment.js";
 import { HUMAN_AGENT_IDENTITY_PORT, type HumanAgentIdentityPort } from "../campus-model-core/human-agent-identity.port.js";
 import type { WorkspaceReadAuthority } from "../campus-model-core/workspace-read-authority.js";
@@ -218,8 +219,10 @@ export class WorkspaceRepository {
 
   private loadSnapshot(input: Parameters<WorkspaceRepository["load"]>[0]): Promise<WorkspaceRepositorySnapshot> {
     return this.db.transaction().setIsolationLevel("repeatable read").execute(async (transaction) => {
-      const institution = (await sql<{ id: string; name: string; code: string; timezone: string }>`SELECT id::text,name,code,timezone
+      const row = (await sql<{ id: string; name: string; code: string; timezone: string; delivery_sequence: string }>`SELECT id::text,name,code,timezone,
+        (SELECT last_sequence::text FROM event_delivery_cursor WHERE singleton) AS delivery_sequence
         FROM schools WHERE id=${input.school_id}::uuid`.execute(transaction)).rows[0];
+      const institution = row && { id: row.id, name: row.name, code: row.code, timezone: row.timezone };
       if (!institution) throw new NotFoundException("The selected institution is unavailable.");
 
       const memberships = (await sql<{ role: InstitutionMembershipRole; access_scope: 'campus' | 'assigned_work' }>`SELECT role,access_scope
@@ -242,8 +245,15 @@ export class WorkspaceRepository {
       const messages = limited ? [] : await this.messages(transaction, input, model.messages);
       const relationships = limited ? [] : await this.relationships(transaction, input);
 
+      // The watermark belongs to the initial repeatable-read snapshot. Every
+      // later owner read starts after this committed lower bound. A client can
+      // replay any changes published after it, including during composition.
+      const sequence = Number(row.delivery_sequence);
+      const readCursor = input.execution_environment && Number.isSafeInteger(sequence) && sequence >= 0
+        ? executionRealtimeCursor(executionRealtimeBinding(input.execution_environment), sequence) : undefined;
       return {
         institution,
+        ...(readCursor ? { read_cursor: readCursor } : {}),
         campuses,
         membership_roles: memberships.map((item) => item.role),
         access_scope: limited ? 'assigned_work' : 'campus',

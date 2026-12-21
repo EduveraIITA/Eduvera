@@ -8,6 +8,7 @@ import { executionEnvironmentStorage } from "../src/campus-model-core/execution-
 import { AuditService } from "../src/common/audit.service.js";
 import type { AuthenticatedRequest, AuthUser } from "../src/common/request.js";
 import type { DatabaseService } from "../src/database/database.service.js";
+import { WorkspaceResourceLoanReadModel } from "../src/campus-model-core/workspace-resource-loan-read-model.js";
 import { ExecutionDataPlaneScope } from "../src/database/execution-data-plane.js";
 import { ProgressiveWorkspaceProvisioner } from "../src/institution-onboarding/progressive-workspace.provisioner.js";
 import { InstitutionSetupService } from "../src/institution-setup/institution-setup.service.js";
@@ -30,7 +31,7 @@ export function resourceLoanServices(db: DatabaseService) {
   const events = new SchoolEventService(db, core);
   const topology = new InstitutionSetupService(db, new AuditService(db), core, core, core, core, core);
   const access = new ResourceLoansAccess(core);
-  const model = new ResourceLoansModel(core, core, core, new CoordinationConfigurationService(core), core);
+  const model = new ResourceLoansModel(core, core, core, new CoordinationConfigurationService(core), core, new WorkspaceResourceLoanReadModel(new ExecutionDataPlaneScope()));
   const resources = new ResourceLoansService(db, access, model, topology);
   const people = new ParticipationPeopleService(db, events, core, core, core, core);
   const invitations = new PersonAccountInvitationsService(db, core, core, core);

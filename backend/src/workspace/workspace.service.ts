@@ -1533,6 +1533,7 @@ export class WorkspaceService {
     return {
       revision,
       generated_at: reading.iso_instant,
+      ...(snapshot.read_cursor && limitations.length === 0 ? { read_cursor: snapshot.read_cursor } : {}),
       context: {
         actor_user_id: user.id,
         institution_id: schoolId,

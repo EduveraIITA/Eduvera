@@ -11,10 +11,12 @@ recoverable through its [archive manifest](../VERIFICATION.md#documentation-reco
 The 21 December decision is recorded in the [Core read and real-time contract](THATCAMPUS_MODEL_CORE_BLUEPRINT.md#241-cloud-read-and-real-time-architecture-decision)
 and [foreground interaction contract](THATCAMPUS_OPERATING_EXPERIENCE.md#111-calm-real-time-updates).
 Current production is healthy and HA was proven; [baseline and failover receipts](../artifacts/implementation-completeness/workspace-reliability-ha/README.md)
-show remaining request-time composition and polling. The first repair projection and
-foreground SSE transport have passed isolated PostgreSQL and browser acceptance.
-The remaining sources, snapshot/cursor atomicity, polling reduction, cloud capacity
-and release acceptance are open.
+show remaining request-time composition and polling. The repair and resource-return projections, set-wise Core responsibility read,
+initial Workspace cursor and foreground SSE transport are implemented. Isolated
+PostgreSQL and browser acceptance includes cross-tab leader handoff. Remaining
+owners, complete snapshot parity, polling reduction, cloud capacity and release
+acceptance are open. The local profile measures 129–178 SQL calls depending on
+role/view; the target remains 5–15.
 
 1. Inventory all source events, projections, time dependencies and visibility boundaries;
    retain baseline SQL, rendering, cloud usage and exact role/source parity fixtures.

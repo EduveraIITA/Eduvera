@@ -192,6 +192,8 @@ export interface WorkspaceFreshness {
 }
 
 export interface WorkspaceManifest {
+  /** Committed delivery position observed before assembling this snapshot. */
+  readonly read_cursor?: string;
   readonly revision: string;
   readonly generated_at: string;
   readonly context: WorkspaceContext;

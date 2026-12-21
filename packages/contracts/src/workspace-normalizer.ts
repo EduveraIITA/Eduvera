@@ -251,6 +251,7 @@ export function normalizeWorkspaceManifest(value: unknown): WorkspaceManifest {
   return {
     revision: string(manifest.revision, "revision"),
     generated_at: string(manifest.generated_at, "generated_at"),
+    ...(optionalString(manifest.read_cursor) ? { read_cursor: optionalString(manifest.read_cursor)! } : {}),
     context: {
       ...(optionalString(context.actor_user_id) ? { actor_user_id: optionalString(context.actor_user_id)! } : {}),
       institution_id: string(context.institution_id, "context.institution_id"),

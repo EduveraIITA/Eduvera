@@ -1,0 +1,40 @@
+{
+  "status": "passed",
+  "streams": [
+    {
+      "page": "first",
+      "status": 200,
+      "at": 1797855167174
+    },
+    {
+      "page": "peer",
+      "status": 200,
+      "at": 1797855172295
+    }
+  ],
+  "updates": [
+    {
+      "page": "peer",
+      "publishedMs": 967
+    },
+    {
+      "page": "first",
+      "publishedMs": 974
+    },
+    {
+      "page": "peer-after-leader-close",
+      "publishedMs": 1388
+    }
+  ],
+  "errors": [],
+  "visibility": [
+    {
+      "state": "visible",
+      "locks": true
+    },
+    {
+      "state": "visible",
+      "locks": true
+    }
+  ]
+}

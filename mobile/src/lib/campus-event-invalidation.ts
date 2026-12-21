@@ -1,3 +1,4 @@
+import { campusEventCursor } from './campus-event-stream';
 import type { CampusEventFrame } from './campus-event-stream';
 
 /** The owner publishes semantic refresh targets. Only allowlisted targets can
@@ -97,4 +98,14 @@ export function campusEventMatchesQuery(queryKey: readonly unknown[], scopeKey: 
     if (path === target || path.startsWith(`${target}/`)) return true;
   }
   return false;
+}
+
+/** A complete Workspace snapshot may already cover this committed change. */
+export function campusSnapshotCovers(data: unknown, eventCursor: string | undefined): boolean {
+  const snapshot = object(data), readCursor = snapshot?.read_cursor;
+  if (typeof readCursor !== 'string' || !eventCursor || !campusEventCursor(readCursor) || !campusEventCursor(eventCursor)) return false;
+  const readBoundary = readCursor.lastIndexOf('-'), eventBoundary = eventCursor.lastIndexOf('-');
+  if (readCursor.slice(0, readBoundary) !== eventCursor.slice(0, eventBoundary)) return false;
+  const readSequence = Number(readCursor.slice(readBoundary + 1)), eventSequence = Number(eventCursor.slice(eventBoundary + 1));
+  return Number.isSafeInteger(readSequence) && Number.isSafeInteger(eventSequence) && readSequence >= eventSequence;
 }

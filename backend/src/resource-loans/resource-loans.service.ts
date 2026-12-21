@@ -446,16 +446,7 @@ export class ResourceLoansService {
  async returnObligations(user:AuthUser,schoolId:string,scope:{campus_id?:string}={}) {
   try {return await this.db.transaction().execute(async tx=>{
    const actor=await this.access.campus(tx,user,schoolId, true),manager=await this.access.manages(tx,user,schoolId, true);
-   const rows=(await sql<{id:string;revision:number;item_name:string;asset_tag:string;due_at:Date;due_timezone:string|null;created_at:Date;borrower_person_id:string;custodian_person_id:string;borrower_name:string;outstanding_count:number}>`SELECT loan.id,loan.revision,loan.item_name,loan.asset_tag,loan.due_at,loan.due_timezone,loan.created_at,
-       loan.borrower_person_id,loan.custodian_person_id,trim(concat_ws(' ',borrower.first_name,borrower.last_name)) borrower_name,
-       state.outstanding_count
-     FROM resource_loans loan JOIN resource_loan_status state ON state.school_id=loan.school_id AND state.id=loan.id
-       JOIN school_people borrower ON borrower.id=loan.borrower_person_id AND borrower.school_id=loan.school_id
-     WHERE loan.school_id=${schoolId}::uuid AND state.outstanding_count>0
-       AND (loan.borrower_person_id=${actor.person_id}::uuid OR (${manager} AND loan.custodian_person_id=${actor.person_id}::uuid))
-       AND (${scope.campus_id ? sql`NOT EXISTS(SELECT 1 FROM campus_resource_holdings item WHERE item.school_id=loan.school_id
-            AND item.id=loan.holding_id AND item.campus_id<>${scope.campus_id}::uuid)` : sql`true`})
-     ORDER BY loan.due_at,loan.id`.execute(tx)).rows;
+   const rows=await this.model.workspaceFacts.readCurrentReturns(tx,{schoolId,personId:actor.person_id,manager,...(scope.campus_id ? {campusId:scope.campus_id} : {})});
    return rows.map(row=>({id:row.id,revision:row.revision,title:row.item_name,asset_tag:row.asset_tag,
      due_at:iso(row.due_at)!,due_timezone:row.due_timezone,created_at:iso(row.created_at)!,
      borrower_name:row.borrower_name,outstanding_count:Number(row.outstanding_count),

@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useSession } from '../auth/SessionProvider';
 import { blockApiRequests, captureApiContext, readCampusEvents } from './api';
 import type { CampusApiContext } from './api-client';
-import { campusEventMatchesQuery, campusEventTargets, campusLiveRelay, type CampusLiveRelay } from './campus-event-invalidation';
+import { campusEventMatchesQuery, campusEventTargets, campusLiveRelay, campusSnapshotCovers, type CampusLiveRelay } from './campus-event-invalidation';
 import type { CampusEventFrame } from './campus-event-stream';
 
 /** Foreground subscriber at the application boundary. Browser tabs in one
@@ -24,7 +24,8 @@ export function CampusLiveUpdates() {
     let cursor: string | undefined, failures = 0;
     let leadership: AbortController | undefined, releaseLeadership: (() => void) | undefined;
     const pending = new Set<string>();
-    let reconcile = false;
+    let reconcile = false, forceReconcile = false, refreshing = 0;
+    let batchCursor: string | undefined;
     const browser = Platform.OS === 'web' && typeof document !== 'undefined';
     const shared = browser && typeof BroadcastChannel !== 'undefined' && typeof navigator !== 'undefined' && !!navigator.locks;
     const channelName = `thatcampus.live.v1.${scopeKey}`;
@@ -32,18 +33,36 @@ export function CampusLiveUpdates() {
     let isLeader = !shared;
     const foreground = () => browser ? document.visibilityState === 'visible' : AppState.currentState === 'active';
     const current = () => { if (stopped || suspended) return false; try { scope.assertCurrent(); return true; } catch { return false; } };
-    function queue(targets: readonly string[] | null) {
+    function queue(targets: readonly string[] | null, eventCursor?: string, force = false) {
       if (!current()) return;
       if (targets === null) reconcile = true; else targets.forEach(target => pending.add(target));
+      if (eventCursor) batchCursor = eventCursor;
+      // A replay reset or a peer hint has no comparable local boundary.
+      forceReconcile ||= force || !eventCursor;
       if (batchTimer) return;
       batchTimer = setTimeout(() => {
         batchTimer = undefined;
         if (!current()) return;
-        const selected = new Set(pending), all = reconcile;
-        pending.clear(); reconcile = false;
-        void client.invalidateQueries({ queryKey: ['campus', scopeKey],
-          ...(all ? {} : { predicate: query => campusEventMatchesQuery(query.queryKey, scopeKey, schoolId!, selected) }),
-          refetchType: 'active' }, { cancelRefetch: true });
+        const selected = new Set(pending), all = reconcile, full = forceReconcile, watermark = batchCursor;
+        pending.clear(); reconcile = forceReconcile = false; batchCursor = undefined;
+        const filter = { queryKey: ['campus', scopeKey], predicate: (query: { queryKey: readonly unknown[]; state: { data: unknown } }) => {
+          if (!all && !campusEventMatchesQuery(query.queryKey, scopeKey, schoolId!, selected)) return false;
+          // The version is available only on the Workspace contract. Other
+          // resources require their own read after the server change hint.
+          return full || query.queryKey[2] !== '/api/v1/workspace' || !campusSnapshotCovers(query.state.data, watermark);
+        } };
+        refreshing++;
+        void (async () => {
+          try {
+            // TanStack cannot always cancel an initial fetch via invalidate.
+            // Cancel matching promises first, then mark stale and refetch active
+            // queries so an older response cannot win the post-event race.
+            await client.cancelQueries(filter);
+            if (!current()) { cursor = undefined; return; }
+            await client.invalidateQueries({ ...filter, refetchType: 'active' }, { cancelRefetch: true, throwOnError: true });
+          } catch { cursor = undefined; }
+          finally { refreshing--; }
+        })();
       }, 100);
     }
     function publish(message: CampusLiveRelay) { if (isLeader) channel?.postMessage(message); }
@@ -63,13 +82,15 @@ export function CampusLiveUpdates() {
       if (frame.event === 'stream.replaced') { replaced = true; stream?.abort(); return; }
       if (frame.event === 'sync.required') {
         if (!frame.cursor) { stream?.abort(); return; }
-        cursor = frame.cursor; publish({ kind: 'sync' }); queue(null); return;
+        cursor = frame.cursor; publish({ kind: 'sync' });
+        const reason = (frame.data as { reason?: unknown } | null)?.reason;
+        queue(null, frame.cursor, reason !== 'initial_connection'); return;
       }
       const targets = campusEventTargets(frame, schoolId!, namespaceId!);
       if (!targets) return;
       cursor = frame.cursor;
       if (frame.event === 'staff.access.updated') { authorityChanged(true); return; }
-      if (targets.length) { publish({ kind: 'changes', targets }); queue(targets); }
+      if (targets.length) { publish({ kind: 'changes', targets }); queue(targets, frame.cursor); }
     }
     if (channel) channel.onmessage = message => {
       if (isLeader || !current()) return;
@@ -108,7 +129,7 @@ export function CampusLiveUpdates() {
       if (batchTimer) clearTimeout(batchTimer);
       retryTimer = batchTimer = undefined;
       // A processed event's cursor must never outrun an unapplied invalidation.
-      if (pending.size || reconcile) { cursor = undefined; pending.clear(); reconcile = false; }
+      if (pending.size || reconcile || refreshing) { cursor = undefined; pending.clear(); reconcile = forceReconcile = false; batchCursor = undefined; }
       const active = stream; stream = undefined; active?.abort();
       const lock = leadership; leadership = undefined; lock?.abort(); releaseLeadership?.();
       isLeader = !shared;

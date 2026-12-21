@@ -52,15 +52,22 @@ describe.skipIf(!enabled)('Resources exact physical custody owner',()=>{
   const loan=await f.run(()=>f.resources.issue(f.user,f.schoolId,issueInput(f,{components:[{label:'Charger',quantity:1}]})));
   const borrower=()=>f.run(()=>f.resources.returnObligations(f.borrower,f.schoolId,{campus_id:f.campusId}));
   const custodian=()=>f.run(()=>f.resources.returnObligations(f.user,f.schoolId));
+  const fact=()=>db.selectFrom('campus_model_workspace_resource_loan_facts as fact')
+    .innerJoin('campus_model_events as event','event.id','fact.source_event_id')
+    .select(['fact.source_revision','fact.outstanding_count','event.source_record_id','event.source_revision as event_revision'])
+    .where('fact.school_id','=',f.schoolId).where('fact.loan_id','=',loan.id).executeTakeFirstOrThrow();
+  expect(await fact()).toEqual({source_revision:1,outstanding_count:2,source_record_id:loan.id,event_revision:1});
   expect(await borrower()).toMatchObject([{id:loan.id,revision:1,outstanding_count:2, direction:'needs_me',href:`/areas/resources?loan_id=${loan.id}&view=mine`}]);
   expect(await custodian()).toMatchObject([{id:loan.id,direction:'waiting',outstanding_count:2}]);
   expect(await f.run(()=>f.resources.returnObligations(f.borrower,f.schoolId,{campus_id:randomUUID()}))).toEqual([]);
   const main=loan.parts.find(part=>part.kind==='item')!,charger=loan.parts.find(part=>part.kind==='component')!;
   const partial=await f.run(()=>f.resources.recordReturn(f.user,f.schoolId,loan.id,receive(f,loan.revision,[{part_id:main.id,quantity:1,condition:'usable'}])));
   expect(await borrower()).toMatchObject([{id:loan.id,outstanding_count:1}]);
+  expect(await fact()).toMatchObject({source_revision:partial.revision,event_revision:partial.revision,outstanding_count:1});
   await f.run(()=>f.resources.recordReturn(f.user,f.schoolId,loan.id,receive(f,partial.revision,[{part_id:charger.id,quantity:1,condition:'usable'}])));
   expect(await borrower()).toEqual([]);
   expect(await custodian()).toEqual([]);
+  expect(await fact()).toMatchObject({source_revision:partial.revision+1,event_revision:partial.revision+1,outstanding_count:0});
  },60_000);
 
  it('records one current overdue bell notice per deadline and recipient until return or changed terms',async()=>{

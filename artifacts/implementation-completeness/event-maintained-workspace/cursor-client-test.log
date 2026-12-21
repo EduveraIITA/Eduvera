@@ -1,0 +1,24 @@
+✔ events resolve semantic hints within exact institution and namespace only (0.599375ms)
+✔ event refresh matches only affected cache family and current scope (0.107917ms)
+✔ informational calendar, notification, assessment and assigned work events target the appropriate view (0.111ms)
+✔ browser relay carries only bounded semantic changes and accepts no forged path (0.078292ms)
+✔ known legacy source event without a refresh hint still reaches its owning view (0.051916ms)
+✔ complete snapshot covers only committed positions in the same cursor namespace (0.113625ms)
+✔ stream parser preserves UTF-8, CRLF and multiline JSON with 1-byte chunks (3.317416ms)
+✔ stream parser preserves UTF-8, CRLF and multiline JSON with 3-byte chunks (0.33125ms)
+✔ stream parser preserves UTF-8, CRLF and multiline JSON with 17-byte chunks (0.105792ms)
+✔ stream parser preserves UTF-8, CRLF and multiline JSON with 1024-byte chunks (0.069791ms)
+✔ partial event is withheld for replay and malformed or oversize input is rejected (1.921542ms)
+✔ native stream uses private current credential, scope, exact route and retained cursor (8.058625ms)
+✔ browser stream uses only same-origin cookies and never a Bearer token (0.398083ms)
+✔ rebind aborts active stream and prevents delivery of an old campus frame (0.420417ms)
+✔ server expiry/environment control uses the current session callback and blocks later frames (0.378333ms)
+✔ stream refuses HTML and ordinary JSON, and handles current 401 refusal (0.516209ms)
+ℹ tests 16
+ℹ suites 0
+ℹ pass 16
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 173.412291

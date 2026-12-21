@@ -13,6 +13,7 @@ import type { Database } from '../database/types.js';
 import type { AuthUser } from '../common/request.js';
 import type { ResourceLoanAction,ResourceLoanTable,ResourceLoanQuestionTable,ResourceLoanReceiptTable } from './resource-loans.types.js';
 import { recordOperationalNotification } from '../school/operational-notification.js';
+import { WorkspaceResourceLoanReadModel } from '../campus-model-core/workspace-resource-loan-read-model.js';
 import { resourceLoanHref } from './resource-loans.contracts.js';
 type Loan=Selectable<ResourceLoanTable>;
 const updateTitles: Partial<Record<ResourceLoanAction, string>> = {
@@ -31,7 +32,8 @@ export class ResourceLoansModel {
   @Inject(DOMAIN_COMMAND_RECEIPT_READ_PORT) private readonly receipts:DomainCommandReceiptReadPort,
   @Inject(DOMAIN_EVENT_JOURNAL_PORT) private readonly journal:DomainEventJournalPort,
   @Inject(COORDINATION_CONFIGURATION_PORT) private readonly configuration:CoordinationConfigurationPort,
-  @Inject(COORDINATION_RUNTIME_PORT) readonly coordination:CoordinationRuntimePort) {}
+  @Inject(COORDINATION_RUNTIME_PORT) readonly coordination:CoordinationRuntimePort,
+  readonly workspaceFacts:WorkspaceResourceLoanReadModel) {}
  private key(userId:string,commandId:string){return `resource-loan:${userId}:${commandId}`;}
  async retained(tx:Transaction<Database>,user:AuthUser,schoolId:string,commandId:string) {
   return this.receipts.readDomainCommandReceipt(tx,{school_id:schoolId,actor_user_id:user.id,source_domain:'resource_loans',handler_key:'resource_loans.commands',handler_version:1,idempotency_key:this.key(user.id,commandId)});
@@ -100,6 +102,7 @@ export class ResourceLoansModel {
    if(previous?.message_open)await this.coordination.supersedeDomainMessage(tx,{school_id:loan.school_id,command_id:prepared.command_id,message_id:previous.message_id,previous_event_id:previous.event_id,previous_source_revision:previous.source_revision,resulting_event_id:result.event_id,required_capability:'resource_loans.manage',occurred_at:at,idempotency_key:`resource-custody-supersede:${prepared.command_id}`});
    route={...result,event_type:event.event_type,source_revision:loan.revision,recipient_person_id:questionRoute.recipient_person_id};
   } else await this.journal.recordAcceptedEvent(tx,{...event,audience_user_ids:[user.id]});
+  await this.workspaceFacts.applyAcceptedLoan(tx,{schoolId:loan.school_id,loanId:loan.id,revision:loan.revision,outboxId:outbox.id});
   const questionReceipt=receipt.action==='question_asked'&&receipt.question_id&&questionRoute
    ? {question_id:receipt.question_id,recipient_person_id:questionRoute.recipient_person_id,delivery:'custodian_work_queue'} : {};
   await this.complete(tx,loan.school_id,prepared,loan.revision,outbox.id,{id:loan.id,revision:loan.revision,...questionReceipt});

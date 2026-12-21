@@ -76,7 +76,12 @@ export class ResponsibilityProjectionService implements ResponsibilityProjection
       school_id: input.school_id, user_id: input.user_id, at: input.at.toISOString(),
     });
     if (!acting.acting) return { ...realm, acting_agent_id: null, owner_agent_ids: [], assignments: [], messages: [] };
-    const teamIds = (await sql<{ team_agent_id: string }>`SELECT membership.team_agent_id::text
+    // Teams, retained responsibilities and actionable messages constitute one
+    // Core read model. Fetch them set-wise with a single effective-owner set.
+    const projection = (await sql<{
+      owner_agent_ids: string[]; assignments: EffectiveResponsibilityRecord[]; messages: OwnedOperationalMessageRecord[];
+    }>`WITH teams AS (
+      SELECT membership.team_agent_id
       FROM campus_responsibility_team_memberships membership
       JOIN campus_model_agents team ON team.id=membership.team_agent_id
         AND team.school_id=membership.school_id AND team.agent_kind='team' AND team.status='active'
@@ -85,9 +90,10 @@ export class ResponsibilityProjectionService implements ResponsibilityProjection
         AND membership.member_agent_id=${acting.agent_id}::uuid
         AND membership.status='active' AND membership.effective_from<=${input.at}::timestamptz
         AND (membership.effective_until IS NULL OR membership.effective_until>${input.at}::timestamptz)
-      ORDER BY membership.team_agent_id`.execute(transaction)).rows.map((row) => row.team_agent_id);
-    const owners = [acting.agent_id, ...teamIds];
-    const assignments = (await sql<EffectiveResponsibilityRecord>`SELECT responsibility.id::text,responsibility.owner_agent_id::text,
+    ), owners AS (
+      SELECT ARRAY[${acting.agent_id}::uuid] || ARRAY(SELECT team_agent_id FROM teams ORDER BY team_agent_id) AS ids
+    ), assignments AS (
+      SELECT responsibility.id::text,responsibility.owner_agent_id::text,
         responsibility.capability_key,responsibility.action_key,scope.kind AS scope_kind,
         scope.domain AS scope_domain,scope.domain_id AS scope_domain_id,scope.label AS scope_label,
         responsibility.effective_from,responsibility.effective_until,responsibility.effective_schedule,
@@ -96,31 +102,27 @@ export class ResponsibilityProjectionService implements ResponsibilityProjection
         responsibility.source_record_id,responsibility.source_revision,responsibility.revision
       FROM campus_responsibility_assignments responsibility
       JOIN campus_model_entities scope ON scope.id=responsibility.scope_entity_id
-        AND scope.realm_id=responsibility.realm_id
-        AND scope.environment_namespace_id=responsibility.environment_namespace_id
-      WHERE responsibility.realm_id=${realm.realm_id}::uuid
-        AND responsibility.environment_namespace_id=${realm.environment_namespace_id}
-        AND responsibility.owner_agent_id=ANY(${sql.val(owners)}::uuid[])
-        AND responsibility.status='active'
+        AND scope.realm_id=responsibility.realm_id AND scope.environment_namespace_id=responsibility.environment_namespace_id
+      CROSS JOIN owners
+      WHERE responsibility.realm_id=${realm.realm_id}::uuid AND responsibility.environment_namespace_id=${realm.environment_namespace_id}
+        AND responsibility.owner_agent_id=ANY(owners.ids) AND responsibility.status='active'
         AND responsibility.effective_from<=${input.at}::timestamptz
         AND (responsibility.effective_until IS NULL OR responsibility.effective_until>${input.at}::timestamptz)
-      ORDER BY responsibility.effective_from,responsibility.id`.execute(transaction)).rows;
-    const messages = (await sql<OwnedOperationalMessageRecord>`SELECT message.id::text,message.message_kind,
-        message.state,message.subject,message.summary,message.payload,subscription.reaction_kind,
-        subscription.source_domain,message.response_due_at,message.expires_at,message.queued_at,message.updated_at
+    ), messages AS (
+      SELECT message.id::text,message.message_kind,message.state,message.subject,message.summary,message.payload,
+        subscription.reaction_kind,subscription.source_domain,message.response_due_at,message.expires_at,message.queued_at,message.updated_at
       FROM campus_model_operational_messages message
       JOIN campus_model_reactions reaction ON reaction.id=message.reaction_id
-        AND reaction.realm_id=message.realm_id
-        AND reaction.environment_namespace_id=message.environment_namespace_id
-      JOIN campus_model_event_subscriptions subscription ON subscription.id=reaction.subscription_id
-        AND subscription.school_id=message.school_id
-      WHERE message.school_id=${input.school_id}::uuid
-        AND message.realm_id=${realm.realm_id}::uuid
-        AND message.environment_namespace_id=${realm.environment_namespace_id}
-        AND message.owner_agent_id=ANY(${sql.val(owners)}::uuid[])
-        AND message.message_kind IN ('request','task','offer')
-        AND message.state IN ('queued','delivered','acknowledged')
-      ORDER BY COALESCE(message.response_due_at,message.expires_at) NULLS LAST,message.queued_at DESC,message.id`.execute(transaction)).rows;
-    return { ...realm, acting_agent_id: acting.agent_id, acting_identity: acting, owner_agent_ids: owners, assignments, messages };
+        AND reaction.realm_id=message.realm_id AND reaction.environment_namespace_id=message.environment_namespace_id
+      JOIN campus_model_event_subscriptions subscription ON subscription.id=reaction.subscription_id AND subscription.school_id=message.school_id
+      CROSS JOIN owners
+      WHERE message.school_id=${input.school_id}::uuid AND message.realm_id=${realm.realm_id}::uuid
+        AND message.environment_namespace_id=${realm.environment_namespace_id} AND message.owner_agent_id=ANY(owners.ids)
+        AND message.message_kind IN ('request','task','offer') AND message.state IN ('queued','delivered','acknowledged')
+    ) SELECT owners.ids AS owner_agent_ids,
+      COALESCE((SELECT jsonb_agg(assignments ORDER BY effective_from,id) FROM assignments),'[]'::jsonb) AS assignments,
+      COALESCE((SELECT jsonb_agg(messages ORDER BY COALESCE(response_due_at,expires_at) NULLS LAST,queued_at DESC,id) FROM messages),'[]'::jsonb) AS messages
+      FROM owners`.execute(transaction)).rows[0]!;
+    return { ...realm, acting_agent_id: acting.agent_id, acting_identity: acting, ...projection };
   }
 }

@@ -67,10 +67,15 @@ describe.skipIf(!enabled || !target)("Resources custody in actual isolated COW w
         loan=await world.resources.recordReturn(next.user,f.schoolId,loan.id,{command_id:randomUUID(),expected_revision:loan.revision,observed_at:next.now,parts:[{part_id:remaining.id,quantity:1,condition:"usable"}]});
         loan=await world.resources.answer(next.user,f.schoolId,loan.id,original.questions[0]!.id,{command_id:randomUUID(),expected_revision:loan.revision,note:"Branch successor checked the remaining return"},true);
         expect(loan).toMatchObject({state:"returned",outstanding_count:0});expect(loan.questions[0]!.state).toBe("resolved");
+        expect(await world.resources.returnObligations(f.borrower,f.schoolId)).toEqual([]);
+        const fact=await world.db.selectFrom('campus_model_workspace_resource_loan_facts').select(['source_revision','outstanding_count','environment_namespace_id']).where('loan_id','=',loan.id).executeTakeFirstOrThrow();
+        expect(fact).toEqual({source_revision:loan.revision,outstanding_count:0,environment_namespace_id:world.namespace});
         const command=await world.db.selectFrom("campus_model_commands").select(["state","environment_namespace_id"]).where("school_id","=",f.schoolId).where("command_type","=","resource_loans.custody.change").executeTakeFirstOrThrow();expect(command).toEqual({state:"accepted",environment_namespace_id:world.namespace});
       });
       await sibling.run(async()=>expect(await sibling.resources.detail(f.user,f.schoolId,original.id)).toMatchObject({revision:original.revision,outstanding_count:1,custodian:{id:f.custodianPersonId},questions:[{state:"open"}]}));
       await next.run(async()=>expect(await f.resources.detail(f.user,f.schoolId,original.id)).toMatchObject({revision:original.revision,outstanding_count:1,custodian:{id:f.custodianPersonId},questions:[{state:"open"}]}));
+      expect(await sibling.run(()=>sibling.resources.returnObligations(f.borrower,f.schoolId))).toMatchObject([{id:original.id,revision:original.revision,outstanding_count:1}]);
+      expect(await next.run(()=>f.resources.returnObligations(f.borrower,f.schoolId))).toMatchObject([{id:original.id,revision:original.revision,outstanding_count:1}]);
       expect(await db.selectFrom("resource_loan_receipts").select("id").where("loan_id","=",original.id).where("action","=","custody_changed").execute()).toEqual([]);
       const notices=(source:DatabaseService)=>source.selectFrom('notifications').select('id').where('title','=','Equipment return overdue')
         .where('link','=',`/areas/resources?loan_id=${original.id}`).execute();

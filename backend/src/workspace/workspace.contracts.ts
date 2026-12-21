@@ -224,6 +224,7 @@ export interface LegacyAcademicOccurrence {
   viewer_teaches: boolean;
 }
 export interface WorkspaceRepositorySnapshot {
+  readonly read_cursor?: string;
   readonly institution: { id: string; name: string; code?: string; timezone: string };
   readonly membership_roles: readonly InstitutionMembershipRole[];
   readonly access_scope?: 'campus' | 'assigned_work';

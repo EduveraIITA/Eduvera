@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { campusEventTargets, campusEventMatchesQuery, campusLiveRelay } from '../src/lib/campus-event-invalidation';
+import { campusEventTargets, campusEventMatchesQuery, campusLiveRelay, campusSnapshotCovers } from '../src/lib/campus-event-invalidation';
 import type { CampusEventFrame } from '../src/lib/campus-event-stream';
 
 const scope = 'account-campus-live', school = 'school-a', namespace = 'live:school-a';
@@ -59,4 +59,14 @@ test('browser relay carries only bounded semantic changes and accepts no forged 
 test('known legacy source event without a refresh hint still reaches its owning view', () => {
   assert.deepEqual(campusEventTargets(event([], 'campus_dates.corrected'), school, namespace), ['calendar', 'campus-dates', 'workspace']);
   assert.deepEqual(campusEventTargets(event([], 'attendance.register.locked'), school, namespace), ['attendance', 'attendance-registers', 'activities/registers', 'workspace']);
+});
+
+
+test('complete snapshot covers only committed positions in the same cursor namespace', () => {
+  assert.equal(campusSnapshotCovers({ read_cursor: 'v2-10' }, 'v2-10'), true);
+  assert.equal(campusSnapshotCovers({ read_cursor: 'v2-9' }, 'v2-10'), false);
+  assert.equal(campusSnapshotCovers({ read_cursor: 'v2-100' }, 'v2-10'), true);
+  assert.equal(campusSnapshotCovers({ read_cursor: 'v3-1234567890abcdef-100' }, 'v3-abcdefghij123456-10'), false);
+  assert.equal(campusSnapshotCovers({ read_cursor: 'v2-9999999999999999999' }, 'v2-10'), false);
+  assert.equal(campusSnapshotCovers({}, 'v2-10'), false);
 });

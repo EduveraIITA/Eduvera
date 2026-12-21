@@ -13,30 +13,30 @@
     {
       "path": "/api/v1/events/stream/",
       "status": 200,
-      "time": 1797854274362
+      "time": 1797855054174
     },
     {
       "path": "/api/v1/workspace",
       "status": 200,
-      "time": 1797854274499
+      "time": 1797855054445
     },
     {
       "path": "/api/v1/workspace",
       "status": 200,
-      "time": 1797854276973
+      "time": 1797855056571
     },
     {
       "path": "/api/v1/workspace",
       "status": 200,
-      "time": 1797854277368
+      "time": 1797855057606
     }
   ],
   "errors": [],
   "webLocks": true,
   "streamReady": true,
-  "publishToVisibleMs": 934,
+  "publishToVisibleMs": 926,
   "updatedWorkspaceReads": 1,
-  "cancelToVisibleMs": 333,
+  "cancelToVisibleMs": 906,
   "logout": {
     "director": 204,
     "teacher": 204
