@@ -6,6 +6,7 @@ import type {
   ExecutionDataPlaneScope,
 } from "./execution-data-plane.js";
 import { ExecutionRoutingDriver } from "./execution-data-plane.js";
+import type { OutboxCommitWake } from "./outbox-commit-wake.js";
 
 type PostgresDialectConfiguration = ConstructorParameters<typeof PostgresDialect>[0];
 
@@ -18,12 +19,14 @@ export class ExecutionRoutingPostgresDialect implements Dialect {
     configuration: PostgresDialectConfiguration,
     scope: ExecutionDataPlaneScope,
     registry: ExecutionDataPlaneRegistry,
+    wake?: OutboxCommitWake,
   ) {
     this.postgres = new PostgresDialect(configuration);
     this.routingDriver = new ExecutionRoutingDriver(
       this.postgres.createDriver(),
       scope,
       registry,
+      wake,
     );
   }
 

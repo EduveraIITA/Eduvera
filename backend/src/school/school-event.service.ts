@@ -20,7 +20,7 @@ import { Client as PgClient } from "pg";
 import { sql, type Kysely, type Transaction } from "kysely";
 import type { AuthenticatedRequest, AuthUser } from "../common/request.js";
 import { config } from "../config.js";
-import { campusRoleRunsJobs, campusRoleRunsStreams } from "../campus-runtime-role.js";
+import { campusRoleRunsJobs, campusRoleRunsOutboxTimer, campusRoleRunsStreams } from "../campus-runtime-role.js";
 import { DatabaseService } from "../database/database.service.js";
 import { postgresClientConnectionConfig } from "../database/connection-policy.js";
 import type { Database } from "../database/types.js";
@@ -195,7 +195,7 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
   ) {}
 
   onApplicationBootstrap(): void {
-    if (campusRoleRunsStreams() || campusRoleRunsJobs()) void this.connectBroker();
+    if (campusRoleRunsStreams() || campusRoleRunsOutboxTimer()) void this.connectBroker();
     if (campusRoleRunsStreams()) {
       this.heartbeatTimer = setInterval(() => { void this.heartbeatAndValidateSessions(); }, HEARTBEAT_MS);
       this.heartbeatTimer.unref();
@@ -210,8 +210,8 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
       this.liveMaintenanceTimer = setInterval(() => { void this.runLiveMaintenance(); }, LIVE_MAINTENANCE_INTERVAL_MS);
       this.liveMaintenanceTimer.unref();
       void this.runLiveMaintenance();
-      this.requestLivePublish();
     }
+    if (campusRoleRunsOutboxTimer()) this.requestLivePublish();
   }
 
   async beforeApplicationShutdown(): Promise<void> {
@@ -1190,7 +1190,7 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
       connectionTimeoutMillis: config().EVENT_BROKER_CONNECT_TIMEOUT_MS,
     });
     client.on("notification", (message) => {
-      if (message.channel === OUTBOX_WAKE_CHANNEL && campusRoleRunsJobs()) {
+      if (message.channel === OUTBOX_WAKE_CHANNEL && campusRoleRunsOutboxTimer()) {
         this.liveWakeNotifications++;
         this.requestLivePublish();
       } else if (message.channel === BROKER_CHANNEL && message.payload && campusRoleRunsStreams()) {
@@ -1206,7 +1206,7 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
     try {
       await client.connect();
       if (campusRoleRunsStreams()) await client.query(`LISTEN ${BROKER_CHANNEL}`);
-      if (campusRoleRunsJobs()) await client.query(`LISTEN ${OUTBOX_WAKE_CHANNEL}`);
+      if (campusRoleRunsOutboxTimer()) await client.query(`LISTEN ${OUTBOX_WAKE_CHANNEL}`);
       if (this.shuttingDown) {
         client.removeAllListeners();
         await client.end();
@@ -1221,7 +1221,7 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
       this.brokerReady = true;
       this.reconnectAttempt = 0;
       this.logger.log("PostgreSQL event broker connected");
-      if (campusRoleRunsJobs()) this.requestLivePublish();
+      if (campusRoleRunsOutboxTimer()) this.requestLivePublish();
       if (campusRoleRunsStreams()) await this.recoverConnectedClients();
     } catch (error) {
       client.removeAllListeners();
@@ -1230,7 +1230,7 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
       this.brokerReady = false;
       this.logger.error("Unable to connect PostgreSQL event broker", error instanceof Error ? error.message : String(error));
       this.scheduleReconnect();
-      if (campusRoleRunsJobs()) this.requestLivePublish();
+      if (campusRoleRunsOutboxTimer()) this.requestLivePublish();
     }
   }
 
@@ -1250,7 +1250,7 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
     }
     if (!this.shuttingDown) {
       this.scheduleReconnect();
-      if (campusRoleRunsJobs()) this.requestLivePublish();
+      if (campusRoleRunsOutboxTimer()) this.requestLivePublish();
     }
     if (error) {
       // Idle-client errors do not guarantee that application code releases
@@ -1390,7 +1390,7 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
   /** Wake on the transaction commit, coalesce concurrent notifications, and
    * keep a bounded recovery timer for missed notifications and delayed claims. */
   private requestLivePublish(delay = 0): void {
-    if (this.shuttingDown || !campusRoleRunsJobs()) return;
+    if (this.shuttingDown || !campusRoleRunsOutboxTimer()) return;
     if (this.publishing) {
       if (delay === 0) this.livePublishRequested = true;
       return;
@@ -1417,7 +1417,7 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
   }
 
   private async publishPending(): Promise<void> {
-    if (this.shuttingDown || !campusRoleRunsJobs()) return;
+    if (this.shuttingDown || !campusRoleRunsOutboxTimer()) return;
     if (this.publishing) { this.livePublishRequested = true; return; }
     this.publishing = true;
     let delay = config().EVENT_WORKER_INTERVAL_MS;
@@ -1433,6 +1433,35 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
       const wakeRequested = this.livePublishRequested;
       this.livePublishRequested = false;
       this.requestLivePublish(wakeRequested ? 0 : delay);
+    }
+  }
+
+  /** One authenticated wake owns a bounded drain. PostgreSQL remains the
+   * durable queue and independent instances contend through SKIP LOCKED. */
+  async drainLiveOutbox(): Promise<{ scans: number; moreReady: boolean }> {
+    if (config().CAMPUS_RUNTIME_ROLE !== "outbox" || this.shuttingDown || this.publishing) {
+      throw new ServiceUnavailableException("Outbox execution is unavailable or already active.");
+    }
+    this.publishing = true;
+    const deadline = performance.now() + 20_000;
+    let scans = 0;
+    try {
+      do {
+        scans++;
+        this.livePublishScans++;
+        await this.publishPendingInSelectedEnvironment(true);
+        const ready = (await sql<{ ready: boolean }>`SELECT EXISTS(
+          SELECT 1 FROM event_outbox WHERE published_at IS NULL AND dead_lettered_at IS NULL
+            AND suppressed_at IS NULL AND available_at<=now()
+            AND (claim_expires_at IS NULL OR claim_expires_at<=now())) AS ready`.execute(this.db)).rows[0]!.ready;
+        if (!ready) return { scans, moreReady: false };
+      } while (scans < 8 && performance.now() < deadline);
+      return { scans, moreReady: true };
+    } catch (error) {
+      this.lastPublishFailedAt = executionNow();
+      throw error;
+    } finally {
+      this.publishing = false;
     }
   }
 

@@ -11,7 +11,11 @@ const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   DEPLOYMENT_ENVIRONMENT: z.enum(["development", "test", "stage", "production"]).optional(),
   PORT: z.coerce.number().int().min(1).max(65535).default(8000),
-  CAMPUS_RUNTIME_ROLE: z.enum(["combined", "api", "stream", "worker"]).default("combined"),
+  CAMPUS_RUNTIME_ROLE: z.enum(["combined", "api", "stream", "worker", "outbox"]).default("combined"),
+  CAMPUS_OUTBOX_RESIDENT: booleanString("true"),
+  OUTBOX_WORKER_AUDIENCE: z.string().url().optional(),
+  OUTBOX_WORKER_INVOKER_EMAIL: z.string().email().optional(),
+  OUTBOX_WAKE_PUBSUB_TOPIC: z.string().regex(/^projects\/[a-z][a-z0-9-]{4,62}\/topics\/[A-Za-z][A-Za-z0-9._~+%-]{2,254}$/u).optional(),
   HOST: z.string().default("127.0.0.1"),
   DATABASE_URL: z.string().min(1),
   CAMPUS_SIMULATION_DATABASE_URL: z.string().min(1).optional(),
@@ -159,6 +163,23 @@ export function loadConfig() {
     throw new Error("SIMULATION_RUN_STORAGE_RESERVATION_BYTES cannot exceed the institution storage budget.");
   }
 
+  if (value.OUTBOX_WAKE_PUBSUB_TOPIC && value.CAMPUS_RUNTIME_ROLE !== "api" && value.CAMPUS_RUNTIME_ROLE !== "worker") {
+    throw new Error("Managed outbox wake publication is available to the separate Live API and owner worker roles.");
+  }
+  if (value.CAMPUS_RUNTIME_ROLE === "outbox") {
+    if (!value.OUTBOX_WORKER_AUDIENCE || !value.OUTBOX_WORKER_INVOKER_EMAIL) {
+      throw new Error("Request-woken outbox requires an explicit OIDC audience and invoker identity.");
+    }
+    if (new URL(value.OUTBOX_WORKER_AUDIENCE).protocol !== "https:") {
+      throw new Error("OUTBOX_WORKER_AUDIENCE must use HTTPS.");
+    }
+  }
+  if (value.CAMPUS_RUNTIME_ROLE === "worker" && !value.CAMPUS_OUTBOX_RESIDENT && !value.OUTBOX_WAKE_PUBSUB_TOPIC) {
+    throw new Error("A separate owner worker without a resident publisher requires the managed outbox wake topic.");
+  }
+  if (value.CAMPUS_RUNTIME_ROLE === "combined" && !value.CAMPUS_OUTBOX_RESIDENT) {
+    throw new Error("Combined runtime requires its resident outbox publisher.");
+  }
   if (managedDeployment) {
     if (!value.EVENT_DATABASE_URL) throw new Error("EVENT_DATABASE_URL is required for stage and production deployments");
     assertPostgreSqlConnectionPolicy(value.EVENT_DATABASE_URL, {

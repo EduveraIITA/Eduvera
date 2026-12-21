@@ -1,0 +1,12 @@
+
+ RUN  v3.2.7 /private/tmp/thatcampus-event-checkout.moEUrx/backend
+
+ ✓ test/outbox-commit-wakeup.integration.test.ts (3 tests) 4516ms
+   ✓ Transactional outbox wake > retains accepted events while idle and drains only on a bounded request  3549ms
+   ✓ Transactional outbox wake > publishes the managed wake only after accepted Live commit and pool release, including savepoint rollback  403ms
+   ✓ Transactional outbox wake > wakes only after the accepted source commit, coalesces a batch and never sends a rolled-back event wake  563ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  22:01:05
+   Duration  4.97s (transform 173ms, setup 0ms, collect 345ms, tests 4.52s, environment 0ms, prepare 25ms)

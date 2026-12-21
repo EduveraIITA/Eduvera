@@ -15,6 +15,8 @@ import { rateLimitHook } from "./common/rate-limit.js";
 import { config } from "./config.js";
 import { campusRoleAllowsRequest, campusRoleServesApp } from "./campus-runtime-role.js";
 import { DatabaseService } from "./database/database.service.js";
+import { SchoolEventService } from "./school/school-event.service.js";
+import { registerOutboxWakeRoute } from "./school/outbox-wake-route.js";
 import { registerWebAssets, WEB_ASSET_IMAGE_SOURCES, WEB_ASSET_SCRIPT_SOURCES } from "./web-assets.js";
 
 async function bootstrap(): Promise<void> {
@@ -70,6 +72,12 @@ async function bootstrap(): Promise<void> {
     reply.header("X-Request-ID", requestId);
   });
   server.addHook("onRequest", rateLimitHook(database));
+  if (settings.CAMPUS_RUNTIME_ROLE === "outbox") {
+    registerOutboxWakeRoute(server, app.get(SchoolEventService), {
+      audience: settings.OUTBOX_WORKER_AUDIENCE!,
+      invokerEmail: settings.OUTBOX_WORKER_INVOKER_EMAIL!,
+    });
+  }
   app.useGlobalFilters(new ApiExceptionFilter());
 
   const swagger = new DocumentBuilder().setTitle("ThatCampus API").setDescription("Versioned APIs powering ThatCampus web and native experiences.").setVersion("1.0.0").addCookieAuth(settings.SESSION_COOKIE_NAME).addBearerAuth({ type: "http", scheme: "bearer", description: "Opaque native session issued by /api/v1/auth/native/login/." }, "native-session").build();

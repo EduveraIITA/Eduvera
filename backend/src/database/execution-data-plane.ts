@@ -1,6 +1,8 @@
+import type { OutboxCommitWake, OutboxWakeMarker } from "./outbox-commit-wake.js";
 import { Injectable } from "@nestjs/common";
 import { executionEnvironmentStorage } from "../campus-model-core/execution-time.runtime.js";
 import type {
+  CompiledQuery,
   DatabaseConnection,
   Driver,
   QueryCompiler,
@@ -550,6 +552,7 @@ export class ExecutionDataPlaneRegistry {
 interface RoutedConnectionOwner {
   readonly driver: Driver;
   readonly connection: DatabaseConnection;
+  readonly wake?: OutboxWakeMarker;
 }
 
 /**
@@ -565,6 +568,7 @@ export class ExecutionRoutingDriver implements Driver {
     private readonly live: Driver,
     private readonly scope: ExecutionDataPlaneScope,
     private readonly registry: ExecutionDataPlaneRegistry,
+    private readonly outboxWake?: OutboxCommitWake,
   ) {}
 
   async init(): Promise<void> {
@@ -577,28 +581,43 @@ export class ExecutionRoutingDriver implements Driver {
     const driver = environment?.kind === "simulation"
       ? this.registry.driverFor(environment)
       : this.live;
-    const connection = await driver.acquireConnection();
+    const wake = driver === this.live ? this.outboxWake?.marker() : undefined;
+    const connection = wake ? await this.outboxWake!.acquire(wake, () => driver.acquireConnection()) : await driver.acquireConnection();
     const routed: DatabaseConnection = {
-      executeQuery: (query) => connection.executeQuery(query),
+      executeQuery: async <R>(query: CompiledQuery) => {
+        if (!wake) return connection.executeQuery<R>(query);
+        const pendingBefore = wake.pending;
+        try {
+          const answer = await connection.executeQuery<R>(query);
+          this.outboxWake!.querySucceeded(wake);
+          return answer;
+        } catch (error) {
+          this.outboxWake!.queryFailed(wake, pendingBefore);
+          throw error;
+        }
+      },
       streamQuery: (query, chunkSize) => connection.streamQuery(query, chunkSize),
     };
-    this.owners.set(routed, { driver, connection });
+    this.owners.set(routed, { driver, connection, ...(wake ? { wake } : {}) });
     return routed;
   }
 
   async beginTransaction(connection: DatabaseConnection, settings: TransactionSettings): Promise<void> {
     const owner = this.owner(connection);
     await owner.driver.beginTransaction(owner.connection, settings);
+    if (owner.wake) this.outboxWake!.begin(owner.wake);
   }
 
   async commitTransaction(connection: DatabaseConnection): Promise<void> {
     const owner = this.owner(connection);
     await owner.driver.commitTransaction(owner.connection);
+    if (owner.wake) this.outboxWake!.commit(owner.wake);
   }
 
   async rollbackTransaction(connection: DatabaseConnection): Promise<void> {
     const owner = this.owner(connection);
     await owner.driver.rollbackTransaction(owner.connection);
+    if (owner.wake) this.outboxWake!.rollback(owner.wake);
   }
 
   async savepoint(
@@ -609,6 +628,7 @@ export class ExecutionRoutingDriver implements Driver {
     const owner = this.owner(connection);
     if (!owner.driver.savepoint) throw new Error("The selected data plane does not support savepoints.");
     await owner.driver.savepoint(owner.connection, savepointName, compileQuery);
+    if (owner.wake) this.outboxWake!.savepoint(owner.wake, savepointName);
   }
 
   async rollbackToSavepoint(
@@ -619,6 +639,7 @@ export class ExecutionRoutingDriver implements Driver {
     const owner = this.owner(connection);
     if (!owner.driver.rollbackToSavepoint) throw new Error("The selected data plane does not support savepoints.");
     await owner.driver.rollbackToSavepoint(owner.connection, savepointName, compileQuery);
+    if (owner.wake) this.outboxWake!.rollbackTo(owner.wake, savepointName);
   }
 
   async releaseSavepoint(
@@ -629,12 +650,14 @@ export class ExecutionRoutingDriver implements Driver {
     const owner = this.owner(connection);
     if (!owner.driver.releaseSavepoint) throw new Error("The selected data plane does not support savepoints.");
     await owner.driver.releaseSavepoint(owner.connection, savepointName, compileQuery);
+    if (owner.wake) this.outboxWake!.releaseSavepoint(owner.wake, savepointName);
   }
 
   async releaseConnection(connection: DatabaseConnection): Promise<void> {
     const owner = this.owner(connection);
     this.owners.delete(connection);
     await owner.driver.releaseConnection(owner.connection);
+    if (owner.wake) await this.outboxWake!.afterRelease(owner.wake);
   }
 
   async destroy(): Promise<void> {

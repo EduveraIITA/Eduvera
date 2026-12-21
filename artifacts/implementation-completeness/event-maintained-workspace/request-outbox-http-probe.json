@@ -1,0 +1,33 @@
+[
+  {
+    "path": "/readyz",
+    "status": 200,
+    "body": {
+      "status": "ready",
+      "database": "ok",
+      "events": "publisher-request",
+      "runtime_role": "outbox"
+    }
+  },
+  {
+    "path": "/internal/outbox/drain",
+    "status": 401,
+    "body": {
+      "message": "Worker identity required."
+    }
+  },
+  {
+    "path": "/api/v1/workspace",
+    "status": 404,
+    "body": {
+      "message": "This request is unavailable on this campus service."
+    }
+  },
+  {
+    "path": "/api/v1/events/stream/",
+    "status": 404,
+    "body": {
+      "message": "This request is unavailable on this campus service."
+    }
+  }
+]

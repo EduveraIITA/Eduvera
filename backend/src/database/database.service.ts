@@ -9,6 +9,7 @@ import {
 } from "./execution-data-plane.js";
 import { ExecutionRoutingPostgresDialect } from "./execution-routing-postgres.dialect.js";
 import type { Database } from "./types.js";
+import { ManagedOutboxWakePublisher, OutboxCommitWake } from "./outbox-commit-wake.js";
 import { DatabaseQueryMetrics } from "./query-metrics.js";
 import { DatabasePoolTelemetry, type DatabasePoolSnapshot } from "./pool-telemetry.js";
 
@@ -31,8 +32,13 @@ export class DatabaseService extends Kysely<Database> implements OnApplicationSh
       purpose: "application",
       requireRemoteTls: settings.DEPLOYMENT_ENVIRONMENT === "stage" || settings.DEPLOYMENT_ENVIRONMENT === "production",
     });
+    const logger = new Logger(DatabaseService.name);
+    const publisher = settings.OUTBOX_WAKE_PUBSUB_TOPIC ? new ManagedOutboxWakePublisher(settings.OUTBOX_WAKE_PUBSUB_TOPIC,
+      () => logger.warn({ event: "managed_outbox_wake_failed" })) : undefined;
+    const wake = publisher ? new OutboxCommitWake(() => publisher.wake()) : undefined;
     const pool = new Pool({
       ...connection,
+      ...(wake ? { options: "-c thatcampus.request_wake_enabled=on -c client_min_messages=notice" } : {}),
       max: settings.DATABASE_POOL_MAX,
       idleTimeoutMillis: 30_000,
       connectionTimeoutMillis: 5_000,
@@ -43,7 +49,7 @@ export class DatabaseService extends Kysely<Database> implements OnApplicationSh
     const executionScope = scope ?? new ExecutionDataPlaneScope();
     const dataPlaneRegistry = registry ?? new ExecutionDataPlaneRegistry();
     const queries=new DatabaseQueryMetrics();
-    const logger = new Logger(DatabaseService.name);
+    if (wake) pool.on("release", (_error, client) => wake.detach(client));
     // node-postgres emits errors on idle connections after a primary restart
     // or failover. The pool removes that client; handle the event so it can
     // acquire a replacement without crashing the application process.
@@ -56,11 +62,16 @@ export class DatabaseService extends Kysely<Database> implements OnApplicationSh
         // Kysely's structural adapter uses Promise acquisition. The original pg
         // Pool and its Promise/callback overloads remain untouched.
         { pool: {
-          connect: () => poolTelemetry.observeAcquisition(() => pool.connect()),
+          connect: async () => {
+            const client = await poolTelemetry.observeAcquisition(() => pool.connect());
+            wake?.attach(client);
+            return client;
+          },
           end: () => pool.end(),
         } },
         executionScope,
         dataPlaneRegistry,
+        wake,
       ),
       log(event){queries.record(event.queryDurationMillis,event.level==='error');},
     });

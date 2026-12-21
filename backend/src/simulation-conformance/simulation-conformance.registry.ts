@@ -5,7 +5,7 @@ import type { EXECUTION_EFFECT_KINDS } from "../campus-model-core/execution-effe
  * rewrite a stale lock unless this number is increased first, so accepting
  * platform drift always leaves a reviewed Simulation change in the diff.
  */
-export const SIMULATION_CONFORMANCE_REVISION = 815 as const;
+export const SIMULATION_CONFORMANCE_REVISION = 818 as const;
 
 export const SIMULATION_DATA_PLANE_CAPABILITIES = Object.freeze([
   "snapshot",
@@ -966,6 +966,7 @@ export interface SimulationWorkerRegistration {
 
 /** Exact native timer inventory. AST verification rejects additions and count drift. */
 export const SIMULATION_WORKER_REGISTRY = Object.freeze([
+  { file: "backend/src/database/outbox-commit-wake.ts", owner: "ManagedOutboxWakePublisher", disposition: "live_control_plane", interval_calls: 0, timeout_calls: 2, conformance: "not_applicable", rationale: "Coalesces only committed Live wake hints and bounds the managed transport call; Simulation never acquires this publisher." },
   { file: "backend/src/agent/agent.service.ts", owner: "AgentService", disposition: "request_timeout", interval_calls: 0, timeout_calls: 2, conformance: "not_applicable", rationale: "Bounds remote AI work and fresh source-visibility checks before displaying or externally delivering a retained answer. Agent transport remains explicitly Live-only; neither deadline advances campus domain state." },
   { file: "backend/src/agent/providers.ts", owner: "GeminiAgentModel", disposition: "request_timeout", interval_calls: 0, timeout_calls: 1, conformance: "not_applicable", evidence: ["safety:assistant-vertex-deadlines"], rationale: "Bounds token counts, generation attempts and the enclosing step in the Live Assistant. The timer aborts provider waits. Campus clocks and domain execution retain their owning boundaries." },
   { file: "backend/src/agent/channels/channel.service.ts", owner: "AgentChannelService", disposition: "live_control_plane", interval_calls: 1, timeout_calls: 1, conformance: "not_applicable", evidence: ["safety:external-agent-channel"], rationale: "External assistant-channel linking and provider delivery are provider administration. They remain outside Simulation; no Simulation route may invoke this worker or a channel provider." },

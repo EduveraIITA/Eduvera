@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { campusRoleAllowsRequest, campusRoleRunsJobs, campusRoleRunsStreams, campusRoleServesApp } from "../src/campus-runtime-role.js";
+import { campusRoleAllowsRequest, campusRoleRunsJobs, campusRoleRunsOutboxTimer, campusRoleRunsStreams, campusRoleServesApp } from "../src/campus-runtime-role.js";
 
 describe("independently budgeted DT Core runtime roles",()=>{
   it("preserves combined development and isolates short API, streams and scheduled work",()=>{
@@ -18,5 +18,14 @@ describe("independently budgeted DT Core runtime roles",()=>{
     expect(campusRoleAllowsRequest("worker","GET","/api/v1/events/stream/")).toBe(false);
     expect(campusRoleAllowsRequest("api","GET","/api/v1/events/stream/")).toBe(false);
     expect(campusRoleAllowsRequest("api","GET","/api/v1/workspace")).toBe(true);
+    expect(campusRoleAllowsRequest("outbox","POST","/internal/outbox/drain")).toBe(true);
+    expect(campusRoleAllowsRequest("outbox","GET","/internal/outbox/drain")).toBe(false);
+    expect(campusRoleAllowsRequest("outbox","GET","/api/v1/workspace")).toBe(false);
+    for(const role of ["combined","api","stream","worker"] as const) {
+      expect(campusRoleAllowsRequest(role,"POST","/internal/outbox/drain")).toBe(false);
+    }
+    expect(campusRoleRunsOutboxTimer("worker",true)).toBe(true);
+    expect(campusRoleRunsOutboxTimer("worker",false)).toBe(false);
+    expect(campusRoleRunsOutboxTimer("outbox",true)).toBe(false);
   });
 });
