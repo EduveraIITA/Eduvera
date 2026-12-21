@@ -1,0 +1,9 @@
+
+> thatcampus-node-backend@1.0.0 build
+> npm run simulation:conformance && tsc -p tsconfig.build.json
+
+
+> thatcampus-node-backend@1.0.0 simulation:conformance
+> node --import tsx scripts/verify-simulation-conformance.ts
+
+Simulation conformance lock verified (sha256:0abcdd8d0d27e9832ccc968c91cfb27b56f83f72f401a0a9561443d70fdeb2e6).

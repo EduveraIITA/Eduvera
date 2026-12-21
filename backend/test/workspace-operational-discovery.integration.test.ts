@@ -103,6 +103,9 @@ describe.skipIf(!enabled)("Core batched operational discovery",()=>{
         if(user.id===f.borrower.id)expect(actual?.resources.has_loans).toBe(true);
         await repository.assertReadAuthority(snapshot.read_authority!);
       }
+      const beforeRevocation=await repository.load({user_id:f.borrower.id,school_id:f.schoolId,at:new Date(f.now),execution_environment:environment});
+      await db.updateTable("school_memberships").set({is_active:false}).where("school_id","=",f.schoolId).where("user_id","=",f.borrower.id).execute();
+      await expect(repository.assertReadAuthority(beforeRevocation.read_authority!)).rejects.toThrow("access changed while loading");
     });
   },60000);
 });

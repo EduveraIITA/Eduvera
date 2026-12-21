@@ -56,7 +56,7 @@ describe.runIf(enabled)("Academic personal schedule and institution oversight", 
       expect(recovered?.attendanceFacts).toEqual(teacher);
       expect(recovered?.nextTransition).toBe(due);
       for(const mode of ["daily_class","none"] as const) {
-        await db.updateTable("institution_operating_rules").set({attendance_academic_mode:mode}).where("school_id","=",f.schoolId).execute();
+        await sql`UPDATE institution_operating_rules SET attendance_academic_mode=${mode} WHERE school_id=${f.schoolId}::uuid`.execute(db);
         expect(await read(f.teacher.id,true,false,mode)).toEqual(await read(f.teacher.id,true,false));
         expect(await read(f.owner.id,true,true,mode)).toEqual(await read(f.owner.id,true,true));
       }

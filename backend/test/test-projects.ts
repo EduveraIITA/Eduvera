@@ -30,6 +30,8 @@ export const FAST_TEST_FILES = [
   "canonical-message-links.test.ts",
   "canonical-responsibility-workspace-links.test.ts",
   "campus-model-core-persistence-boundary.test.ts",
+  "campus-runtime-role.test.ts",
+  "outbox-wake-route.test.ts",
   "current-account-endpoint-projection.test.ts",
   "campus-scenario-rate-limit.test.ts",
   "campus-scene-import.provider.test.ts",

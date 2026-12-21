@@ -1,0 +1,17 @@
+✔ Cloudflare execution context is not mistaken for the upstream fetch function (9.81625ms)
+✔ only app2 routes to its isolated DT origin; existing hosts never proxy (0.711542ms)
+✔ the internal wake endpoint is never forwarded from the public gateway (0.142541ms)
+✔ native bearer and browser cookie/Origin remain separate and forwarded without invention (0.39725ms)
+✔ body/HTTP errors stream once and trusted client IP replaces spoofed forwarding headers (0.425166ms)
+✔ an interrupted write is never replayed or reported as a confirmed failure (0.149458ms)
+✔ deployment owns a separate Worker and only the new custom domain (0.349417ms)
+✔ origin responses including readiness failures and HTML never enter gateway caches (0.350458ms)
+✔ split streaming route retains the same public authentication and never sends ordinary reads or writes to it (0.524958ms)
+ℹ tests 9
+ℹ suites 0
+ℹ pass 9
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 48.084167

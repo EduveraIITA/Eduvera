@@ -1,7 +1,7 @@
 import { executionEnvironmentStorage, executionNow } from "../campus-model-core/execution-time.runtime.js";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { createHash } from "node:crypto";
-import { sql, type Kysely, type Selectable, type Transaction } from "kysely";
+import { sql, type Kysely, type RawBuilder, type Selectable, type Transaction } from "kysely";
 import { z } from "zod";
 import type { AuthUser } from "../common/request.js";
 import { DatabaseService } from "../database/database.service.js";
@@ -131,7 +131,7 @@ export class DepartureCoordinationService {
           JOIN transport_routes route ON route.school_id=trip.school_id AND route.id=trip.route_id JOIN users target ON target.id=swap.target_user_id
         WHERE swap.school_id=${schoolId}::uuid AND swap.requester_user_id=${user.id}::uuid AND swap.status IN('submitted','accepted')
           AND EXISTS(SELECT 1 FROM school_memberships m WHERE m.school_id=swap.school_id AND m.user_id=${user.id}::uuid AND m.is_active AND m.role IN('staff','admin'))`;
-      type SourceRow<T> = T extends import("kysely").RawBuilder<infer Row> ? { [Key in keyof Row]: Row[Key] extends Date ? string : Row[Key] } : never;
+      type SourceRow<T> = T extends RawBuilder<infer Row> ? { [Key in keyof Row]: Row[Key] extends Date ? string : Row[Key] } : never;
       const sources=(await sql<{
         familyTrips:SourceRow<typeof familyTripsQuery>[]; plans:SourceRow<typeof plansQuery>[];
         requests:SourceRow<typeof requestsQuery>[]; exceptions:SourceRow<typeof exceptionsQuery>[];

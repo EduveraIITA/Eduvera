@@ -6,6 +6,7 @@ import { executionRealtimeBinding, executionRealtimeCursor } from "../school/exe
 import { liveSessionExecutionEnvironment } from "../auth/session-execution-environment.js";
 import { HUMAN_AGENT_IDENTITY_PORT, type HumanAgentIdentityPort } from "../campus-model-core/human-agent-identity.port.js";
 import type { WorkspaceReadAuthority } from "../campus-model-core/workspace-read-authority.js";
+import { currentAccountEndpointsForAccounts } from "../campus-model-core/human-agent-account-projections.js";
 import { executionEnvironmentStorage } from "../campus-model-core/execution-time.runtime.js";
 import { primaryClassCampus } from "../common/class-campus-view.js";
 import { sameTeachingCalendar } from "../common/academic-teaching-periods.js";
@@ -300,16 +301,24 @@ export class WorkspaceRepository {
     const school = authority.actor.school_id, user = authority.actor.user_id;
     const current = liveSessionExecutionEnvironment(school).environment;
     if (current?.kind !== "live") throw new ForbiddenException("The selected campus access could not be confirmed.");
-    await executionEnvironmentStorage.run(current, () => this.db.transaction().setIsolationLevel("repeatable read").execute(async tx => {
-      const identity = await this.identities!.resolveAccountEndpoint(tx, { school_id: school, user_id: user, at: current.clock.nowIso() });
-      if (!identity.acting || identity.agent_id !== authority.actor.agent_id || identity.person_id !== authority.actor.person_id
-        || identity.endpoint_id !== authority.actor.endpoint_id)
-        throw new ForbiddenException("Your campus access changed while loading. Open the workspace again.");
-      const access = (await workspaceMembershipAccess(user,school,current.clock.now()).execute(tx)).rows[0]!;
-      if (access.role !== authority.role || JSON.stringify(workspaceMembershipSources(school,access)) !== JSON.stringify(authority.sources)
-        || JSON.stringify(access.memberships.map(item => `${item.role}:${item.access_scope}`).sort()) !== JSON.stringify(authority.membershipKeys))
-        throw new ForbiddenException("Your campus access changed while loading. Open the workspace again.");
-    }));
+    const at = current.clock.now();
+    // One statement gives both authoritative relations the same PostgreSQL
+    // MVCC snapshot. The Core endpoint selector has the same preferred current
+    // account ordering as the command resolver without taking command locks.
+    const fenced = await executionEnvironmentStorage.run(current, async () => (await sql<{
+      namespace: string | null;
+      identity: { agent_id: string; person_id: string; endpoint_id: string } | null;
+      access: WorkspaceMembershipAccess;
+    }>`SELECT current_setting('thatcampus.namespace_id',true) AS namespace,
+      (SELECT to_jsonb(identity) FROM (${currentAccountEndpointsForAccounts(sql`${school}`,sql`${[user]}::uuid[]`,at)}) identity) AS identity,
+      (SELECT to_jsonb(access) FROM (${workspaceMembershipAccess(user,school,at)}) access) AS access`.execute(this.db)).rows[0]!);
+    const { identity, access } = fenced;
+    if ((fenced.namespace && fenced.namespace !== authority.namespace) || !identity
+      || identity.agent_id !== authority.actor.agent_id || identity.person_id !== authority.actor.person_id
+      || identity.endpoint_id !== authority.actor.endpoint_id || access.role !== authority.role
+      || JSON.stringify(workspaceMembershipSources(school,access)) !== JSON.stringify(authority.sources)
+      || JSON.stringify(access.memberships.map(item => `${item.role}:${item.access_scope}`).sort()) !== JSON.stringify(authority.membershipKeys))
+      throw new ForbiddenException("Your campus access changed while loading. Open the workspace again.");
   }
 
   private async messages(

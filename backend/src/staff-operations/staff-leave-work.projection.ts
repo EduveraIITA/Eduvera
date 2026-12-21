@@ -109,7 +109,7 @@ export class StaffLeaveWorkProjection {
       const empty: StaffLeaveDiscovery = { has_personal_staff_work: false, can_review_staff_leave: false, coverage_available: false, source_revisions: [] };
       const identity = await resolveWorkspaceReadActor(this.identities, db, { school_id: schoolId, user_id: user.id, at: at.toISOString() });
       if (!identity.acting) return empty;
-      const facts = preloaded ?? (await staffLeaveDiscoveryFacts(schoolId, user.id, identity.person_id!).execute(db)).rows[0]!;
+      const facts = preloaded ?? (await staffLeaveDiscoveryFacts(schoolId, user.id, identity.person_id).execute(db)).rows[0]!;
       const result = staffLeaveDiscoveryBase(facts);
       if (!facts.memberships.length) return result;
       const sourceRevisions = result.source_revisions;

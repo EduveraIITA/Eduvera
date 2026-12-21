@@ -57,7 +57,7 @@ describe.skipIf(!isolated)("Community Workspace owner reads",()=>{
     const next=async(userId:string,personId:string,admin:boolean,instant=at)=>(await sql<{next:Date|null}>`SELECT ${workspaceHiddenTransition({
       schoolId,userId,personId,agentId:userId===f.owner.id?ownerIdentity.agent_id:guardianIdentity.agent_id,namespace:`live:${schoolId}`,at:instant,institutionCommunication:admin,sis:admin,admin,effectiveUntil:null
     })} AS next`.execute(db)).rows[0]!.next;
-    const {due_at:due}=await db.selectFrom("school_notices").select("due_at").where("id","=",staffNotice.id).executeTakeFirstOrThrow();
+    const {due_at:due}=(await sql<{due_at:Date|null}>`SELECT due_at FROM school_notices WHERE id=${staffNotice.id}::uuid`.execute(db)).rows[0]!;
     const civil=(await sql<{next:Date}>`SELECT ((${at}::timestamptz AT TIME ZONE timezone)::date+1)::timestamp AT TIME ZONE timezone AS next FROM schools WHERE id=${schoolId}::uuid`.execute(db)).rows[0]!.next;
     expect((await next(f.owner.id,ownerIdentity.person_id,true))?.toISOString()).toBe(new Date(Math.min(new Date(due!).getTime()+1,new Date(civil).getTime())).toISOString());
     expect((await next(f.guardian.id,guardianIdentity.person_id,false))?.toISOString()).toBe(new Date(civil).toISOString());

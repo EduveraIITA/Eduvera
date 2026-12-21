@@ -1,10 +1,12 @@
-import { Inject, Injectable, Optional } from "@nestjs/common";
+import { ConflictException, ForbiddenException, Inject, Injectable, Optional } from "@nestjs/common";
 import { sql, type Transaction } from "kysely";
 import type { Database } from "../database/types.js";
 import { ExecutionDataPlaneScope } from "../database/execution-data-plane.js";
 import { z } from "zod";
 import { HUMAN_AGENT_IDENTITY_PORT, type HumanAgentIdentityPort } from "./human-agent-identity.port.js";
-import { resolveOperationalRealmScope } from "./operational-realm.js";
+import { executionNamespaceForSchool, operationalRealmCandidate, operationalRealmScopeSchema, resolveOperationalRealmScope } from "./operational-realm.js";
+import { currentAccountEndpointsForAccounts } from "./human-agent-account-projections.js";
+import type { ActingHumanAgentIdentity } from "./human-agent-identity.port.js";
 import type {
   EffectiveAgentWorkProjection, EffectiveResponsibilityRecord, OwnedOperationalMessageRecord,
   ResponsibilityProjectionPort,
@@ -67,15 +69,30 @@ export class ResponsibilityProjectionService implements ResponsibilityProjection
     `.execute(transaction)).rows;
   }
 
+  private async readLiveActorRealm(transaction:Transaction<Database>,input:Parameters<ResponsibilityProjectionPort["loadEffectiveAgentWork"]>[1]) {
+    const namespace=executionNamespaceForSchool(input.school_id,input.execution_environment??undefined);
+    const row=(await sql<{namespace:string|null;realm_id:string;legacy_school_id:string;namespace_found:boolean;
+      identity:Omit<ActingHumanAgentIdentity,"acting"|"school_id">|null}>`SELECT realm.*,
+        current_setting('thatcampus.namespace_id',true) AS namespace,
+        (SELECT to_jsonb(identity) FROM (${currentAccountEndpointsForAccounts(sql`${input.school_id}`,sql`${[input.user_id]}::uuid[]`,input.at)}) identity) AS identity
+        FROM (${operationalRealmCandidate(input.school_id,namespace)}) realm`.execute(transaction)).rows[0];
+    if(!row)throw new ConflictException("The institution is not connected to an operational realm.");
+    if(!row.namespace_found)throw new ConflictException("The execution namespace is unavailable for this operational realm.");
+    if(row.namespace&&row.namespace!==namespace)throw new ForbiddenException("Account identity requires the selected execution data plane.");
+    const acting:ActingHumanAgentIdentity|null=row.identity?{acting:true,school_id:input.school_id,...row.identity}:null;
+    return {realm:operationalRealmScopeSchema.parse({realm_id:row.realm_id,legacy_school_id:row.legacy_school_id,environment_namespace_id:namespace}),acting};
+  }
+
   async loadEffectiveAgentWork(
     transaction: Transaction<Database>,
     input: Parameters<ResponsibilityProjectionPort["loadEffectiveAgentWork"]>[1],
   ): Promise<EffectiveAgentWorkProjection> {
-    const realm = await resolveOperationalRealmScope(transaction, input.school_id, input.execution_environment ?? undefined);
-    const acting = await this.identities.resolveAccountEndpoint(transaction, {
-      school_id: input.school_id, user_id: input.user_id, at: input.at.toISOString(),
-    });
-    if (!acting.acting) return { ...realm, acting_agent_id: null, owner_agent_ids: [], assignments: [], messages: [] };
+    const read = input.execution_environment?.kind === "live"
+      ? await this.readLiveActorRealm(transaction,input)
+      : { realm: await resolveOperationalRealmScope(transaction, input.school_id, input.execution_environment ?? undefined),
+          acting: await this.identities.resolveAccountEndpoint(transaction, {school_id:input.school_id,user_id:input.user_id,at:input.at.toISOString()}) };
+    const { realm, acting } = read;
+    if (!acting?.acting) return { ...realm, acting_agent_id: null, owner_agent_ids: [], assignments: [], messages: [] };
     // Teams, retained responsibilities and actionable messages constitute one
     // Core read model. Fetch them set-wise with a single effective-owner set.
     const projection = (await sql<{

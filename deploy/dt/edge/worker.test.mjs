@@ -19,10 +19,15 @@ test('only app2 routes to its isolated DT origin; existing hosts never proxy', a
     const result = await proxyDigitalTwin(new Request(`https://${host}/api/v1/workspace`), env, () => { throw new Error('Must not proxy'); });
     assert.equal(result.status, 404);
   }
-  for (const target of ['https://eduvera-stage-367469594690.asia-south1.run.app', 'http://localhost:8000', 'https://thatcampus-dt-367469594690.asia-south1.run.app@evil.example']) {
+  for (const target of ['https://eduvera-stage-367469594690.asia-south1.run.app', 'http://localhost:8000', 'https://thatcampus-dt-367469594690.asia-south1.run.app@evil.example', 'https://thatcampus-dt-outbox-367469594690.asia-south1.run.app']) {
     const result = await proxyDigitalTwin(new Request('https://app2.thatcampus.com/readyz'), { DT_ORIGIN_URL: target }, () => { throw new Error('Must not proxy'); });
     assert.equal(result.status, 503);
   }
+});
+
+test('the internal wake endpoint is never forwarded from the public gateway', async () => {
+  const result=await proxyDigitalTwin(new Request('https://app2.thatcampus.com/internal/outbox/drain',{method:'POST',body:'{}'}),env,()=>{throw Error('Must not proxy')});
+  assert.equal(result.status,404);
 });
 
 test('native bearer and browser cookie/Origin remain separate and forwarded without invention', async () => {

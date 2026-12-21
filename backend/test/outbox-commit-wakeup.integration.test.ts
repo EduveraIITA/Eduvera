@@ -49,7 +49,7 @@ describe.runIf(enabled)("Transactional outbox wake",()=>{
     const fixture=await createCampusDatesFixture(db);
     const pool=new Pool({connectionString:source,max:1,options:"-c thatcampus.request_wake_enabled=on -c client_min_messages=notice"});
     let wakes=0;
-    const signal=new OutboxCommitWake(async()=>{expect(pool.idleCount).toBe(1);wakes++;});
+    const signal=new OutboxCommitWake(()=>{expect(pool.idleCount).toBe(1);wakes++;return Promise.resolve();});
     pool.on("release",(_error,client)=>signal.detach(client));
     const routed=new Kysely<Database>({dialect:new ExecutionRoutingPostgresDialect({pool:{connect:async()=>{
       const client=await pool.connect();signal.attach(client);return client;

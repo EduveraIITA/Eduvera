@@ -44,6 +44,19 @@ export function executionNamespaceForSchool(
   return environment.namespace_id;
 }
 
+/** The exact realm and active namespace relation shared by owner commands and
+ * read-only Core snapshots. Commands retain their existing row lock. */
+export function operationalRealmCandidate(schoolId: string, namespaceId: string, lock = false) {
+  return sql<RealmRow & { namespace_found: boolean }>`
+    SELECT realm.id AS realm_id,realm.legacy_school_id,EXISTS(
+      SELECT 1 FROM execution_environment_namespaces namespace
+      WHERE namespace.namespace_id=${namespaceId} AND namespace.realm_id=realm.id AND namespace.status='active'
+    ) AS namespace_found
+    FROM operational_realms realm
+    WHERE realm.legacy_school_id=${schoolId}::uuid AND realm.status IN ('setup','active')
+    ${lock ? sql`FOR SHARE OF realm` : sql``}`;
+}
+
 /**
  * Resolves the compatibility school key into the new domain-neutral realm and
  * server-selected environment namespace. Simulation namespaces are registered
@@ -55,14 +68,7 @@ export async function resolveOperationalRealmScope(
   environment: ExecutionEnvironment | undefined,
 ): Promise<OperationalRealmScope> {
   const namespaceId = executionNamespaceForSchool(schoolId, environment);
-  const realm = (await sql<RealmRow & { namespace_found: boolean }>`
-    SELECT realm.id AS realm_id,realm.legacy_school_id,EXISTS(
-      SELECT 1 FROM execution_environment_namespaces namespace
-      WHERE namespace.namespace_id=${namespaceId} AND namespace.realm_id=realm.id AND namespace.status='active'
-    ) AS namespace_found
-    FROM operational_realms realm
-    WHERE realm.legacy_school_id=${schoolId}::uuid AND realm.status IN ('setup','active')
-    FOR SHARE OF realm`.execute(transaction)).rows[0];
+  const realm = (await operationalRealmCandidate(schoolId,namespaceId,true).execute(transaction)).rows[0];
   if (!realm) throw new ConflictException("The institution is not connected to an operational realm.");
 
   if (environment?.kind === "simulation") {

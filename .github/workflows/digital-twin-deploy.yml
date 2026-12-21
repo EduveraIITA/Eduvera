@@ -86,6 +86,11 @@ jobs:
           npm --prefix backend run test:fast
           cd backend
           node --import tsx node_modules/vitest/vitest.mjs run test/native-auth.test.ts test/web-assets.test.ts test/simulation-conformance.test.ts test/account-mail-smtp.test.ts test/workspace-projection-reads.test.ts
+      - name: Focused accepted event and Workspace read-model verification
+        working-directory: backend
+        run: |
+          node --import tsx node_modules/vitest/vitest.mjs run test/accommodation.integration.test.ts test/workspace-operational-discovery.integration.test.ts test/execution-data-plane.test.ts test/execution-realtime-isolation.test.ts
+          CAMPUS_RUNTIME_ROLE=outbox OUTBOX_WORKER_AUDIENCE=https://fixture-outbox.run.app OUTBOX_WORKER_INVOKER_EMAIL=outbox@fixture.iam.gserviceaccount.com node --import tsx node_modules/vitest/vitest.mjs run test/outbox-commit-wakeup.integration.test.ts
       - name: Install the matching PostgreSQL17 capture client
         run: |
           # Ubuntu24.04 supplies PostgreSQL16. Real COW tests require PG17.
