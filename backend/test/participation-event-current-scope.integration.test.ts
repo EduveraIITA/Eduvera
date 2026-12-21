@@ -182,7 +182,7 @@ describe.skipIf(!enabled)("current-scope participation delivery and explicit cam
       }
       await client.query(`INSERT INTO "${schema}".execution_environment_namespaces(namespace_id,realm_id,environment_kind,source_namespace_id,status,expires_at)
         SELECT $1,id,'simulation',$2,'active',now()+interval '1 day' FROM "${schema}".operational_realms`, [namespace, `live:${value.schoolId}`]);
-      for (const name of ["campus_model_current_account_endpoints", "campus_model_account_person_is_active"]) {
+      for (const name of ["campus_model_current_account_endpoints_for_accounts", "campus_model_current_account_endpoints", "campus_model_account_person_is_active"]) {
         const source = (await client.query<{ definition: string }>("SELECT pg_get_functiondef(('public.'||$1)::regproc) AS definition", [name])).rows[0]!.definition;
         await client.query(simulationFunctionDefinition(source, { schema_name: schema } as SimulationBranch));
       }

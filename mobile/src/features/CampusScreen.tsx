@@ -31,7 +31,7 @@ import { findSceneWalkingRoute, sceneWalkingPlaceIds, type SceneWalkingRoute } f
 import type { CampusPersonalResponse } from '../../../packages/contracts/src/campus-personal';
 import type { CampusOperationalProjection } from '../../../packages/contracts/src/campus-operation';
 import { useSession } from '../auth/SessionProvider';
-import { campusReadPollInterval, campusReadShouldRetry, useApi } from '../lib/query';
+import { campusReadShouldRetry, useApi, useCampusReadInterval } from '../lib/query';
 import { useNativeSceneLighting } from '../lib/native-scene-lighting';
 import { nativeCampusRoutePath,nativeCampusDisplay,nativeCampusFloorNavigation,nativeCampusPage, nativeCampusSearchPage, nativeCampusPlaceSelection, nativeCampusProjectionMatches, nativeCampusPublicationMatches, nativeCampusUrlView,nativeCampusJourneyChanges,nativeCampusPresentationQuery,nativeCampusFullscreenReturnMatches,nativeCampusLayersMatch,nativeCampusJourneyMatches,nativeCampusMapContext,nativeCampusAssetContext,nativeCampusPresentationKeys,nativeCampusRequestedLiveMarker, selectNativeCampus, type NativeCampusSelection } from '../lib/native-campus';
 import { Button, Empty, Field, Loading, Notice, Page, Row, SearchField, Section } from '../ui/components';
@@ -47,11 +47,12 @@ function rememberFull(key:string,params:URLSearchParams,camera:CampusCamera,entr
 function useCampusSnapshot<T>(path:string|null){
   const session=useSession(),focused=useIsFocused(),client=useQueryClient();
   const clock=session.environment.mode==='simulation'?session.environment.virtual_clock?.now:'current';
+  const liveInterval=useCampusReadInterval(path,session.environment.mode==='live'?30000:false);
   const queryKey=['campus',session.scopeKey,path,clock] as const;
   return useQuery<T,Error>({queryKey,queryFn:({signal})=>apiFetch<T>(path!,{signal}),
     enabled:focused&&!!path&&session.status==='authenticated'&&!session.environment.unavailable,staleTime:15000,
     retry:(failureCount,error)=>campusReadShouldRetry(failureCount,error,client.getQueryData(queryKey)!==undefined),retryDelay:1000,
-    refetchInterval:query=>campusReadPollInterval(query.state.status,session.environment.mode==='live'?30000:false)});
+    refetchInterval:liveInterval});
 }
 const emptySelection: NativeCampusSelection = { selectedId: null, spaceId: null, buildingId: null, floorId: null };
 export function CampusScreen(props: DomainScreenProps) {

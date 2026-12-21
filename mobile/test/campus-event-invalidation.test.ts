@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { campusEventTargets, campusEventMatchesQuery, campusLiveRelay, campusSnapshotCovers } from '../src/lib/campus-event-invalidation';
+import { campusEventTargets, campusEventMatchesQuery, campusLiveRelay, campusSnapshotCovers, gateInvalidatedPassId } from '../src/lib/campus-event-invalidation';
 import type { CampusEventFrame } from '../src/lib/campus-event-stream';
 
 const scope = 'account-campus-live', school = 'school-a', namespace = 'live:school-a';
@@ -86,4 +86,16 @@ test('composite calendar sources refresh only their own campus and category', ()
   const assessments = new Set(campusEventTargets(event(['assessments'],'assessment.updated'),school,namespace)!);
   assert.equal(campusEventMatchesQuery(key('assessments'),scope,school,assessments),true);
   assert.equal(campusEventMatchesQuery(key('milestones'),scope,school,assessments),false);
+});
+
+
+test('private pass invalidation relays only an exact neutral generation identifier',()=>{
+  const passId='aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+  const frame=event(['gate'],'gate.pass.invalidated');
+  frame.data={...frame.data as object,payload:{pass_id:passId,qr:'private credential'}};
+  assert.equal(gateInvalidatedPassId(frame),passId);
+  assert.equal(gateInvalidatedPassId({...frame,event:'gate.updated'}),undefined);
+  assert.equal(gateInvalidatedPassId({...frame,data:{payload:{pass_id:'eduera-gate:token'}}}),undefined);
+  assert.deepEqual(campusLiveRelay({kind:'gate-pass-invalidated',passId,qr:'private credential'}),{kind:'gate-pass-invalidated',passId});
+  assert.equal(campusLiveRelay({kind:'gate-pass-invalidated',passId:'not-a-generation'}),null);
 });

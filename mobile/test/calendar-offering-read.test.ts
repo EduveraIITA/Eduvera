@@ -10,6 +10,7 @@ import type { WorkspaceAreaSurface, WorkspaceManifest } from '../../packages/con
 import { nativeCalendarContributedDestination, nativeCalendarSourceScope, resolveNativeScheduleAccess } from '../src/lib/schedule-access';
 import { loadNativeCalendarSource, nativeCalendarAssessmentEntries } from '../src/lib/native-calendar';
 import { ApiError } from '../src/lib/api-client';
+import { campusReadInterval } from '../src/lib/campus-read-policy';
 import * as StreamHealth from '../src/lib/campus-stream-health';
 
 const require = createRequire(import.meta.url), from = '2026-11-01', until = '2026-11-30', person = 'person-one';
@@ -64,7 +65,7 @@ async function mounted(work: (h: { text(): string; deny(): Promise<void>; rebind
   Object.assign(globalThis, { window: dom.window, document: dom.window.document, IS_REACT_ACT_ENVIRONMENT: true });
   let current = person, mode = 'live', epoch = 0, denial = false, status = 'authenticated'; const paths: string[] = [];
   const client = new Query.QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
-  const dependencies = { react: React, '../../lib/campus-stream-health': StreamHealth, '@tanstack/react-query': Query, 'expo-router': { useIsFocused: () => true },
+  const dependencies = { react: React, '../../lib/campus-stream-health': StreamHealth, '../../lib/campus-read-policy':{campusReadInterval}, '@tanstack/react-query': Query, 'expo-router': { useIsFocused: () => true },
     '../../auth/SessionProvider': { useSession: () => ({ scopeKey: `${mode}:${current}`, user: { id: `actor-${current}` }, status, environment: { mode } }) },
     '../../lib/api': { ApiError, captureApiContext: () => { const at = epoch; return { assertCurrent() { if (at !== epoch) throw new Error('The initiating account or world changed.'); } }; },
       apiFetch: async <T,>(path: string) => { paths.push(path); const query = new URL(path, 'https://local.test').searchParams;
@@ -103,7 +104,7 @@ test('actual Calendar query keys and callback guards separate canonical person a
   }, pending);
 });
 
-test('healthy Live calendar milestones stop scheduled reads and use the original interval after a lost delivery lease', async () => {
+test('healthy Live calendar owner categories stop scheduled reads and use the original interval after a lost delivery lease', async () => {
   const key='live:'+person;
   try {
     await mounted(async h=>{
@@ -117,7 +118,7 @@ test('healthy Live calendar milestones stop scheduled reads and use the original
       await act(async()=>StreamHealth.setCampusStreamHealthy(key,true));
       await h.flush();
       assert.equal(interval('milestones'),false);
-      assert.equal(interval('assessments'),60000);
+      assert.equal(interval('assessments'),false);
       await act(async()=>StreamHealth.setCampusStreamHealthy(key,false));
       await h.flush();
       assert.equal(interval('milestones'),60000);

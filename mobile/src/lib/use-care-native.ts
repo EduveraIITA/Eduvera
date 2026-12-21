@@ -6,6 +6,7 @@ import * as Crypto from 'expo-crypto';
 import * as DeviceStorage from './device-storage';
 import { useSession } from '../auth/SessionProvider';
 import { apiFetch, captureApiContext } from './api';
+import { useCampusReadInterval } from './query';
 import { createChunkedNativePendingStorage } from './native-pending-action';
 import { CareCommandJournal, type CareReference } from './care-command';
 import { careRoot, type CareReceipt } from './care-native';
@@ -35,10 +36,11 @@ export function useCareRead<T>(path: string | null, parse: (value: unknown) => T
   useEffect(() => { const subscription = AppState.addEventListener('change', state => setForeground(state === 'active')); return () => subscription.remove(); }, []);
   const enabled = !!path && allowed && focused && foreground && status === 'authenticated' && !environment.unavailable;
   const queryKey = ['campus', scopeKey, path, ...(requestBody !== undefined ? [requestBody] : [])];
+  const liveInterval=useCampusReadInterval(path,enabled?30_000:false);
   const signature = enabled ? JSON.stringify(queryKey) : null;
   const source = useRef({ signature: null as string | null, generation: 0 }), [verified, setVerified] = useState(0);
   if (signature !== source.current.signature) { source.current = { signature, generation: source.current.generation + 1 }; }
-  const query = useQuery<T, Error>({ queryKey, queryFn: async ({ signal }) => parse(await apiFetch(path!, { signal, ...(requestBody !== undefined ? { method: 'POST', body: requestBody } : {}) })), enabled, retry: false, staleTime: 0, gcTime: 0, refetchOnMount: 'always', refetchInterval: enabled ? 30_000 : false });
+  const query = useQuery<T, Error>({ queryKey, queryFn: async ({ signal }) => parse(await apiFetch(path!, { signal, ...(requestBody !== undefined ? { method: 'POST', body: requestBody } : {}) })), enabled, retry: false, staleTime: 0, gcTime: 0, refetchOnMount: 'always', refetchInterval:liveInterval });
   useEffect(() => { if (!enabled) return; let active = true; const generation = source.current.generation; void query.refetch({ cancelRefetch: false, throwOnError: true }).then(() => { if (active && source.current.generation === generation) setVerified(generation); }).catch(() => {}); return () => { active = false; }; }, [enabled, path, requestBody, scopeKey, query.refetch]);
   return { ...query, value: enabled && verified === source.current.generation && !query.isError ? query.data : undefined, refresh: async () => { if (!enabled) throw new Error('Confirm the current protected care context before refreshing this record.'); const generation = source.current.generation, result = await query.refetch({ throwOnError: true }); if (source.current.generation !== generation || result.data === undefined) throw new Error('The protected record could not be refreshed in the same active context.'); setVerified(generation); return result.data; } };
 }

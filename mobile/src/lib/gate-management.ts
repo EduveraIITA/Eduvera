@@ -11,7 +11,7 @@ export interface GateManagementWorkspace {
   visitor_counts?: Record<string, number>;
   visitor_pagination?: { page: number; total_pages: number; total: number };
 }
-export interface GateIssuedPass { qr: string; expires_at: string; kind: GatePassKind; name: string }
+export interface GateIssuedPass { pass_id?: string; qr: string; expires_at: string; kind: GatePassKind; name: string }
 export interface GatePassIntent { version: 1; scope: string; schoolId: string; subjectId: string; kind: GatePassKind; phase: 'unknown' | 'accepted' }
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 const object = (value: unknown): Record<string, unknown> => value && typeof value === 'object' && !Array.isArray(value) ? value as Record<string, unknown> : {};
@@ -40,7 +40,7 @@ export function readGateIssuedPass(value: unknown, kind: GatePassKind, name: str
   const data = object(value), instant = Date.parse(now);
   if (!Number.isFinite(instant) || data.kind !== kind || data.name !== name || typeof data.qr !== 'string' || !/^eduera-gate:[A-Za-z0-9_-]{43}$/.test(data.qr)
     || typeof data.expires_at !== 'string' || !Number.isFinite(Date.parse(data.expires_at)) || Date.parse(data.expires_at) <= instant) throw new Error('The server did not confirm this recipient’s current pass. Do not issue another pass until its result is reviewed.');
-  return { qr: data.qr, expires_at: data.expires_at, kind, name };
+  return { ...(typeof data.pass_id === 'string' && uuid.test(data.pass_id) ? {pass_id:data.pass_id} : {}), qr: data.qr, expires_at: data.expires_at, kind, name };
 }
 export function readGatePassIntent(value: unknown, scope: string, schoolId: string): GatePassIntent {
   const data = object(value);

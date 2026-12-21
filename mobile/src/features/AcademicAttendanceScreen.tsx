@@ -11,7 +11,7 @@ import type { WorkspaceAreaSurface, WorkspaceManifest } from '../../../packages/
 import { useSession } from '../auth/SessionProvider';
 import { apiFetch, captureApiContext, getApiOrigin } from '../lib/api';
 import { academicAttendanceHistoryLabels, academicAttendanceHistoryPath, academicAttendanceHref, academicAttendancePath, academicAttendanceSource, academicRosterPage, academicStatusLabels, assertAcademicAttendanceAccess, isDailyAttendanceProjection, normalizeAcademicAttendanceDetail, normalizeAcademicAttendanceHistory, type AcademicAttendanceDetail, type AcademicAttendanceSource, type AcademicAttendanceStatus } from '../lib/academic-attendance';
-import { useApi } from '../lib/query';
+import { useApi, useCampusReadInterval } from '../lib/query';
 import { attendanceOnlineWriteAvailable } from '../lib/attendance-offline-store';
 import { useAcademicRegisterAction } from '../lib/use-academic-register-action';
 import { useAcademicSessionCommand } from '../lib/use-academic-session-command';
@@ -52,8 +52,9 @@ export function AcademicAttendanceScreen({ href, onNavigate, manifest, source, d
     catch (cause) { return { surface: null, error: message(cause) }; }
   }, [manifest, source, href, schoolId, user?.id, environment]);
   const path = academicAttendancePath(source);
+  const liveInterval=useCampusReadInterval(path,60_000);
   const projection = !!access.surface && isDailyAttendanceProjection(access.surface);
-  const query = useQuery<unknown,Error>({queryKey: ['campus',scopeKey,path,...(projection ? ['projection'] : [])],queryFn: ({signal}) => source.kind === 'daily_class' && !projection && !offline.blocked ? offline.load(source.classSectionId,source.date,() => apiFetch<TeacherAttendanceResponse>(path,{signal})) : apiFetch<unknown>(path,{signal}),enabled: focused && !!access.surface && sessionStatus === 'authenticated' && !environment.unavailable && (source.kind !== 'daily_class' || projection || offline.ready),staleTime: 15_000,retry: false,refetchInterval: 60_000});
+  const query = useQuery<unknown,Error>({queryKey: ['campus',scopeKey,path,...(projection ? ['projection'] : [])],queryFn: ({signal}) => source.kind === 'daily_class' && !projection && !offline.blocked ? offline.load(source.classSectionId,source.date,() => apiFetch<TeacherAttendanceResponse>(path,{signal})) : apiFetch<unknown>(path,{signal}),enabled: focused && !!access.surface && sessionStatus === 'authenticated' && !environment.unavailable && (source.kind !== 'daily_class' || projection || offline.ready),staleTime: 15_000,retry: false,refetchInterval:liveInterval});
   const { downloadedRegister, pending: captures } = offline;
   const raw = useMemo(() => {
     if (!downloadedOnly) return query.data;

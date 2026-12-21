@@ -8,7 +8,8 @@ import type { WorkspaceManifest } from '../../../packages/contracts/src/workspac
 import { assertWorkspaceManifestContext, normalizeWorkspaceManifest } from '../../../packages/contracts/src/workspace-normalizer';
 import { useSession } from '../auth/SessionProvider';
 import { apiFetch } from '../lib/api';
-import { useApi } from '../lib/query';
+import { useApi, useCampusTransportHealthy } from '../lib/query';
+import { campusPassWasInvalidated, useCampusLiveSignal } from '../lib/campus-live-signals';
 import { useOperationContext } from '../lib/use-operation-context';
 import { useOperationClock } from '../lib/use-operation-clock';
 import { useGateCommand } from '../lib/gate-command';
@@ -22,7 +23,7 @@ import { ChoiceMenu, ControlButton } from '../ui/DomainControls';
 import { Empty, Field, Loading, Notice, Page, Row, SearchField, Section } from '../ui/components';
 
 type Recipient = Student | Visitor;
-type VisiblePass = { data: GateIssuedPass; source: Recipient };
+type VisiblePass = { data: GateIssuedPass; source: Recipient; expiresAtMonotonic: number };
 const message = (cause: unknown) => cause instanceof Error ? cause.message : 'The current gate action could not be confirmed.';
 const when = (instant: string) => new Date(instant).toLocaleString();
 function correctionExplanation(item: GateActivity) {
@@ -42,6 +43,7 @@ export function GateManagement({ href, onNavigate, schoolId, manifest }: { href:
   const root = `/api/v1/gate/schools/${encodeURIComponent(schoolId)}`, filter = gateManagementFilter(query.get('visitor_filter')), page = gateManagementPage(query.get('visitor_page'));
   const member = session.memberships.find(item => item.school_id === schoolId), permitted = session.status === 'authenticated' && session.schoolId === schoolId && member?.role === 'admin' && !session.environment.unavailable;
   const rolesHref = gateRoleSetupHref(manifest, permitted);
+  const transportHealthy=useCampusTransportHealthy();
   const workspace = useApi<Workspace>(permitted ? `${root}/workspace/?${new URLSearchParams({ visitor_filter: filter, visitor_page: String(page) })}` : null, { refetchInterval: 10_000 });
   const [input, setInput] = useState(''), [search, setSearch] = useState(''), [pass, setPass] = useState<VisiblePass | null>(null), [error, setError] = useState(''), [notice, setNotice] = useState(''), [preparing, setPreparing] = useState(false), [activityPage, setActivityPage] = useState(1);
   const [correction, setCorrection] = useState<GateActivity | null>(null), [reason, setReason] = useState('');
@@ -63,12 +65,24 @@ export function GateManagement({ href, onNavigate, schoolId, manifest }: { href:
   useEffect(() => { if (!focused || !permitted || workspace.isError) setPass(null); }, [focused, permitted, workspace.isError]);
   useEffect(() => { setPass(null); setCorrection(null); setReason(''); }, [href, session.scopeKey]);
   useEffect(() => { const subscription = AppState.addEventListener('change', state => { if (state !== 'active') setPass(null); }); return () => subscription.remove(); }, []);
+  useCampusLiveSignal(signal=>{
+    if (!pass) return;
+    if (signal.targets===null || (signal.invalidatedPassId && signal.invalidatedPassId===pass.data.pass_id)) { setPass(null); return; }
+    if (signal.targets.includes('gate') || signal.targets.includes('departure')) {
+      const selected=pass;
+      void freshPerson(selected.source,selected.data.kind,capture()).catch(()=>{
+        setPass(value=>value===selected?null:value);
+      });
+    }
+  });
   useEffect(() => {
     if (!pass || !focused) return;
     let active = true;
     const check = () => void (async () => { const assertCurrent = capture(), now = await clock.read(); assertCurrent(); await freshPerson(pass.source, pass.data.kind, assertCurrent); if (active && Date.parse(pass.data.expires_at) <= Date.parse(now)) { setPass(null); setNotice('This pass expired. Review the current arrangement before issuing another.'); } })().catch(() => { if (active) setPass(null); });
-    const timer = setInterval(check, 15_000); check(); return () => { active = false; clearInterval(timer); };
-  }, [pass, focused, clock.read]);
+    const timer = transportHealthy && pass.data.pass_id ? undefined : setInterval(check, 15_000);
+    const expiry = setTimeout(()=>{ if(active){setPass(null);setNotice('This pass expired. Review the current arrangement before issuing another.');} },Math.max(0,pass.expiresAtMonotonic-performance.now()));
+    check(); return () => { active = false; clearInterval(timer); clearTimeout(expiry); };
+  }, [pass, focused, clock.read, transportHealthy]);
   // Every external effect rechecks the exact selected world, membership and capability.
   const freshAccess = async (assertCurrent: () => void) => {
     assertCurrent();
@@ -104,7 +118,7 @@ export function GateManagement({ href, onNavigate, schoolId, manifest }: { href:
       const result = await passWriter.issue({ kind, subjectId: person.id, name: source.name, now, assertCurrent,
         send: () => apiFetch(gatePassEndpoint(schoolId, person.id, kind), { method: 'POST', body: JSON.stringify(kind === 'visitor' ? {} : { student_id: person.id, kind }) }), accepted: () => {} });
       const latestNow = await clock.read(); assertCurrent(); readGateIssuedPass(result, kind, source.name, latestNow);
-      setPass({ data: result, source });
+      if(!campusPassWasInvalidated(session.scopeKey,result.pass_id))setPass({ data: result, source, expiresAtMonotonic:performance.now()+Date.parse(result.expires_at)-Date.parse(latestNow) });
     });
   };
   const visitorQr = (visitor: Visitor) => {

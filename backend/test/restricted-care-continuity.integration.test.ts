@@ -45,6 +45,25 @@ describe.runIf(enabled)("restricted care exact intake and confidential continuit
     await expect(f.run(() => f.service.confirm(f.reporter, f.schoolId, input.command_id))).rejects.toThrow(/Active staff/);
   });
 
+  it("replays protected case events only to current recipients and sends a neutral withdrawal to a former owner", async () => {
+    const f=await fixture(),opened=await f.run(()=>f.service.openCase(f.reporter,f.schoolId,f.intake()));
+    await f.run(()=>f.service.act(f.owner,f.schoolId,opened.id,{command_id:randomUUID(),expected_revision:opened.revision,action:"reassign",owner_user_id:f.successor.id,note:"Synthetic protected handover."}));
+    const rows=await sql<{event_type:string;aggregate_type:string;aggregate_id:string;payload:Record<string,unknown>;audience_user_ids:string[];notification_user_ids:string[]}>`SELECT event_type,aggregate_type,aggregate_id,payload,audience_user_ids,notification_user_ids
+      FROM event_outbox WHERE school_id=${f.schoolId}::uuid AND (aggregate_id=${opened.id}::uuid OR aggregate_id IN
+        (SELECT id FROM restricted_care_audits WHERE case_id=${opened.id}::uuid))`.execute(database);
+    const normal=rows.rows.find(row=>row.event_type==="restricted_care.case.reassigned")!,neutral=rows.rows.find(row=>row.event_type==="restricted_care.scope.changed")!;
+    expect(normal.audience_user_ids).not.toContain(f.owner.id);expect(normal.audience_user_ids).toContain(f.successor.id);
+    expect(neutral.audience_user_ids).toContain(f.owner.id);expect(neutral.notification_user_ids).toEqual([]);
+    expect(JSON.stringify(neutral.payload)).not.toContain(opened.id);
+    const allowed=async(row:typeof normal,userId:string)=>(await sql<{allowed:boolean;valid:boolean}>`SELECT event_user_is_authorized(${f.schoolId}::uuid,${row.event_type},${JSON.stringify(row.payload)}::jsonb,${userId}::uuid) AS allowed,
+      event_source_is_valid(${f.schoolId}::uuid,${row.event_type},${row.aggregate_type},${row.aggregate_id}::uuid,${JSON.stringify(row.payload)}::jsonb) AS valid`.execute(database)).rows[0];
+    expect(await allowed(normal,f.owner.id)).toEqual({allowed:false,valid:true});
+    expect(await allowed(normal,f.successor.id)).toEqual({allowed:true,valid:true});
+    expect(await allowed(normal,f.admin.id)).toEqual({allowed:false,valid:true});
+    expect(await allowed(neutral,f.owner.id)).toEqual({allowed:true,valid:true});
+    expect(await allowed(neutral,f.alternate.id)).toEqual({allowed:false,valid:true});
+  });
+
   it("hands over exact confidential access, retains reporter receipt, preserves team revocation semantics and rejects stale/revoked successors", async () => {
     const f = await fixture(), input = f.intake(), opened = await f.run(() => f.service.openCase(f.owner, f.schoolId, input));
     const primary = await database.selectFrom("restricted_care_role_assignments").selectAll().where("school_id", "=", f.schoolId).where("user_id", "=", f.owner.id).where("role_kind", "=", "designated_lead").executeTakeFirstOrThrow();

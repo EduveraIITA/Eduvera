@@ -1,9 +1,12 @@
+import { useCallback, useSyncExternalStore } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useIsFocused, useUnstableGlobalHref } from 'expo-router';
 import { useSession } from '../auth/SessionProvider';
 import { apiFetch } from './api';
 import { isTransientCampusRead } from './api-client';
 import { isExecutionRequest } from './api-policy';
+import { campusStreamHealthy, subscribeCampusStreamHealth } from './campus-stream-health';
+import { campusReadInterval } from './campus-read-policy';
 
 /** A failed source settles on its recovery UI until an explicit read/focus. */
 export function campusReadPollInterval(status: 'pending' | 'error' | 'success', interval: number | false): number | false {
@@ -32,8 +35,28 @@ export function workspaceTransitionInterval(data: unknown, receivedAt: number, i
   return Math.min(interval, Math.max(1000, receivedAt + delay - now));
 }
 
+/** Direct owner queries share the same Live stream lease and fallback policy
+ * as the ordinary API hook. */
+export function useCampusTransportHealthy() {
+  const {scopeKey,environment}=useSession();
+  const healthy=useSyncExternalStore(useCallback(listener=>subscribeCampusStreamHealth(scopeKey,listener),[scopeKey]),
+    useCallback(()=>campusStreamHealthy(scopeKey),[scopeKey]),()=>false);
+  return environment.mode==='live' && healthy;
+}
+
+export function useCampusReadInterval(path:string|null, fallback:number|false=60_000) {
+  const { schoolId,scopeKey,environment }=useSession();
+  const healthy=useSyncExternalStore(useCallback(listener=>subscribeCampusStreamHealth(scopeKey,listener),[scopeKey]),
+    useCallback(()=>campusStreamHealthy(scopeKey),[scopeKey]),()=>false);
+  return (query:{state:{status:'pending'|'error'|'success';data:unknown;dataUpdatedAt:number}})=>campusReadInterval({
+    path,schoolId,live:environment.mode==='live',healthy,status:query.state.status,data:query.state.data,
+    receivedAt:query.state.dataUpdatedAt,fallback});
+}
+
 export function useApi<T>(path: string | null, options: { refetchInterval?: number | false; staleTime?: number; retainInFlight?: boolean; workspaceAgenda?: boolean } = {}) {
-  const { scopeKey, status, environment } = useSession();
+  const { schoolId, scopeKey, status, environment } = useSession();
+  const healthy = useSyncExternalStore(useCallback(listener=>subscribeCampusStreamHealth(scopeKey,listener),[scopeKey]),
+    useCallback(()=>campusStreamHealthy(scopeKey),[scopeKey]),()=>false);
   const focused = useIsFocused(), href = useUnstableGlobalHref(), client = useQueryClient();
   // Opening a projected destination can mount both the owning screen and its
   // shell. Keep their manifest reads passive without changing manual routes or
@@ -68,10 +91,10 @@ export function useApi<T>(path: string | null, options: { refetchInterval?: numb
     // replacing it with a fresh loader every polling interval. An explicit
     // refresh, route re-entry or app foreground can start a new bounded read.
     refetchInterval: query => {
-      const interval = campusReadPollInterval(query.state.status, options.refetchInterval ?? 60_000);
-      return isWorkspace && environment.mode === 'live'
-        ? workspaceTransitionInterval(query.state.data, query.state.dataUpdatedAt, interval)
-        : interval;
+      const interval=campusReadPollInterval(query.state.status,options.refetchInterval??60_000);
+      const fallback=isWorkspace&&environment.mode==='live'?workspaceTransitionInterval(query.state.data,query.state.dataUpdatedAt,interval):interval;
+      return campusReadInterval({path,schoolId,live:environment.mode==='live',healthy,status:query.state.status,
+        data:query.state.data,receivedAt:query.state.dataUpdatedAt,fallback});
     },
   });
 }

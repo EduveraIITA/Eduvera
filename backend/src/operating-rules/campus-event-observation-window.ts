@@ -1,3 +1,4 @@
+import { publishCampusRuleChange } from "./campus-rule-events.js";
 import { ConflictException, PreconditionFailedException } from "@nestjs/common";
 import { sql, type Transaction } from "kysely";
 import { z } from "zod";
@@ -77,5 +78,6 @@ export async function saveCampusObservationWindow(db: Transaction<Database>, sch
     school_id: schoolId, actor_id: actorId, target_type: "institution_campus", target_id: campusId,
     request_id: input.request_id, ip_hash: null, action: "operating_rules.campus_event_observation.updated", metadata: { before, after },
   }).execute();
+  await publishCampusRuleChange(db,schoolId,campusId,"event_observation",after.revision,input.request_id);
   return after;
 }

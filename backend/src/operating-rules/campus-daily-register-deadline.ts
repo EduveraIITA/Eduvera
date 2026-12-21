@@ -1,3 +1,4 @@
+import { publishCampusRuleChange } from "./campus-rule-events.js";
 import { ConflictException, PreconditionFailedException } from '@nestjs/common';
 import { sql, type RawBuilder, type Transaction } from 'kysely';
 import { z } from 'zod';
@@ -66,6 +67,7 @@ export async function saveCampusDailyDeadline(db: Transaction<Database>, schoolI
   await db.insertInto('audit_events').values({ actor_id: actorId, school_id: schoolId,
     action: 'operating_rules.campus_daily_register_deadline.updated', target_type: 'institution_campus',
     target_id: campusId, request_id: input.request_id, ip_hash: null, metadata: { before, after } }).execute();
+  await publishCampusRuleChange(db,schoolId,campusId,"daily_deadline",after.revision,input.request_id);
   return after;
 }
 

@@ -6,6 +6,8 @@ import test, { after } from 'node:test';
 import ts from 'typescript';
 import { ApiConnectionError, ApiError, isTransientCampusRead } from '../src/lib/api-client';
 import { isExecutionRequest } from '../src/lib/api-policy';
+import { campusReadInterval } from '../src/lib/campus-read-policy';
+import * as streamHealth from '../src/lib/campus-stream-health';
 
 // QueryObserver's polling runs only in a client environment. No network or UI
 // adapter is used: execute the current hook's options against the real cache.
@@ -19,9 +21,9 @@ const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms
 function hook(fetcher: (path: string) => Promise<unknown>, current = context()) {
   const exports: Record<string, any> = {}, client = new QueryClient({ defaultOptions: { queries: { gcTime: 0 } } });
   const source = ts.transpileModule(readFileSync(new URL('../src/lib/query.ts', import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-  const dependencies: Record<string, any> = { '@tanstack/react-query': { useQuery: (options: unknown) => options, useQueryClient: () => client }, 'expo-router': { useIsFocused: () => current.focused, useUnstableGlobalHref: () => current.href }, '../auth/SessionProvider': { useSession: () => current }, './api': { apiFetch: fetcher }, './api-client': { isTransientCampusRead }, './api-policy': { isExecutionRequest } };
+  const dependencies: Record<string, any> = { react:{useCallback:(fn:unknown)=>fn,useSyncExternalStore:(_subscribe:unknown,snapshot:()=>boolean)=>snapshot()}, './campus-stream-health':streamHealth,'./campus-read-policy':{campusReadInterval}, '@tanstack/react-query': { useQuery: (options: unknown) => options, useQueryClient: () => client }, 'expo-router': { useIsFocused: () => current.focused, useUnstableGlobalHref: () => current.href }, '../auth/SessionProvider': { useSession: () => current }, './api': { apiFetch: fetcher }, './api-client': { isTransientCampusRead }, './api-policy': { isExecutionRequest } };
   runInNewContext(source, { exports, URLSearchParams, require(name: string) { assert.ok(name in dependencies, name); return dependencies[name]; } });
-  return { client, context: current, pollInterval: exports.campusReadPollInterval, transitionInterval: exports.workspaceTransitionInterval, shouldRetry: exports.campusReadShouldRetry, options: (path = '/api/v1/workspace', options: Record<string, unknown> = {}) => exports.useApi(path, options) };
+  return { client, context: current, pollInterval: exports.campusReadPollInterval, transitionInterval: exports.workspaceTransitionInterval, shouldRetry: exports.campusReadShouldRetry, liveInterval:exports.useCampusReadInterval, options: (path = '/api/v1/workspace', options: Record<string, unknown> = {}) => exports.useApi(path, options) };
 }
 
 test('workspace navigation and passive Assistant reads keep independent scoped cache keys', async () => {
@@ -74,7 +76,7 @@ function campusSnapshotHook(fetcher: (path: string, init: { signal: AbortSignal 
     'expo-router': { useIsFocused: () => current.focused },
     '../auth/SessionProvider': { useSession: () => current },
     '../lib/api': { apiFetch: fetcher },
-    '../lib/query': { campusReadPollInterval: shared.pollInterval, campusReadShouldRetry: shared.shouldRetry },
+    '../lib/query': { campusReadPollInterval: shared.pollInterval, campusReadShouldRetry: shared.shouldRetry,useCampusReadInterval:shared.liveInterval },
   });
   const compiled = ts.transpileModule(`${source}\nexport { useCampusSnapshot as campusSnapshotForTest };`, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   runInNewContext(compiled, { exports, require(name: string) { assert.ok(name in dependencies, name); return dependencies[name]; } }, { filename: filename.pathname, timeout: 1_000 });

@@ -129,7 +129,19 @@ describe.skipIf(!isolated)("Razorpay sandbox invoice integration", () => {
   it("never trusts authorization, wrong amounts, currency or another provider order", async () => {
     const id = await invoice(); const order = await payments.create(parent, school, id, { amount_paise: 2000 });
     for (const mismatch of [{ amount: 1999 }, { currency: "USD" }, { order_id: "order_elsewhere" }]) await expect(confirm(id, order, providerPayment(order, mismatch))).rejects.toThrow(/match/);
-    expect(await confirm(id, order, providerPayment(order, { status: "authorized", captured: false }))).toEqual({ state: "pending", payment_id: null });
+    const authorized=providerPayment(order, {status:"authorized",captured:false});
+    expect(await confirm(id, order, authorized)).toEqual({ state: "pending", payment_id: null });
+    expect(await confirm(id, order, authorized)).toEqual({ state: "pending", payment_id: null });
+    const statusEvents=(await pool.query(`SELECT e.payload,e.audience_user_ids,
+      event_source_is_valid(e.school_id,e.event_type,e.aggregate_type,e.aggregate_id,e.payload) valid,
+      event_user_is_authorized(e.school_id,e.event_type,e.payload,$2) guardian_allowed,
+      event_user_is_authorized(e.school_id,e.event_type,e.payload,$3) outsider_allowed
+      FROM event_outbox e JOIN fee_checkout_status_receipts r ON r.id=e.aggregate_id
+      WHERE r.order_id=$1 AND e.event_type='fees.checkout.status.changed'`,[order.id,parent.id,outsider.id])).rows;
+    expect(statusEvents).toHaveLength(1);
+    expect(statusEvents[0]).toMatchObject({payload:{invoice_id:id,student_id:student},valid:true,guardian_allowed:true,outsider_allowed:false});
+    expect(statusEvents[0].audience_user_ids).toContain(parent.id);
+    expect(JSON.stringify(statusEvents)).not.toContain(authorized.id);
     expect((await pool.query("SELECT count(*)::int AS count FROM fee_payments WHERE invoice_id=$1", [id])).rows[0].count).toBe(0);
     const captured = providerPayment(order);
     const [one, two] = await Promise.all([confirm(id, order, captured), confirm(id, order, captured)]);

@@ -52,6 +52,16 @@ describe.skipIf(!enabled)('authorized Assistant conversation and run evidence', 
         (${run}::uuid,${thread}::uuid,${randomUUID()}::uuid,'Private question','Private answer','Private progress','running','ollama','fixture')`.execute(db);
       await sql`INSERT INTO agent_tool_steps(id,run_id,capability,kind,input,result) VALUES
         (${step}::uuid,${run}::uuid,'campus_workspace_capacity','read','{}','{"private":"source result"}')`.execute(db);
+      const hints=(await sql<{payload:unknown;audience_user_ids:string[];valid:boolean;owner_allowed:boolean;other_allowed:boolean}>`SELECT payload,audience_user_ids,
+        event_source_is_valid(school_id,event_type,aggregate_type,aggregate_id,payload) valid,
+        event_user_is_authorized(school_id,event_type,payload,${fixture.owner.id}::uuid) owner_allowed,
+        event_user_is_authorized(school_id,event_type,payload,${fixture.otherTeacher.id}::uuid) other_allowed
+        FROM event_outbox WHERE school_id=${fixture.schoolId}::uuid AND event_type='private_owner.assistant.changed'`.execute(db)).rows;
+      expect(hints.length).toBeGreaterThanOrEqual(3);
+      for(const hint of hints){
+        expect(hint).toMatchObject({audience_user_ids:[fixture.owner.id],valid:true,owner_allowed:true,other_allowed:false});
+        expect(JSON.stringify(hint.payload)).not.toMatch(/Private question|Private answer|Private progress/);
+      }
       const read = () => http.runLifecycle(owner, thread, run);
       expect(await read()).toEqual({ version: '1', thread_id: thread, run_id: run, phase: 'running' });
       await expect(http.runLifecycle(owner, otherThread, run)).rejects.toThrow('Request not found');

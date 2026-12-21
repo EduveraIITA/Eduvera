@@ -1,0 +1,10 @@
+{
+  "status": "accepted-existing-debt",
+  "filesChecked": 1351,
+  "errorCount": 34,
+  "warningCount": 0,
+  "acceptedExistingErrors": 34,
+  "removedExistingErrors": 32,
+  "failures": []
+}
+Deployment lint gate accepted 34 unchanged existing errors. Ordinary npm --prefix backend run lint remains nonzero; this is not clean-lint acceptance.

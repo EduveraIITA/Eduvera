@@ -1,0 +1,19 @@
+
+ RUN  v3.2.7 /private/tmp/thatcampus-event-checkout.moEUrx/backend
+
+ ✓ test/invitation-queue.integration.test.ts (10 tests) 312ms
+ ✓ test/person-account-invitations.integration.test.ts (21 tests) 5937ms
+   ✓ person-bound neutral app invitations against isolated PostgreSQL > student invitation links its exact passive enrolled person and opens campus access without staff authority  608ms
+   ✓ person-bound neutral app invitations against isolated PostgreSQL > student fresh exact re-invitation completes an accepted legacy account without duplicate person or agent  404ms
+   ✓ person-bound neutral app invitations against isolated PostgreSQL > student acceptance refuses another person's account atomically and preserves its invitation  354ms
+   ✓ person-bound neutral app invitations against isolated PostgreSQL > student endpoint ceremony requires exact accepted school/student/account source and current inviter  398ms
+   ✓ person-bound neutral app invitations against isolated PostgreSQL > student re-invitation cannot restore a revoked endpoint while membership and exact learner profile remain  328ms
+   ✓ person-bound neutral app invitations against isolated PostgreSQL > student acceptance rolls back account/membership/profile/invitation on Core refusal and permits the same safe retry  309ms
+   ✓ person-bound neutral app invitations against isolated PostgreSQL > accepts onto the same person, signs in as a neutral member, and creates no operational profile or authority  532ms
+   ✓ person-bound neutral app invitations against isolated PostgreSQL > keeps an existing other-campus administrator neutral here and verifies their existing password  399ms
+   ✓ person-bound neutral app invitations against isolated PostgreSQL > rolls back acceptance when the person changes and when Core refuses linkage, then permits a safe retry  405ms
+
+ Test Files  2 passed (2)
+      Tests  31 passed (31)
+   Start at  22:31:32
+   Duration  10.29s (transform 768ms, setup 0ms, collect 3.50s, tests 6.25s, environment 0ms, prepare 343ms)

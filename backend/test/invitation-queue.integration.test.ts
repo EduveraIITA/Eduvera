@@ -11,7 +11,7 @@ vi.mock('../src/common/invitation-email.js',()=>({deliverInvitation:vi.fn()}));
 const suite=process.env.TEST_DATABASE_ISOLATED==='true'?describe:describe.skip;
 suite('durable invitation email queue against isolated PostgreSQL',()=>{
   let db:DatabaseService;let school:string;let creator:string;let worker:InvitationEmailWorker;
-  let settings:ReturnType<typeof configuration.config>;
+  let settings:ReturnType<typeof configuration.config>;let unrelated:string;
   beforeAll(async()=>{
     requireIsolatedTestDatabaseUrl(process.env.DATABASE_URL);
     settings=configuration.config();
@@ -19,6 +19,9 @@ suite('durable invitation email queue against isolated PostgreSQL',()=>{
     creator=(await sql<{id:string}>`INSERT INTO users(username,email,password_hash,first_name,last_name,role)
       VALUES(${randomUUID()},${randomUUID()+'@example.test'},'unused','Queue','Tester','admin') RETURNING id`.execute(db)).rows[0]!.id;
     school=(await sql<{id:string}>`INSERT INTO schools(name,code) VALUES('Invitation queue test',${randomUUID().slice(0,20)}) RETURNING id`.execute(db)).rows[0]!.id;
+    unrelated=(await sql<{id:string}>`INSERT INTO users(username,email,password_hash,first_name,last_name,role)
+      VALUES(${randomUUID()},${randomUUID()+'@example.test'},'unused','Unrelated','Tester','staff') RETURNING id`.execute(db)).rows[0]!.id;
+    await sql`INSERT INTO school_memberships(school_id,user_id,role) VALUES(${school}::uuid,${creator}::uuid,'admin'),(${school}::uuid,${unrelated}::uuid,'staff')`.execute(db);
   });
   beforeEach(()=>{
     vi.spyOn(configuration,'config').mockReturnValue({...settings,INVITATION_EMAIL_ENABLED:true});
@@ -41,6 +44,18 @@ suite('durable invitation email queue against isolated PostgreSQL',()=>{
     expect(deliverInvitation).toHaveBeenCalledTimes(1);
     expect(deliverInvitation).toHaveBeenCalledWith(expect.objectContaining({token:'012345',email:invitation.email}));
     expect(await status(invitation.id)).toEqual({delivery_state:'email_accepted',encrypted_token:null});
+    const receipts=(await sql<{transition_kind:string;payload:unknown;audience_user_ids:string[];notification_user_ids:string[];creator_allowed:boolean;unrelated_allowed:boolean;source_valid:boolean}>`SELECT receipt.transition_kind,event.payload,event.audience_user_ids,event.notification_user_ids,
+      event_user_is_authorized(${school}::uuid,event.event_type,event.payload,${creator}::uuid) AS creator_allowed,
+      event_user_is_authorized(${school}::uuid,event.event_type,event.payload,${unrelated}::uuid) AS unrelated_allowed,
+      event_source_is_valid(${school}::uuid,event.event_type,event.aggregate_type,event.aggregate_id,event.payload) AS source_valid
+      FROM invitation_state_receipts receipt JOIN event_outbox event ON event.aggregate_id=receipt.id AND event.event_type='invitation.state.updated'
+      WHERE receipt.invitation_id=${invitation.id}::uuid ORDER BY receipt.recorded_at`.execute(db)).rows;
+    expect(receipts.map(row=>row.transition_kind)).toEqual(['created','sending','email_accepted']);
+    for(const row of receipts){
+      expect(row.audience_user_ids).toEqual([creator]);expect(row.notification_user_ids).toEqual([]);
+      expect(row.creator_allowed).toBe(true);expect(row.unrelated_allowed).toBe(false);expect(row.source_valid).toBe(true);
+      expect(JSON.stringify(row.payload)).not.toContain(invitation.token);expect(JSON.stringify(row.payload)).not.toContain(invitation.email);
+    }
   });
   it('rolls back queued email with its surrounding transaction',async()=>{
     const invitation=await create();

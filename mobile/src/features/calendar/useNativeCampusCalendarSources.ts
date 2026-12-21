@@ -1,5 +1,6 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { campusStreamHealthy, subscribeCampusStreamHealth } from "../../lib/campus-stream-health";
+import { campusReadInterval } from '../../lib/campus-read-policy';
 import { useQueries } from '@tanstack/react-query';
 import { useIsFocused } from 'expo-router';
 import type { CalendarCategory, CalendarEntry, CalendarSourceResult, CampusCalendarScope } from '../../../../packages/contracts/src/wire/features/calendar/campusCalendarSources';
@@ -26,11 +27,11 @@ export function useNativeCampusCalendarSources(scope: CampusCalendarScope, from:
     queryKey: ['campus', scopeKey, 'important-calendar', user?.id, scope.schoolId, scope.surfaceKey, scope.studentId ?? '', scope.personId ?? '', scope.timeZone, from, until, category, category === 'events' ? scope.eventHref : category === 'assessments' ? scope.assessmentHref : ''],
     enabled: browsing && focused && authenticated && !unavailable,
     staleTime: 15_000, retry: false,
-    // Institution-wide published date entries have exact source event
-    // coverage and no wall-clock eligibility. Other calendar sources carry
-    // additional schedule/visibility dependencies and keep reconciliation.
-    refetchInterval: (query: { state: { status: string; data?: unknown } }) => category === 'milestones' && environment.mode === 'live' && liveHealthy
-      && query.state.status === 'success' && (query.state.data as SourceResult | undefined)?.partial === false ? false : 60_000,
+    // Each composite category follows its own accepted owner events. A
+    // partially assembled category keeps bounded recovery until complete.
+    refetchInterval: (query:{state:{status:'pending'|'error'|'success';data?:unknown;dataUpdatedAt:number}}) => campusReadInterval({path:`/api/v1/${category==='milestones'?'campus-dates':category==='events'?'campus-events':category==='assessments'?'assessments':category==='services'?'dining':'calendar'}`,
+      schoolId:scope.schoolId,live:environment.mode==='live',healthy:liveHealthy&&(query.state.data as SourceResult|undefined)?.partial===false,
+      status:query.state.status,data:query.state.data,receivedAt:query.state.dataUpdatedAt,fallback:60_000}),
     queryFn: async ({ signal }: { signal: AbortSignal }): Promise<SourceResult> => {
       const context = captureApiContext();
       const fetcher = async <T,>(path: string, options?: { signal?: AbortSignal }) => { context.assertCurrent(); const result = await apiFetch<T>(path, options); context.assertCurrent(); return result; };

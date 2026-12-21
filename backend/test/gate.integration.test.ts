@@ -127,6 +127,13 @@ suite('gate lifecycle, account provisioning and current authority',()=>{
  it('consumes a pickup QR, records handover and movement atomically, and rejects replay',async()=>{
   const pass=await service.issuePass(admin,school,{student_id:student,kind:'pickup'});
   const exit=await service.movement(guard,school,{student_id:student,direction:'out',qr:pass.qr,command_id:randomUUID(),identity_verified:true});
+  const hint=await query(`SELECT payload,audience_user_ids,
+    event_source_is_valid(school_id,event_type,aggregate_type,aggregate_id,payload) valid,
+    event_user_is_authorized(school_id,event_type,payload,$2) issuer_allowed,
+    event_user_is_authorized(school_id,event_type,payload,$3) other_allowed
+    FROM event_outbox WHERE event_type='gate.pass.invalidated' AND payload->>'pass_id'=$1`,[pass.pass_id,admin.id,guard.id]);
+  expect(hint).toMatchObject({payload:{pass_id:pass.pass_id},audience_user_ids:[admin.id],valid:true,issuer_allowed:true,other_allowed:false});
+  expect(JSON.stringify(hint)).not.toContain(pass.qr);
   const input={kind:'student',movement_id:exit.id,command_id:randomUUID(),reason:'Pickup exit was recorded in error'};
   await expect(service.correctMovement(admin,school,input)).rejects.toThrow(/exact pickup handover/);
   expect((await query('SELECT state FROM departure_plans WHERE id=$1',[plan])).state).toBe('completed');

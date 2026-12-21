@@ -114,6 +114,19 @@ export class RestrictedCareService {
     return db.insertInto("restricted_care_audits").values({ school_id: schoolId, case_id: caseId, actor_id: user.id, action, metadata, created_at: executionNow() }).returning("id").executeTakeFirstOrThrow();
   }
 
+  /** Access withdrawal is a neutral event whose source is the protected audit
+   * receipt. Former case owners never receive the new case update. */
+  private async enqueueScopeChange(db:Transaction<Database>,schoolId:string,auditId:string,affectedUserId:string) {
+    const audience=(await sql<{user_id:string}>`SELECT DISTINCT membership.user_id FROM school_memberships membership
+      JOIN users account ON account.id=membership.user_id AND account.is_active
+      WHERE membership.school_id=${schoolId}::uuid AND membership.is_active
+        AND (membership.role='admin' OR membership.role='staff' AND membership.user_id=${affectedUserId}::uuid)`.execute(db)).rows.map(row=>row.user_id);
+    await db.insertInto("event_outbox").values({school_id:schoolId,event_type:"restricted_care.scope.changed",
+      aggregate_type:"restricted_care_audit",aggregate_id:auditId,audience_user_ids:audience,
+      payload:{audit_id:auditId,refresh:["safeguarding","workspace","notifications","attention"]},
+      idempotency_key:`restricted-care-scope:${auditId}`,notification_user_ids:[],notification_payload:null}).execute();
+  }
+
   private async enqueue(db: Transaction<Database>, schoolId: string, caseId: string, revision: number, eventType: string) {
     const recipients = await db.selectFrom("restricted_care_case_assignments as assignment")
       .innerJoin("school_memberships as member", join => join.onRef("member.school_id", "=", "assignment.school_id").onRef("member.user_id", "=", "assignment.user_id"))
@@ -446,7 +459,8 @@ export class RestrictedCareService {
         school_id: schoolId, user_id: input.user_id, role_kind: input.role_kind, route_kind: input.route_kind, care_kind: kind,
         valid_from: input.valid_from, valid_until: input.valid_until, created_by: user.id, revoked_by: null,
       }).returningAll().executeTakeFirstOrThrow();
-      await this.audit(trx, user, schoolId, null, "restricted_care.role.assigned", { assignment_id: assignment.id, role_kind: assignment.role_kind, route_kind: assignment.route_kind, revision: assignment.revision });
+      const receipt=await this.audit(trx, user, schoolId, null, "restricted_care.role.assigned", { assignment_id: assignment.id, affected_user_id:assignment.user_id, role_kind: assignment.role_kind, route_kind: assignment.route_kind, revision: assignment.revision });
+      await this.enqueueScopeChange(trx,schoolId,receipt.id,assignment.user_id);
       return assignment;
     });
   }
@@ -463,7 +477,8 @@ export class RestrictedCareService {
       const updated = await trx.updateTable("restricted_care_role_assignments").set({ status: "revoked", revoked_by: user.id, revoked_at: executionNow(), revocation_reason: input.reason })
         .where("id", "=", assignmentId).where("revision", "=", input.expected_revision).returningAll().executeTakeFirst();
       if (!updated) throw new ConflictException("The role assignment changed. Reload and try again.");
-      await this.audit(trx, user, schoolId, null, "restricted_care.role.revoked", { assignment_id: assignmentId, route_kind: current.route_kind, revision: updated.revision });
+      const receipt=await this.audit(trx, user, schoolId, null, "restricted_care.role.revoked", { assignment_id: assignmentId, affected_user_id:current.user_id, route_kind: current.route_kind, revision: updated.revision });
+      await this.enqueueScopeChange(trx,schoolId,receipt.id,current.user_id);
       return updated;
     });
   }
@@ -562,6 +577,7 @@ export class RestrictedCareService {
     const receipt = await this.audit(trx, user, care.school_id, care.id, eventType, { ...metadata, revision: care.revision, result });
     const event = await this.enqueue(trx, care.school_id, care.id, care.revision, eventType);
     await this.model.finish(trx, user, care, command, receipt.id, event.id, eventType);
+    if(typeof metadata.affected_user_id === "string") await this.enqueueScopeChange(trx,care.school_id,receipt.id,metadata.affected_user_id);
     return this.nativeReceipt(trx, user, care.school_id, receipt.id);
   }
 
@@ -596,7 +612,7 @@ export class RestrictedCareService {
       const command = await this.model.prepare(trx, user, care, "orphan.reassign", input, { administrator_user_id: user.id, previous_owner_user_id: care.owner_user_id, recovery_scope: "owner_routing_only" });
       if (command.replay) return this.nativeReceipt(trx, user, schoolId, command.receipt_id);
       const updated = await this.transfer(trx, user, care, input);
-      return this.finishAction(trx, user, updated, command.prepared, "restricted_care.case.recovered");
+      return this.finishAction(trx, user, updated, command.prepared, "restricted_care.case.recovered",{affected_user_id:care.owner_user_id});
     });
   }
 
@@ -620,7 +636,7 @@ export class RestrictedCareService {
       if (input.action === "reassign") {
         if (access.assignment_role !== "owner") throw new ForbiddenException("Only the current case owner can hand over ownership.");
         const updated = await this.transfer(trx, user, careCase, input);
-        return this.finishAction(trx, user, updated, command.prepared, "restricted_care.case.reassigned");
+        return this.finishAction(trx, user, updated, command.prepared, "restricted_care.case.reassigned",{affected_user_id:careCase.owner_user_id});
       }
       if (input.action === "reporting_decision") {
         if (!(["owner", "reviewer"] as string[]).includes(access.assignment_role)) throw new ForbiddenException("Only the owner or assigned reviewer can record the reporting assessment.");

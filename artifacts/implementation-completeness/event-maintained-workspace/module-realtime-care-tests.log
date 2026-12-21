@@ -1,0 +1,20 @@
+
+ RUN  v3.2.7 /private/tmp/thatcampus-event-checkout.moEUrx/backend
+
+ ✓ test/restricted-care-continuity.integration.test.ts (8 tests | 1 skipped) 4686ms
+   ✓ restricted care exact intake and confidential continuity > recovers a committed lost response exactly once, refuses changed intent and keeps protected content out of Core/outbox  653ms
+   ✓ restricted care exact intake and confidential continuity > replays protected case events only to current recipients and sends a neutral withdrawal to a former owner  421ms
+   ✓ restricted care exact intake and confidential continuity > hands over exact confidential access, retains reporter receipt, preserves team revocation semantics and rejects stale/revoked successors  434ms
+   ✓ restricted care exact intake and confidential continuity > recovers a departed owner without exposing protected content to administrators; list is finite and exact  1813ms
+   ✓ restricted care exact intake and confidential continuity > retains an actual past reporting time separately from recording time and rejects future reports  418ms
+   ✓ restricted care exact intake and confidential continuity > requires current canonical endpoints for handlers, actors, intake routing and orphan recovery  515ms
+   ✓ restricted care exact intake and confidential continuity > serializes two confidential handovers and does not confuse identical new narratives with retry identity  431ms
+ ✓ test/restricted-care.integration.test.ts (7 tests) 4804ms
+   ✓ restricted care workflow against disposable PostgreSQL > contributes the real care route without canonical workspace assignments and removes it when native access ends  538ms
+ ✓ test/restricted-care-learner-wellbeing.integration.test.ts (1 test) 1001ms
+   ✓ college canonical learner protected wellbeing > uses current offering people and separate dated handlers, keeping exact intake, case, and closure authority  1000ms
+
+ Test Files  3 passed (3)
+      Tests  15 passed | 1 skipped (16)
+   Start at  22:26:44
+   Duration  12.95s (transform 711ms, setup 0ms, collect 1.95s, tests 10.49s, environment 0ms, prepare 187ms)

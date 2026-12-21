@@ -49,6 +49,13 @@ describe.runIf(enabled)('Campus daily register deadlines through authenticated H
     const receipt = await appointee.json(path, 'PUT', body);
     expect(receipt).toMatchObject({ revision: 1, request_id: body.request_id, override: body.override, campus_time_zone: 'UTC' });
     expect(await appointee.json(path, 'PUT', body)).toEqual(receipt);
+    const committed=(await sql<{payload:Record<string,unknown>;audience_user_ids:string[]}>`SELECT payload,audience_user_ids FROM event_outbox
+      WHERE school_id=${f.schoolId}::uuid AND event_type='campus_rule.updated' AND aggregate_id=${f.south.id}::uuid`.execute(db)).rows;
+    expect(committed).toHaveLength(1);expect(committed[0]!.audience_user_ids).toEqual(expect.arrayContaining([f.owner.id,f.otherTeacher.id]));
+    expect(committed[0]!.payload).toMatchObject({campus_id:f.south.id,rule:'daily_deadline',revision:1,request_id:body.request_id});
+    const validate=async(payload:Record<string,unknown>)=>(await sql<{valid:boolean}>`SELECT event_source_is_valid(${f.schoolId}::uuid,'campus_rule.updated','institution_campus',${f.south.id}::uuid,${JSON.stringify(payload)}::jsonb) AS valid`.execute(db)).rows[0]!.valid;
+    expect(await validate(committed[0]!.payload)).toBe(true);
+    expect(await validate({...committed[0]!.payload,request_id:randomUUID()})).toBe(false);
     expect((await appointee.request(path, 'PUT', { ...body, override: null })).status).toBe(409);
     expect((await appointee.request(path, 'PUT', { ...body, request_id: randomUUID() })).status).toBe(412);
     expect(await appointee.json(`/api/v1/schools/${f.schoolId}/campus-policy-access`)).toMatchObject({

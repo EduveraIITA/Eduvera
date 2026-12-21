@@ -85,7 +85,7 @@ for (const [scenario, description] of Object.entries(scenarios)) test(`the mount
     '../lib/device-storage': { getItemAsync: async () => null,setItemAsync: async () => {},deleteItemAsync: async () => {} },
     '../../../packages/contracts/src/assistant-input-request': assistantInput,'../../../packages/contracts/src/assistant-navigation': navigationWire,
     '../auth/SessionProvider': { useSession: () => session },'../lib/assistant-access': assistantAccess,'../lib/assistant-input': {},
-    '../lib/assistant-navigation': assistantNavigation,'../lib/api': { apiFetch,ApiError,getApiOrigin: () => 'https://fixture.example' },'../lib/api-policy': {},
+    '../lib/assistant-navigation': assistantNavigation,'../lib/api': { apiFetch,ApiError,getApiOrigin: () => 'https://fixture.example' },'../lib/api-policy': {},'../lib/query':{useCampusTransportHealthy:()=>false},
     '../ui/BackNavigation': { useScreenExitGuard() {} },'../ui/components': { Button: omitted,Empty: omitted,Loading: omitted,Notice: omitted,Row: omitted,
       PageBody: ({ children,footer }: React.PropsWithChildren<{ footer?: React.ReactNode }>) => React.createElement(React.Fragment,null,children,footer) },
     '../ui/theme': { useTheme: () => ({ colors: {} }) },'../ui/AssistantMark': { AssistantMark: omitted },

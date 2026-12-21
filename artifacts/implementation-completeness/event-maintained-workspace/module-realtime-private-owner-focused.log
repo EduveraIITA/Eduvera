@@ -1,0 +1,13 @@
+
+ RUN  v3.2.7 /private/tmp/thatcampus-event-checkout.moEUrx/backend
+
+ ✓ test/agent-chat-runtime.integration.test.ts (19 tests) 3559ms
+   ✓ authorized Assistant conversation and run evidence > projects only the exact owned run lifecycle and leaves expiry recovery to detail  344ms
+ ✓ test/agent-ai-sdk-review.integration.test.ts (1 test) 464ms
+   ✓ AI SDK through the authorized Chat runner > discovers and stages a Calendar effect, then writes exactly once after confirmation  463ms
+ ✓ test/photo-attendance.service.test.ts (1 test) 2ms
+
+ Test Files  3 passed (3)
+      Tests  21 passed (21)
+   Start at  22:44:38
+   Duration  9.11s (transform 1.17s, setup 0ms, collect 4.73s, tests 4.02s, environment 0ms, prepare 91ms)

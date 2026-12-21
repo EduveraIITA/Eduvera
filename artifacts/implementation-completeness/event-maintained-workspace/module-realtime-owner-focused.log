@@ -1,0 +1,35 @@
+
+ RUN  v3.2.7 /private/tmp/thatcampus-event-checkout.moEUrx/backend
+
+ ✓ test/timetable-campus-http.integration.test.ts (16 tests) 18084ms
+   ✓ Campus filtering through authenticated timetable planning > reads the exact guardian leave authority for a linked learner and denies the unrelated learner  1071ms
+   ✓ Campus filtering through authenticated timetable planning > shows active teaching from retained effective timetable records on Today without creating a register  2102ms
+   ✓ Campus filtering through authenticated timetable planning > saves and resets an exact campus term window while preserving the institution term and authorization  558ms
+   ✓ Campus filtering through authenticated timetable planning > uses effective branch dates after the institution term narrows and explains when no days remain  442ms
+   ✓ Campus filtering through authenticated timetable planning > rechecks period campus term dates at Daily Plan publication and allows corrections and cancellations  755ms
+   ✓ Campus filtering through authenticated timetable planning > uses exact campus rooms and retains the reviewed room through Daily Plan publication  881ms
+   ✓ Campus filtering through authenticated timetable planning > preserves exact recurring rooms, validates the linked campus and keeps older saves compatible  975ms
+   ✓ Campus filtering through authenticated timetable planning > uses the explicit room or the dated class campus for class activities and branch filters  1644ms
+   ✓ Campus filtering through authenticated timetable planning > checks 'first_half' leave against exact activity instants  463ms
+   ✓ Campus filtering through authenticated timetable planning > checks 'second_half' leave against exact activity instants  460ms
+   ✓ Campus filtering through authenticated timetable planning > checks 'full_day' leave against exact activity instants  442ms
+   ✓ Campus filtering through authenticated timetable planning > lets campus appointees manage only the reviewed campus policy and stops on revocation  718ms
+   ✓ Campus filtering through authenticated timetable planning > bounds a department timetable appointment to the approved staff who still belong to that department  836ms
+   ✓ Campus filtering through authenticated timetable planning > separates campus and building timetable appointments from personal and institution authority  871ms
+   ✓ Campus filtering through authenticated timetable planning > projects campus labels from authorized assignments and rows, and filters teaching summaries  826ms
+   ✓ Campus filtering through authenticated timetable planning > filters real plans and totals by linked location or dated academic home campus  1828ms
+ ✓ test/campus-daily-deadline-http.integration.test.ts (2 tests) 3291ms
+   ✓ Campus daily register deadlines through authenticated HTTP > requires the exact campus appointment and retains the original reviewed receipt  697ms
+   ✓ Campus daily register deadlines through authenticated HTTP > uses dated class placement for daily Work and the exact room for scheduled Work  1440ms
+ ✓ test/campus-event-window-http.integration.test.ts (2 tests) 6426ms
+   ✓ Campus event attendance windows through authenticated HTTP > applies the exact appointment, event location and saved window to permission and Work  4577ms
+   ✓ Campus event attendance windows through authenticated HTTP > delegates observation timing alone and revokes replay with the campus appointment  1109ms
+[Nest] 49320  - 12/21/2026, 10:41:17 PM    WARN [PaymentEmailService] Payment email acceptance unconfirmed; receipt remains available in the app.
+ ✓ test/razorpay.integration.test.ts (11 tests) 1027ms
+ ✓ test/gate.integration.test.ts (13 tests) 1344ms
+   ✓ gate lifecycle, account provisioning and current authority > lists each active host account once across campus memberships without merging equal names  400ms
+
+ Test Files  5 passed (5)
+      Tests  44 passed (44)
+   Start at  22:40:45
+   Duration  33.74s (transform 774ms, setup 0ms, collect 2.82s, tests 30.17s, environment 0ms, prepare 300ms)

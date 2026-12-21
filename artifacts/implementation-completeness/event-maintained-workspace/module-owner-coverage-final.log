@@ -1,0 +1,24 @@
+✔ events resolve semantic hints within exact institution and namespace only (0.677875ms)
+✔ event refresh matches only affected cache family and current scope (0.241208ms)
+✔ informational calendar, notification, assessment and assigned work events target the appropriate view (0.1635ms)
+✔ browser relay carries only bounded semantic changes and accepts no forged path (0.263292ms)
+✔ known legacy source event without a refresh hint still reaches its owning view (0.130833ms)
+✔ complete snapshot covers only committed positions in the same cursor namespace (0.189958ms)
+✔ same-session peers accept only a boolean delivery-health proof (0.103ms)
+✔ composite calendar sources refresh only their own campus and category (0.088208ms)
+✔ private pass invalidation relays only an exact neutral generation identifier (0.149083ms)
+✔ every operational module has an event dependency and no healthy scheduled full poll (2.104541ms)
+✔ transport never extends campus event coverage to another school or account controls (0.07325ms)
+✔ owner time boundaries remain scheduled and partial Workspace falls back (9.593625ms)
+✔ owner event families resolve communication, finance, facilities, outings and invitations (0.177833ms)
+Campus controller GET paths: 343; event policies: 317; distinct control protocols: 26
+✔ each native campus GET controller route has the shared event read policy or an explicit distinct control protocol (377.576667ms)
+✔ every retained owning event type and semantic refresh hint has a live target (2.820292ms)
+ℹ tests 15
+ℹ suites 0
+ℹ pass 15
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 608.704458

@@ -457,7 +457,7 @@ export class GateService {
    const token=newGateToken(),expires=new Date(executionNow().getTime()+(b.kind==='student'?365*86400000:15*60000));
    const result=(await sql<{id:string}>`INSERT INTO gate_qr_passes(school_id,student_id,plan_id,plan_revision,token_hash,kind,expires_at,created_by) VALUES(${school}::uuid,${b.student_id}::uuid,${b.kind==='pickup'?person.plan_id:null}::uuid,${b.kind==='pickup'?person.plan_revision:null},${gateTokenHash(token)},${b.kind},${expires},${user.id}::uuid) RETURNING id`.execute(tx)).rows[0]!;
    await this.audit(tx,user,school,'pass_issued',result.id);
-   return {qr:token,expires_at:expires,kind:b.kind,name:person.name};
+   return {qr:token,pass_id:result.id,expires_at:expires,kind:b.kind,name:person.name};
   });
  }
  async issueGuardianPickupPass(user:AuthUser,school:string,body:unknown) {
@@ -481,7 +481,7 @@ export class GateService {
   const pass=(await sql<{id:string}>`INSERT INTO gate_qr_passes(school_id,student_id,plan_id,plan_revision,guardian_bound,token_hash,kind,expires_at,created_by)
    VALUES(${school}::uuid,${input.student_id}::uuid,${input.plan_id}::uuid,${input.expected_revision},true,${guardianPickupTokenHash(school,token)},'pickup',${expires},${user.id}::uuid) RETURNING id`.execute(tx)).rows[0]!;
   await this.audit(tx,user,school,'guardian_pickup_pass_issued',pass.id);
-  return {qr:token,expires_at:expires,kind:'pickup' as const,name:person.name.trim(),student_id:input.student_id,
+  return {qr:token,pass_id:pass.id,expires_at:expires,kind:'pickup' as const,name:person.name.trim(),student_id:input.student_id,
    plan_id:input.plan_id,plan_revision:input.expected_revision};
  }
  private async guardianPickupCurrent(db:Db,school:string,student:string,plan:string,revision:number,guardian:string,at=executionNow()) {
@@ -747,9 +747,10 @@ export class GateService {
    if(!v || !['approved','inside'].includes(v.state)) throw new ConflictException('Approve the visitor before issuing a QR pass.');
    if(new Date(v.expires_at).getTime()<=executionNow().getTime())throw new ConflictException('Visitor request expired.');
    const token=newGateToken(),expires=new Date(Math.min(new Date(v.expires_at).getTime(),executionNow().getTime()+8*3600000));
-   await sql`UPDATE gate_visitors SET token_hash=${gateTokenHash(token)},pass_expires_at=${expires} WHERE id=${id}::uuid`.execute(tx);
+   const generation=randomUUID();
+   await sql`UPDATE gate_visitors SET token_hash=${gateTokenHash(token)},pass_expires_at=${expires},pass_generation=${generation}::uuid,pass_issued_by=${user.id}::uuid WHERE id=${id}::uuid`.execute(tx);
    await this.audit(tx,user,school,'visitor_pass_issued',id);
-   return {qr:token,expires_at:expires,kind:'visitor',name:v.name};
+   return {qr:token,pass_id:generation,expires_at:expires,kind:'visitor',name:v.name};
   });
  }
  async gatekeeper(user:AuthUser,school:string,body:unknown) {

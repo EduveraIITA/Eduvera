@@ -1,9 +1,11 @@
 import { campusEventCursor } from './campus-event-stream';
+import { campusReadDependsOn, campusReadPath } from './campus-read-policy';
 import type { CampusEventFrame } from './campus-event-stream';
 
 /** The owner publishes semantic refresh targets. Only allowlisted targets can
  * select cache entries. They cannot select another institution or a request URL. */
 const groups: Readonly<Record<string, readonly string[]>> = {
+  assistant: ['assistant'], 'account-preference': ['account-preference'], 'photo-attendance': ['photo-attendance'],
   workspace: ['workspace'], today: ['workspace'], requests: ['workspace', 'coordination'],
   attention: ['attention', 'notifications', 'workspace'], notifications: ['notifications'],
   accommodation: ['facilities/accommodation', 'workspace'], activities: ['activities', 'schedule-planning', 'workspace'],
@@ -11,14 +13,16 @@ const groups: Readonly<Record<string, readonly string[]>> = {
   'academic-reports': ['academic-reports', 'workspace'], attendance: ['attendance', 'attendance-registers', 'activities/registers', 'workspace'],
   'attendance-model': ['attendance-model', 'attendance', 'workspace'], 'attendance-continuity': ['attendance-continuity', 'workspace'],
   calendar: ['calendar', 'campus-dates', 'workspace'], 'day-plans': ['day-plans', 'schedule-planning', 'workspace'],
-  'campus-assets': ['campus-assets', 'institution-setup', 'campus-view'], 'campus-events': ['campus-events', 'workspace'],
-  'campus-scenes': ['campus-scenes', 'campus-view'], 'campus-view': ['campus-view', 'campus-scenes'],
+  'campus-assets': ['campus-assets', 'institution-setup', 'campus-view', 'workspace'], 'campus-events': ['campus-events', 'workspace'],
+  'campus-scenes': ['campus-scenes', 'campus-view', 'workspace'], 'campus-view': ['campus-view', 'campus-scenes'],
   coordination: ['coordination', 'workspace'], 'departure': ['departure', 'workspace'], transport: ['transport', 'departure', 'workspace'],
   dining: ['dining', 'workspace'], facilities: ['facilities', 'workspace'], fees: ['fees', 'workspace'],
   gate: ['gate', 'workspace'], 'gate-visits': ['gate', 'visits', 'workspace'], governance: ['governance', 'workspace'], policies: ['governance', 'workspace'],
   'institution-activation': ['onboarding', 'institution-setup', 'workspace'], 'institution-profile': ['institutions', 'institution-setup', 'workspace'],
   'learning-assignments': ['learning/assignments', 'learning/elective-changes', 'workspace'], messages: ['chat', 'notices'], notices: ['notices', 'workspace'],
+  'schedule-planning': ['schedule-planning','calendar','workspace'], 'parent.calendar': ['calendar','workspace'], 'student.calendar': ['calendar','workspace'],
   'operating-rules': ['operating-rules', 'workspace'], organization: ['organization', 'workspace'],
+  invitations: ['invitations','people','staff','workspace'],
   people: ['people', 'staff', 'workspace'], 'people.participants': ['people', 'workspace'], resources: ['resources', 'workspace'],
   safeguarding: ['restricted-care', 'workspace'], 'restricted-care': ['restricted-care', 'workspace'],
   'staff-operations': ['staff', 'leave-requests', 'workspace'], 'staff.access': ['staff', 'people', 'workspace'], 'staff.profiles': ['staff', 'people', 'workspace'],
@@ -38,6 +42,7 @@ const groups: Readonly<Record<string, readonly string[]>> = {
 // Native event families published before semantic refresh hints were introduced.
 // Their bounded cache dependencies remain explicit during the event migration.
 const familyDefaults: Readonly<Record<string, readonly string[]>> = {
+  campus: ['coordination','messages','notifications'], resource_item: ['resources'], resource_loans: ['resources'],
   campus_assets: ['campus-assets'], campus_scenes: ['campus-scenes'], organization: ['organization'],
   gate: ['gate'], departure: ['departure'], transport: ['transport'], staff: ['staff-operations'],
   day_plan: ['day-plans'], people: ['people'], coordination: ['coordination'], diary: ['student.diary'],
@@ -47,21 +52,34 @@ const familyDefaults: Readonly<Record<string, readonly string[]>> = {
   accommodation: ['accommodation'], dining: ['dining'], assessment: ['assessments'], academic_report: ['academic-reports'],
   teacher_feedback: ['teacher-feedback'], notice: ['notices'], chat: ['messages'], governance: ['governance'], restricted_care: ['restricted-care'],
   learning: ['learning-assignments'], teaching_session: ['teaching-sessions'],
+  communication: ['messages'], finance: ['fees'], dining_participation: ['dining'],
+  residential_outing: ['departure'], resource_loan_due: ['resources'], repair_acceptance: ['facilities'],
+  campus_rule: ['operating-rules'], invitation: ['invitations'],
 };
 const allowedTargets = new Set(Object.values(groups).flat());
 
-export type CampusLiveRelay = { kind: 'changes'; targets: string[] } | { kind: 'sync' | 'authority' } | { kind: 'health'; healthy: boolean };
+export type CampusLiveRelay = { kind: 'changes'; targets: string[] } | { kind: 'sync' | 'authority' | 'care-authority' } | { kind: 'health'; healthy: boolean } | {kind:'gate-pass-invalidated';passId:string};
 
 /** Browser peers share only validated cache target names and an authority
  * change indication, never raw event payloads or identities/credentials. */
 export function campusLiveRelay(value: unknown): CampusLiveRelay | null {
   const message = object(value);
   if (!message) return null;
-  if (message.kind === 'sync' || message.kind === 'authority') return { kind: message.kind };
+  if (message.kind === 'sync' || message.kind === 'authority' || message.kind === 'care-authority') return { kind: message.kind };
+  if (message.kind === 'gate-pass-invalidated' && validPassId(message.passId)) return {kind:message.kind,passId:message.passId};
   if (message.kind === 'health' && typeof message.healthy === 'boolean') return { kind: 'health', healthy: message.healthy };
   if (message.kind !== 'changes' || !Array.isArray(message.targets) || message.targets.length > allowedTargets.size
     || !message.targets.every(target => typeof target === 'string' && allowedTargets.has(target))) return null;
   return { kind: 'changes', targets: [...new Set(message.targets as string[])] };
+}
+
+function validPassId(value: unknown): value is string {
+  return typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+}
+export function gateInvalidatedPassId(frame: CampusEventFrame): string | undefined {
+  if (frame.event !== 'gate.pass.invalidated') return undefined;
+  const id = object(object(frame.data)?.payload)?.pass_id;
+  return validPassId(id) ? id : undefined;
 }
 
 function object(value: unknown): Record<string, unknown> | null {
@@ -87,28 +105,24 @@ export function campusEventTargets(frame: CampusEventFrame, schoolId: string, na
 export function campusEventMatchesQuery(queryKey: readonly unknown[], scopeKey: string, schoolId: string, targets: ReadonlySet<string>): boolean {
   if (queryKey[0] !== 'campus' || queryKey[1] !== scopeKey || typeof queryKey[2] !== 'string') return false;
   const key = queryKey[2];
+  if (key === 'assistant-thread' || key === 'assistant-run-lifecycle') return targets.has('assistant') || targets.has('account-preference');
+  if (key === '/api/v1/auth/pro-features/') return targets.has('account-preference');
   if (key === 'notifications') return targets.has('notifications');
   if (key === 'important-calendar') {
     if (queryKey[4] !== schoolId) return false;
     const calendarTargets: Readonly<Record<string, readonly string[]>> = {
-      dates: ['calendar'], milestones: ['campus-dates'], events: ['campus-events'],
-      assessments: ['assessments'], services: ['dining'], sessions: ['calendar', 'day-plans', 'schedule-planning', 'learning/sessions'],
+      dates: ['calendar','institution-setup','operating-rules'], milestones: ['campus-dates','institution-setup'], events: ['campus-events','operating-rules','people'],
+      assessments: ['assessments','people','schedule-planning'], services: ['dining','people','facilities/accommodation','departure'],
+      sessions: ['calendar','day-plans','schedule-planning','learning/sessions','activities','people','operating-rules'],
     };
     const category = queryKey[11];
     return typeof category === 'string' && Object.hasOwn(calendarTargets, category)
       && calendarTargets[category]!.some(target => targets.has(target));
   }
-  if (!key.startsWith('/api/v1/')) return false;
-  let path = key.slice('/api/v1/'.length).split('?')[0]!;
-  if (path.startsWith('schools/')) {
-    const parts = path.split('/');
-    if (parts[1] !== schoolId) return false;
-    path = parts.slice(2).join('/');
-  }
-  for (const target of targets) {
-    if (path === target || path.startsWith(`${target}/`)) return true;
-  }
-  return false;
+  const path=campusReadPath(key,schoolId);
+  if(!path)return false;
+  for(const target of targets)if(path===target||path.startsWith(`${target}/`))return true;
+  return campusReadDependsOn(key,schoolId,targets);
 }
 
 /** A complete Workspace snapshot may already cover this committed change. */

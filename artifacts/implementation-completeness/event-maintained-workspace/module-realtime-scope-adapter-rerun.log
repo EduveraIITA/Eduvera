@@ -1,0 +1,9 @@
+
+ RUN  v3.2.7 /private/tmp/thatcampus-event-checkout.moEUrx/backend
+
+ ✓ test/participation-event-current-scope.integration.test.ts (6 tests) 867ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  22:54:29
+   Duration  1.40s (transform 236ms, setup 0ms, collect 423ms, tests 867ms, environment 0ms, prepare 22ms)

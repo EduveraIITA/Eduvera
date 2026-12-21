@@ -1,0 +1,36 @@
+✔ the mounted Assistant opens one correlated screen while the provider is unavailable (65.683667ms)
+✔ the mounted Assistant ignores a result arriving after a focus change (15.667125ms)
+✔ the mounted Assistant ignores a result arriving after backgrounding (15.150708ms)
+✔ the mounted Assistant ignores a result arriving after Stop (13.673833ms)
+✔ the mounted Assistant opens a correlated screen for a natural follow-up (12.171333ms)
+✔ the mounted Assistant shows an explanation and waits for a tap to open its suggested screen (23.328167ms)
+✔ canonical course dates use the independently contributed own-person read without fake student identity or staff detail (10.251375ms)
+✔ canonical contribution needs exact path, key and person scope; legacy family selectors remain separate (0.52275ms)
+✔ actual Calendar query composition removes a cached assessment on current-authority denial and unresolved identity (285.496ms)
+✔ actual Calendar query keys and callback guards separate canonical person and selected world during a late response (91.552167ms)
+✔ healthy Live calendar owner categories stop scheduled reads and use the original interval after a lost delivery lease (147.789167ms)
+✔ Gate management offers role setup only to the current admin with the contributed setup link (256.403833ms)
+✔ workspace navigation and passive Assistant reads keep independent scoped cache keys (36.494208ms)
+✔ a classified transport read gets one bounded retry and terminal failure stops polling (73.51625ms)
+✔ accepted workspace changes invalidate all campus variants without merging their cache (5.309542ms)
+✔ one transient initial read failure recovers automatically without a terminal error screen (5.561083ms)
+✔ workspace and departure initial JSON server errors recover without retrying authority errors (19.957583ms)
+✔ authority, source-removal, contract and context errors are not retried as connection failures (43.17725ms)
+✔ cached same-scope data stays marked as errored until explicit refresh succeeds, without borrowing another scope (58.171125ms)
+✔ a deliberate route re-entry can recover the settled initial failure rather than remaining stuck on an old error (8.413625ms)
+✔ native foreground starts a fresh bounded recovery and explicit polling/focus/session gates stay intact (8.308625ms)
+✔ the actual campus snapshot retries a first transient read once, settles, then explicit refresh restores polling (133.889291ms)
+✔ the actual campus snapshot does not retry an initial authorization failure (31.884666ms)
+✔ the actual campus operations snapshot retains cached data as errored and refreshes only on explicit recovery (96.986875ms)
+✔ the actual campus snapshot keys isolate actors, paths and Simulation clock changes without borrowing cached Live data (80.965166ms)
+✔ the actual campus snapshot keeps route focus, authentication, unavailable-world and null-path gates before transport (297.92475ms)
+✔ the actual campus snapshot can recover a terminal failure on foreground without changing its current scope or clock (71.330792ms)
+✔ focused Workspace reads respect the source clock transition and passive reads remain passive (3.76175ms)
+ℹ tests 28
+ℹ suites 0
+ℹ pass 28
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 1243.68725

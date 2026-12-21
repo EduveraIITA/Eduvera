@@ -1,3 +1,4 @@
+import { publishCampusRuleChange } from "../operating-rules/campus-rule-events.js";
 import { BadRequestException, ConflictException, NotFoundException, PreconditionFailedException } from '@nestjs/common';
 import { sql, type Kysely } from 'kysely';
 import type { Database } from '../database/types.js';
@@ -90,6 +91,7 @@ export async function writeCampusTermWindow(db: Kysely<Database>, req: Authentic
       action: 'academic_term.campus_window_updated', target_type: 'academic_term', target_id: termId,
       request_id: input.request_id, ip_hash: null, metadata: { before: before ? receipt(before) : null, after },
     }).execute();
+    await publishCampusRuleChange(tx,schoolId,campusId,"term_window",after.revision,input.request_id,termId);
     return after;
   });
 }

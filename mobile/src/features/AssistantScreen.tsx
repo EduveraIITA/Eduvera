@@ -10,6 +10,7 @@ import type { AgentAction, AgentChartData, AgentRun, AgentSource, AgentPublicWeb
 import { ASSISTANT_INPUT_REQUEST_VERSION, parseAssistantInputSubmission, type AssistantInputRequest, type AssistantInputSubmission } from '../../../packages/contracts/src/assistant-input-request';
 import { ASSISTANT_NAVIGATION_VERSION, type AssistantNavigationDestination } from '../../../packages/contracts/src/assistant-navigation';
 import type { AssistantPortal } from '../../../packages/contracts/src/wire/features/assistant/context';
+import { useCampusTransportHealthy } from '../lib/query';
 import { useSession } from '../auth/SessionProvider';
 import { assistantPerspective, assistantSelectedLearner } from '../lib/assistant-access';
 import { assistantInputAvailable, createAssistantInputStop } from '../lib/assistant-input';
@@ -68,7 +69,8 @@ function PresentationExit() {
 }
 function AssistantAccess(props: Props & { portal: AssistantPortal }) {
   const { scopeKey, status } = useSession(), presentation = useAssistantPresentation();
-  const preference = useQuery({ queryKey: ['campus', scopeKey, '/api/v1/auth/pro-features/'], queryFn: ({ signal }) => apiFetch<{ enabled: boolean }>('/api/v1/auth/pro-features/', { signal }), enabled: presentation.active && status === 'authenticated', staleTime: 15_000, retry: false, refetchInterval: presentation.active ? 60_000 : false });
+  const transportHealthy=useCampusTransportHealthy();
+  const preference = useQuery({ queryKey: ['campus', scopeKey, '/api/v1/auth/pro-features/'], queryFn: ({ signal }) => apiFetch<{ enabled: boolean }>('/api/v1/auth/pro-features/', { signal }), enabled: presentation.active && status === 'authenticated', staleTime: 15_000, retry: false, refetchInterval: presentation.active && !transportHealthy ? 60_000 : false });
   const state = assistantPreferenceState({ enabled: preference.data?.enabled, pending: preference.isPending, failed: preference.isError, statusCode: preference.error instanceof ApiError ? preference.error.status : undefined });
   useAssistantPresentation({ available: state === 'off' || state === 'denied' || preference.error instanceof ApiError && [403, 404, 410].includes(preference.error.status) ? false : undefined });
   // The query key includes scopeKey. Retain this exact mounted conversation only
@@ -131,23 +133,38 @@ function Conversation({ href, onNavigate, onCompactHeightChange, portal, accessP
   const detailEnabled = presentation.active && sessionStatus === 'authenticated' && !!threadId && status.data?.pro_features_enabled === true;
   const lightweight = detailEnabled && !accessPaused && status.data?.run_lifecycle_protocol === '1';
   const lifecycleOwner = JSON.stringify([getApiOrigin(), scopeKey, portal, studentId, threadId]);
+  const transportHealthy=useCampusTransportHealthy();
   const [lifecycleFallback, setLifecycleFallback] = useState<{ owner: string; runId: string }>();
   const fallbackRunId = lifecycleFallback?.owner === lifecycleOwner ? lifecycleFallback.runId : undefined;
   const detail = useQuery({ ...threadQuery(threadId), enabled: detailEnabled,
     retry: false, staleTime: 5_000,
-    refetchInterval: query => detailEnabled ? assistantRunPolling(query.state.data?.runs ?? [], lightweight && query.state.status === 'success', fallbackRunId).detailInterval : false,
+    refetchInterval: query => detailEnabled && !transportHealthy ? assistantRunPolling(query.state.data?.runs ?? [], lightweight && query.state.status === 'success', fallbackRunId).detailInterval : false,
   });
   const tracking = assistantRunPolling(detail.data?.runs ?? [], lightweight && detail.isSuccess, fallbackRunId).active;
   const trackedRun = tracking?.id ?? '', trackedPhase = tracking?.phase;
   const lifecycle = useQuery({ queryKey: ['campus', scopeKey, 'assistant-run-lifecycle', lifecycleOwner, trackedRun],
     queryFn: async ({ signal }) => parseAssistantRunLifecycle(await apiFetch(`${root}/threads/${encodeURIComponent(threadId)}/runs/${encodeURIComponent(trackedRun)}/lifecycle`, { signal }), threadId, trackedRun),
     enabled: !!trackedRun, retry: false, refetchOnWindowFocus: false,
-    refetchInterval: query => trackedPhase && query.state.status !== 'error' ? assistantRunLifecycleInterval(trackedPhase, query.state.data, query.state.dataUpdateCount) : false,
+    refetchInterval: query => !transportHealthy && trackedPhase && query.state.status !== 'error' ? assistantRunLifecycleInterval(trackedPhase, query.state.data, query.state.dataUpdateCount) : false,
   });
   const lifecycleScope = JSON.stringify([lifecycleOwner, trackedRun, trackedPhase]);
   const currentLifecycle = useRef(lifecycleScope), detailTransition = useRef('');
   currentLifecycle.current = lifecycleScope;
   const phase = lifecycle.data?.phase, refetchThread = detail.refetch;
+  // The run owner can settle without a write when a lease or approval expires.
+  // Refresh once at the known deadline instead of continuously sampling the run.
+  const nextDeadline = detail.data?.runs.flatMap(run => {
+    if (run.action?.status === 'pending') return [Date.parse(run.action.expires_at)];
+    if (run.action?.status === 'executing') return [Date.parse(run.action.expires_at)+12*60000];
+    if (run.status === 'running') return [Date.parse(run.created_at)+5*60000];
+    return [];
+  }).filter(Number.isFinite).sort((left,right)=>left-right)[0];
+  useEffect(()=>{
+    if (!transportHealthy || !detailEnabled || nextDeadline===undefined) return;
+    const timer=setTimeout(()=>void refetchThread(),Math.max(1000,nextDeadline-Date.now()+1000));
+    return ()=>clearTimeout(timer);
+  },[transportHealthy,detailEnabled,nextDeadline,refetchThread]);
+
   useEffect(() => {
     if (!trackedRun || !trackedPhase) return;
     const fallback = () => { if (currentLifecycle.current === lifecycleScope) setLifecycleFallback({ owner: lifecycleOwner, runId: trackedRun }); };

@@ -1,3 +1,4 @@
+import { observeCampusServerClock } from './campus-read-policy';
 import { campusEventCursor, consumeCampusEventStream, type CampusEventFrame } from './campus-event-stream';
 import { ASSISTANT_INPUT_REQUEST_HEADER, ASSISTANT_INPUT_REQUEST_VERSION } from '../../../packages/contracts/src/assistant-input-request';
 import { ASSISTANT_NAVIGATION_HEADER, ASSISTANT_NAVIGATION_VERSION } from '../../../packages/contracts/src/assistant-navigation';
@@ -178,6 +179,7 @@ export function createCampusApiClient(options: CampusApiOptions) {
           if (scope.domain && response.status === 409 && (body as { error?: { code?: string } } | null)?.error?.code === 'execution_environment_changed') { blockApiRequests(); onEnvironmentChanged(); }
           throw handledHttpError;
         }
+        if(readOnly&&scope.domain)observeCampusServerClock(response.headers.get('date'));
         return { value: body as T, assertCurrent: scope.assertCurrent, mimeType };
       }
       if (response.headers.get('x-thatcampus-source-content-omitted')?.toLowerCase() === 'true') throw new ApiError('This Simulation contains file metadata only. The original file was not copied into this world.', response.status);

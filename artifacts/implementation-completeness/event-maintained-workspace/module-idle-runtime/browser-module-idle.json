@@ -1,0 +1,457 @@
+{
+  "status": "passed",
+  "views": [
+    {
+      "role": "dc_admin",
+      "area": "insights",
+      "href": "/areas/insights?scope=institution",
+      "reads": [
+        {
+          "path": "/api/v1/auth/session/",
+          "status": 200,
+          "at": 1797873536712
+        },
+        {
+          "path": "/api/v1/auth/me/",
+          "status": 200,
+          "at": 1797873536735
+        },
+        {
+          "path": "/api/v1/auth/pro-features/",
+          "status": 200,
+          "at": 1797873536864
+        },
+        {
+          "path": "/api/v1/events/stream/",
+          "status": 200,
+          "at": 1797873536898
+        },
+        {
+          "path": "/api/v1/notifications/",
+          "status": 200,
+          "at": 1797873536953
+        },
+        {
+          "path": "/api/v1/auth/pro-features/",
+          "status": 200,
+          "at": 1797873537006
+        },
+        {
+          "path": "/api/v1/notifications/",
+          "status": 200,
+          "at": 1797873537062
+        },
+        {
+          "path": "/api/v1/workspace",
+          "status": 200,
+          "at": 1797873537251
+        },
+        {
+          "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/institution-setup/preferences/",
+          "status": 200,
+          "at": 1797873537277
+        },
+        {
+          "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/analytics/principal/teaching-periods/",
+          "status": 200,
+          "at": 1797873537278
+        },
+        {
+          "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/analytics/principal/",
+          "status": 200,
+          "at": 1797873537400
+        },
+        {
+          "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/principal-insights/",
+          "status": 200,
+          "at": 1797873537541
+        }
+      ],
+      "idleReads": []
+    },
+    {
+      "role": "dc_teacher",
+      "area": "timetable",
+      "href": "/areas/timetable/schedule",
+      "reads": [
+        {
+          "path": "/api/v1/auth/session/",
+          "status": 200,
+          "at": 1797873538531
+        },
+        {
+          "path": "/api/v1/auth/me/",
+          "status": 200,
+          "at": 1797873538561
+        },
+        {
+          "path": "/api/v1/auth/pro-features/",
+          "status": 200,
+          "at": 1797873538679
+        },
+        {
+          "path": "/api/v1/events/stream/",
+          "status": 200,
+          "at": 1797873538704
+        },
+        {
+          "path": "/api/v1/workspace",
+          "status": 200,
+          "at": 1797873538781
+        },
+        {
+          "path": "/api/v1/auth/pro-features/",
+          "status": 200,
+          "at": 1797873538826
+        },
+        {
+          "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/institution-setup/preferences/",
+          "status": 200,
+          "at": 1797873538831
+        },
+        {
+          "path": "/api/v1/calendar/days/",
+          "status": 200,
+          "at": 1797873538836
+        },
+        {
+          "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/activities/occurrences",
+          "status": 200,
+          "at": 1797873538934
+        },
+        {
+          "path": "/api/v1/notifications/",
+          "status": 200,
+          "at": 1797873539064
+        }
+      ],
+      "idleReads": []
+    },
+    {
+      "role": "dc_student",
+      "area": "assessments",
+      "href": "/areas/assessments/results?scope=self&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+      "reads": [
+        {
+          "path": "/api/v1/auth/session/",
+          "status": 200,
+          "at": 1797873540114
+        },
+        {
+          "path": "/api/v1/auth/me/",
+          "status": 200,
+          "at": 1797873540125
+        },
+        {
+          "path": "/api/v1/auth/pro-features/",
+          "status": 200,
+          "at": 1797873540251
+        },
+        {
+          "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/institution-setup/preferences/",
+          "status": 200,
+          "at": 1797873540278
+        },
+        {
+          "path": "/api/v1/events/stream/",
+          "status": 200,
+          "at": 1797873540287
+        },
+        {
+          "path": "/api/v1/notifications/",
+          "status": 200,
+          "at": 1797873540328
+        },
+        {
+          "path": "/api/v1/auth/pro-features/",
+          "status": 200,
+          "at": 1797873540397
+        },
+        {
+          "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/institution-setup/preferences/",
+          "status": 200,
+          "at": 1797873540404
+        },
+        {
+          "path": "/api/v1/notifications/",
+          "status": 200,
+          "at": 1797873540485
+        },
+        {
+          "path": "/api/v1/workspace",
+          "status": 200,
+          "at": 1797873540565
+        },
+        {
+          "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/assessments/family/",
+          "status": 200,
+          "at": 1797873540608
+        },
+        {
+          "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/academic-reports/family/",
+          "status": 200,
+          "at": 1797873540616
+        }
+      ],
+      "idleReads": []
+    },
+    {
+      "role": "dc_parent",
+      "area": "fees",
+      "href": "/areas/fees/account?scope=dependent&student_id=e7e2dfa3-7d45-453d-9b74-0dcedc7ecb97",
+      "reads": [
+        {
+          "path": "/api/v1/auth/session/",
+          "status": 200,
+          "at": 1797873541850
+        },
+        {
+          "path": "/api/v1/auth/me/",
+          "status": 200,
+          "at": 1797873541861
+        },
+        {
+          "path": "/api/v1/auth/pro-features/",
+          "status": 200,
+          "at": 1797873541981
+        },
+        {
+          "path": "/api/v1/notifications/",
+          "status": 200,
+          "at": 1797873541981
+        },
+        {
+          "path": "/api/v1/events/stream/",
+          "status": 200,
+          "at": 1797873542005
+        },
+        {
+          "path": "/api/v1/workspace",
+          "status": 200,
+          "at": 1797873542040
+        },
+        {
+          "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/fees/workspace/",
+          "status": 200,
+          "at": 1797873542079
+        },
+        {
+          "path": "/api/v1/auth/pro-features/",
+          "status": 200,
+          "at": 1797873542113
+        },
+        {
+          "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/fees/workspace/",
+          "status": 200,
+          "at": 1797873542131
+        },
+        {
+          "path": "/api/v1/notifications/",
+          "status": 200,
+          "at": 1797873542139
+        }
+      ],
+      "idleReads": []
+    },
+    {
+      "role": "dc_ops",
+      "area": "facilities",
+      "href": "/areas/facilities",
+      "reads": [
+        {
+          "path": "/api/v1/auth/session/",
+          "status": 200,
+          "at": 1797873543121
+        },
+        {
+          "path": "/api/v1/auth/me/",
+          "status": 200,
+          "at": 1797873543147
+        },
+        {
+          "path": "/api/v1/auth/pro-features/",
+          "status": 200,
+          "at": 1797873543262
+        },
+        {
+          "path": "/api/v1/events/stream/",
+          "status": 200,
+          "at": 1797873543293
+        },
+        {
+          "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/facilities/workspace",
+          "status": 200,
+          "at": 1797873543324
+        },
+        {
+          "path": "/api/v1/notifications/",
+          "status": 200,
+          "at": 1797873543352
+        },
+        {
+          "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/facilities/maintenance",
+          "status": 200,
+          "at": 1797873543357
+        },
+        {
+          "path": "/api/v1/workspace",
+          "status": 200,
+          "at": 1797873543361
+        },
+        {
+          "path": "/api/v1/auth/pro-features/",
+          "status": 200,
+          "at": 1797873543409
+        },
+        {
+          "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/facilities/maintenance",
+          "status": 200,
+          "at": 1797873543420
+        },
+        {
+          "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/facilities/workspace",
+          "status": 200,
+          "at": 1797873543430
+        },
+        {
+          "path": "/api/v1/notifications/",
+          "status": 200,
+          "at": 1797873543517
+        }
+      ],
+      "idleReads": []
+    },
+    {
+      "role": "dc_reception",
+      "area": "in-out",
+      "href": "/areas/in-out/visits",
+      "reads": [
+        {
+          "path": "/api/v1/auth/session/",
+          "status": 200,
+          "at": 1797873544391
+        },
+        {
+          "path": "/api/v1/auth/me/",
+          "status": 200,
+          "at": 1797873544415
+        },
+        {
+          "path": "/api/v1/auth/pro-features/",
+          "status": 200,
+          "at": 1797873544530
+        },
+        {
+          "path": "/api/v1/notifications/",
+          "status": 200,
+          "at": 1797873544530
+        },
+        {
+          "path": "/api/v1/events/stream/",
+          "status": 200,
+          "at": 1797873544554
+        },
+        {
+          "path": "/api/v1/workspace",
+          "status": 200,
+          "at": 1797873544592
+        },
+        {
+          "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/institution-setup/preferences/",
+          "status": 200,
+          "at": 1797873544610
+        },
+        {
+          "path": "/api/v1/gate/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/visit-arrangements/shared/discovery/",
+          "status": 200,
+          "at": 1797873544628
+        },
+        {
+          "path": "/api/v1/gate/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/visit-arrangements/",
+          "status": 200,
+          "at": 1797873544656
+        },
+        {
+          "path": "/api/v1/auth/pro-features/",
+          "status": 200,
+          "at": 1797873544661
+        },
+        {
+          "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/institution-setup/preferences/",
+          "status": 200,
+          "at": 1797873544668
+        },
+        {
+          "path": "/api/v1/notifications/",
+          "status": 200,
+          "at": 1797873544675
+        },
+        {
+          "path": "/api/v1/gate/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/visit-arrangements/shared/discovery/",
+          "status": 200,
+          "at": 1797873544689
+        },
+        {
+          "path": "/api/v1/gate/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/visit-arrangements/",
+          "status": 200,
+          "at": 1797873544697
+        }
+      ],
+      "idleReads": []
+    },
+    {
+      "role": "dc_counsellor",
+      "area": "care",
+      "href": "/areas/care/concerns",
+      "reads": [
+        {
+          "path": "/api/v1/auth/session/",
+          "status": 200,
+          "at": 1797873545693
+        },
+        {
+          "path": "/api/v1/auth/me/",
+          "status": 200,
+          "at": 1797873545710
+        },
+        {
+          "path": "/api/v1/auth/pro-features/",
+          "status": 200,
+          "at": 1797873545833
+        },
+        {
+          "path": "/api/v1/notifications/",
+          "status": 200,
+          "at": 1797873545833
+        },
+        {
+          "path": "/api/v1/events/stream/",
+          "status": 200,
+          "at": 1797873545867
+        },
+        {
+          "path": "/api/v1/workspace",
+          "status": 200,
+          "at": 1797873545937
+        },
+        {
+          "path": "/api/v1/auth/pro-features/",
+          "status": 200,
+          "at": 1797873545976
+        },
+        {
+          "path": "/api/v1/notifications/",
+          "status": 200,
+          "at": 1797873545981
+        },
+        {
+          "path": "/api/v1/schools/8f52dca3-0779-403b-aa98-ddd7fac2d47b/restricted-care/workspace/",
+          "status": 200,
+          "at": 1797873545993
+        }
+      ],
+      "idleReads": []
+    }
+  ],
+  "errors": []
+}

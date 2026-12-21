@@ -4,13 +4,14 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useSession } from '../auth/SessionProvider';
 import { blockApiRequests, captureApiContext, readCampusEvents } from './api';
 import type { CampusApiContext } from './api-client';
-import { campusEventMatchesQuery, campusEventTargets, campusLiveRelay, campusSnapshotCovers, type CampusLiveRelay } from './campus-event-invalidation';
+import { campusEventMatchesQuery, campusEventTargets, gateInvalidatedPassId, campusLiveRelay, campusSnapshotCovers, type CampusLiveRelay } from './campus-event-invalidation';
 import { setCampusStreamHealthy } from "./campus-stream-health";
+import { clearCampusLiveScope, publishCampusLiveSignal } from './campus-live-signals';
 import type { CampusEventFrame } from './campus-event-stream';
 
 /** Foreground subscriber at the application boundary. Browser tabs in one
- * session share one connection. Keep legacy read refresh intervals until the
- * event-maintained read model parity gates pass. */
+ * session share one connection. Owner reads follow the authorized event hints
+ * while transport health controls recovery reads. */
 export function CampusLiveUpdates() {
   const client = useQueryClient();
   const { status, scopeKey, schoolId, environment, refresh } = useSession();
@@ -51,6 +52,7 @@ export function CampusLiveUpdates() {
         batchTimer = undefined;
         if (!current()) return;
         const selected = new Set(pending), all = reconcile, full = forceReconcile, watermark = batchCursor;
+        if(all)publishCampusLiveSignal(scopeKey,{targets:null});
         pending.clear(); reconcile = forceReconcile = false; batchCursor = undefined;
         const filter = { queryKey: ['campus', scopeKey], predicate: (query: { queryKey: readonly unknown[]; state: { data: unknown } }) => {
           if (!all && !campusEventMatchesQuery(query.queryKey, scopeKey, schoolId!, selected)) return false;
@@ -68,6 +70,7 @@ export function CampusLiveUpdates() {
             if (!current()) { cursor = undefined; return; }
             await client.invalidateQueries({ ...filter, refetchType: 'active' }, { cancelRefetch: true, throwOnError: true });
             if (current()) {
+              if(!all)publishCampusLiveSignal(scopeKey,{targets:[...selected]});
               localFailure = false;
               setCampusStreamHealthy(scopeKey, serverHealthy);
             }
@@ -86,6 +89,17 @@ export function CampusLiveUpdates() {
       if (share) publish({ kind: 'authority' });
       health(false, share);
       stream?.abort(); blockApiRequests(); client.removeQueries({ queryKey: ['campus', scopeKey] }); void refresh();
+    }
+    function careAuthorityChanged(share:boolean) {
+      if(!current())return;
+      if(share)publish({kind:'care-authority'});
+      const protectedQuery={queryKey:['campus',scopeKey],predicate:(query:{queryKey:readonly unknown[]})=>
+        typeof query.queryKey[2]==='string'&&/(?:^|\/)restricted-care(?:\/|$)/.test(query.queryKey[2])};
+      // A former owner must lose private cached content synchronously. Cancel
+      // in-flight reads before reconciling the newly authorized view.
+      void client.cancelQueries(protectedQuery);
+      client.removeQueries(protectedQuery);
+      queue(['restricted-care','workspace','attention','notifications'],undefined,true);
     }
     function receive(frame: CampusEventFrame) {
       if (!current()) return;
@@ -112,12 +126,17 @@ export function CampusLiveUpdates() {
       if (!targets) return;
       cursor = frame.cursor;
       if (frame.event === 'staff.access.updated') { authorityChanged(true); return; }
+      if (frame.event === 'restricted_care.scope.changed') { careAuthorityChanged(true); return; }
+      const passId = gateInvalidatedPassId(frame);
+      if (passId) { publishCampusLiveSignal(scopeKey,{targets:['gate','departure'],invalidatedPassId:passId}); publish({kind:'gate-pass-invalidated',passId}); }
       if (targets.length) { publish({ kind: 'changes', targets }); queue(targets, frame.cursor); }
     }
     if (channel) channel.onmessage = message => {
       if (isLeader || !current()) return;
       const value = campusLiveRelay(message.data);
       if (value?.kind === 'authority') authorityChanged(false);
+      else if (value?.kind === 'care-authority') careAuthorityChanged(false);
+      else if(value?.kind === 'gate-pass-invalidated') publishCampusLiveSignal(scopeKey,{targets:['gate','departure'],invalidatedPassId:value.passId});
       else if (value?.kind === 'sync') queue(null);
       else if (value?.kind === 'changes') queue(value.targets);
       else if (value?.kind === 'health') {
@@ -171,7 +190,7 @@ export function CampusLiveUpdates() {
     if (browser) document.addEventListener('visibilitychange', visibility);
     visibility();
     return () => {
-      stopped = true; suspend(); appState.remove(); channel?.close();
+      stopped = true; suspend(); appState.remove(); channel?.close(); clearCampusLiveScope(scopeKey);
       if (browser) document.removeEventListener('visibilitychange', visibility);
     };
   }, [client, status, scopeKey, schoolId, namespaceId, environment.unavailable, refresh]);
