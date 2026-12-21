@@ -25,8 +25,8 @@ describe("native domain-worker registrations", () => {
     let release!: () => void;
     const held = new Promise<void>(resolve => { release = resolve; });
     privateEvents.enqueueOverdueRegisters = vi.fn(async () => { calls.push("registers"); await held; });
-    privateEvents.cleanupExpiredEvents = vi.fn(async () => { calls.push("cleanup"); return 0; });
-    events.registerDomainWork("equipment", async () => { calls.push("equipment"); });
+    privateEvents.cleanupExpiredEvents = vi.fn(() => { calls.push("cleanup"); return Promise.resolve(0); });
+    events.registerDomainWork("equipment", () => { calls.push("equipment"); return Promise.resolve(); });
     const first = privateEvents.runLiveMaintenance();
     await privateEvents.runLiveMaintenance();
     expect(calls).toEqual(["registers"]);
