@@ -1,0 +1,8 @@
+
+> thatcampus-node-backend@1.0.0 db:workspace-facts
+> node --import tsx src/database/workspace-fact-recovery.ts --school ***
+
+{"school_id":"d8d9799a-2e0d-443b-8f5c-3cf34d4c48f0","source":"repairs","mode":"verify","initial":{"inspected":0,"mismatched":0,"rebuilt":0,"unresolved":[]},"final":{"inspected":0,"mismatched":0,"rebuilt":0,"unresolved":[]}}
+{"school_id":"d8d9799a-2e0d-443b-8f5c-3cf34d4c48f0","source":"resource_returns","mode":"verify","initial":{"inspected":0,"mismatched":0,"rebuilt":0,"unresolved":[]},"final":{"inspected":0,"mismatched":0,"rebuilt":0,"unresolved":[]}}
+{"school_id":"d8d9799a-2e0d-443b-8f5c-3cf34d4c48f0","source":"dining_sessions","mode":"verify","initial":{"inspected":1,"mismatched":0,"rebuilt":0,"unresolved":[]},"final":{"inspected":1,"mismatched":0,"rebuilt":0,"unresolved":[]}}
+{"school_id":"d8d9799a-2e0d-443b-8f5c-3cf34d4c48f0","source":"dining_issues","mode":"verify","initial":{"inspected":1,"mismatched":0,"rebuilt":0,"unresolved":[]},"final":{"inspected":1,"mismatched":0,"rebuilt":0,"unresolved":[]}}

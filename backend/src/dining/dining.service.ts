@@ -1,6 +1,6 @@
+import type { WorkspaceDiningFact } from "../campus-model-core/workspace-dining-read-model.js";
 import { currentPersonRecipients } from "../campus-model-core/human-agent-account-projections.js";
 import { diningServicePresence, diningSessionPresence } from "../campus-model-core/workspace-operational-discovery.js";
-import { includeCampusLocation } from '../common/campus-location-filter.js';
 import { campusPlaceCaption } from '../common/campus-place-trail.js';
 import {
   BadRequestException,
@@ -2004,38 +2004,23 @@ export class DiningService {
       return await this.db.transaction().execute(async (tx) => {
         const actor = await this.access.campus(tx, user, school, true),
           manager = await this.access.manages(tx, user, school, true);
-        const sessions = (
-          await sql<Session>`SELECT * FROM dining_sessions s WHERE school_id=${school}::uuid AND state NOT IN('ended','cancelled') AND (coordinator_person_id=${actor.person_id}::uuid OR operator_person_id=${actor.person_id}::uuid OR ${manager} AND NOT dining_person_available(s.school_id,s.coordinator_person_id)) AND ${includeCampusLocation(scope.campus_id,sql.ref('s.school_id'),sql.ref('s.space_id'))} ORDER BY created_at,id`.execute(
-            tx,
-          )
-        ).rows;
-        const issues = (
-          await sql<Issue>`SELECT * FROM dining_issues issue WHERE school_id=${school}::uuid AND state<>'resolved' AND (reporter_person_id=${actor.person_id}::uuid OR handler_person_id=${actor.person_id}::uuid OR coordinator_person_id=${actor.person_id}::uuid OR ${manager} AND NOT dining_person_available(issue.school_id,issue.coordinator_person_id)) AND ${includeCampusLocation(scope.campus_id,sql.ref('issue.school_id'),sql`(SELECT s.space_id FROM dining_sessions s WHERE s.school_id=issue.school_id AND s.id=issue.session_id)`)} ORDER BY created_at,id`.execute(
-            tx,
-          )
-        ).rows;
+        const candidates = await this.model.workspaceFacts.readCurrentWork(tx, {
+          schoolId: school, personId: actor.person_id, manager, campusId: scope.campus_id, at: executionNow(),
+        });
         const result: {
           needs_me: DiningWorkRecord[];
           waiting: DiningWorkRecord[];
         } = { needs_me: [], waiting: [] };
-        const candidates=[...sessions,...issues].filter(row=>"session_id" in row||row.state==="draft"||row.operations_mode==="native");
-        if(!candidates.length)return result;
-        const ownerOf=(row:Session|Issue)=>"session_id" in row?row.handler_person_id:row.state==="draft"?row.coordinator_person_id:row.operator_person_id;
-        const recipients=await currentPersonRecipients(tx,school,candidates.flatMap(row=>[ownerOf(row),row.coordinator_person_id]),executionNow());
-        const references=candidates.flatMap(row=>{
-          const receipt=row.coordination_receipt as DiningCoordinationReceipt|undefined,person=ownerOf(row),recipient=recipients.get(person);
-          return receipt?.message_id && receipt.source_revision===row.revision && receipt.recipient_person_id===person
-            && recipient && receipt.recipient_user_id===recipient.user_id
-            ? [{row,query:{school_id:school,source_domain:"dining",source_record_id:row.id,event_type:receipt.event_type,source_revision:receipt.source_revision,message_id:receipt.message_id}}] : [];
-        });
-        const healthyRoutes=new Set<Session|Issue>();
-        for(let start=0;start<references.length;start+=1000){
-          const batch=references.slice(start,start+1000),traces=await this.model.coordination.findExactTraces(tx,batch.map(reference=>reference.query));
-          for(const [index,trace] of traces.entries())if(trace?.message_open===true)healthyRoutes.add(batch[index]!.row);
-        }
+        if (!candidates.length) return result;
+        const ownerOf = (row: WorkspaceDiningFact) => row.source_kind === "session" && row.state === "draft"
+          ? row.coordinator_person_id : row.primary_person_id;
+        const recipients = await currentPersonRecipients(tx, school, candidates.flatMap(row => [ownerOf(row), row.coordinator_person_id]), executionNow());
         for (const row of candidates) {
-          const issue="session_id" in row,sourceKind=issue?"dining_issue":"dining_session",sessionId=issue?row.session_id:row.id;
-          const person=ownerOf(row),next=recipients.get(person),coordinator=recipients.get(row.coordinator_person_id),healthy=healthyRoutes.has(row);
+          const issue = row.source_kind === "issue", sourceKind = issue ? "dining_issue" : "dining_session", sessionId = row.session_id;
+          const person = ownerOf(row), next = recipients.get(person), coordinator = recipients.get(row.coordinator_person_id);
+          const receipt = row.coordination_receipt;
+          const healthy = Boolean(row.message_open && receipt?.message_id && receipt.source_revision === row.revision
+            && receipt.recipient_person_id === person && next && receipt.recipient_user_id === next.user_id);
           const recovery = !next || !coordinator || !healthy,
             ownsRecovery =
               actor.person_id === row.coordinator_person_id ||

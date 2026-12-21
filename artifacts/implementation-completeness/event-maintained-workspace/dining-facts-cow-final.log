@@ -1,0 +1,63 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/today-campus-customer.ruefVQ/backend
+
+ ❯ test/dining-worlds.integration.test.ts (3 tests | 3 failed) 9842ms
+   × Dining through actual isolated COW worlds > shows a cross-zone service in the owning actor's selected world only 3636ms
+     → Simulation platform conformance is incomplete: conformance_revision_mismatch
+   × Dining through actual isolated COW worlds > reuses an open-ended weekly plan while isolating one-date exceptions and non-reserving context 3183ms
+     → Simulation platform conformance is incomplete: conformance_revision_mismatch
+   × Dining through actual isolated COW worlds > preserves one campus structure while agents publish, report, correct and hand off service work only in their branch 3021ms
+     → Simulation platform conformance is incomplete: conformance_revision_mismatch
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/dining-worlds.integration.test.ts > Dining through actual isolated COW worlds > shows a cross-zone service in the owning actor's selected world only
+SimulationPlatformConformanceError: Simulation platform conformance is incomplete: conformance_revision_mismatch
+ ❯ assertCurrentSimulationPlatformConformance src/simulation-conformance/simulation-conformance.ts:111:33
+    109| export function assertCurrentSimulationPlatformConformance(): Simulati…
+    110|   const attestation = currentSimulationPlatformConformance();
+    111|   if (!attestation.ready) throw new SimulationPlatformConformanceError…
+       |                                 ^
+    112|   return attestation;
+    113| }
+ ❯ createSimulationSnapshotCompatibility src/simulation/simulation-runtime-compatibility.ts:80:23
+ ❯ SimulationSnapshotStore.capture src/database/simulation-snapshot-store.ts:423:29
+ ❯ test/dining-worlds.integration.test.ts:52:30
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  test/dining-worlds.integration.test.ts > Dining through actual isolated COW worlds > reuses an open-ended weekly plan while isolating one-date exceptions and non-reserving context
+SimulationPlatformConformanceError: Simulation platform conformance is incomplete: conformance_revision_mismatch
+ ❯ assertCurrentSimulationPlatformConformance src/simulation-conformance/simulation-conformance.ts:111:33
+    109| export function assertCurrentSimulationPlatformConformance(): Simulati…
+    110|   const attestation = currentSimulationPlatformConformance();
+    111|   if (!attestation.ready) throw new SimulationPlatformConformanceError…
+       |                                 ^
+    112|   return attestation;
+    113| }
+ ❯ createSimulationSnapshotCompatibility src/simulation/simulation-runtime-compatibility.ts:80:23
+ ❯ SimulationSnapshotStore.capture src/database/simulation-snapshot-store.ts:423:29
+ ❯ test/dining-worlds.integration.test.ts:110:24
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  test/dining-worlds.integration.test.ts > Dining through actual isolated COW worlds > preserves one campus structure while agents publish, report, correct and hand off service work only in their branch
+SimulationPlatformConformanceError: Simulation platform conformance is incomplete: conformance_revision_mismatch
+ ❯ assertCurrentSimulationPlatformConformance src/simulation-conformance/simulation-conformance.ts:111:33
+    109| export function assertCurrentSimulationPlatformConformance(): Simulati…
+    110|   const attestation = currentSimulationPlatformConformance();
+    111|   if (!attestation.ready) throw new SimulationPlatformConformanceError…
+       |                                 ^
+    112|   return attestation;
+    113| }
+ ❯ createSimulationSnapshotCompatibility src/simulation/simulation-runtime-compatibility.ts:80:23
+ ❯ SimulationSnapshotStore.capture src/database/simulation-snapshot-store.ts:423:29
+ ❯ test/dining-worlds.integration.test.ts:213:24
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  3 failed (3)
+   Start at  19:39:08
+   Duration  11.08s (transform 511ms, setup 0ms, collect 1.11s, tests 9.84s, environment 0ms, prepare 42ms)

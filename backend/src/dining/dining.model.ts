@@ -1,3 +1,4 @@
+import { WorkspaceDiningReadModel } from "../campus-model-core/workspace-dining-read-model.js";
 import { ConflictException, Inject, Injectable } from "@nestjs/common";
 import { createHash } from "node:crypto";
 import { sql, type Transaction } from "kysely";
@@ -56,6 +57,7 @@ export class DiningModel {
     private readonly configuration: CoordinationConfigurationPort,
     @Inject(COORDINATION_RUNTIME_PORT)
     readonly coordination: CoordinationRuntimePort,
+    readonly workspaceFacts: WorkspaceDiningReadModel,
   ) {}
   retained(tx: Tx, user: AuthUser, school: string, command: string) {
     return this.receipts.readDomainCommandReceipt(tx, {
@@ -553,6 +555,8 @@ export class DiningModel {
         .where("school_id", "=", source.school_id)
         .where("id", "=", source.id)
         .execute();
+    if (kind === "session" || kind === "issue")
+      await this.workspaceFacts.applyAcceptedDining(tx, { schoolId: source.school_id, kind, sourceId: source.id, revision: source.revision, eventId });
     await this.complete(tx, user, source, kind, command, outbox.id);
     const refreshPayload = {
       source_id: source.id,

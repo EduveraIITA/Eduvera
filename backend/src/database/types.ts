@@ -481,6 +481,13 @@ export interface CampusModelWorkspaceRepairFactTable {
   reporter_person_id: string; recorder_person_id: string; coordinator_person_id: string; handler_person_id: string; verifier_person_id: string;
   external_assignment_id: string | null; coordination_receipt: Json; created_at: Timestamp; updated_at: Timestamp;
 }
+export interface CampusModelWorkspaceDiningFactTable {
+  school_id: string; realm_id: string; environment_namespace_id: string;
+  source_kind: "session" | "issue"; source_id: string; session_id: string; issue_id: string | null;
+  source_revision: number; source_event_id: string | null; state: string; operations_mode: string | null;
+  coordinator_person_id: string; primary_person_id: string; reporter_person_id: string | null;
+  coordination_receipt: Json; created_at: Timestamp;
+}
 export interface CampusModelWorkspaceResourceLoanFactTable {
   school_id: string; realm_id: string; environment_namespace_id: string; loan_id: string;
   source_revision: number; source_event_id: string | null; title: string; asset_tag: string;
@@ -1288,6 +1295,7 @@ export interface Database extends LearningAssignmentTables, TeachingSessionTable
   campus_model_authority_receipts: CampusModelAuthorityReceiptTable;
   campus_model_environment_projection_checkpoints: CampusModelEnvironmentProjectionCheckpointTable;
   campus_model_workspace_repair_facts: CampusModelWorkspaceRepairFactTable;
+  campus_model_workspace_dining_facts: CampusModelWorkspaceDiningFactTable;
   campus_model_workspace_resource_loan_facts: CampusModelWorkspaceResourceLoanFactTable;
   model_snapshot_adapter_definitions: ModelSnapshotAdapterDefinitionTable;
   realm_snapshot_adapter_activations: RealmSnapshotAdapterActivationTable;

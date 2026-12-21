@@ -1,3 +1,4 @@
+import { WorkspaceDiningReadModel } from "../src/campus-model-core/workspace-dining-read-model.js";
 import { WorkspaceFactRecovery } from "../src/campus-model-core/workspace-fact-recovery.js";
 import { WorkspaceRepairReadModel } from "../src/campus-model-core/workspace-repair-read-model.js";
 import { WorkspaceResourceLoanReadModel } from "../src/campus-model-core/workspace-resource-loan-read-model.js";
@@ -62,7 +63,7 @@ describe.skipIf(!enabled)('Resources exact physical custody owner',()=>{
     .where('fact.school_id','=',f.schoolId).where('fact.loan_id','=',loan.id).executeTakeFirstOrThrow();
   expect(await fact()).toEqual({source_revision:1,outstanding_count:2,source_record_id:loan.id,event_revision:1});
   const scope=new ExecutionDataPlaneScope(), model=new WorkspaceResourceLoanReadModel(scope);
-  const recovery=new WorkspaceFactRecovery(db,scope,new WorkspaceRepairReadModel(scope),model);
+  const recovery=new WorkspaceFactRecovery(db,scope,new WorkspaceRepairReadModel(scope),model,new WorkspaceDiningReadModel(scope));
   const rebuild=()=>f.run(()=>db.transaction().execute(tx=>model.rebuildAcceptedLoan(tx,f.schoolId,loan.id)));
   await db.updateTable('campus_model_workspace_resource_loan_facts').set({source_revision:8,outstanding_count:0}).where('loan_id','=',loan.id).execute();
   await expect(borrower()).rejects.toThrow(/projection/);

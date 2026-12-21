@@ -75,6 +75,42 @@ async function detail(f: Fixture, id: string, actor = f.user) {
   return row;
 }
 describe.skipIf(!enabled)("Native Dining commands, facts and recovery", () => {
+  it("maintains exact accepted shared Work facts and rebuilds missing or corrupt facts without modifying Dining records", async () => {
+    const f = await fixture();
+    await f.run(async () => {
+      let source = await draft(f);
+      const model = f.diningModel.workspaceFacts;
+      const initial = await f.dining.work(f.user, f.schoolId);
+      expect(initial.needs_me).toEqual(expect.arrayContaining([expect.objectContaining({session_id:source.id,action:"publish"})]));
+      const ownerSource = () => db.selectFrom("dining_sessions").selectAll().where("id","=",source.id).executeTakeFirstOrThrow();
+      const owner = await ownerSource();
+      const fact = () => db.selectFrom("campus_model_workspace_dining_facts").selectAll().where("source_id","=",source.id).executeTakeFirstOrThrow();
+      const accepted = await fact();
+      expect(accepted).toMatchObject({source_revision:source.revision,source_kind:"session",source_event_id:(owner.coordination_receipt as {event_id:string}).event_id});
+      await db.updateTable("campus_model_workspace_dining_facts").set({source_revision:source.revision+5}).where("source_id","=",source.id).execute();
+      await expect(f.dining.work(f.user,f.schoolId)).rejects.toThrow(/awaiting its current source projection/);
+      expect(await model.scan(db,f.schoolId,"session",null,100)).toEqual(expect.arrayContaining([expect.objectContaining({id:source.id,matches:false,recoverable:true})]));
+      await db.transaction().execute(tx=>model.rebuild(tx,f.schoolId,"session",source.id));
+      expect(await fact()).toEqual(accepted);
+      expect(await ownerSource()).toEqual(owner);
+      expect(await f.dining.work(f.user,f.schoolId)).toEqual(initial);
+      source = await f.dining.act(f.user,f.schoolId,source.id,{...command(source.revision),action:"publish"});
+      expect(await fact()).toMatchObject({source_revision:source.revision,state:"published"});
+      const issue = await f.dining.reportIssue(f.borrower,f.schoolId,source.id,{
+        ...command(source.revision),title:"Fictional issue",note:"Private report contents",handler_person_id:f.custodianPersonId,
+      });
+      const issueFact = await db.selectFrom("campus_model_workspace_dining_facts").selectAll().where("source_id","=",issue.id).executeTakeFirstOrThrow();
+      expect(issueFact).toMatchObject({source_kind:"issue",source_revision:issue.revision,session_id:source.id});
+      expect(JSON.stringify(issueFact)).not.toContain("Private report contents");
+      const beforeIssue = await f.dining.work(f.user,f.schoolId);
+      await db.deleteFrom("campus_model_workspace_dining_facts").where("source_id","=",issue.id).execute();
+      await expect(f.dining.work(f.user,f.schoolId)).rejects.toThrow(/awaiting its current source projection/);
+      await db.transaction().execute(tx=>model.rebuild(tx,f.schoolId,"issue",issue.id));
+      expect(await f.dining.work(f.user,f.schoolId)).toEqual(beforeIssue);
+      expect(await model.scan(db,f.schoolId,"issue",null,100)).toEqual(expect.arrayContaining([expect.objectContaining({id:issue.id,matches:true,recoverable:true})]));
+    });
+  });
+
   it("connects structured menus, group eligibility, declared diet and named service attendance to canonical sessions",async()=>{
     const f=await fixture(),participation=new DiningParticipationService(db,f.diningAccess,f.dining,f.core,f.core,f.core);
     await f.run(async()=>{

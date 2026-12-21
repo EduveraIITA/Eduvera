@@ -1,0 +1,90 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/today-campus-customer.ruefVQ/backend
+
+ ❯ test/dining-worlds.integration.test.ts (3 tests | 3 failed) 2199ms
+   × Dining through actual isolated COW worlds > shows a cross-zone service in the owning actor's selected world only 923ms
+     → Simulation storage must be a dedicated database, not an operational campus database.
+   × Dining through actual isolated COW worlds > reuses an open-ended weekly plan while isolating one-date exceptions and non-reserving context 742ms
+     → Simulation storage must be a dedicated database, not an operational campus database.
+   × Dining through actual isolated COW worlds > preserves one campus structure while agents publish, report, correct and hand off service work only in their branch 533ms
+     → Simulation storage must be a dedicated database, not an operational campus database.
+ ✓ test/dining.integration.test.ts (11 tests) 6361ms
+   ✓ Native Dining commands, facts and recovery > maintains exact accepted shared Work facts and rebuilds missing or corrupt facts without modifying Dining records  619ms
+   ✓ Native Dining commands, facts and recovery > connects structured menus, group eligibility, declared diet and named service attendance to canonical sessions  645ms
+   ✓ Native Dining commands, facts and recovery > accepts explicitly resolved clock-change instants and gives exact stale-parent proof  344ms
+   ✓ Native Dining commands, facts and recovery > preserves the canonical campus and human agents through publish/run/cumulative correction/end  694ms
+   ✓ Native Dining commands, facts and recovery > pins immutable menu publication and permits only explicit reasoned visible changes  468ms
+   ✓ Native Dining commands, facts and recovery > serializes competing counts, exact retries and corrections without adding cumulative totals  497ms
+   ✓ Native Dining commands, facts and recovery > uses explicit exact-source shortage handling, private evidence and same-report reopening  618ms
+   ✓ Native Dining commands, facts and recovery > supports independent menu/operation ownership without copied provider facts or fake remote actions  1017ms
+   ✓ Native Dining commands, facts and recovery > rejects foreign canonical IDs, passive workers and secret-bearing reference links  451ms
+   ✓ Native Dining commands, facts and recovery > keeps expired assignment routes disabled until an explicit same-person reissue  460ms
+   ✓ Native Dining commands, facts and recovery > keeps exact count pointers and private reports source-qualified even for campus managers  547ms
+ ✓ test/dining-http.integration.test.ts (4 tests) 4404ms
+   ✓ Dining through the ordinary authenticated app > reviews the serving venue clock and retains the accepted date after campus clock changes  804ms
+   ✓ Dining through the ordinary authenticated app > finds campus-qualified dining places and preserves the chosen place on reopening  505ms
+   ✓ Dining through the ordinary authenticated app > completes native menu/service/count/correction/shortage work without granting operator setup authority  1025ms
+   ✓ Dining through the ordinary authenticated app > publishes weekly availability and corrects one authenticated date without rewriting other dates  695ms
+ ✓ test/dining-weekly.integration.test.ts (7 tests) 3507ms
+   ✓ Weekly Dining source and date ownership > shows owned service hours that start on the next local date but are current on the institution day  655ms
+   ✓ Weekly Dining source and date ownership > uses the selected operating day without changing a serving window's local date  331ms
+   ✓ Weekly Dining source and date ownership > expands open-ended plans without read writes, pages fully and retains one-date exceptions through future revision/stop  760ms
+   ✓ Weekly Dining source and date ownership > projects early local time and includes an overnight service from the previous start date  438ms
+   ✓ Weekly Dining source and date ownership > keeps a cancelled unpublished session private and never calls absent counts zero  463ms
+   ✓ Weekly Dining source and date ownership > blocks known unresolved DST publication and models a later timezone-catalogue change with time-free cancellation and resolved replacement  414ms
+   ✓ Weekly Dining source and date ownership > requires current exact authority and explicit orphan recovery, preserving old evidence  444ms
+ ✓ test/dining-readiness.integration.test.ts (3 tests) 1567ms
+   ✓ Dining first operation remains native, actor and source qualified > starts with an exact weekly draft/publication and rechecks named operator access without manufacturing dated service  706ms
+   ✓ Dining first operation remains native, actor and source qualified > starts Dining alone, retains a draft without claiming publication, then resumes the accepted menu  375ms
+   ✓ Dining first operation remains native, actor and source qualified > rechecks assigned operator identity and never labels a reference menu as native first use  484ms
+ ✓ test/dining-workspace-projection.test.ts (4 tests) 9ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/dining-worlds.integration.test.ts > Dining through actual isolated COW worlds > shows a cross-zone service in the owning actor's selected world only
+Error: Simulation storage must be a dedicated database, not an operational campus database.
+ ❯ SimulationSnapshotStore.initializeOnce src/database/simulation-snapshot-store.ts:184:27
+    182|       const occupied = (await client.query<{ occupied: boolean }>(`SEL…
+    183|         to_regclass('public.schools') IS NOT NULL OR to_regclass('publ…
+    184|       if (occupied) throw new Error("Simulation storage must be a dedi…
+       |                           ^
+    185|       await client.query("BEGIN");
+    186|       await client.query("SELECT pg_advisory_xact_lock(hashtextextende…
+ ❯ SimulationSnapshotStore.capture src/database/simulation-snapshot-store.ts:292:5
+ ❯ test/dining-worlds.integration.test.ts:52:30
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  test/dining-worlds.integration.test.ts > Dining through actual isolated COW worlds > reuses an open-ended weekly plan while isolating one-date exceptions and non-reserving context
+Error: Simulation storage must be a dedicated database, not an operational campus database.
+ ❯ SimulationSnapshotStore.initializeOnce src/database/simulation-snapshot-store.ts:184:27
+    182|       const occupied = (await client.query<{ occupied: boolean }>(`SEL…
+    183|         to_regclass('public.schools') IS NOT NULL OR to_regclass('publ…
+    184|       if (occupied) throw new Error("Simulation storage must be a dedi…
+       |                           ^
+    185|       await client.query("BEGIN");
+    186|       await client.query("SELECT pg_advisory_xact_lock(hashtextextende…
+ ❯ SimulationSnapshotStore.capture src/database/simulation-snapshot-store.ts:292:5
+ ❯ test/dining-worlds.integration.test.ts:110:24
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  test/dining-worlds.integration.test.ts > Dining through actual isolated COW worlds > preserves one campus structure while agents publish, report, correct and hand off service work only in their branch
+Error: Simulation storage must be a dedicated database, not an operational campus database.
+ ❯ SimulationSnapshotStore.initializeOnce src/database/simulation-snapshot-store.ts:184:27
+    182|       const occupied = (await client.query<{ occupied: boolean }>(`SEL…
+    183|         to_regclass('public.schools') IS NOT NULL OR to_regclass('publ…
+    184|       if (occupied) throw new Error("Simulation storage must be a dedi…
+       |                           ^
+    185|       await client.query("BEGIN");
+    186|       await client.query("SELECT pg_advisory_xact_lock(hashtextextende…
+ ❯ SimulationSnapshotStore.capture src/database/simulation-snapshot-store.ts:292:5
+ ❯ test/dining-worlds.integration.test.ts:213:24
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed | 5 passed (6)
+      Tests  3 failed | 29 passed (32)
+   Start at  19:38:35
+   Duration  20.55s (transform 563ms, setup 0ms, collect 1.83s, tests 18.05s, environment 0ms, prepare 176ms)

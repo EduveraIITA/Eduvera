@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { DatabaseService } from '../database/database.service.js';
 import { ExecutionDataPlaneScope } from '../database/execution-data-plane.js';
 import { executionNamespaceForSchool } from './operational-realm.js';
+import { WorkspaceDiningReadModel } from './workspace-dining-read-model.js';
 import { WorkspaceRepairReadModel } from './workspace-repair-read-model.js';
 import { WorkspaceResourceLoanReadModel } from './workspace-resource-loan-read-model.js';
 
@@ -14,14 +15,15 @@ export interface WorkspaceFactRecoveryRow {
   recoverable: boolean;
 }
 
-export type WorkspaceFactSource = 'repairs' | 'resource_returns';
+export type WorkspaceFactSource = 'repairs' | 'resource_returns' | 'dining_sessions' | 'dining_issues';
 
 /** Bounded verification and recovery over shared source facts. No public
  * endpoint, cached persona or replacement domain record is introduced. */
 @Injectable()
 export class WorkspaceFactRecovery {
   constructor(private readonly db: DatabaseService, private readonly scope: ExecutionDataPlaneScope,
-    private readonly repairs: WorkspaceRepairReadModel, private readonly loans: WorkspaceResourceLoanReadModel) {}
+    private readonly repairs: WorkspaceRepairReadModel, private readonly loans: WorkspaceResourceLoanReadModel,
+    private readonly dining: WorkspaceDiningReadModel) {}
 
   async scan(schoolId: string, source: WorkspaceFactSource, afterId: string | null = null, pageSize = 100) {
     z.string().uuid().parse(schoolId);
@@ -49,6 +51,8 @@ export class WorkspaceFactRecovery {
         WHERE repair.school_id=${schoolId}::uuid AND (${afterId}::uuid IS NULL OR repair.id>${afterId}::uuid)
         ORDER BY repair.id LIMIT ${pageSize}`.execute(this.db)).rows;
     }
+    if (source === 'dining_sessions' || source === 'dining_issues')
+      return this.dining.scan(this.db, schoolId, source === 'dining_sessions' ? 'session' : 'issue', afterId, pageSize);
     if (source !== 'resource_returns') throw new ConflictException('Choose a known Workspace fact source.');
     return (await sql<WorkspaceFactRecoveryRow>`
       SELECT loan.id,loan.revision,
@@ -74,6 +78,8 @@ export class WorkspaceFactRecovery {
   }
 
   async rebuild(schoolId: string, source: WorkspaceFactSource, id: string) {
+    if (source === 'dining_sessions' || source === 'dining_issues')
+      return this.db.transaction().execute(tx => this.dining.rebuild(tx, schoolId, source === 'dining_sessions' ? 'session' : 'issue', id));
     if (source !== 'repairs' && source !== 'resource_returns') throw new ConflictException('Choose a known Workspace fact source.');
     return this.db.transaction().execute(async tx => source === 'repairs'
       ? this.repairs.rebuildAcceptedRepair(tx, schoolId, id)

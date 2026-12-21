@@ -1,3 +1,4 @@
+import { WorkspaceDiningReadModel } from "../src/campus-model-core/workspace-dining-read-model.js";
 import { CampusModelCoreService } from "../src/campus-model-core/campus-model-core.service.js";
 import { CoordinationConfigurationService } from "../src/campus-model-core/coordination-configuration.service.js";
 import { ExecutionDataPlaneScope } from "../src/database/execution-data-plane.js";
@@ -21,6 +22,7 @@ export function diningServices(db: DatabaseService) {
       core,
       new CoordinationConfigurationService(core),
       core,
+      new WorkspaceDiningReadModel(new ExecutionDataPlaneScope()),
     ),
     diningWeekly = new DiningWeeklyService(db, core),
     dining = new DiningService(db, diningAccess, diningModel, diningWeekly);
