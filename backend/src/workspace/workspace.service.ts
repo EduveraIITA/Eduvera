@@ -1362,6 +1362,7 @@ export class WorkspaceService {
       user, snapshot, at, localDate, timeZone: operatingTimeZone, includeAgenda,
       contributionPresence: operationPresence.then(presence => presence?.contributionSources ?? null),
       resourceReturnFacts: operationPresence.then(presence => presence?.resourceReturnFacts),
+      careRecoveryCount:operationPresence.then(presence=>presence?.careRecoveryCount),
       ...(!limited&&this.communityContribution?{communityProjection:operationPresence.then(presence=>presence?.community??null)}:{}),
       ...(campusId ? { campusId } : {}), ...(options.navigationOnly === undefined ? {} : { navigationOnly: options.navigationOnly }),
     };
@@ -1415,7 +1416,7 @@ export class WorkspaceService {
       readWork("dining", { needs_me: [], waiting: [] }, () => !limited && this.dining ? this.dining.work(user, schoolId, campusScope) : { needs_me: [], waiting: [] }),
       readWork("visits", { needs_me: [], waiting: [] }, () => this.visits ? this.visits.work(user, schoolId, campusScope) : { needs_me: [], waiting: [] }),
       readWork("gate", { needs_me: [], waiting: [] }, () => this.gate ? this.gate.approvalWork(user, schoolId) : { needs_me: [], waiting: [] }),
-      readWork("recentRepairs", [], () => this.facilities?.recentVerifiedWork ? this.facilities.recentVerifiedWork(user, schoolId, campusScope) : []),
+      readWork("recentRepairs", [], async () => this.facilities?.recentVerifiedWork ? this.facilities.recentVerifiedWork(user, schoolId, campusScope,(await operationPresence)?.recentRepairFacts) : []),
     ]);
     const diningAvailability = includeAgenda && !limited && this.dining && (await operationPresence)?.contributionSources.diningAgenda !== false
       ? await this.dining.ownedAvailability(user, schoolId, { from: localDate, until: workspaceHorizon(localDate) }, operatingTimeZone)
@@ -1456,6 +1457,7 @@ export class WorkspaceService {
         coveredKinds,
         sourcePresence: (await operationPresence)?.legacySources,
         pendingPolicies: (await operationPresence)?.community?.pendingPolicies,
+        careOwnerWork:(await operationPresence)?.careOwnerWork,
         attendanceFacts: (await operationPresence)?.attendanceFacts,
         environment_namespace_id: snapshot.environment_namespace_id,
         recorded_at: reading.iso_instant,

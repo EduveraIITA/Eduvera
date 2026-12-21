@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { Pool } from "pg";
-import { Kysely, PostgresDialect } from "kysely";
+import { Kysely, PostgresDialect, sql } from "kysely";
+import { workspaceCommunityProjection, type WorkspaceCommunityProjection } from "../src/campus-model-core/workspace-community-projection.js";
 import type { DatabaseService } from "../src/database/database.service.js";
 import type { Database } from "../src/database/types.js";
 import { linkFixtureStaffIdentity } from "./fixture-human-identity.test-support.js";
@@ -267,7 +268,15 @@ suite("institution governance and policy lifecycle against disposable PostgreSQL
     expect(acknowledgement.audience_user_ids).toEqual(expect.arrayContaining([adminId,staffId]));
     expect(acknowledgement.notification_user_ids).toEqual([]);
     expect(await authorized(acknowledgement,adminId)).toBe(true);expect(await authorized(acknowledgement,staffId)).toBe(true);
+    const date = new Date().toISOString().slice(0,10);
+    const completedPolicies = async (userId:string) => (await sql<{projection:WorkspaceCommunityProjection}>`
+      SELECT ${workspaceCommunityProjection(db,schoolId,userId,{localDate:date,through:date,timeZone:"UTC",includeAgenda:false})} AS projection
+    `.execute(db)).rows[0]!.projection.acknowledgements;
+    expect(await completedPolicies(staffId)).toContainEqual(expect.objectContaining({id:first.id}));
+    expect(await completedPolicies(adminId)).not.toContainEqual(expect.objectContaining({id:first.id}));
     const second=await publish(["admin"]);
+    expect(await completedPolicies(staffId)).not.toContainEqual(expect.objectContaining({id:first.id}));
+    expect(await completedPolicies(adminId)).not.toContainEqual(expect.objectContaining({id:first.id}));
     const retirement=await event(first.id,"governance.policy.retired"), replacement=await event(second.id,"governance.policy.published");
     expect(retirement.audience_user_ids).toEqual(expect.arrayContaining([staffId,adminId]));
     expect(retirement.notification_user_ids).toEqual([]);

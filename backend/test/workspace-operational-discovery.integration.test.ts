@@ -74,6 +74,11 @@ describe.skipIf(!enabled)("Core batched operational discovery",()=>{
     await f.run(async()=>{
       await f.facilities.saveSettings(f.user,f.schoolId,{command_id:randomUUID(),expected_revision:0,handler_person_id:f.custodianPersonId,verifier_mode:"reporter"});
       await f.facilities.report(f.borrower,f.schoolId,{command_id:randomUUID(),expected_revision:0,problem:"Synthetic fixture repair",location_note:"Synthetic location"});
+      const completed=await f.facilities.report(f.borrower,f.schoolId,{command_id:randomUUID(),expected_revision:0,problem:"Synthetic completed repair",location_note:"Synthetic location"});
+      const accepted=await f.facilities.act(f.user,f.schoolId,completed.id,{command_id:randomUUID(),expected_revision:completed.revision,action:"accept"});
+      const fixed=await f.facilities.act(f.user,f.schoolId,completed.id,{command_id:randomUUID(),expected_revision:accepted.revision,action:"complete",note:"Synthetic repair complete."});
+      await f.facilities.act(f.borrower,f.schoolId,completed.id,{command_id:randomUUID(),expected_revision:fixed.revision,action:"verify"});
+
       await f.resources.issue(f.user,f.schoolId,{command_id:randomUUID(),expected_revision:0,holding_id:f.holdingId,borrower_person_id:f.borrowerPersonId,
         due_at:new Date(Date.parse(f.now)+86_400_000).toISOString(),custody_confirmed:true,custody_purpose:"Synthetic presence verification"});
       const space=await f.topology.createSpace(f.user,f.schoolId,{campus_id:f.campusId,name:"Fixture dining hall",code:"DINING",kind:"other"},resourceLoanRequest(f.user));
@@ -87,6 +92,12 @@ describe.skipIf(!enabled)("Core batched operational discovery",()=>{
         expect(actual).toMatchObject({resources:await f.resources.discovery(user,f.schoolId),facilities:await f.facilities.discovery(user,f.schoolId),
           accommodation:await accommodation.discovery(user,f.schoolId),dining:await dining.discovery(user,f.schoolId)});
         expect(actual?.facilities.has_repairs).toBe(true);
+        const directRecent=await f.facilities.recentVerifiedWork(user,f.schoolId);
+        expect(directRecent).toHaveLength(1);
+        const groupedRecent=await runWorkspaceReadAuthority(snapshot.read_authority,()=>f.facilities.recentVerifiedWork(user,f.schoolId,{},actual?.recentRepairFacts));
+        expect(groupedRecent).toEqual(directRecent);
+        expect(actual?.workSources.recentRepairs).toBe(true);
+
         expect(actual?.workSources).toMatchObject({facilities:true,resources:false,accommodation:false,dining:false,visits:false,gate:false,staffLeave:false});
         expect(actual?.dining.has_services).toBe(true);
         if(user.id===f.borrower.id)expect(actual?.resources.has_loans).toBe(true);

@@ -1,3 +1,4 @@
+import type { RestrictedCareOwnerWorkFact } from "../restricted-care/restricted-care-discovery.js";
 import { institutionOperationalCategories } from "./requests-ownership.js";
 import { hydrateAttendanceClasses, subjectAttendanceCandidates, type WorkspaceAttendanceFacts } from "../attendance/workspace-attendance-projection.js";
 import type { PolicyWorkspacePending } from "../campus-model-core/workspace-community-projection.js";
@@ -96,6 +97,7 @@ export interface WorkspaceRequestContext {
   readonly coveredKinds?: ReadonlySet<string> | undefined;
   readonly sourcePresence?: Readonly<Record<string, boolean>> | undefined;
   readonly pendingPolicies?: readonly PolicyWorkspacePending[] | undefined;
+  readonly careOwnerWork?:readonly RestrictedCareOwnerWorkFact[]|undefined;
   readonly attendanceFacts?: WorkspaceAttendanceFacts | undefined;
   readonly timezone: string;
   readonly membership_roles: readonly InstitutionMembershipRole[];
@@ -677,7 +679,8 @@ export class RequestsService {
     batches.push(await this.policyAcknowledgementItems(user,context.school_id,undefined,
       hasWorkspaceReadAuthority(user.id,context.school_id,context.recorded_at) ? context.pendingPolicies : undefined));
     if (context.sourcePresence?.restricted_care_case !== false && context.membership_roles.some(role => role === "staff" || role === "admin")) {
-      batches.push(await this.restrictedCareItems(user, context.school_id));
+      batches.push(await this.restrictedCareItems(user, context.school_id,
+        hasWorkspaceReadAuthority(user.id,context.school_id,context.recorded_at)?context.careOwnerWork:undefined));
     }
     const deduplicated = new Map<string, RequestInboxItem>();
     for (const item of batches.flat()) {
@@ -1533,8 +1536,8 @@ export class RequestsService {
     ];
   }
 
-  private async restrictedCareItems(user: AuthUser, schoolId: string): Promise<RequestInboxItem[]> {
-    const assignments = await this.restrictedCare?.ownerWork(user, schoolId) ?? [];
+  private async restrictedCareItems(user: AuthUser, schoolId: string,preloaded?:readonly RestrictedCareOwnerWorkFact[]): Promise<RequestInboxItem[]> {
+    const assignments = await this.restrictedCare?.ownerWork(user, schoolId,preloaded) ?? [];
     return assignments.map(item => ({
       id: `restricted_care_case:${item.id}`,
       kind: "restricted_care_case",

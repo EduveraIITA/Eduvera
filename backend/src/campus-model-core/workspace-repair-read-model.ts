@@ -26,6 +26,41 @@ export interface WorkspaceRepairWorkFacts {
   persons: Array<{id:string;first_name:string;last_name:string}>;
   recipients: CurrentPersonRecipient[];
 }
+// An explicitly reported place anchors the repair even when its equipment moves.
+export function repairCampus(alias: 'facilities_repairs' | 'repair') {
+ return sql<string | null>`CASE WHEN ${sql.ref(alias + '.space_id')} IS NOT NULL THEN (
+  SELECT place.campus_id FROM campus_spaces place
+  WHERE place.school_id=${sql.ref(alias + '.school_id')} AND place.id=${sql.ref(alias + '.space_id')}
+ ) ELSE (
+  SELECT item.campus_id FROM campus_resource_holdings item
+  WHERE item.school_id=${sql.ref(alias + '.school_id')} AND item.id=${sql.ref(alias + '.holding_id')}
+ ) END`;
+}
+
+export interface WorkspaceRecentVerifiedRepair {repair_id:string;receipt_id:string;verified_at:Date|string;first_name:string;last_name:string}
+/** Recent verified receipt evidence is scoped to the current repair participant,
+ * not the institution manager. The same projection serves direct and grouped
+ * reads; closed repairs never require a private problem description. */
+export function workspaceRecentVerifiedRepairs(schoolId:string,personId:string,campusId:string|null,at:Date) {
+  return sql<WorkspaceRecentVerifiedRepair>`SELECT repair.id AS repair_id,verified.id AS receipt_id,verified.recorded_at AS verified_at,verifier.first_name,verifier.last_name
+      FROM facilities_repairs repair
+      JOIN LATERAL (
+        SELECT receipt.id,receipt.recorded_at,receipt.actor_person_id
+        FROM facilities_repair_receipts receipt
+        WHERE receipt.school_id=repair.school_id AND receipt.repair_id=repair.id
+          AND receipt.action='verified' AND receipt.state='closed'
+        ORDER BY receipt.revision DESC LIMIT 1
+      ) verified ON true
+      JOIN school_people verifier ON verifier.school_id=repair.school_id AND verifier.id=verified.actor_person_id
+      LEFT JOIN facilities_external_assignments external ON external.school_id=repair.school_id AND external.id=repair.external_assignment_id
+      WHERE repair.school_id=${schoolId}::uuid AND repair.state='closed'
+        AND verified.recorded_at<=${at}::timestamptz AND verified.recorded_at>${at}::timestamptz-interval '7 days'
+        AND (${personId}::uuid IN(repair.reporter_person_id,repair.recorder_person_id,repair.verifier_person_id,repair.coordinator_person_id)
+          OR repair.handler_person_id=${personId}::uuid AND external.person_id IS DISTINCT FROM repair.handler_person_id)
+        ${campusId?sql`AND coalesce(${repairCampus('repair')}=${campusId}::uuid,true)`:sql``}
+      ORDER BY verified.recorded_at DESC,repair.id LIMIT 5`;
+}
+
 export interface WorkspaceRepairReadInput { schoolId:string;personId:string;manager:boolean;campusId:string|null;at:Date }
 
 /** The exact candidate set bounds enrichment of external grants, labels and

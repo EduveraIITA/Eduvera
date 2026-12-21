@@ -81,6 +81,7 @@ export interface WorkspaceContributionContext {
   readonly communityProjection?: Promise<WorkspaceCommunityProjection|null>;
   readonly contributionPresence?: Promise<WorkspaceContributionPresence | null>;
   readonly resourceReturnFacts?: Promise<readonly WorkspaceLoanFactRead[] | undefined>;
+  readonly careRecoveryCount?:Promise<number|undefined>;
 }
 
 export interface WorkspaceDomainContribution {

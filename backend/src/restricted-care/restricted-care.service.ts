@@ -1,4 +1,5 @@
-import { restrictedCareDiscoveryFacts,type RestrictedCareDiscoveryFacts } from "./restricted-care-discovery.js";
+import { hasWorkspaceReadAuthority } from "../campus-model-core/workspace-read-authority.js";
+import { orphanedCareOwner,restrictedCareDiscoveryFacts,restrictedCareOwnerWorkFacts,restrictedCareRecoveryCount,type RestrictedCareDiscoveryFacts,type RestrictedCareOwnerWorkFact } from "./restricted-care-discovery.js";
 import { accountDisplayName } from '../common/person-display-name.js';
 import { executionEnvironmentStorage, executionNow } from "../campus-model-core/execution-time.runtime.js";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
@@ -377,23 +378,15 @@ export class RestrictedCareService {
   }
 
   /** Work gets only exact open owner assignments and opaque routing metadata. */
-  async ownerWork(user: AuthUser, schoolId: string) {
+  async ownerWork(user: AuthUser, schoolId: string,preloaded?:readonly RestrictedCareOwnerWorkFact[]) {
+    if(preloaded&&hasWorkspaceReadAuthority(user.id,schoolId,executionNow().toISOString()))return [...preloaded];
     try {
       await this.membership(user, schoolId);
     } catch (error) {
       if (error instanceof ForbiddenException) return [];
       throw error;
     }
-    return this.db.selectFrom("restricted_care_cases as care")
-      .innerJoin("restricted_care_case_assignments as assignment", join => join
-        .onRef("assignment.school_id", "=", "care.school_id")
-        .onRef("assignment.case_id", "=", "care.id")
-        .onRef("assignment.user_id", "=", "care.owner_user_id"))
-      .select(["care.id", "care.revision", sql<boolean>`(care.urgency = 'urgent' OR care.safety_state = 'immediate_action_required')`.as("requires_immediate_attention")])
-      .where("care.school_id", "=", schoolId).where("care.owner_user_id", "=", user.id)
-      .where("care.status", "!=", "closed").where("assignment.assignment_role", "=", "owner")
-      .where("assignment.access_level", "=", "full").where("assignment.revoked_at", "is", null)
-      .orderBy("care.last_activity_at", "desc").orderBy("care.id").execute();
+    return (await restrictedCareOwnerWorkFacts(user.id,schoolId).execute(this.db)).rows;
   }
 
   /** Navigation eligibility only. No protected case contents or identifiers are
@@ -409,24 +402,11 @@ export class RestrictedCareService {
   // Keep the recovery eligibility shared between Work and the paginated
   // administrator queue. Only the count, never protected case content, is
   // contributed to the general workspace.
-  private orphanedOwnerPredicate(schoolId: string) {
-    return sql`NOT EXISTS (
-        SELECT 1 FROM restricted_care_case_assignments assignment
-        JOIN school_memberships member ON member.school_id=assignment.school_id AND member.user_id=assignment.user_id
-          AND member.is_active AND member.role IN ('admin','staff')
-        JOIN users account ON account.id=member.user_id AND account.is_active
-        WHERE assignment.school_id=care.school_id AND assignment.case_id=care.id AND assignment.user_id=care.owner_user_id
-          AND assignment.assignment_role='owner' AND assignment.access_level='full' AND assignment.revoked_at IS NULL
-          AND campus_model_account_person_is_active(${schoolId}::uuid,assignment.user_id,NULL,${executionNow()}::timestamptz)
-      )`;
-  }
-
-  async workspaceRecoveryCount(user: AuthUser, schoolId: string): Promise<number> {
+  async workspaceRecoveryCount(user: AuthUser, schoolId: string,preloaded?:number): Promise<number> {
+    if(preloaded!==undefined&&hasWorkspaceReadAuthority(user.id,schoolId,executionNow().toISOString()))return preloaded;
     try { await this.admin(user,schoolId); }
     catch(error) {if(error instanceof ForbiddenException)return 0;throw error;}
-    return (await sql<{total:number}>`SELECT count(*)::int total
-      FROM restricted_care_cases care WHERE care.school_id=${schoolId}::uuid
-        AND care.status<>'closed' AND ${this.orphanedOwnerPredicate(schoolId)}`.execute(this.db)).rows[0]!.total;
+    return (await restrictedCareRecoveryCount(schoolId,executionNow()).execute(this.db)).rows[0]!.total;
   }
 
   async orphanedCases(user: AuthUser, schoolId: string, requestedPage: unknown = 1) {
@@ -436,7 +416,7 @@ export class RestrictedCareService {
     const rows = (await sql<{ total: number; cases: RecoveryRow[] }>`WITH orphaned AS (
       SELECT care.id,care.owner_user_id,care.care_kind,care.intake_route,care.revision,care.ordinary_handler_involved,care.reported_by,${accountDisplayName('owner','Case owner')} AS owner_name
       FROM restricted_care_cases care JOIN users owner ON owner.id=care.owner_user_id
-      WHERE care.school_id=${schoolId}::uuid AND care.status<>'closed' AND ${this.orphanedOwnerPredicate(schoolId)}
+      WHERE care.school_id=${schoolId}::uuid AND care.status<>'closed' AND ${orphanedCareOwner(schoolId,executionNow())}
     ), paged AS (SELECT * FROM orphaned ORDER BY id LIMIT 10 OFFSET ${(page - 1) * 10})
     SELECT (SELECT count(*)::int FROM orphaned) AS total,COALESCE(jsonb_agg(paged ORDER BY paged.id),'[]'::jsonb) AS cases FROM paged`.execute(this.db)).rows[0]!;
     const result = [];

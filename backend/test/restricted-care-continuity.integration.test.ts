@@ -1,3 +1,6 @@
+import { WorkspaceRepository } from "../src/workspace/workspace.repository.js";
+import { ResponsibilityProjectionService } from "../src/campus-model-core/responsibility-projection.service.js";
+import { runWorkspaceReadAuthority } from "../src/campus-model-core/workspace-read-authority.js";
 import { randomUUID } from "node:crypto";
 import { Kysely, PostgresDialect, sql } from "kysely";
 import { Pool, types } from "pg";
@@ -68,6 +71,19 @@ describe.runIf(enabled)("restricted care exact intake and confidential continuit
     const first = await f.run(() => f.service.orphanedCases(f.admin, f.schoolId)), second = await f.run(() => f.service.orphanedCases(f.admin, f.schoolId, 2));
     expect(await f.run(() => f.service.workspaceRecoveryCount(f.admin,f.schoolId))).toBe(first.total);
     expect(await f.run(() => f.service.workspaceRecoveryCount(f.reporter,f.schoolId))).toBe(0);
+    const kernel=f.services(database).kernel,repository=new WorkspaceRepository(database,new ResponsibilityProjectionService(kernel),kernel);
+    const verifyGrouped=async(user:typeof f.admin,expectedCount:number,expectedWork:number)=>f.run(async()=>{
+      const at=new Date(f.now),environment=executionEnvironmentStorage.getStore()!;
+      const snapshot=await repository.load({user_id:user.id,school_id:f.schoolId,at,execution_environment:environment});
+      expect(snapshot.read_authority).toBeTruthy();
+      const actual=await runWorkspaceReadAuthority(snapshot.read_authority,()=>Promise.resolve(repository.operationalDiscovery(user,snapshot,at)));
+      expect(actual?.careRecoveryCount).toBe(expectedCount);
+      expect(actual?.careOwnerWork).toHaveLength(expectedWork);
+      expect(await f.service.ownerWork(user,f.schoolId)).toEqual(actual?.careOwnerWork);
+      expect(await runWorkspaceReadAuthority(snapshot.read_authority,()=>f.service.workspaceRecoveryCount(user,f.schoolId,actual?.careRecoveryCount))).toBe(expectedCount);
+      expect(JSON.stringify(actual?.careOwnerWork)).not.toContain("Synthetic protected intake narrative");
+    });
+    await verifyGrouped(f.admin,11,0);await verifyGrouped(f.reporter,0,0);
     expect(first).toMatchObject({ total: 11, pages: 2, page: 1 }); expect(first.cases).toHaveLength(10); expect(second.cases).toHaveLength(1);
     const item = second.cases[0]!;
     expect(Object.keys(item).sort()).toEqual(["candidates", "id", "intake_route", "owner_name", "revision"]);
@@ -77,6 +93,7 @@ describe.runIf(enabled)("restricted care exact intake and confidential continuit
     expect(await f.run(() => f.service.recoverOwner(f.admin, f.schoolId, item.id, input))).toEqual(accepted);
     await expect(f.run(() => f.service.caseDetail(f.admin, f.schoolId, item.id))).rejects.toThrow(/not found/);
     expect((await f.run(() => f.service.caseDetail(f.successor, f.schoolId, item.id))).access.assignment_role).toBe("owner");
+    await verifyGrouped(f.successor,0,1);await verifyGrouped(f.admin,10,0);
     const event = await database.selectFrom("event_outbox").select(["audience_user_ids", "notification_user_ids"]).where("aggregate_id", "=", item.id).where("event_type", "=", "restricted_care.case.recovered").executeTakeFirstOrThrow();
     expect(event.audience_user_ids).not.toContain(f.owner.id); expect(event.notification_user_ids).not.toContain(f.admin.id);
     await expect(database.updateTable("restricted_care_case_assignments").set({ user_id: f.alternate.id }).where("case_id", "=", item.id).where("revoked_at", "is not", null).execute()).rejects.toThrow(/subject cannot be changed/);

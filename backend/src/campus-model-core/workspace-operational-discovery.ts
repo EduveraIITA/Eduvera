@@ -1,12 +1,12 @@
 import { nextAttendanceTransition, workspaceAttendanceFacts, type WorkspaceAttendanceFacts, type WorkspaceAttendanceClock } from "../attendance/workspace-attendance-projection.js";
-import { workspaceRepairWorkFacts, type WorkspaceRepairWorkFacts } from "./workspace-repair-read-model.js";
+import { workspaceRepairWorkFacts,workspaceRecentVerifiedRepairs,type WorkspaceRecentVerifiedRepair,type WorkspaceRepairWorkFacts } from "./workspace-repair-read-model.js";
 import { workspaceResourceReturnFacts, type WorkspaceLoanFactRead } from "./workspace-resource-loan-read-model.js";
 import { assessmentWorkspaceDiscovery, type AssessmentWorkspaceDiscovery } from "../assessments/assessment-workspace-discovery.js";
 import { assignmentReadinessFacts, type AssignmentReadinessFacts } from "../learning/learning-assignment-readiness.js";
 import { staffLeaveDiscoveryFacts, type StaffLeaveDiscoveryFacts } from "../staff-operations/staff-leave-work.projection.js";
 import { financeWorkspaceDiscoveryFacts,financeWorkspaceDiscoveryResult,type FinanceDiscoveryFacts } from "../operations/finance-workspace-discovery.js";
 import { visitSharingDiscovery,type VisitSharingDiscovery } from "../gate/visit-sharing-discovery.js";
-import { restrictedCareDiscoveryFacts,type RestrictedCareDiscoveryFacts } from "../restricted-care/restricted-care-discovery.js";
+import { restrictedCareWorkspaceFacts,type RestrictedCareWorkspaceFacts } from "../restricted-care/restricted-care-discovery.js";
 import { scopedSchoolPermissionPredicate } from "../roles/authorization.js";
 import { workspaceHiddenTransition } from "./workspace-temporal-projection.js";
 import {workspaceCommunityProjection,type WorkspaceCommunityProjection,type WorkspaceCommunityProjectionInput} from "./workspace-community-projection.js";
@@ -85,17 +85,18 @@ export async function operationalDiscovery(db: Kysely<Database> | Transaction<Da
   const limited=authority.membershipKeys.every(key=>key.endsWith(":assigned_work"));
   const manages=(permission:string)=> access.role==="admin" || access.sources.some(source=>source.permission===permission && source.scope_kind==="institution");
   const row=(await sql<{
-    assessment:AssessmentWorkspaceDiscovery; assignments:AssignmentReadinessFacts; staff:StaffLeaveDiscoveryFacts; attendance_facts:WorkspaceAttendanceFacts|null; contribution_sources:WorkspaceContributionPresence; repair_facts:WorkspaceRepairWorkFacts; resource_return_facts:WorkspaceLoanFactRead[]; has_loans:boolean; has_repairs:boolean; work_only:boolean; has_stays:boolean; has_services:boolean; has_published_sessions:boolean; fee_authority_possible:boolean; work_sources:WorkspaceWorkSourcePresence; legacy_sources:Record<string,boolean>; finance:FinanceDiscoveryFacts; visits:VisitSharingDiscovery; care:RestrictedCareDiscoveryFacts; departure_manager:boolean; next_transition:Date|null; community:WorkspaceCommunityProjection|null;
+    assessment:AssessmentWorkspaceDiscovery; assignments:AssignmentReadinessFacts; staff:StaffLeaveDiscoveryFacts; attendance_facts:WorkspaceAttendanceFacts|null; contribution_sources:WorkspaceContributionPresence; repair_facts:WorkspaceRepairWorkFacts; recent_repair_facts:WorkspaceRecentVerifiedRepair[]; resource_return_facts:WorkspaceLoanFactRead[]; has_loans:boolean; has_repairs:boolean; work_only:boolean; has_stays:boolean; has_services:boolean; has_published_sessions:boolean; fee_authority_possible:boolean; work_sources:WorkspaceWorkSourcePresence; legacy_sources:Record<string,boolean>; finance:FinanceDiscoveryFacts; visits:VisitSharingDiscovery; care:RestrictedCareWorkspaceFacts; departure_manager:boolean; next_transition:Date|null; community:WorkspaceCommunityProjection|null;
   }>`SELECT
     ${attendance?sql`(SELECT to_jsonb(facts) FROM (${workspaceAttendanceFacts(schoolId,user.id,at,attendance.date,attendance.teacher,attendance.principal,campusId,attendance.mode)}) facts)`:sql`NULL::jsonb`} AS attendance_facts,
     (SELECT to_jsonb(facts) FROM (${workspaceRepairWorkFacts({schoolId,personId,manager:manages("facilities.manage"),campusId:campusId??null,at},authority.namespace)}) facts) AS repair_facts,
+    (SELECT COALESCE(jsonb_agg(facts ORDER BY verified_at DESC,repair_id),'[]'::jsonb) FROM (${workspaceRecentVerifiedRepairs(schoolId,personId,campusId??null,at)}) facts) AS recent_repair_facts,
     CASE WHEN ${limited} THEN '[]'::jsonb ELSE (SELECT COALESCE(jsonb_agg(facts ORDER BY due_at,id),'[]'::jsonb) FROM (${workspaceResourceReturnFacts({schoolId,personId,manager:manages("resources.manage"),campusId},authority.namespace)}) facts) END AS resource_return_facts,
     (SELECT to_jsonb(assessment) FROM (${assessmentWorkspaceDiscovery(schoolId,user.id,personId,access.role==="admin" || access.sources.some(source=>source.permission==="assessments.mark"),at)}) assessment) AS assessment,
     (SELECT to_jsonb(assignments) FROM (${assignmentReadinessFacts(schoolId,user.id,personId,at)}) assignments) AS assignments,
     (SELECT to_jsonb(staff) FROM (${staffLeaveDiscoveryFacts(schoolId,user.id,personId)}) staff) AS staff,
     ${financeWorkspaceDiscoveryFacts(user.id,schoolId,personId,at)} AS finance,
     ${visitSharingDiscovery(user.id,schoolId,personId,at)} AS visits,
-    ${restrictedCareDiscoveryFacts(user.id,schoolId,at)} AS care,
+    ${restrictedCareWorkspaceFacts(user.id,schoolId,at)} AS care,
     ${scopedSchoolPermissionPredicate(user.id,schoolId,"departure.manage","institution",sql`${schoolId}::uuid`,at)} AS departure_manager,
     ${workspaceHiddenTransition({schoolId,userId:user.id,personId,agentId:authority.actor.agent_id,namespace:authority.namespace,at,
     institutionCommunication:manages("messages.send"),sis:access.role==="admin"||access.sources.some(source=>source.permission==="sis.manage"),
@@ -126,7 +127,6 @@ export async function operationalDiscovery(db: Kysely<Database> | Transaction<Da
         OR EXISTS(SELECT 1 FROM departure_change_requests request WHERE request.school_id=${schoolId}::uuid AND request.status='submitted')
         OR EXISTS(SELECT 1 FROM transport_duty_swap_requests swap WHERE swap.school_id=${schoolId}::uuid AND swap.status IN('submitted','accepted'))
         OR EXISTS(SELECT 1 FROM residential_outings outing WHERE outing.school_id=${schoolId}::uuid AND outing.state IN('submitted','approved','away')),
-      'careRecovery', ${access.role==="admin"} AND EXISTS(SELECT 1 FROM restricted_care_cases care WHERE care.school_id=${schoolId}::uuid AND care.status<>'closed'),
       'staffLeaveAgenda', EXISTS(SELECT 1 FROM staff_leave_requests request JOIN staff_profiles profile
         ON profile.id=request.staff_profile_id AND profile.school_id=request.school_id WHERE request.school_id=${schoolId}::uuid
         AND profile.user_id=${user.id}::uuid AND profile.person_id=${personId}::uuid AND profile.status='active' AND request.status='approved'),
@@ -167,8 +167,6 @@ export async function operationalDiscovery(db: Kysely<Database> | Transaction<Da
       'visits', EXISTS(SELECT 1 FROM gate_visit_questions question WHERE question.school_id=${schoolId}::uuid AND question.state='waiting_for_review'),
       'gate', EXISTS(SELECT 1 FROM gate_visitors visitor WHERE visitor.school_id=${schoolId}::uuid AND visitor.state='pending'
         AND visitor.expires_at>${at} AND ${user.id}::uuid IN(visitor.host_user_id,visitor.recorded_by)),
-      'recentRepairs', EXISTS(SELECT 1 FROM facilities_repair_receipts receipt WHERE receipt.school_id=${schoolId}::uuid AND receipt.action='verified'
-        AND receipt.state='closed' AND receipt.recorded_at<=${at} AND receipt.recorded_at>${at}::timestamptz-interval '7 days'),
       'staffLeave', EXISTS(SELECT 1 FROM staff_leave_requests request JOIN staff_profiles profile ON profile.school_id=request.school_id AND profile.id=request.staff_profile_id
         WHERE request.school_id=${schoolId}::uuid AND profile.user_id=${user.id}::uuid AND request.status='submitted')
     ) AS work_sources,
@@ -196,7 +194,6 @@ export async function operationalDiscovery(db: Kysely<Database> | Transaction<Da
       'student_concern', EXISTS(SELECT 1 FROM chat_message_reports report JOIN chat_messages message ON message.id=report.message_id
         JOIN chat_conversations conversation ON conversation.id=message.conversation_id
         WHERE conversation.school_id=${schoolId}::uuid AND report.status IN('open','under_review')),
-      'restricted_care_case', EXISTS(SELECT 1 FROM restricted_care_cases care WHERE care.school_id=${schoolId}::uuid AND care.owner_user_id=${user.id}::uuid AND care.status<>'closed'),
       'event_refund_reconciliation', EXISTS(SELECT 1 FROM campus_event_participants participant WHERE participant.school_id=${schoolId}::uuid AND participant.fee_invoice_id IS NOT NULL),
       'journey_reconciliation', EXISTS(SELECT 1 FROM transport_trips trip WHERE trip.school_id=${schoolId}::uuid AND trip.state NOT IN('completed','cancelled')),
       'day_plan_draft', EXISTS(SELECT 1 FROM day_plans plan WHERE plan.school_id=${schoolId}::uuid AND plan.draft_version IS NOT NULL),
@@ -217,19 +214,22 @@ export async function operationalDiscovery(db: Kysely<Database> | Transaction<Da
   return {
     attendanceFacts:row.attendance_facts ?? undefined,
     repairFacts:row.repair_facts,
+    recentRepairFacts:row.recent_repair_facts,
     resourceReturnFacts:row.resource_return_facts,
-    contributionSources:row.contribution_sources,
+    contributionSources:{...row.contribution_sources,careRecovery:row.care.recoveryCount>0},
+    careRecoveryCount:row.care.recoveryCount,careOwnerWork:row.care.ownerWork,
     assessment:row.assessment,
     assignments:row.assignments,
     staff:row.staff,
-    workSources:row.work_sources,
-    legacySources:row.legacy_sources,
+    workSources:{...row.work_sources,recentRepairs:row.recent_repair_facts.length>0},
+    legacySources:{...row.legacy_sources,restricted_care_case:row.care.ownerWork.length>0},
     nextTransition: [row.next_transition ? new Date(row.next_transition).toISOString() : null,
-      row.attendance_facts ? nextAttendanceTransition(row.attendance_facts,at,campusId) : null].filter((value):value is string=>Boolean(value)).sort()[0] ?? null,
+      row.attendance_facts ? nextAttendanceTransition(row.attendance_facts,at,campusId) : null,
+      ...row.recent_repair_facts.map(item=>new Date(new Date(item.verified_at).getTime()+7*86_400_000).toISOString())].filter((value):value is string=>Boolean(value)).sort()[0] ?? null,
     community:row.community,
     finance:financeWorkspaceDiscoveryResult(row.finance,personId,authority.actor.label),
     visits:row.visits,
-    care:row.care,
+    care:{can_report:row.care.can_report,can_manage_team:row.care.can_manage_team,has_assignments:row.care.has_assignments},
     departure:{can_manage:row.departure_manager},
     feeAuthorityPossible:row.fee_authority_possible,
     resources: {can_manage:resourcesManager,can_issue:resourcesManager,borrower:!row.work_only && row.has_loans,has_loans:!row.work_only && row.has_loans},

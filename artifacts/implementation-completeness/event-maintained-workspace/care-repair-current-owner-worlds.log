@@ -1,0 +1,18 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/today-campus-customer.ruefVQ/backend
+
+ ✓ test/facilities-worlds.integration.test.ts (1 test) 13090ms
+   ✓ Facilities repairs in actual COW worlds > preserves captured evidence, completes and reopens only one branch, and never borrows Live photos  13088ms
+ ✓ test/restricted-care-continuity.integration.test.ts (7 tests) 6757ms
+   ✓ restricted care exact intake and confidential continuity > recovers a committed lost response exactly once, refuses changed intent and keeps protected content out of Core/outbox  700ms
+   ✓ restricted care exact intake and confidential continuity > hands over exact confidential access, retains reporter receipt, preserves team revocation semantics and rejects stale/revoked successors  501ms
+   ✓ restricted care exact intake and confidential continuity > recovers a departed owner without exposing protected content to administrators; list is finite and exact  1574ms
+   ✓ restricted care exact intake and confidential continuity > retains an actual past reporting time separately from recording time and rejects future reports  388ms
+   ✓ restricted care exact intake and confidential continuity > requires current canonical endpoints for handlers, actors, intake routing and orphan recovery  457ms
+   ✓ restricted care exact intake and confidential continuity > serializes two confidential handovers and does not confuse identical new narratives with retry identity  352ms
+   ✓ restricted care exact intake and confidential continuity > uses real COW commands for new private intake and same-route recovery without changing Live or sibling; captured narratives remain omitted  2785ms
+
+ Test Files  2 passed (2)
+      Tests  8 passed (8)
+   Start at  20:58:00
+   Duration  21.53s (transform 533ms, setup 0ms, collect 1.42s, tests 19.85s, environment 0ms, prepare 78ms)

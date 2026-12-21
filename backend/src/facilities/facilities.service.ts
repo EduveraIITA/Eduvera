@@ -1,4 +1,4 @@
-import type { WorkspaceRepairExternal, WorkspaceRepairWorkFacts } from "../campus-model-core/workspace-repair-read-model.js";
+import { repairCampus, workspaceRecentVerifiedRepairs,type WorkspaceRecentVerifiedRepair,type WorkspaceRepairExternal, type WorkspaceRepairWorkFacts } from "../campus-model-core/workspace-repair-read-model.js";
 import { hasWorkspaceReadAuthority } from "../campus-model-core/workspace-read-authority.js";
 import { facilityRepairPresence, workOnlyMembership } from "../campus-model-core/workspace-operational-discovery.js";
 import { ConflictException,ForbiddenException,Injectable,NotFoundException,UnprocessableEntityException } from '@nestjs/common';
@@ -26,16 +26,7 @@ type Tx=Transaction<Database>;type Repair=Selectable<FacilitiesRepairTable>;type
 type ReportInput=z.infer<typeof facilitiesReport>;
 const iso=(value:Date|string|null)=>value===null?null:new Date(value).toISOString();
 const personLabel=(first:string,last:string)=>`${first} ${last}`.trim() || 'Campus person';
-// An explicitly reported place anchors the repair even when its equipment moves.
-function repairCampus(alias: 'facilities_repairs' | 'repair') {
- return sql<string | null>`CASE WHEN ${sql.ref(alias + '.space_id')} IS NOT NULL THEN (
-  SELECT place.campus_id FROM campus_spaces place
-  WHERE place.school_id=${sql.ref(alias + '.school_id')} AND place.id=${sql.ref(alias + '.space_id')}
- ) ELSE (
-  SELECT item.campus_id FROM campus_resource_holdings item
-  WHERE item.school_id=${sql.ref(alias + '.school_id')} AND item.id=${sql.ref(alias + '.holding_id')}
- ) END`;
-}
+
 @Injectable()
 export class FacilitiesService {
  constructor(private readonly db:DatabaseService,readonly access:FacilitiesAccess,readonly model:FacilitiesModel,private readonly artifacts:FacilitiesArtifactStore){}
@@ -460,33 +451,17 @@ export class FacilitiesService {
   }return {needs_me,waiting};
  });}catch(error){if(error instanceof ForbiddenException)return {needs_me:[],waiting:[]};throw error;}}
 
- async recentVerifiedWork(user: AuthUser, school: string, scope:{campus_id?:string}={}): Promise<FacilitiesVerifiedWorkRecord[]> {
+ async recentVerifiedWork(user: AuthUser, school: string, scope:{campus_id?:string}={},preloaded?:readonly WorkspaceRecentVerifiedRepair[]): Promise<FacilitiesVerifiedWorkRecord[]> {
   try {
-   return await this.db.transaction().execute(async tx => {
-    const actor = await this.access.campus(tx, user, school, true), at = executionNow();
-    const { rows } = await sql<{ repair_id: string; receipt_id: string; verified_at: Date; first_name: string; last_name: string }>`
-      SELECT repair.id AS repair_id,verified.id AS receipt_id,verified.recorded_at AS verified_at,verifier.first_name,verifier.last_name
-      FROM facilities_repairs repair
-      JOIN LATERAL (
-        SELECT receipt.id,receipt.recorded_at,receipt.actor_person_id
-        FROM facilities_repair_receipts receipt
-        WHERE receipt.school_id=repair.school_id AND receipt.repair_id=repair.id
-          AND receipt.action='verified' AND receipt.state='closed'
-        ORDER BY receipt.revision DESC LIMIT 1
-      ) verified ON true
-      JOIN school_people verifier ON verifier.school_id=repair.school_id AND verifier.id=verified.actor_person_id
-      LEFT JOIN facilities_external_assignments external ON external.school_id=repair.school_id AND external.id=repair.external_assignment_id
-      WHERE repair.school_id=${school}::uuid AND repair.state='closed'
-        AND verified.recorded_at<=${at}::timestamptz AND verified.recorded_at>${at}::timestamptz-interval '7 days'
-        AND (${actor.person_id}::uuid IN (repair.reporter_person_id,repair.recorder_person_id,repair.verifier_person_id,repair.coordinator_person_id)
-          OR repair.handler_person_id=${actor.person_id}::uuid AND external.person_id IS DISTINCT FROM repair.handler_person_id)
-        ${scope.campus_id ? sql`AND coalesce(${repairCampus('repair')}=${scope.campus_id}::uuid, true)` : sql``}
-      ORDER BY verified.recorded_at DESC,repair.id LIMIT 5`.execute(tx);
-    return rows.map(row => ({ repair_id: row.repair_id, receipt_id: row.receipt_id, verified_at: iso(row.verified_at)!,
-      verified_by: personLabel(row.first_name, row.last_name), href: facilitiesHref(row.repair_id) }));
+   const at=executionNow();
+   const rows=preloaded&&hasWorkspaceReadAuthority(user.id,school,at.toISOString()) ? preloaded : await this.db.transaction().execute(async tx=>{
+    const actor=await this.access.campus(tx,user,school,true);
+    return (await workspaceRecentVerifiedRepairs(school,actor.person_id,scope.campus_id??null,at).execute(tx)).rows;
    });
-  } catch (error) {
-   if (error instanceof ForbiddenException) return [];
+   return rows.map(row=>({repair_id:row.repair_id,receipt_id:row.receipt_id,verified_at:iso(row.verified_at)!,
+      verified_by:personLabel(row.first_name,row.last_name),href:facilitiesHref(row.repair_id)}));
+  } catch(error) {
+   if(error instanceof ForbiddenException)return [];
    throw error;
   }
  }

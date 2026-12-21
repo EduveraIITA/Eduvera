@@ -29,7 +29,7 @@ export function workspaceCommunityProjection(db:Kysely<Database>|Transaction<Dat
   const policies=publishedPolicyVersions(db,schoolId,userId)
     .select(["version.id","version.revision","version.title","version.published_at","acknowledgement.acknowledged_at","acknowledgement.id as acknowledgement_id"])
     .where("version.requires_acknowledgement","=",true)
-    .where(sql<boolean>`acknowledgement.id IS NULL OR (acknowledgement.acknowledged_at AT TIME ZONE ${input.timeZone})::date=${input.localDate}::date`);
+    .where(sql<boolean>`(acknowledgement.id IS NULL OR (acknowledgement.acknowledged_at AT TIME ZONE ${input.timeZone})::date=${input.localDate}::date)`);
   const notices=noticeWorkspaceFacts(schoolId,userId,at.toISOString(),input.localDate,input.timeZone,input.includeManagement===true);
   const dates=input.includeAgenda?sql`(SELECT COALESCE(jsonb_agg(item ORDER BY starts_on,id),'[]'::jsonb) FROM (
     SELECT date.id,date.title,date.category_label,date.starts_on FROM campus_dates date WHERE date.school_id=${schoolId}::uuid

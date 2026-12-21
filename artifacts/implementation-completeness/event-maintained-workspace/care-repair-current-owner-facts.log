@@ -1,0 +1,34 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/today-campus-customer.ruefVQ/backend
+
+ ✓ test/facilities.integration.test.ts (15 tests) 12484ms
+   ✓ Facilities native DT repairs > recovers a missing or corrupt repair fact without editing the owning state  1151ms
+   ✓ Facilities native DT repairs > routes a preventive care repair through the existing handler workflow and records cost evidence once  570ms
+   ✓ Facilities native DT repairs > starts with one explicit handler and canonical People without academic scaffolding, with exact retry and command outcomes  444ms
+   ✓ Facilities native DT repairs > times exact urgent repair reminders and escalation, deduplicates overlapping ticks and withdraws accepted work  797ms
+   ✓ Facilities native DT repairs > preserves accepted work, concrete delays, estimates, worker completion, failed verification and checked closure as different facts  1255ms
+   ✓ Facilities native DT repairs > supports a passive reporter through assisted intake and named custodian verification without inventing app acceptance  820ms
+   ✓ Facilities native DT repairs > delegates only one repair to a normally accepted member and retains safe transfer confirmation without institution-wide authority  529ms
+   ✓ Facilities native DT repairs > offers minimal orphan recovery but never grants broad managers private healthy repair details or photos  771ms
+   ✓ Facilities native DT repairs > retains the accountable coordinator after worker delegation and supports exact nonmanager coordination without widening campus access  699ms
+   ✓ Facilities native DT repairs > recovers a revoked coordinator explicitly even while the assigned worker remains active  826ms
+   ✓ Facilities native DT repairs > pages native lists/history while retaining complete Work and batches repeated handler resolution  2689ms
+   ✓ Facilities native DT repairs > reissues the same restored handler only by an explicit assignment, never by a photo or healthy no-op  647ms
+   ✓ Facilities native DT repairs > protects private photos, immutable metadata and exact retries without leaking private source into shared events  547ms
+   ✓ Facilities native DT repairs > rolls native/Core/outbox state back together and rejects forged orphan advances or cross-campus references  441ms
+ ✓ test/restricted-care-continuity.integration.test.ts (7 tests | 1 skipped) 3868ms
+   ✓ restricted care exact intake and confidential continuity > recovers a committed lost response exactly once, refuses changed intent and keeps protected content out of Core/outbox  564ms
+   ✓ restricted care exact intake and confidential continuity > hands over exact confidential access, retains reporter receipt, preserves team revocation semantics and rejects stale/revoked successors  513ms
+   ✓ restricted care exact intake and confidential continuity > recovers a departed owner without exposing protected content to administrators; list is finite and exact  1607ms
+   ✓ restricted care exact intake and confidential continuity > retains an actual past reporting time separately from recording time and rejects future reports  380ms
+   ✓ restricted care exact intake and confidential continuity > requires current canonical endpoints for handlers, actors, intake routing and orphan recovery  438ms
+   ✓ restricted care exact intake and confidential continuity > serializes two confidential handovers and does not confuse identical new narratives with retry identity  366ms
+ ✓ test/workspace-operational-discovery.integration.test.ts (3 tests) 2027ms
+   ✓ Core batched operational discovery > declares an accepted future account-end transition only for the affected current actor  543ms
+   ✓ Core batched operational discovery > matches four independent owning-domain projections for the actual director and neutral member  1256ms
+ ✓ test/requests.test.ts (23 tests) 10ms
+
+ Test Files  4 passed (4)
+      Tests  47 passed | 1 skipped (48)
+   Start at  20:56:47
+   Duration  20.70s (transform 822ms, setup 0ms, collect 1.84s, tests 18.39s, environment 0ms, prepare 126ms)

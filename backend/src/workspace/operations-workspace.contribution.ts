@@ -227,7 +227,7 @@ export class OperationsWorkspaceContribution {
         });
       }
     });
-    if (presence?.careRecovery !== false) await read("Care assignment recovery",()=>this.care.workspaceRecoveryCount(user,school),count=>{
+    if (presence?.careRecovery !== false) await read("Care assignment recovery",async()=>this.care.workspaceRecoveryCount(user,school,await context.careRecoveryCount),count=>{
       if(!count)return;
       work.push({id:`care-recovery:${school}`,title:"Care assignment recovery",detail:`${count} ${count===1?"case needs":"cases need"} a current owner`,
         kind:"task",direction:"needs_me",state:"needs_reassignment",urgency:"critical",status_label:"Reassignment needed",

@@ -1,0 +1,9 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/today-campus-customer.ruefVQ/backend
+
+ ✓ test/governance.integration.test.ts (11 tests) 1653ms
+
+ Test Files  1 passed (1)
+      Tests  11 passed (11)
+   Start at  21:05:02
+   Duration  2.11s (transform 124ms, setup 0ms, collect 288ms, tests 1.65s, environment 0ms, prepare 50ms)

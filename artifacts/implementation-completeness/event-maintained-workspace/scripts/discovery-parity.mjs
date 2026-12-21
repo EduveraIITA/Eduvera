@@ -60,10 +60,13 @@ try {
         for (const owner of [app.get(AcademicWorkspaceContribution), app.get(OperationsWorkspaceContribution), app.get(CommunityWorkspaceContribution)]) {
           const direct = await owner.load(contributionContext);
           const gated = await owner.load({...contributionContext, contributionPresence:Promise.resolve(discovery.contributionSources),
-            resourceReturnFacts:Promise.resolve(discovery.resourceReturnFacts),communityProjection:Promise.resolve(discovery.community)});
+            resourceReturnFacts:Promise.resolve(discovery.resourceReturnFacts),careRecoveryCount:Promise.resolve(discovery.careRecoveryCount),communityProjection:Promise.resolve(discovery.community)});
           assert.deepEqual(gated, direct);
         }
-        const facilities=app.get(FacilitiesService), resources=app.get(ResourceLoansService);
+        const facilities=app.get(FacilitiesService), resources=app.get(ResourceLoansService), care=app.get(RestrictedCareService);
+        assert.deepEqual(await care.ownerWork(actor,school.id,discovery.careOwnerWork),await care.ownerWork(actor,school.id));
+        assert.equal(await care.workspaceRecoveryCount(actor,school.id,discovery.careRecoveryCount),await care.workspaceRecoveryCount(actor,school.id));
+        assert.deepEqual(await facilities.recentVerifiedWork(actor,school.id,{},discovery.recentRepairFacts),await facilities.recentVerifiedWork(actor,school.id));
         assert.deepEqual(await facilities.work(actor,school.id,{},discovery.repairFacts),await facilities.work(actor,school.id));
         assert.deepEqual(await resources.returnObligations(actor,school.id,{},discovery.resourceReturnFacts),await resources.returnObligations(actor,school.id));
         if (!discovery.workSources.facilities)
@@ -73,7 +76,7 @@ try {
           membership_roles:snapshot.membership_roles,relationships:snapshot.relationships,assignments:snapshot.assignments,
           coveredKinds:new Set(['notice_response','notice_exception','assessment_work','assessment_moderation','assessment_publish','report_card_review','teacher_feedback','departure_change','transport_assignment','collector_duty_gap','departure_plan_exception','fee_review'])};
         const raw=await requests.workspaceItems(actor,context);
-        const grouped=await requests.workspaceItems(actor,{...context,sourcePresence:discovery.legacySources,pendingPolicies:discovery.community?.pendingPolicies,attendanceFacts:discovery.attendanceFacts});
+        const grouped=await requests.workspaceItems(actor,{...context,sourcePresence:discovery.legacySources,pendingPolicies:discovery.community?.pendingPolicies,attendanceFacts:discovery.attendanceFacts,careOwnerWork:discovery.careOwnerWork});
         assert.deepEqual(grouped,raw);
         console.log(JSON.stringify({role:username,items:raw.length,negativeSources:Object.values(discovery.legacySources).filter(value=>!value).length,parity:true}));
       });
