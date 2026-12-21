@@ -5,7 +5,9 @@ const result={status:'failed',updates:[],reads:[],errors:[]};
 const token=()=>crypto.randomUUID();
 (async()=>{
  const browser=await webkit.launch({headless:true}),sessions=[];
- let notice,repair;
+ let notice,repair,loan;
+ const loanPath=`/api/v1/schools/${school}/resources/loans`;
+ const returnLoan=(context,current)=>post(context,`${loanPath}/${current.id}/returns`,{command_id:token(),expected_revision:current.revision,observed_at:new Date().toISOString(),parts:current.parts.filter(part=>part.outstanding_quantity>0).map(part=>({part_id:part.id,quantity:part.outstanding_quantity,condition:"usable"}))});
  const post=async(context,path,data)=>{
   await context.request.get(origin+'/api/v1/auth/csrf/');
   const csrf=decodeURIComponent((await context.cookies(origin)).find(cookie=>cookie.name==='csrftoken').value);
@@ -64,6 +66,17 @@ const token=()=>crypto.randomUUID();
   await update(teacher,'repair-awaiting-verification',repairTitle,()=>action(ops,'complete','Synthetic work completed'));
   await update(teacher,'repair-verified',repairTitle,()=>action(teacher,'verify'),false);
   result.repairState=repair.state;
+  if(process.env.SYNTHETIC_LOAN_HOLDING&&process.env.SYNTHETIC_BORROWER_PERSON&&process.env.SYNTHETIC_LOAN_NAME){
+   const loanTitle=`Return ${process.env.SYNTHETIC_LOAN_NAME}`;
+   const issuedId=token();
+   await update(teacher,'loan-issued',loanTitle,async()=>{
+    loan=await post(admin.context,loanPath,{command_id:issuedId,expected_revision:0,holding_id:process.env.SYNTHETIC_LOAN_HOLDING,borrower_person_id:process.env.SYNTHETIC_BORROWER_PERSON,due_at:new Date(Date.now()+3600000).toISOString(),custody_confirmed:true,custody_purpose:'Synthetic live return verification'});
+    assert.equal(loan.id,issuedId);return loan;
+   });
+   await update(teacher,'loan-returned',loanTitle,async()=>{loan=await returnLoan(admin.context,loan);return loan},false);
+   assert.equal(loan.state,'returned');assert.equal(loan.outstanding_count,0);result.loanState=loan.state;
+   loan=null;
+  }
   assert.equal(await parent.page.getByText(repairTitle,{exact:true}).count(),0);
   result.unrelatedParentWorkspaceReads=result.reads.filter(read=>read.role===parent.role&&read.path==='/api/v1/workspace').length-parentReads;
   assert.equal(result.unrelatedParentWorkspaceReads,0,'Unrelated events should not invalidate the parent Workspace');
@@ -72,6 +85,7 @@ const token=()=>crypto.randomUUID();
  }finally{
   const admin=sessions.find(s=>s.role==='dc_admin');
   if(notice&&notice.status==='published'&&admin)await post(admin.context,`/api/v1/notices/${notice.id}/cancel`,{expected_revision:notice.revision,reason:'Synthetic test cleanup',idempotency_key:token()}).catch(()=>{});
+  if(loan&&loan.outstanding_count>0&&admin)await returnLoan(admin.context,loan).catch(()=>{});
   if(result.status!=='passed')for(const s of sessions)if(s.page)await s.page.screenshot({path:`${out}/failure-${s.role}.png`}).catch(()=>{});
   await Promise.all(sessions.map(s=>post(s.context,'/api/v1/auth/logout/',{}).catch(()=>{})));
   await fs.writeFile(`${out}/browser-work-live.json`,JSON.stringify(result,null,2)+'\n');await browser.close();

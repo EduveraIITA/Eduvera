@@ -1,0 +1,174 @@
+{
+  "status": "passed",
+  "updates": [
+    {
+      "role": "dc_teacher",
+      "label": "notice-published",
+      "ms": 838,
+      "reads": 1
+    },
+    {
+      "role": "dc_teacher",
+      "label": "notice-acknowledged",
+      "ms": 813,
+      "reads": 1
+    },
+    {
+      "role": "dc_ops",
+      "label": "notice-cancelled",
+      "ms": 831,
+      "reads": 1
+    },
+    {
+      "role": "dc_ops",
+      "label": "repair-reported",
+      "ms": 919,
+      "reads": 1
+    },
+    {
+      "role": "dc_teacher",
+      "label": "repair-awaiting-verification",
+      "ms": 322,
+      "reads": 1
+    },
+    {
+      "role": "dc_teacher",
+      "label": "repair-verified",
+      "ms": 935,
+      "reads": 1
+    },
+    {
+      "role": "dc_teacher",
+      "label": "loan-issued",
+      "ms": 1171,
+      "reads": 1
+    },
+    {
+      "role": "dc_teacher",
+      "label": "loan-returned",
+      "ms": 952,
+      "reads": 1
+    }
+  ],
+  "reads": [
+    {
+      "role": "dc_teacher",
+      "path": "/api/v1/events/stream/",
+      "status": 200,
+      "at": 1797865353201
+    },
+    {
+      "role": "dc_teacher",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797865353411
+    },
+    {
+      "role": "dc_parent",
+      "path": "/api/v1/events/stream/",
+      "status": 200,
+      "at": 1797865354460
+    },
+    {
+      "role": "dc_parent",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797865354557
+    },
+    {
+      "role": "dc_ops",
+      "path": "/api/v1/events/stream/",
+      "status": 200,
+      "at": 1797865355807
+    },
+    {
+      "role": "dc_ops",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797865356042
+    },
+    {
+      "role": "dc_ops",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797865357927
+    },
+    {
+      "role": "dc_teacher",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797865357953
+    },
+    {
+      "role": "dc_teacher",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797865358926
+    },
+    {
+      "role": "dc_ops",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797865359930
+    },
+    {
+      "role": "dc_teacher",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797865359941
+    },
+    {
+      "role": "dc_ops",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797865360413
+    },
+    {
+      "role": "dc_teacher",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797865360429
+    },
+    {
+      "role": "dc_ops",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797865361406
+    },
+    {
+      "role": "dc_teacher",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797865361417
+    },
+    {
+      "role": "dc_ops",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797865361954
+    },
+    {
+      "role": "dc_teacher",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797865361965
+    },
+    {
+      "role": "dc_teacher",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797865363502
+    },
+    {
+      "role": "dc_teacher",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797865364487
+    }
+  ],
+  "errors": [],
+  "unrelatedParentExcluded": true,
+  "repairState": "closed",
+  "loanState": "returned",
+  "unrelatedParentWorkspaceReads": 0
+}
