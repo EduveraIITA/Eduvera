@@ -90,7 +90,7 @@ export async function operationalDiscovery(db: Kysely<Database> | Transaction<Da
     ${visitSharingDiscovery(user.id,schoolId,personId,at)} AS visits,
     ${restrictedCareDiscoveryFacts(user.id,schoolId,at)} AS care,
     ${scopedSchoolPermissionPredicate(user.id,schoolId,"departure.manage","institution",sql`${schoolId}::uuid`,at)} AS departure_manager,
-    ${workspaceHiddenTransition({schoolId,userId:user.id,personId,at,
+    ${workspaceHiddenTransition({schoolId,userId:user.id,personId,agentId:authority.actor.agent_id,namespace:authority.namespace,at,
     institutionCommunication:manages("messages.send"),sis:access.role==="admin"||access.sources.some(source=>source.permission==="sis.manage"),
     admin:access.role==="admin",effectiveUntil:authority.actor.effective_until})} AS next_transition,${workspaceCommunityProjection(db,schoolId,user.id,community)} AS community,${resourceLoanPresence(schoolId,personId)} AS has_loans,
     ${facilityRepairPresence(schoolId,personId,at)} AS has_repairs,

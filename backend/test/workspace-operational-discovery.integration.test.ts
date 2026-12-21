@@ -22,6 +22,31 @@ beforeAll(()=>{process.env.INVITATION_EMAIL_ENABLED="false"});
 afterAll(()=>db.destroy());
 
 describe.skipIf(!enabled)("Core batched operational discovery",()=>{
+  it("declares an accepted future account-end transition only for the affected current actor",async()=>{
+    const f=await createFacilitiesFixture(db), repository=new WorkspaceRepository(db,new ResponsibilityProjectionService(f.core),f.core);
+    await f.run(async()=>{
+      const at=new Date(f.now), until=new Date(at.getTime()+30_000).toISOString();
+      const current=await db.transaction().execute(tx=>f.core.resolveAccountEndpoint(tx,{school_id:f.schoolId,user_id:f.borrower.id,at:f.now}));
+      if(!current.acting) throw new Error("Fixture borrower is unavailable");
+      const endpoint=await db.selectFrom("campus_model_agent_endpoints").select("revision").where("id","=",current.endpoint_id).executeTakeFirstOrThrow();
+      await db.transaction().execute(tx=>f.core.closeAccountEndpoint(tx,{
+        school_id:f.schoolId,endpoint_id:current.endpoint_id,actor_user_id:f.user.id,
+        expected_revision:endpoint.revision,effective_at:until,disposition:"ended",
+        reason:"Fictional scheduled account transition",source_domain:"people",source_record_id:current.endpoint_id,
+        source_revision:endpoint.revision+1,idempotency_key:randomUUID(),
+      }));
+      const environment=executionEnvironmentStorage.getStore()!;
+      const deadline=async(user:typeof f.user)=>{
+        const snapshot=await repository.load({user_id:user.id,school_id:f.schoolId,at,execution_environment:environment});
+        return runWorkspaceReadAuthority(snapshot.read_authority,async()=>(await repository.operationalDiscovery(user,snapshot,at))?.nextTransition);
+      };
+      expect(await deadline(f.borrower)).toBe(until);
+      expect(await deadline(f.user)).not.toBe(until);
+      const expired=await db.transaction().execute(tx=>f.core.resolveAccountEndpoint(tx,{school_id:f.schoolId,user_id:f.borrower.id,at:until}));
+      expect(expired.acting).toBe(false);
+    });
+  },60000);
+
   it("keeps canonical recipient batches identical to exact current identity and rejects revoked membership",async()=>{
     const f=await createFacilitiesFixture(db);
     const people=[f.custodianPersonId,f.borrowerPersonId,randomUUID()];

@@ -73,3 +73,26 @@ export function isAmbiguousLocalInstant(instant: string, zone: string) {
     localInstantChoices(wall.slice(0, 10), wall.slice(11, 16), zone).length > 1
   );
 }
+
+
+/** A repeated or skipped wall-clock interval can change a weekly duty even
+ * when neither declared wall-clock boundary exists. Find the next offset
+ * discontinuity within the caller's short, bounded reconciliation horizon. */
+export function nextLocalClockDiscontinuity(at: Date, through: Date, zone: string): string | null {
+  const from = Math.floor(at.getTime() / 1000), end = Math.floor(through.getTime() / 1000);
+  const offset = (second: number) => wallNumber(second * 1000, zone) - second * 1000;
+  let lower = from;
+  const initial = offset(from);
+  while (lower < end) {
+    const upper = Math.min(lower + 4 * 60 * 60, end);
+    if (offset(upper) === initial) { lower = upper; continue; }
+    let left = lower, right = upper;
+    while (right - left > 1) {
+      const midpoint = Math.floor((left + right) / 2);
+      if (offset(midpoint) === initial) left = midpoint;
+      else right = midpoint;
+    }
+    return new Date(right * 1000).toISOString();
+  }
+  return null;
+}

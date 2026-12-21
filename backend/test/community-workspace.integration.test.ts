@@ -52,7 +52,7 @@ describe.skipIf(!isolated)("Community Workspace owner reads",()=>{
     expect(ownerIdentity.acting&&guardianIdentity.acting).toBe(true);
     if(!ownerIdentity.acting||!guardianIdentity.acting)throw Error("Fixture identities are unavailable");
     const next=async(userId:string,personId:string,admin:boolean)=>(await sql<{next:Date|null}>`SELECT ${workspaceHiddenTransition({
-      schoolId,userId,personId,at,institutionCommunication:admin,sis:admin,admin,effectiveUntil:null
+      schoolId,userId,personId,agentId:userId===f.owner.id?ownerIdentity.agent_id:guardianIdentity.agent_id,namespace:`live:${schoolId}`,at,institutionCommunication:admin,sis:admin,admin,effectiveUntil:null
     })} AS next`.execute(db)).rows[0]!.next;
     const {due_at:due}=await db.selectFrom("school_notices").select("due_at").where("id","=",staffNotice.id).executeTakeFirstOrThrow();
     expect((await next(f.owner.id,ownerIdentity.person_id,true))?.toISOString()).toBe(new Date(new Date(due!).getTime()+1).toISOString());

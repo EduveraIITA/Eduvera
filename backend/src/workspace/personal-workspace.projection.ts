@@ -1,3 +1,5 @@
+import { effectiveScheduleSchema } from './workspace.contracts.js';
+import { localInstantChoices, nextLocalClockDiscontinuity } from '../schedule-planning/shared-recurrence.js';
 import type { OwnedMessageProjection, ResponsibilityAssignmentProjection, WorkspaceRecord, WorkspaceWorkRecord } from './workspace.contracts.js';
 
 /** Calendar date in the selected operating zone, with no inferred time for a
@@ -110,9 +112,35 @@ export function nextKnownWorkspaceTransition(
     if (item.direction !== 'waiting' && item.urgency === 'normal') consider(item.due_at, -2 * 60 * 60 * 1000);
     consider(item.due_at);
   }
+  const dutyZones = new Set<string>();
+  const dutyWallTimes = new Set<string>();
   for (const assignment of assignments) {
     consider(assignment.effective_from);
     consider(assignment.effective_until);
+    const parsed = effectiveScheduleSchema.safeParse(assignment.effective_schedule);
+    if (!parsed.success) continue;
+    const schedule = parsed.data, zone = schedule.time_zone;
+    if (!dutyZones.has(zone)) {
+      dutyZones.add(zone);
+      consider(nextLocalClockDiscontinuity(at, new Date(upper), zone));
+    }
+    const local = workspaceCivilDate(at.toISOString(), zone);
+    if (!local) continue;
+    // The selected campus's next civil midnight is at most 36 hours away.
+    // Three local dates cover that bound in the duty's own declared zone.
+    for (let offset = 0; offset <= 2; offset++) {
+      const day = new Date(Date.parse(local + "T00:00:00Z") + offset * 86_400_000);
+      const date = day.toISOString().slice(0, 10), weekday = day.getUTCDay() || 7;
+      for (const window of schedule.weekly_windows) {
+        if (!window.days.includes(weekday)) continue;
+        for (const time of [window.starts_at, window.ends_at]) {
+          const key = `${zone}:${date}:${time}`;
+          if (dutyWallTimes.has(key)) continue;
+          dutyWallTimes.add(key);
+          for (const instant of localInstantChoices(date, time, zone)) consider(instant);
+        }
+      }
+    }
   }
   for (const message of messages) {
     consider(message.response_due_at);

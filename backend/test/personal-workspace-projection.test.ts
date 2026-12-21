@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyWorkDeadline, nextKnownWorkspaceTransition, recentWorkspaceOutcomes, todayPriorityIds, workspaceAgenda, workspaceCivilDate, workspaceHorizon } from "../src/workspace/personal-workspace.projection.js";
-import type { WorkspaceWorkRecord } from "../src/workspace/workspace.contracts.js";
+import type { ResponsibilityAssignmentProjection, WorkspaceWorkRecord } from "../src/workspace/workspace.contracts.js";
 
 const zone = "Asia/Kolkata", now = new Date("2026-12-18T20:00:00Z"), day = "2026-12-19";
 function task(id: string, values: Partial<WorkspaceWorkRecord> = {}): WorkspaceWorkRecord {
@@ -49,6 +49,24 @@ describe("known Workspace temporal changes", () => {
     expect(nextKnownWorkspaceTransition(at, zone, agenda, work, [], [])).toBe("2026-12-18T20:15:00.000Z");
     expect(nextKnownWorkspaceTransition(at, zone, agenda, [], [], [])).toBe("2026-12-18T20:40:00.000Z");
     expect(nextKnownWorkspaceTransition(at, zone, [], [], [], [])).toBe("2026-12-19T18:30:00.000Z");
+  });
+  it("observes weekly duty boundaries in their own timezone, including both sides of a DST discontinuity", () => {
+    const duty = (time_zone: string, day: number, starts_at: string, ends_at: string): ResponsibilityAssignmentProjection => ({
+      id: "duty", owner_agent_id: "agent", capability_key: "attendance.record", action_key: "attendance.record",
+      scope: {kind:"institution",id:"school",label:"School"}, effective_from: "2026-01-01T00:00:00Z",
+      effective_until: null, effective_schedule: {time_zone,weekly_windows:[{days:[day],starts_at,ends_at}]},
+      authority_source_kind:"appointment", authority_source_ref:"source", fallback_agent_id:null,
+      source_domain:"staff_operations", source_record_id:"source", source_revision:1,revision:1,projection_source:"canonical",
+    });
+    const ordinary = duty("Asia/Kolkata", 5, "08:30", "09:30");
+    expect(nextKnownWorkspaceTransition(new Date("2026-12-18T02:50:00Z"), "UTC", [], [], [ordinary], [])).toBe("2026-12-18T03:00:00.000Z");
+    expect(nextKnownWorkspaceTransition(new Date("2026-12-18T03:20:00Z"), "UTC", [], [], [ordinary], [])).toBe("2026-12-18T04:00:00.000Z");
+    const gap = duty("America/New_York", 7, "02:30", "03:30");
+    expect(nextKnownWorkspaceTransition(new Date("2026-03-08T06:50:00Z"), "UTC", [], [], [gap], [])).toBe("2026-03-08T07:00:00.000Z");
+    expect(nextKnownWorkspaceTransition(new Date("2026-03-08T07:05:00Z"), "UTC", [], [], [gap], [])).toBe("2026-03-08T07:30:00.000Z");
+    const fold = duty("America/New_York", 7, "01:15", "01:45");
+    expect(nextKnownWorkspaceTransition(new Date("2026-11-01T05:50:00Z"), "UTC", [], [], [fold], [])).toBe("2026-11-01T06:00:00.000Z");
+    expect(nextKnownWorkspaceTransition(new Date("2026-11-01T06:05:00Z"), "UTC", [], [], [fold], [])).toBe("2026-11-01T06:15:00.000Z");
   });
   it("uses the next civil boundary across a shortened or lengthened local day", () => {
     expect(nextKnownWorkspaceTransition(new Date("2026-03-08T05:00:00Z"), "America/New_York", [], [], [], [])).toBe("2026-03-09T04:00:00.000Z");
