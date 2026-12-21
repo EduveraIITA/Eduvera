@@ -7,7 +7,8 @@
       "finding": "Dining session 500 and recovery",
       "status": "verified",
       "evidence": [
-        "Production SQLSTATE/RLS error req-1bk; migration 419 grants exact runtime roles, no public access; real role RLS proof and dining discard/late retry/accepted replay tests."
+        "Production SQLSTATE/RLS error req-1bk; migration 419 grants exact runtime roles, no public access; real role RLS proof and dining discard/late retry/accepted replay tests.",
+        "Mobile browser: created synthetic service, then saved dated breakfast draft with two separate menu items. Work count updated. dining-draft-saved.jpg."
       ]
     },
     {
@@ -21,9 +22,10 @@
     {
       "id": "F03",
       "finding": "Resource equipment detail exact link and retirement",
-      "status": "implemented",
+      "status": "verified",
       "evidence": [
-        "Exact holding resolves its authorized campus; explicit unavailable error for missing source; existing retirement preserves inventory and loan history, no hard delete of historical records."
+        "Exact holding resolves its authorized campus; explicit unavailable error for missing source; existing retirement preserves inventory and loan history, no hard delete of historical records.",
+        "Actual mobile resource item deep link opened exact Air conditioner 001, existing asset tag and location, Retired state available. resource-exact-equipment-mobile.jpg."
       ]
     },
     {
@@ -31,7 +33,8 @@
       "finding": "Assistant entry and feature access",
       "status": "retained_scope",
       "evidence": [
-        "Actual Expo conversation route now renders clear paused Assistant screen. Existing documented beta deferral remains; no active provider enablement."
+        "Actual Expo conversation route now renders clear paused Assistant screen. Existing documented beta deferral remains; no active provider enablement.",
+        "Actual mobile browser deep link displays explicit paused screen; assistant-paused-mobile.jpg."
       ]
     },
     {
@@ -53,10 +56,11 @@
     {
       "id": "F07",
       "finding": "Timetable month and calendar time grid",
-      "status": "implemented",
+      "status": "verified",
       "evidence": [
         "Native shared timed week/day grid; Month calendar links use contributed authorized Calendar access and published session overlay.",
-        "Actual week calendar rendered time-axis and dated session cards in browser. All-day entries collapse when crowded."
+        "Actual week calendar rendered time-axis and dated session cards in browser. All-day entries collapse when crowded.",
+        "Final candidate shows visible time axis, concurrent events in parallel lanes, capped all-day list, responsive scroll. calendar-week-desktop.jpg and calendar-week-timed-slots.jpg."
       ]
     },
     {
@@ -143,9 +147,10 @@
     {
       "id": "F18",
       "finding": "Dining menu input",
-      "status": "implemented",
+      "status": "verified",
       "evidence": [
-        "Structured per-menu-item authoring replaces textarea, preserving the current owner text contract."
+        "Structured per-menu-item authoring replaces textarea, preserving the current owner text contract.",
+        "Mobile browser: created synthetic service, then saved dated breakfast draft with two separate menu items. Work count updated. dining-draft-saved.jpg."
       ]
     },
     {
@@ -159,9 +164,10 @@
     {
       "id": "U01",
       "finding": "Dropdown double chevrons",
-      "status": "implemented",
+      "status": "verified",
       "evidence": [
-        "One native web select arrow; custom caret on native."
+        "One native web select arrow; custom caret on native.",
+        "One padded native select arrow and visible wrapped control caret. Records desktop/mobile inspected."
       ]
     },
     {
@@ -231,6 +237,6 @@
     "production_role_check": "rls-non-owner-check.txt",
     "migration": "419, 420, 421 applied to isolated DB",
     "release": "pending",
-    "visual": "records-desktop.jpg, records-mobile.jpg, records-mobile-bottom.jpg, calendar-week-mobile.jpg (isolated synthetic demo)"
+    "visual": "records-desktop.jpg, records-mobile.jpg, records-mobile-bottom.jpg, calendar-week-desktop.jpg, calendar-week-timed-slots.jpg, assistant-paused-mobile.jpg, dining-draft-saved.jpg, resource-exact-equipment-mobile.jpg"
   }
 }

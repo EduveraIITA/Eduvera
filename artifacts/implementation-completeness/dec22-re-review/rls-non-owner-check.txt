@@ -4,12 +4,12 @@ CREATE ROLE
 GRANT
 GRANT
 SET
- before_migration_loan_count 
+ before_migration_loan_count
 -----------------------------
                            0
 (1 row)
 
- before_migration_dining_count 
+ before_migration_dining_count
 -------------------------------
                              0
 (1 row)
@@ -17,12 +17,12 @@ SET
 RESET
 DO
 SET
- after_migration_loan_count 
+ after_migration_loan_count
 ----------------------------
                         309
 (1 row)
 
- after_migration_dining_count 
+ after_migration_dining_count
 ------------------------------
                           148
 (1 row)
@@ -31,24 +31,24 @@ INSERT 0 0
 INSERT 0 0
 UPDATE 1
 UPDATE 1
- repair_count 
+ repair_count
 --------------
           641
 (1 row)
 
- accommodation_count 
+ accommodation_count
 ---------------------
                  261
 (1 row)
 
 RESET
 SET
- untrusted_loan_count 
+ untrusted_loan_count
 ----------------------
                     0
 (1 row)
 
- untrusted_dining_count 
+ untrusted_dining_count
 ------------------------
                       0
 (1 row)
