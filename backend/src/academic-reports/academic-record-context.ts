@@ -202,11 +202,14 @@ export async function publishedAcademicRoster(db: Db, schoolId: string, schemeId
 
 /** Existing family selectors keep their class-history floor. New course records
  * additionally require the currently linked canonical student/guardian endpoint. */
-export async function currentFamilyCourseAccess(db:Db,schoolId:string,userId:string,studentId:string){
-  return (await sql<{allowed:boolean}>`SELECT EXISTS(SELECT 1 FROM students student JOIN school_memberships member ON member.school_id=student.school_id AND member.user_id=${userId}::uuid AND member.is_active
+export function currentFamilyCourseAccessPredicate(schoolId:string,userId:string,studentId:string){
+  return sql<boolean>`EXISTS(SELECT 1 FROM students student JOIN school_memberships member ON member.school_id=student.school_id AND member.user_id=${userId}::uuid AND member.is_active
     WHERE student.school_id=${schoolId}::uuid AND student.id=${studentId}::uuid AND(
       (member.role='student' AND student.user_id=${userId}::uuid AND campus_model_account_person_is_active(${schoolId}::uuid,${userId}::uuid,student.person_id,${executionNow()}::timestamptz))
       OR(member.role='guardian' AND EXISTS(SELECT 1 FROM guardian_relationships relationship JOIN parents parent ON parent.id=relationship.guardian_id AND parent.user_id=${userId}::uuid
         JOIN guardian_school_profiles profile ON profile.school_id=relationship.school_id AND profile.guardian_id=parent.id
-        WHERE relationship.school_id=student.school_id AND relationship.student_id=student.id AND campus_model_account_person_is_active(${schoolId}::uuid,${userId}::uuid,profile.person_id,${executionNow()}::timestamptz))))) AS allowed`.execute(db)).rows[0]!.allowed;
+        WHERE relationship.school_id=student.school_id AND relationship.student_id=student.id AND campus_model_account_person_is_active(${schoolId}::uuid,${userId}::uuid,profile.person_id,${executionNow()}::timestamptz)))))`;
+}
+export async function currentFamilyCourseAccess(db:Db,schoolId:string,userId:string,studentId:string){
+  return (await sql<{allowed:boolean}>`SELECT ${currentFamilyCourseAccessPredicate(schoolId,userId,studentId)} AS allowed`.execute(db)).rows[0]!.allowed;
 }

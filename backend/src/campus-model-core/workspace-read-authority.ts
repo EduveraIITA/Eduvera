@@ -42,6 +42,14 @@ function current(userId: string, schoolId: string, at: string): WorkspaceReadAut
   return authority;
 }
 
+/** Read-only owners can reuse the exact current actor and active membership
+ * roles only inside the fenced Workspace composition. */
+export function workspaceReadIdentity(userId: string, schoolId: string) {
+  const authority = current(userId, schoolId, executionNow().toISOString());
+  if (!authority) return undefined;
+  return { actor: authority.actor, roles: authority.membershipKeys.map(key=>key.split(":",1)[0]!) };
+}
+
 export function hasWorkspaceReadAuthority(userId: string, schoolId: string, at: string) {
   return Boolean(current(userId, schoolId, at));
 }

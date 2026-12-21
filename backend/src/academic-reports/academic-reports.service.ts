@@ -1,3 +1,4 @@
+import { workspaceReadIdentity } from "../campus-model-core/workspace-read-authority.js";
 import type { AcademicGradingWindow } from "../../../packages/contracts/src/academic-calendar.js";
 import { assessmentOperatingZone } from '../assessments/examination-clock.js';
 import { reportPdfPacket } from "../common/tabular-report.js";
@@ -864,7 +865,8 @@ export class AcademicReportsService {
    * A generated draft with incomplete results is never labelled ready to review. */
   async workspaceActions(user: AuthUser, schoolId: string, options: { campusId?: string; oversee: boolean }) {
     if (user.active_school_id !== schoolId || !user.is_active) throw new ForbiddenException("Choose this institution before viewing report work.");
-    const membership = await this.db.selectFrom("school_memberships as member").innerJoin("users as account", "account.id", "member.user_id")
+    const identity=workspaceReadIdentity(user.id,schoolId);
+    const membership = identity ? (identity.roles.includes("admin")?{role:"admin"}:identity.roles.includes("staff")?{role:"staff"}:undefined) : await this.db.selectFrom("school_memberships as member").innerJoin("users as account", "account.id", "member.user_id")
       .select("member.role").where("member.school_id", "=", schoolId).where("member.user_id", "=", user.id)
       .where("member.is_active", "=", true).where("account.is_active", "=", true).where("member.role", "in", ["admin", "staff"])
       .orderBy(sql`member.role='admin'`, "desc").executeTakeFirst();

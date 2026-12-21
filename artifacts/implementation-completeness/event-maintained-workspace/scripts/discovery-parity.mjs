@@ -58,7 +58,7 @@ try {
 
         const contributionContext = {user:actor, snapshot, at, localDate:institutionLocalDate(snapshot.institution.timezone, at), timeZone:snapshot.institution.timezone, includeAgenda:true};
         for (const owner of [app.get(AcademicWorkspaceContribution), app.get(OperationsWorkspaceContribution), app.get(CommunityWorkspaceContribution)]) {
-          const direct = await owner.load(contributionContext);
+          const direct = await runWorkspaceReadAuthority(undefined,()=>owner.load(contributionContext));
           const gated = await owner.load({...contributionContext, contributionPresence:Promise.resolve(discovery.contributionSources),
             resourceReturnFacts:Promise.resolve(discovery.resourceReturnFacts),careRecoveryCount:Promise.resolve(discovery.careRecoveryCount),communityProjection:Promise.resolve(discovery.community)});
           assert.deepEqual(gated, direct);

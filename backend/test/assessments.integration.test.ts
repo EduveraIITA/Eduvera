@@ -1,3 +1,7 @@
+import { CampusModelCoreService } from "../src/campus-model-core/campus-model-core.service.js";
+import { ResponsibilityProjectionService } from "../src/campus-model-core/responsibility-projection.service.js";
+import { WorkspaceRepository } from "../src/workspace/workspace.repository.js";
+import { runWorkspaceReadAuthority } from "../src/campus-model-core/workspace-read-authority.js";
 import { createLiveExecutionEnvironment } from "../src/campus-model-core/execution-environment.runtime.js";
 import { executionEnvironmentStorage } from "../src/campus-model-core/execution-time.runtime.js";
 import { randomUUID } from "node:crypto";
@@ -67,6 +71,10 @@ suite("offline assessment and result lifecycle",()=>{
     const guardianPerson=(await pool.query("INSERT INTO school_people(school_id,first_name,last_name) VALUES($1,'Guardian','One') RETURNING id",[schoolId])).rows[0].id;
     await pool.query("INSERT INTO guardian_school_profiles(school_id,guardian_id,person_id) VALUES($1,$2,$3)",[schoolId,parentId,guardianPerson]);
     await pool.query("INSERT INTO guardian_relationships(school_id,guardian_id,student_id,relationship,is_primary) VALUES($1,$2,$3,'guardian',true)",[schoolId,parentId,studentId]);
+    await database.transaction().execute(tx=>new CampusModelCoreService(database).linkAccountEndpoint(tx,{
+      school_id:schoolId,person_id:guardianPerson,user_id:guardian.id,actor_user_id:admin.id,effective_from:new Date(Date.now()-86400000).toISOString(),
+      effective_until:null,source_domain:"people",source_record_id:parentId,source_revision:1,metadata:{fixture:"current_guardian"},
+    }));
   });
 
   afterAll(async()=>{
@@ -265,6 +273,19 @@ suite("offline assessment and result lifecycle",()=>{
     const operation=await examOperations.detail(examiner,schoolId,assessmentId);
     expect((await service.workspaceCalendar(guardian,schoolId,day(now),day(new Date(now.getTime()+86400000)),"UTC",studentId))
       .find(item=>item.id===assessmentId)).toMatchObject({title:"English paper"});
+    const core=new CampusModelCoreService(database),repository=new WorkspaceRepository(database,new ResponsibilityProjectionService(core),core);
+    const at=new Date(),environment=createLiveExecutionEnvironment({institution_id:schoolId,clock:{now:()=>at,nowIso:()=>at.toISOString()}});
+    await executionEnvironmentStorage.run(environment,async()=>{
+      for(const actor of [admin,examiner,moderator,guardian]) {
+        const snapshot=await repository.load({user_id:actor.id,school_id:schoolId,at,execution_environment:environment});
+        expect(snapshot.read_authority).toBeTruthy();
+        const read=()=>service.workspaceCalendar(actor,schoolId,day(now),day(new Date(now.getTime()+86400000)),"UTC",actor.id===guardian.id?studentId:undefined);
+        const direct=await read(), grouped=await runWorkspaceReadAuthority(snapshot.read_authority,read);
+        expect(JSON.parse(JSON.stringify(grouped))).toEqual(JSON.parse(JSON.stringify(direct)));
+        if(actor.id!==guardian.id)expect(await runWorkspaceReadAuthority(snapshot.read_authority,()=>actionsFor(actor))).toEqual(await actionsFor(actor));
+        if(actor.id===guardian.id)await expect(runWorkspaceReadAuthority(snapshot.read_authority,()=>service.workspaceCalendar(actor,schoolId,day(now),day(now),"UTC",randomUUID()))).rejects.toThrow("learner's results");
+      }
+    });
     expect(await actionsFor(examiner)).toContainEqual(expect.objectContaining({action:"start",kind:"exam_sitting",assessment_id:assessmentId}));
     expect(await actionsFor(moderator)).toEqual([]);
     expect(operation.candidates).toEqual([expect.objectContaining({student_id:studentId,offering_id:null})]);

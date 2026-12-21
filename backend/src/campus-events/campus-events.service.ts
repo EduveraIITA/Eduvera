@@ -1,3 +1,4 @@
+import { workspaceReadIdentity } from "../campus-model-core/workspace-read-authority.js";
 import { executionNow } from "../campus-model-core/execution-time.runtime.js";
 import { eventSessionWindow, eventSessionWindows } from "../operating-rules/campus-event-attendance-window.js";
 import { institutionEventObservationPolicy, observationWindowSchema, resolveEventObservationPolicy } from "../operating-rules/campus-event-observation-window.js";
@@ -248,7 +249,10 @@ export class CampusEventsService {
    * current family participation are applied before any rows leave the owner. */
   async workspaceTimeline(user: AuthUser, schoolId: string, localDate: string, until: string,
     timeZone: string, campusId?: string): Promise<CampusEventWorkspaceSource[]> {
-    const role = await this.membership(this.db, user, schoolId);
+    const identity=workspaceReadIdentity(user.id,schoolId);
+    const role = identity ? (["admin","staff","guardian","student"] as const).find(value=>identity.roles.includes(value))
+      : await this.membership(this.db,user,schoolId);
+    if(!role)return [];
     const at = executionNow().toISOString();
     const rows = (await sql<CampusEventWorkspaceSource>`
       SELECT event.id AS event_id,session.id AS session_id,event.title AS event_title,session.title AS session_title,
