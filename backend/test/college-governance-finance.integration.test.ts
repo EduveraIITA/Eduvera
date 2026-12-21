@@ -93,7 +93,16 @@ describe.skipIf(!enabled)("College governance and adult fee access", () => {
     expect(await work()).toContainEqual(expect.objectContaining({ kind: "policy_acknowledgement", source_id: draft.id }));
     const visible = async (userId: string) => (await sql<{ allowed: boolean }>`SELECT event_user_is_authorized(${f.schoolId}::uuid,'governance.policy.published',jsonb_build_object('version_id',${draft.id}::text),${userId}::uuid) AS allowed`.execute(db)).rows[0]!.allowed;
     expect(await visible(f.learner.actor.id)).toBe(true);
-    expect(await visible(f.owner.id)).toBe(false);
+    // The policy register has its own administrator refresh audience. A refresh
+    // must never assign an acknowledgement or notification outside the version audience.
+    expect(await visible(f.owner.id)).toBe(true);
+    const publication = await db.selectFrom("event_outbox")
+      .select(["audience_user_ids", "notification_user_ids"])
+      .where("school_id", "=", f.schoolId).where("aggregate_id", "=", draft.id)
+      .where("event_type", "=", "governance.policy.published").executeTakeFirstOrThrow();
+    expect(publication.audience_user_ids).toEqual(expect.arrayContaining([f.owner.id, f.learner.actor.id]));
+    expect(publication.notification_user_ids).toContain(f.learner.actor.id);
+    expect(publication.notification_user_ids).not.toContain(f.owner.id);
     await expect(governance.acknowledge(f.owner, f.schoolId, draft.id, { acknowledgement_text: "I acknowledge this version." })).rejects.toThrow(/membership audience/);
     const ack = await governance.acknowledge(f.learner.actor, f.schoolId, draft.id, { acknowledgement_text: "I acknowledge this version." });
     expect(ack.membership_role).toBe("member");

@@ -1,0 +1,13 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/today-campus-customer.ruefVQ/backend
+
+ ✓ test/college-governance-finance.integration.test.ts (3 tests) 2337ms
+   ✓ College governance and adult fee access > records then independently verifies the original delegation before holder adoption and private self-payer access  1221ms
+   ✓ College governance and adult fee access > seeds college-specific sourced suggestions, requires independent publication and acknowledges only exact member audiences  493ms
+   ✓ College governance and adult fee access > excludes a genuine assigned-work visitor from institution member policy access and live publication  622ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  00:15:34
+   Duration  4.43s (transform 770ms, setup 0ms, collect 1.80s, tests 2.34s, environment 0ms, prepare 171ms)
+
