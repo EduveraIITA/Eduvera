@@ -15,8 +15,11 @@ show remaining request-time composition and polling. The repair and resource-ret
 initial Workspace cursor and foreground SSE transport are implemented. Isolated
 PostgreSQL and browser acceptance includes cross-tab leader handoff. Remaining
 owners, complete snapshot parity, polling reduction, cloud capacity and release
-acceptance are open. The local profile measures 129–178 SQL calls depending on
-role/view; the target remains 5–15.
+acceptance are open. Set-wise assignment handoffs, separate runtime roles and
+source-immutable outbox delivery and four-owner batch discovery are also implemented. Local mixed testing with
+24 live streams produced 138.33 SQL calls per Workspace request and p95 1483 ms
+at concurrency 16. The target remains 5–15 SQL and p95 <= 1 s. See the retained
+[event-maintained Workspace evidence](../../artifacts/implementation-completeness/event-maintained-workspace/README.md).
 
 1. Inventory all source events, projections, time dependencies and visibility boundaries;
    retain baseline SQL, rendering, cloud usage and exact role/source parity fixtures.

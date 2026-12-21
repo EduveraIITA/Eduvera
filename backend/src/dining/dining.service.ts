@@ -1,3 +1,4 @@
+import { diningServicePresence, diningSessionPresence } from "../campus-model-core/workspace-operational-discovery.js";
 import { includeCampusLocation } from '../common/campus-location-filter.js';
 import { campusPlaceCaption } from '../common/campus-place-trail.js';
 import {
@@ -1975,30 +1976,12 @@ export class DiningService {
       return await this.db.transaction().execute(async (tx) => {
         const actor = await this.access.campus(tx, user, school, true),
           manager = await this.access.manages(tx, user, school, true);
-        const found = await tx
-          .selectFrom("dining_services")
-          .select("id")
-          .where("school_id", "=", school)
-          .where("active", "=", true)
-          .limit(1)
-          .execute();
-        const published = await tx
-          .selectFrom("dining_sessions")
-          .select("id")
-          .where("school_id", "=", school)
-          .where("published_at", "is not", null)
-          .where((q) =>
-            q.or([
-              q("operator_person_id", "=", actor.person_id),
-              q("coordinator_person_id", "=", actor.person_id),
-            ]),
-          )
-          .limit(1)
-          .execute();
+        const flags=(await sql<{has_services:boolean;has_published_sessions:boolean}>`SELECT
+          ${diningServicePresence(school)} AS has_services,${diningSessionPresence(school,actor.person_id)} AS has_published_sessions`.execute(tx)).rows[0]!;
         return {
           can_manage: manager,
-          has_services: found.length > 0,
-          has_published_sessions: published.length > 0,
+          has_services: flags.has_services,
+          has_published_sessions: flags.has_published_sessions,
         };
       });
     } catch (error) {

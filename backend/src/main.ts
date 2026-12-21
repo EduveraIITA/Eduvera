@@ -13,6 +13,7 @@ import { ApiExceptionFilter } from "./common/errors.js";
 import { registerApiResponseCacheControl } from "./common/api-response-cache.js";
 import { rateLimitHook } from "./common/rate-limit.js";
 import { config } from "./config.js";
+import { campusRoleAllowsRequest, campusRoleServesApp } from "./campus-runtime-role.js";
 import { DatabaseService } from "./database/database.service.js";
 import { registerWebAssets, WEB_ASSET_IMAGE_SOURCES, WEB_ASSET_SCRIPT_SOURCES } from "./web-assets.js";
 
@@ -27,6 +28,13 @@ async function bootstrap(): Promise<void> {
   const app = await NestFactory.create<NestFastifyApplication>(AppModule, adapter, { bufferLogs: true, rawBody: true });
   const server = app.getHttpAdapter().getInstance();
   const database = app.get(DatabaseService);
+  server.addHook("onRequest", (request, reply, done) => {
+    if (!campusRoleAllowsRequest(settings.CAMPUS_RUNTIME_ROLE, request.method, request.url)) {
+      void reply.code(404).send({ message: "This request is unavailable on this campus service." });
+      return;
+    }
+    done();
+  });
   server.addHook("onRequest", (request, _reply, done) => {
     database.runWithRequestQueryMetrics(request.method, request.routeOptions.url, done);
   });
@@ -47,7 +55,7 @@ async function bootstrap(): Promise<void> {
   });
   await app.register(compress);
   await app.register(multipart, { limits: { files: 1, fileSize: 24 * 1024 * 1024, fields: 20, parts: 21 } });
-  await registerWebAssets(server, settings.spaDistDir);
+  if (campusRoleServesApp(settings.CAMPUS_RUNTIME_ROLE)) await registerWebAssets(server, settings.spaDistDir);
   app.enableCors({
     credentials: true,
     origin(origin, callback) {

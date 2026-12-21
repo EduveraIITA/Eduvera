@@ -1236,14 +1236,16 @@ export class WorkspaceService {
         if (!(error instanceof ForbiddenException)) throw error;
       }
     }
+    const operationPresence = snapshot.read_authority
+      ? this.projectionReads.run(() => this.repository.operationalDiscovery(user,snapshot,at)) : Promise.resolve(null);
     const [assignmentReadiness, financeDiscovery, resourcesDiscovery, facilitiesDiscovery, accommodationDiscovery,
       diningDiscovery, visitsDiscovery, careDiscovery, assessmentDiscovery, staffDiscovery, departureDiscovery] = await Promise.all([
       this.projectionReads.run(() => !limited && this.learning ? this.learning.readiness(user) : null),
       this.projectionReads.run(() => !limited && this.financeArrangements?.discovery ? this.financeArrangements.discovery(user, schoolId) : { can_record_charge: false, accounts: [] }),
-      this.projectionReads.run(() => !limited && this.resources ? this.resources.discovery(user, schoolId) : { can_manage: false, can_issue: false, borrower: false, has_loans: false }),
-      this.projectionReads.run(() => this.facilities ? this.facilities.discovery(user, schoolId) : { can_manage: false, can_report: false, has_repairs: false }),
-      this.projectionReads.run(() => !limited && this.accommodation ? this.accommodation.discovery(user, schoolId) : { can_manage: false, can_offer: false, has_stays: false }),
-      this.projectionReads.run(() => !limited && this.dining ? this.dining.discovery(user, schoolId) : { can_manage: false, has_services: false, has_published_sessions: false }),
+      operationPresence.then(presence => presence?.resources ?? this.projectionReads.run(() => !limited && this.resources ? this.resources.discovery(user, schoolId) : { can_manage: false, can_issue: false, borrower: false, has_loans: false })),
+      operationPresence.then(presence => presence?.facilities ?? this.projectionReads.run(() => this.facilities ? this.facilities.discovery(user, schoolId) : { can_manage: false, can_report: false, has_repairs: false })),
+      operationPresence.then(presence => presence?.accommodation ?? this.projectionReads.run(() => !limited && this.accommodation ? this.accommodation.discovery(user, schoolId) : { can_manage: false, can_offer: false, has_stays: false })),
+      operationPresence.then(presence => presence?.dining ?? this.projectionReads.run(() => !limited && this.dining ? this.dining.discovery(user, schoolId) : { can_manage: false, has_services: false, has_published_sessions: false })),
       this.projectionReads.run(() => this.visits ? this.visits.discovery(user, schoolId) : { can_manage: false, has_shared: false, has_questions: false }),
       this.projectionReads.run(() => !limited && this.care ? this.care.discovery(user, schoolId) : { can_report: false, can_manage_team: false, has_assignments: false }),
       this.projectionReads.run(() => !limited && snapshot.membership_roles.includes("staff") && !snapshot.membership_roles.includes("admin") && this.assessments ? this.assessments.discovery(user, schoolId) : { has_assigned: false, can_plan_class_test: false, can_plan_course: false }),

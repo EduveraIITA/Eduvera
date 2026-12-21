@@ -140,6 +140,7 @@ function setup(receipt: ReturnType<typeof matchedReceipt> | {
   const coordination: CoordinationRuntimePort = {
     supersedeDomainMessage: vi.fn(),
     findExactTrace: vi.fn(),
+    findExactTraces: vi.fn(),
     hasAcceptedSourceEvent: vi.fn(),
     listOperationalMessageWork: vi.fn(),
     resolveEventRoute,
@@ -407,7 +408,7 @@ describe("staff leave domain integration contract", () => {
     expect(service).toContain("CASE WHEN ${canReviewStaffLeave} OR absent.user_id=${user.id}::uuid");
     expect(service).toContain("THEN leave_request.reason ELSE NULL END AS leave_reason");
     expect(service).toContain("THEN task.handover_note ELSE '' END AS handover_note");
-    expect(requests).toContain("const canReviewStaffLeave = await this.canReviewStaffLeave(user, scope.school_id, transaction)");
+    expect(requests).toContain('const canReviewStaffLeave = requestsCategory(scope, "leave") && await this.canReviewStaffLeave(user, scope.school_id, transaction)');
     expect(requests).toContain("AND ${canReviewStaffLeave}");
     expect(requests).toContain("/work/staff-leave?school=");
     expect(decide).toContain("The staff-leave decision owner changed after submission.");

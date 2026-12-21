@@ -1,0 +1,50 @@
+{
+  "period_start": "2026-12-20T12:41:25.913928+00:00",
+  "period_end": "2026-12-21T12:41:25.913928+00:00",
+  "production_revision": "thatcampus-dt-r-dbac2cbaa7a7-50781992036-1",
+  "current_operating_model": {
+    "region": "asia-south1",
+    "api_cpu": 1,
+    "api_memory_gib": 2,
+    "api_concurrency": 16,
+    "api_max_instances": 1,
+    "api_timeout_seconds": 300,
+    "api_cpu_throttled": false,
+    "db_tier": "db-custom-1-3840",
+    "db_availability": "REGIONAL",
+    "db_storage_gb": 10,
+    "edge": "existing ThatCampus Cloudflare Worker"
+  },
+  "metrics": {
+    "customer_billable_instance_seconds": {
+      "metric": "run.googleapis.com/container/billable_instance_time",
+      "series": 14,
+      "point_count": 1528,
+      "sum": 86561.03769629674,
+      "max": 108.09950280800001
+    },
+    "customer_instance_count": {
+      "metric": "run.googleapis.com/container/instance_count",
+      "series": 28,
+      "point_count": 3074,
+      "sum": 1452.0,
+      "max": 1.0
+    },
+    "db_backend_count": {
+      "metric": "cloudsql.googleapis.com/database/postgresql/num_backends",
+      "series": 8,
+      "point_count": 11496,
+      "sum": 15324.0,
+      "max": 11.0
+    },
+    "db_cpu_utilization": {
+      "metric": "cloudsql.googleapis.com/database/cpu/utilization",
+      "series": 1,
+      "point_count": 1437,
+      "sum": 240.26154128594538,
+      "max": 0.5165054874435251
+    }
+  },
+  "catalog_api_status": 403,
+  "cost_basis": "usage observation only; regional SKU rate and invoice access pending"
+}

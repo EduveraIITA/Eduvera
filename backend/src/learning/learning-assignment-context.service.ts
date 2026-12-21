@@ -27,8 +27,8 @@ export class LearningAssignmentContextService {
     return { ...school, actor, today: new Intl.DateTimeFormat("en-CA", { timeZone: school.timezone }).format(executionNow()) };
   }
 
-  async teacher(tx: Transaction<Database>, user: AuthUser, classId: string, subjectId?: string | null) {
-    const school = await this.account(tx, user);
+  async teacher(tx: Transaction<Database>, user: AuthUser, classId: string, subjectId?: string | null, projection = false) {
+    const school = await this.account(tx, user, projection);
     const grants = (await sql<{ source_id: string; revision: number; subject_id: string | null }>`SELECT binding.source_id,binding.revision,binding.subject_id
       FROM staff_role_bindings binding JOIN staff_profiles staff ON staff.user_id=binding.user_id AND staff.school_id=binding.school_id AND staff.status='active'
       WHERE binding.school_id=${school.id}::uuid AND binding.user_id=${user.id}::uuid AND staff.person_id=${school.actor.person_id}::uuid
@@ -98,14 +98,14 @@ export class LearningAssignmentContextService {
       .where("academic_terms.starts_on", "<=", today).where("academic_terms.ends_on", ">=", today).executeTakeFirst();
   }
 
-  async reviewer(tx: Transaction<Database>, user: AuthUser, source: AssignmentSource) {
+  async reviewer(tx: Transaction<Database>, user: AuthUser, source: AssignmentSource, projection = false) {
     if (source.context_kind === "learning_offering") {
-      const access = await this.offeringTeacher(tx, user, source.offering_id!, "review");
+      const access = await this.offeringTeacher(tx, user, source.offering_id!, "review", projection);
       if (source.state !== "published" || source.reviewer_id !== user.id || source.reviewer_person_id !== access.school.actor.person_id)
         throw new ForbiddenException("Only the assignment's currently appointed reviewer can open submitted work.");
       return access;
     }
-    const access = await this.teacher(tx, user, source.class_section_id!, source.subject_id);
+    const access = await this.teacher(tx, user, source.class_section_id!, source.subject_id, projection);
     if (source.state !== "published" || source.reviewer_id !== user.id) throw new ForbiddenException("Only this assignment's currently authorized reviewer can open submitted work.");
     return access;
   }
@@ -125,8 +125,8 @@ export class LearningAssignmentContextService {
     return school;
   }
 
-  async offeringTeacher(tx: Transaction<Database>, user: AuthUser, offeringId: string, action: "publish" | "review") {
-    const school = await this.account(tx, user);
+  async offeringTeacher(tx: Transaction<Database>, user: AuthUser, offeringId: string, action: "publish" | "review", projection = false) {
+    const school = await this.account(tx, user, projection);
     const offering = await tx.selectFrom("learning_offerings").selectAll().where("school_id", "=", school.id).where("id", "=", offeringId).forShare().executeTakeFirst();
     if (!offering || offering.state !== "active") throw new NotFoundException("This learning offering is unavailable.");
     const grants = await tx.selectFrom("learning_offering_teaching_assignments").select(["id as source_id", "revision"])

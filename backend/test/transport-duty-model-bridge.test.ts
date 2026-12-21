@@ -38,7 +38,7 @@ function setup() {
     .mockResolvedValueOnce(matched(ids.owner));
   const findExactTrace=vi.fn().mockResolvedValue({event_id:ids.event,correlation_id:ids.correlation,message_id:ids.message});
   const recordRecipientResponse=vi.fn().mockResolvedValue({message_id:ids.message,reaction_id:ids.reaction,state:"responded",outcome_id:ids.outcome,replayed:false});
-  const coordination:CoordinationRuntimePort={findExactTrace,hasAcceptedSourceEvent:vi.fn(),listOperationalMessageWork:vi.fn(),
+  const coordination:CoordinationRuntimePort={findExactTrace,findExactTraces:vi.fn(),hasAcceptedSourceEvent:vi.fn(),listOperationalMessageWork:vi.fn(),
     resolveEventRoute:vi.fn(),authorizeCandidateRecipients:vi.fn(),publishAcceptedEvent,recordRecipientResponse,
     recordMessageOutcome:vi.fn(),supersedeDomainMessage:vi.fn()};
   return {service:new TransportDutyModelBridgeService(authority,coordination),mocks:{resolveDecisionOwner,assertDecisionAuthority,findExactTrace,publishAcceptedEvent,recordRecipientResponse}};

@@ -1,0 +1,16 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/today-campus-customer.ruefVQ/backend
+
+ ✓ test/finance-arrangements.integration.test.ts (8 tests) 7915ms
+   ✓ private Finance instalment agreements through current Core and native ledger > routes one guardian proposal, records one exact decision/replay and never creates charges, payments or receipts  611ms
+   ✓ private Finance instalment agreements through current Core and native ledger > enables only explicitly attested dated invoice self-service and preserves withdrawal after revocation  515ms
+   ✓ private Finance instalment agreements through current Core and native ledger > rejects stale ledger proposals and approvals, while allowing an explained decline and a fresh balance  420ms
+   ✓ private Finance instalment agreements through current Core and native ledger > fails closed for missing authority, amount limits, changed route, stale source and ended current identities  469ms
+   ✓ private Finance instalment agreements through current Core and native ledger > confirms the exact actor/source receipt before stale basis checks and never unlocks an existing pending command  478ms
+   ✓ private Finance instalment agreements through current Core and native ledger > projects current agreed dates and only overdue instalments for self and guardian reads, then flags credit/refund divergence  307ms
+   ✓ private Finance instalment agreements through current Core and native ledger > approves, allocates actual money and safely withdraws verified expired work in one COW world only  4875ms
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  18:11:50
+   Duration  8.70s (transform 436ms, setup 0ms, collect 686ms, tests 7.92s, environment 0ms, prepare 23ms)

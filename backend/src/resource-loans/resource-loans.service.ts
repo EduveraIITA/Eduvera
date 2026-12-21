@@ -1,3 +1,4 @@
+import { resourceLoanPresence } from "../campus-model-core/workspace-operational-discovery.js";
 import { campusFilterOptions } from '../common/campus-filter.js';
 import { campusPlaceCaption, campusPlaceTrail } from '../common/campus-place-trail.js';
 import { recordRetainedWrite, retainedWriteState } from "../institution-setup/retained-write.js";
@@ -437,7 +438,7 @@ export class ResourceLoansService {
  }
  async discovery(user:AuthUser,schoolId:string) {
   try {return await this.db.transaction().execute(async tx=>{const actor=await this.access.campus(tx,user,schoolId, true),manager=await this.access.manages(tx,user,schoolId, true);
-   const own=await tx.selectFrom('resource_loans').select('id').where('school_id','=',schoolId).where('borrower_person_id','=',actor.person_id).executeTakeFirst();return {can_manage:manager,can_issue:manager,borrower:Boolean(own),has_loans:Boolean(own)};});}
+   const own=(await sql<{has_loans:boolean}>`SELECT ${resourceLoanPresence(schoolId,actor.person_id)} AS has_loans`.execute(tx)).rows[0]!.has_loans;return {can_manage:manager,can_issue:manager,borrower:own,has_loans:own};});}
   catch(error){if(error instanceof ForbiddenException)return {can_manage:false,can_issue:false,borrower:false,has_loans:false};throw error;}
  }
  /** Current physical custody obligations. A question is a different action

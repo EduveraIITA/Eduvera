@@ -1,3 +1,4 @@
+import { campusRoleRunsJobs } from "../campus-runtime-role.js";
 import { Injectable, Logger, type OnModuleInit, type OnModuleDestroy } from '@nestjs/common';
 import { sql, type Transaction } from 'kysely';
 import { DatabaseService } from '../database/database.service.js';
@@ -29,7 +30,10 @@ export class PaymentEmailService implements OnModuleInit, OnModuleDestroy {
  private readonly busy=new Set<string>();
  private readonly logger=new Logger(PaymentEmailService.name);
  constructor(private readonly db: DatabaseService) {}
- onModuleInit(){this.timer=setInterval(()=>void this.deliverPending(),15_000).unref();}
+ onModuleInit(){
+  if (!campusRoleRunsJobs()) return;
+  this.timer=setInterval(()=>void this.deliverPending(),15_000).unref();
+ }
  onModuleDestroy(){if(this.timer)clearInterval(this.timer);}
  async deliverPending() {
   const environment=executionEnvironmentStorage.getStore();const namespace=environment?.namespace_id??'live';

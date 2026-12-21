@@ -602,7 +602,8 @@ export class LearningAssignmentsService {
           AND item.assignment_id=audience.assignment_id AND item.learner_id=audience.learner_id ORDER BY item.attempt_number DESC LIMIT 1) attempt ON true
         LEFT JOIN learning_assignment_reviews review ON review.school_id=audience.school_id AND review.attempt_id=attempt.id
         WHERE assignment.school_id=${school.id}::uuid AND assignment.state='published'
-          AND (student.user_id=${user.id}::uuid OR audience.person_id=${school.actor.person_id}::uuid OR assignment.reviewer_id=${user.id}::uuid)
+          AND (student.user_id=${user.id}::uuid OR audience.person_id=${school.actor.person_id}::uuid
+            OR (assignment.reviewer_id=${user.id}::uuid AND attempt.id IS NOT NULL AND review.decision IS DISTINCT FROM 'request_changes'))
           AND review.decision IS DISTINCT FROM 'reviewed' ORDER BY assignment.created_at,assignment.id,audience.learner_id`.execute(tx)).rows;
       const classIds = new Set(candidates.flatMap(({ assignment }) => assignment.class_section_id ? [assignment.class_section_id] : []));
       const campuses = scope ? await classCampuses(tx, school.id, scope.localDate, [...classIds]) : null;
@@ -612,10 +613,23 @@ export class LearningAssignmentsService {
       }) : candidates;
       const result: LearningAssignmentWorkItem[] = [], reviewerAccess = new Map<string, boolean>();
       const handoverMessages = await assignmentHandoverReferences(tx, school.id, rows.flatMap(row => row.attempt_id ? [row.attempt_id] : []));
+      const handoffs: Array<{ attemptId: string; revision: number; action: "submitted" | "changes_requested"; messageId: string }> = [];
+      for (const row of rows) {
+        const currentAttempt = row.attempt_id ? await currentAssignmentAttempt(tx, school.id, row.assignment.id, { id: row.attempt_id, review_message_id: row.review_message_id, revision_message_id: row.revision_message_id }, handoverMessages) : undefined;
+        if (currentAttempt) {
+          row.review_message_id = currentAttempt.review_message_id; row.revision_message_id = currentAttempt.revision_message_id;
+          const revise = row.decision === "request_changes", messageId = revise ? row.revision_message_id : row.review_message_id;
+          if (messageId) handoffs.push({attemptId: currentAttempt.id, revision: row.assignment.revision, action: revise ? "changes_requested" : "submitted", messageId});
+        }
+      }
+      const openHandoffs = await this.model.openWorkHandoffs(tx, school.id, handoffs);
+      const offeringSelf = rows.some(row=>row.assignment.context_kind === "learning_offering" && row.person_id === school.actor.person_id)
+        ? await this.model.identityPort().resolvePersonAgent(tx, { school_id: school.id, person_id: school.actor.person_id, at: executionNow().toISOString() }) : null;
       for (const row of rows) {
         if (row.assignment.context_kind === "learning_offering") {
-          const learner = await this.model.identityPort().resolvePersonAgent(tx, { school_id: school.id, person_id: row.person_id, at: executionNow().toISOString() });
-          row.learner_user_id = learner.acting ? learner.user_id : null;
+          // Only the viewer's own exact campus person may contribute a learner
+          // action. Reviewer queues need no per-learner endpoint lookup.
+          row.learner_user_id = row.person_id === school.actor.person_id && offeringSelf?.acting && offeringSelf.person_id === row.person_id ? offeringSelf.user_id : null;
         }
         // JSON PostgreSQL instants are strings; only explicit source instants are converted.
         const source = { ...row.assignment, due_at: row.assignment.due_at ? new Date(row.assignment.due_at) : null,
@@ -623,15 +637,13 @@ export class LearningAssignmentsService {
           created_at: new Date(row.assignment.created_at), updated_at: new Date(row.assignment.updated_at) };
         const accessKey = `${source.context_kind}:${source.offering_id ?? source.class_section_id}:${source.subject_id ?? "general"}:${source.reviewer_id}`;
         if (!reviewerAccess.has(accessKey)) {
-          try { await this.context.reviewer(tx, { ...user, id: source.reviewer_id }, source); reviewerAccess.set(accessKey, true); }
+          try { await this.context.reviewer(tx, { ...user, id: source.reviewer_id }, source, true); reviewerAccess.set(accessKey, true); }
           catch (cause) { if (cause instanceof ForbiddenException || cause instanceof NotFoundException) reviewerAccess.set(accessKey, false); else throw cause; }
         }
-        const currentAttempt = row.attempt_id ? await currentAssignmentAttempt(tx, source.school_id, source.id, { id: row.attempt_id, review_message_id: row.review_message_id, revision_message_id: row.revision_message_id }, handoverMessages) : undefined;
-        if (currentAttempt) { row.review_message_id = currentAttempt.review_message_id; row.revision_message_id = currentAttempt.revision_message_id; }
         const reviewerCurrent = reviewerAccess.get(accessKey)!;
         const action = row.attempt_id ? row.decision === "request_changes" ? "revise" as const : "review" as const : "submit" as const;
-        const routeOpen = !row.attempt_id || await this.model.handoffOpen(tx, source, row.attempt_id,
-          action === "revise" ? "changes_requested" : "submitted", action === "revise" ? row.revision_message_id : row.review_message_id);
+        const messageId = action === "revise" ? row.revision_message_id : row.review_message_id;
+        const routeOpen = !row.attempt_id || (messageId !== null && openHandoffs.has(row.attempt_id));
         const base = { assignment_id: source.id, student_id: row.student_id, attempt_id: row.attempt_id, action, title: source.title,
           student_label: row.student_label, reviewer_label: reviewerCurrent ? row.reviewer_label : "Previous reviewer", owner_user_id: source.reviewer_id,
           message_id: action === "review" ? row.review_message_id : action === "revise" ? row.revision_message_id : null,

@@ -4,10 +4,18 @@ const PUBLIC_ORIGIN = 'https://app2.thatcampus.com';
 export async function proxyDigitalTwin(request, env, send = fetch) {
   const incoming = new URL(request.url);
   if (incoming.origin !== PUBLIC_ORIGIN) return new Response('Not found', { status: 404 });
+  // Keep a single public cookie/origin boundary and route only the dedicated
+  // authenticated event transport to its independent Cloud Run concurrency.
+  // The optional origin is configured after that exact service passes readiness.
+  const eventPath = /^\/api\/v1\/events\/stream\/?$/.test(incoming.pathname);
+  const streamRole = eventPath && ['GET','OPTIONS'].includes(request.method) && env.DT_STREAM_ORIGIN_URL !== undefined;
+  const configuredOrigin = streamRole ? env.DT_STREAM_ORIGIN_URL : env.DT_ORIGIN_URL;
   let origin;
-  try { origin = new URL(env.DT_ORIGIN_URL); } catch { return unavailable(request.method); }
-  if (origin.protocol !== 'https:' || origin.username || origin.password || origin.pathname !== '/' || origin.search || origin.hash
-    || !/^thatcampus-dt-[a-z0-9-]+\.(?:asia-south1\.)?run\.app$/.test(origin.hostname)) return unavailable(request.method);
+  try { origin = new URL(configuredOrigin); } catch { return unavailable(request.method); }
+  const allowedHost = streamRole ? /^thatcampus-dt-stream-[a-z0-9-]+\.(?:asia-south1\.)?run\.app$/
+    : /^thatcampus-dt-(?!stream-|worker-)[a-z0-9-]+\.(?:asia-south1\.)?run\.app$/;
+  if (origin.protocol !== 'https:' || origin.username || origin.password || origin.pathname !== '/' || origin.port || origin.search || origin.hash
+    || !allowedHost.test(origin.hostname)) return unavailable(request.method);
   const target = new URL(incoming.pathname + incoming.search, origin);
   const headers = new Headers(request.headers);
   headers.delete('host');

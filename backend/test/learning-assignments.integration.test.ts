@@ -125,6 +125,15 @@ describe.skipIf(!enabled)("individual assignment owning-domain lifecycle", () =>
     expect(await f.assignments.submit(f.learner.actor, id, f.learner.id, submit)).toMatchObject({ ...receipt, replayed: true });
     expect(await f.assignments.projectWork(f.teacher)).toContainEqual(expect.objectContaining({ assignment_id: id, action: "review", message_id: expect.any(String), due_at: null }));
     expect(await f.assignments.projectWork(f.learner.actor)).toContainEqual(expect.objectContaining({ assignment_id: id, stream: "waiting", state: "waiting_for_review", due_at: null }));
+    const traceInput = await db.selectFrom('learning_assignments').select(['school_id','revision']).where('id','=',id).executeTakeFirstOrThrow();
+    const message = await db.selectFrom('learning_assignment_attempts').select('review_message_id').where('id','=',submit.attempt_id).executeTakeFirstOrThrow();
+    const exact = {school_id:traceInput.school_id, source_domain:'learning_assignments', source_record_id:submit.attempt_id,
+      source_revision:traceInput.revision, event_type:'learning.assignment.submitted', message_id:message.review_message_id!};
+    await db.transaction().execute(async tx=>{
+      const single=await f.core.findExactTrace(tx,exact);
+      expect(single).toMatchObject({message_id:exact.message_id,message_open:true});
+      expect(await f.core.findExactTraces(tx,[exact,{...exact,source_record_id:randomUUID()},exact])).toEqual([single,null,single]);
+    });
     await expect(f.assignments.saveWork(f.learner.actor, id, f.learner.id, { ...save, command_id: randomUUID(), expected_revision: 1 })).rejects.toThrow("saved version changed");
     const changes = { command_id: randomUUID(), expected_revision: 1, review_id: randomUUID(), attempt_id: submit.attempt_id,
       decision: "request_changes", feedback: "Explain why the loop stops at ten, then submit again." };

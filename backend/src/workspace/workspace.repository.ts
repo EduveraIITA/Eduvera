@@ -1,3 +1,4 @@
+import { operationalDiscovery } from "../campus-model-core/workspace-operational-discovery.js";
 import { executionRealtimeBinding, executionRealtimeCursor } from "../school/execution-realtime.js";
 import { liveSessionExecutionEnvironment } from "../auth/session-execution-environment.js";
 import { HUMAN_AGENT_IDENTITY_PORT, type HumanAgentIdentityPort } from "../campus-model-core/human-agent-identity.port.js";
@@ -19,7 +20,7 @@ import { effectiveSchoolAccess } from "../roles/authorization.js";
 import { campusFilterOptions } from "../common/campus-filter.js";
 import { resolveActivityCampuses } from "../schedule-planning/activity-campus.js";
 import { DatabaseService } from "../database/database.service.js";
-import type { InstitutionMembershipRole } from "../common/request.js";
+import type { AuthUser, InstitutionMembershipRole } from "../common/request.js";
 import type { Database } from "../database/types.js";
 import type {
   LegacyAcademicOccurrence,
@@ -70,6 +71,11 @@ export class WorkspaceRepository {
     @Inject(RESPONSIBILITY_PROJECTION_PORT) private readonly projection: ResponsibilityProjectionPort,
     @Optional() @Inject(HUMAN_AGENT_IDENTITY_PORT) private readonly identities?: HumanAgentIdentityPort,
   ) {}
+
+  operationalDiscovery(user: AuthUser, snapshot: WorkspaceRepositorySnapshot, at: Date) {
+    if (!snapshot.read_authority) return null;
+    return operationalDiscovery(this.db,user,snapshot.read_authority,at);
+  }
 
   attendanceTaskPlaces(schoolId: string, messages: readonly { id: string; payload: unknown }[]) {
     return attendanceTaskPlaces(this.db, schoolId, messages);

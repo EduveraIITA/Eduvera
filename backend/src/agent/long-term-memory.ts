@@ -1,3 +1,4 @@
+import { campusRoleRunsJobs } from "../campus-runtime-role.js";
 import {
   BadRequestException,
   ForbiddenException,
@@ -144,6 +145,7 @@ export class AgentMemoryService implements OnApplicationBootstrap,BeforeApplicat
   constructor(private readonly db:DatabaseService) {}
 
   onApplicationBootstrap() {
+    if (!campusRoleRunsJobs()) return;
     const sweep=()=>void this.purgeExpired().catch(()=>this.logger.warn('Agent memory retention cleanup will retry.'));
     this.timer=setInterval(sweep,6*60*60_000);this.timer.unref();sweep();
   }

@@ -1519,6 +1519,34 @@ export class CampusModelCoreService implements CampusModelCorePort, ObservationI
     return rows.length === 1 ? rows[0]! : null;
   }
 
+  async findExactTraces(
+    transaction: Transaction<Database>,
+    rawInputs: readonly (CoordinationTraceQuery & { message_id: string })[],
+  ): Promise<Array<CoordinationTraceReceipt | null>> {
+    if (!rawInputs.length) return [];
+    if (rawInputs.length > 1000) throw new ConflictException("Batch at most 1000 exact coordination references.");
+    const inputs = rawInputs.map(input => coordinationTraceQuerySchema.parse(input));
+    const school = inputs[0]!.school_id;
+    if (inputs.some(input => input.school_id !== school || !input.message_id))
+      throw new ConflictException("Batch checks require exact messages in one institution.");
+    const namespace = executionNamespaceForSchool(school, this.executionScope?.current());
+    const requested = inputs.map((input,index) => ({ ...input, ordinal:index }));
+    const rows = (await sql<CoordinationTraceReceipt & { ordinal: number }>`
+      SELECT requested.ordinal,event.id AS event_id,event.correlation_id,message.id AS message_id,message.state AS message_state,
+        (message.state IN ('queued','delivered','acknowledged') AND (message.expires_at IS NULL OR message.expires_at>${executionNow()}::timestamptz)) AS message_open
+      FROM jsonb_to_recordset(${JSON.stringify(requested)}::jsonb) requested(ordinal integer,source_domain text,source_record_id text,event_type text,source_revision integer,message_id uuid)
+      JOIN campus_model_events event ON event.school_id=${school}::uuid AND event.environment_namespace_id=${namespace}
+        AND event.source_domain=requested.source_domain AND event.source_record_id=requested.source_record_id
+        AND event.event_type=requested.event_type AND event.source_revision=requested.source_revision
+      JOIN campus_model_reactions reaction ON reaction.school_id=event.school_id AND reaction.trigger_event_id=event.id AND reaction.environment_namespace_id=event.environment_namespace_id
+      JOIN campus_model_operational_messages message ON message.school_id=reaction.school_id AND message.reaction_id=reaction.id
+        AND message.environment_namespace_id=event.environment_namespace_id AND message.id=requested.message_id
+      ORDER BY event.id,message.id,requested.ordinal FOR SHARE OF event,reaction,message`.execute(transaction)).rows;
+    const found = new Map<number, CoordinationTraceReceipt | null>();
+    for(const { ordinal,...receipt } of rows) found.set(ordinal, found.has(ordinal) ? null : receipt);
+    return inputs.map((_input,index) => found.get(index) ?? null);
+  }
+
   async hasAcceptedSourceEvent(
     transaction: Transaction<Database>,
     rawInput: SourceEventLookup,

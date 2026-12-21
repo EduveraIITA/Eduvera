@@ -260,6 +260,20 @@ export class LearningAssignmentModelService {
     await this.finish(tx, source, commandId, { assignment_id: source.id, attempt_id: attemptId, handover_id: handoverId }, outbox.id);
   }
 
+  async openWorkHandoffs(tx: Transaction<Database>, schoolId: string, references: readonly { attemptId: string; revision: number; action: "submitted" | "changes_requested"; messageId: string }[]) {
+    const result = new Set<string>();
+    for (let start=0; start<references.length; start+=1000) {
+      const batch=references.slice(start,start+1000);
+      const traces=await this.coordination.findExactTraces(tx,batch.map(ref=>({school_id:schoolId,source_domain:"learning_assignments",source_record_id:ref.attemptId,
+        event_type:`learning.assignment.${ref.action}`,source_revision:ref.revision,message_id:ref.messageId})));
+      for (const [index,trace] of traces.entries()) {
+        const ref=batch[index]!;
+        if(trace?.message_id===ref.messageId && trace.message_open===true) result.add(ref.attemptId);
+      }
+    }
+    return result;
+  }
+
   async handoffOpen(tx: Transaction<Database>, source: Source, attemptId: string, action: "submitted" | "changes_requested", messageId: string | null) {
     if (!messageId) return false;
     const trace = await this.coordination.findExactTrace(tx, { school_id: source.school_id, source_domain: "learning_assignments",

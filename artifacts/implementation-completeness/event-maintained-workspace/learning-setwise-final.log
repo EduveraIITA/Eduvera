@@ -1,0 +1,50 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/today-campus-customer.ruefVQ/backend
+
+ ✓ test/staff-leave-model-bridge.test.ts (13 tests) 7ms
+ ✓ test/learning-offerings-worlds.integration.test.ts (1 test) 7242ms
+   ✓ canonical-person offering selected-world operation > captures person-based contexts, replaces omitted evidence and changes only one real COW branch  7242ms
+ ✓ test/learning-offerings.integration.test.ts (10 tests) 6977ms
+   ✓ canonical-person learning offerings > saves a rolling group and programme intake before assigning people, with exact and scoped recovery  828ms
+   ✓ canonical-person learning offerings > keeps dated coaching membership and attendance distinct across a published timetable change  863ms
+   ✓ canonical-person learning offerings > starts one offering from ordinary invited members, then completes private drafts, revision and review with no academic scaffolding  816ms
+   ✓ canonical-person learning offerings > keeps simultaneous offerings and source-specific review handoffs independent for the same canonical people  659ms
+   ✓ canonical-person learning offerings > explicitly appoints the founder through their canonical endpoint without inventing a staff profile or rewriting the person account cache  572ms
+   ✓ canonical-person learning offerings > freezes exact registrations, rejects stale publication review and does not restore old write rights after rejoining  800ms
+   ✓ canonical-person learning offerings > rechecks exact teaching appointments, source-aware SSE and current endpoints instead of inheriting administrator authority  738ms
+   ✓ canonical-person learning offerings > rolls back native setup when Core outcome fails and rejects stale or foreign People references without partial setup  627ms
+   ✓ canonical-person learning offerings > rejects instructor/learner overlap at creation, enrollment and new appointment without committing partial authority  341ms
+   ✓ canonical-person learning offerings > preserves the existing class adapter's immutable identities, submitted content and reviews while a new offering operates  730ms
+ ✓ test/learning-assignment-handover.integration.test.ts (8 tests) 4885ms
+   ✓ explicit assignment reviewer handover > repairs a revoked reviewer, reissues exact work and recovers the accepted command without exposing answers to setup  774ms
+   ✓ explicit assignment reviewer handover > preserves a prior request for changes while reissuing learner revision work at the new source revision  644ms
+   ✓ explicit assignment reviewer handover > refuses a stale submitted-work preview and unrelated setup actors without retaining partial handovers  380ms
+   ✓ explicit assignment reviewer handover > rolls back the source, handover and protocol closures when a command outcome fails  475ms
+   ✓ explicit assignment reviewer handover > rejects a false supersession subject or earlier source lineage before any handover commits  572ms
+   ✓ explicit assignment reviewer handover > rejects an accepted command from a different selected namespace at deferred provenance validation  495ms
+   ✓ explicit assignment reviewer handover > repeats A to B to A for two pending learners with exact task cardinality and immutable original attempts  718ms
+   ✓ explicit assignment reviewer handover > uses a current person-based offering appointment without inventing staff or inheriting historical private work  826ms
+ ✓ test/learning-assignment-handover-worlds.integration.test.ts (1 test) 4028ms
+   ✓ assignment review handover selected-world operation > captures both handover tables and changes exact review ownership only in one real COW branch  4027ms
+ ✓ test/learning-assignments.integration.test.ts (9 tests) 3666ms
+   ✓ individual assignment owning-domain lifecycle > admits class assignments and learner submissions on the class campus date without changing the deadline clock  551ms
+   ✓ individual assignment owning-domain lifecycle > keeps class assignments in their teaching calendar from authoring through frozen learner history  461ms
+   ✓ individual assignment owning-domain lifecycle > saves a durable private draft, submits exactly once, returns changes and closes a second immutable attempt  549ms
+   ✓ individual assignment owning-domain lifecycle > keeps due separate from cutoff and enforces mode, attempt limit, frozen audience and stale/changed commands  552ms
+   ✓ individual assignment owning-domain lifecycle > denies unrelated/admin/guardian writers, revoked reviewers and ended current endpoints without erasing history  347ms
+   ✓ individual assignment owning-domain lifecycle > returns exact obsolete proof only after receipt lookup and prevents a delayed old draft from applying after changes  343ms
+   ✓ individual assignment owning-domain lifecycle > retains unavailable protocol work as Waiting and never offers actionable closed review/revision  398ms
+   ✓ individual assignment owning-domain lifecycle > rechecks source-aware refresh/replay access after reviewer or guardian authority changes and rejects forged events  302ms
+ ✓ test/learning-assignment-assistant.integration.test.ts (5 tests) 2053ms
+   ✓ Exact Assistant assignment work through the native owner > exposes only a learner-owned exact proof and keeps manual edits and historical draft receipts distinct  624ms
+   ✓ Exact Assistant assignment work through the native owner > commits the exact saved ordered files and verifies bytes before submitting an attempt  493ms
+   ✓ Exact Assistant assignment work through the native owner > refuses an exact submit staged before a file-set or publication revision change  405ms
+ ✓ test/learning-assignment-context-discovery.test.ts (3 tests) 4ms
+ ✓ test/transport-duty-model-bridge.test.ts (5 tests) 3ms
+ ✓ test/coordination-exact-trace.integration.test.ts (1 test) 381ms
+   ✓ exact-source coordination protocol eligibility > uses current message state and selected-clock expiry, not response due, without hiding ambiguity  380ms
+
+ Test Files  10 passed (10)
+      Tests  56 passed (56)
+   Start at  17:48:15
+   Duration  33.22s (transform 879ms, setup 0ms, collect 2.99s, tests 29.25s, environment 1ms, prepare 203ms)

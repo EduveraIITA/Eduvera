@@ -1,3 +1,4 @@
+import { accommodationStayPresence } from "../../campus-model-core/workspace-operational-discovery.js";
 import { includeCampusLocation } from '../../common/campus-location-filter.js';
 import { placeDisplayCode, campusPlaceCaption, campusPlaceTrail } from '../../common/campus-place-trail.js';
 import {
@@ -2453,22 +2454,11 @@ export class AccommodationService {
       .execute(async (tx) => {
         const actor = await this.access.campus(tx, user, school, true),
           manager = await this.access.manages(tx, user, school, true),
-          own = await tx
-            .selectFrom("accommodation_stays")
-            .select("id")
-            .where("school_id", "=", school)
-            .where((eb) =>
-              eb.or([
-                eb("resident_person_id", "=", actor.person_id),
-                eb("coordinator_person_id", "=", actor.person_id),
-                eb("recorder_person_id", "=", actor.person_id),
-              ]),
-            )
-            .executeTakeFirst();
+          own = (await sql<{has_stays:boolean}>`SELECT ${accommodationStayPresence(school,actor.person_id)} AS has_stays`.execute(tx)).rows[0]!.has_stays;
         return {
           can_manage: manager,
           can_offer: manager,
-          has_stays: Boolean(own),
+          has_stays: own,
         };
       })
       .catch((error) => {

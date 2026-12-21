@@ -76,3 +76,21 @@ test('origin responses including readiness failures and HTML never enter gateway
     assert.equal(result.headers.get('Cloudflare-CDN-Cache-Control'),'no-store');
   }
 });
+
+
+test('split streaming route retains the same public authentication and never sends ordinary reads or writes to it',async()=>{
+  const split={...env,DT_STREAM_ORIGIN_URL:'https://thatcampus-dt-stream-367469594690.asia-south1.run.app'};
+  const calls=[];
+  const send=async req=>{calls.push(req.url);assert.equal(req.headers.get('Cookie'),'thatcampus_dt_session=opaque');assert.equal(req.headers.get('X-Forwarded-Host'),'app2.thatcampus.com');return new Response('data: ready\n\n',{headers:{'Content-Type':'text/event-stream'}})};
+  const headers={Cookie:'thatcampus_dt_session=opaque','Last-Event-ID':'v2-42'};
+  for(const path of ['/api/v1/events/stream/','/api/v1/events/stream?resume=1','/api/v1/workspace','/api/v1/events/stream/other']){
+    const res=await proxyDigitalTwin(new Request('https://app2.thatcampus.com'+path,{headers}),split,send);
+    assert.equal(res.status,200);assert.equal(res.headers.get('Cache-Control'),'private, no-store');assert.equal(await res.text(),'data: ready\n\n');
+  }
+  assert.deepEqual(calls,[split.DT_STREAM_ORIGIN_URL+'/api/v1/events/stream/',split.DT_STREAM_ORIGIN_URL+'/api/v1/events/stream?resume=1',env.DT_ORIGIN_URL+'/api/v1/workspace',env.DT_ORIGIN_URL+'/api/v1/events/stream/other']);
+  const post=await proxyDigitalTwin(new Request('https://app2.thatcampus.com/api/v1/events/stream/',{method:'POST',headers,body:'{}'}),split,send);
+  assert.equal(post.status,200);assert.equal(calls.at(-1),env.DT_ORIGIN_URL+'/api/v1/events/stream/');
+  for(const wrong of ['https://thatcampus-dt-worker-367469594690.asia-south1.run.app',env.DT_ORIGIN_URL,'https://evil.example']){
+    const res=await proxyDigitalTwin(new Request('https://app2.thatcampus.com/api/v1/events/stream/'),{...env,DT_STREAM_ORIGIN_URL:wrong},()=>{throw Error('Must not proxy')});assert.equal(res.status,503);
+  }
+});

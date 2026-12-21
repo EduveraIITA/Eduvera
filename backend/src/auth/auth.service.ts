@@ -5,6 +5,7 @@ import type { FastifyRequest } from "fastify";
 import { sql, type Kysely } from "kysely";
 import { z } from "zod";
 import { config } from "../config.js";
+import { campusRoleRunsJobs } from "../campus-runtime-role.js";
 import { AuditService } from "../common/audit.service.js";
 import { accountEmailMode } from "../common/account-email.js";
 import { assertLiveAccountMailControl, prepareAccountMail } from '../common/account-email-queue.js';
@@ -211,8 +212,12 @@ export class AuthService {
 
   // Expired sessions are already rejected on lookup below; the DELETE only reclaims rows,
   // so it runs on a timer instead of on every request.
+  onModuleInit(): void {
+    if (config().CAMPUS_RUNTIME_ROLE === "worker") this.scheduleSessionSweep();
+  }
+
   private scheduleSessionSweep(): void {
-    if (this.sweepTimer) return;
+    if (this.sweepTimer || !campusRoleRunsJobs()) return;
     const sweep = async () => {
       this.lastSweepAt = Date.now();
       await this.db.deleteFrom("auth_sessions").where("expires_at", "<", new Date()).execute().catch(() => undefined);

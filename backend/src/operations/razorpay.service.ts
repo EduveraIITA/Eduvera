@@ -1,3 +1,4 @@
+import { campusRoleRunsJobs } from "../campus-runtime-role.js";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, Logger, NotFoundException, ServiceUnavailableException, type OnModuleDestroy, type OnModuleInit } from "@nestjs/common";
 import { createHash, randomUUID } from "node:crypto";
 import { sql, type Transaction } from "kysely";
@@ -24,6 +25,7 @@ export class RazorpayService implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(RazorpayService.name);
   constructor(private readonly db: DatabaseService, private readonly gateway: RazorpayClient) {}
   onModuleInit() {
+    if (!campusRoleRunsJobs()) return;
     if (this.gateway.enabled()) this.timer = setInterval(() => void this.reconcilePending(), 60_000).unref();
   }
   onModuleDestroy() { if (this.timer) clearInterval(this.timer); }

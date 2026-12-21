@@ -202,6 +202,11 @@ export interface CoordinationRuntimePort {
     transaction: Transaction<Database>,
     input: CoordinationTraceQuery,
   ): Promise<CoordinationTraceReceipt | null>;
+  /** Set-based exact retained message checks for source-oriented read models. */
+  findExactTraces(
+    transaction: Transaction<Database>,
+    inputs: readonly (CoordinationTraceQuery & { message_id: string })[],
+  ): Promise<Array<CoordinationTraceReceipt | null>>;
   hasAcceptedSourceEvent(
     transaction: Transaction<Database>,
     input: SourceEventLookup,

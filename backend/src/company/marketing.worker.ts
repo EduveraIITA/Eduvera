@@ -1,3 +1,4 @@
+import { campusRoleRunsJobs } from "../campus-runtime-role.js";
 import { Injectable, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
 import { sql } from 'kysely';
 import { DatabaseService } from '../database/database.service.js';
@@ -8,7 +9,11 @@ import { sendTransactionalEmail } from '../common/email-transport.js';
 export class MarketingNotificationWorker implements OnModuleInit,OnModuleDestroy {
  private timer?:ReturnType<typeof setInterval>;private busy=false;
  constructor(private readonly db:DatabaseService) {}
- onModuleInit(){this.timer=setInterval(()=>void this.tick(),30000);this.timer.unref();}
+ onModuleInit(){
+  if (!campusRoleRunsJobs()) return;
+  this.timer=setInterval(()=>void this.tick(),30000);
+  this.timer.unref();
+ }
  onModuleDestroy(){if(this.timer)clearInterval(this.timer);}
  async tick(){
   if(this.busy)return;this.busy=true;

@@ -1,3 +1,4 @@
+import { campusRoleRunsJobs } from "../campus-runtime-role.js";
 import { Injectable, Logger, type OnApplicationBootstrap, type BeforeApplicationShutdown } from "@nestjs/common";
 import { sql } from "kysely";
 import { DatabaseService } from "../database/database.service.js";
@@ -9,6 +10,7 @@ export class TransportRetentionService implements OnApplicationBootstrap, Before
   private readonly logger=new Logger(TransportRetentionService.name);
   constructor(private readonly db:DatabaseService) {}
   onApplicationBootstrap() {
+    if (!campusRoleRunsJobs()) return;
     this.timer=setInterval(()=>void this.run(),60_000);this.timer.unref();void this.run();
   }
   beforeApplicationShutdown() { if(this.timer) clearInterval(this.timer); }

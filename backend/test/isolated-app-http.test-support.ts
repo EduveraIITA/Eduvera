@@ -23,7 +23,7 @@ import { ApiExceptionFilter } from "./dist/common/errors.js";
 const app = await NestFactory.create(AppModule, new FastifyAdapter({logger:{level:"error",redact:["req.headers.cookie","req.headers.authorization","res.headers.set-cookie"]},routerOptions:{ignoreTrailingSlash:true}}), {logger:false,abortOnError:false});
 const background = new Set(["MarketingNotificationWorker","AgentChannelService","InvitationEmailWorker",
   "TransportRetentionService","AgentMemoryService","SimulationWorkerService","PeopleImportService",
-  "PaymentEmailService","SchoolEventService","StaffOperationsService"]);
+  "PaymentEmailService","SchoolEventService","StaffOperationsService","AuthService"]);
 // Keep the database's required PG17 version check enabled; it is not a worker.
 const safeHooks = new Set(["DatabaseService","ActivityAttendanceLifecycleBridge","FacilitiesUrgentFollowUpService","ResidentialOutingReturnNoticesService","ResourceLoanDueNoticesService","RazorpayService"]), disabled = new Set();
 for (const module of app.get(ModulesContainer).values()) for (const provider of module.providers.values()) {

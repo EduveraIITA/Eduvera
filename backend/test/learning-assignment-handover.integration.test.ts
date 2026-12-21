@@ -140,6 +140,17 @@ describe.skipIf(!enabled)("explicit assignment reviewer handover", () => {
     const preview = await f.handovers.detail(f.owner, id), secondInput = { command_id: randomUUID(), expected_revision: preview.revision, reviewer_id: f.teacher.id, preview_hash: preview.preview_hash, reason: "Review responsibility explicitly returns to the original eligible instructor." };
     expect(await f.handovers.transfer(f.owner, id, secondInput)).toMatchObject({ revision: 4, reviews_reissued: 2, reviewer_id: f.teacher.id });
     expect(await f.handovers.transfer(f.owner, id, secondInput)).toMatchObject({ revision: 4, replayed: true });
+    // Both earlier and current accepted transitions remain publishable after
+    // the owning assignment advances. Claim bookkeeping must never reapply
+    // the insertion-time current-reviewer check to the older event.
+    const retained=await db.selectFrom('event_outbox').select(['id','payload']).where('school_id','=',f.owner.active_school_id!)
+      .where('event_type','in',['learning.assignment.review_handover','learning.assignment.reviewer_reassigned'])
+      .where(sql<boolean>`payload->>'assignment_id'=${id}`).execute();
+    expect(retained.length).toBeGreaterThan(1);
+    const publisher=f.events as unknown as {workerId:string;publishClaimedEvents(ids:string[]):Promise<number>};
+    await db.updateTable('event_outbox').set({published_by:publisher.workerId,claim_expires_at:new Date(Date.now()+30_000)}).where('id','in',retained.map(row=>row.id)).execute();
+    expect(await publisher.publishClaimedEvents(retained.map(row=>row.id))).toBe(retained.length);
+    expect((await db.selectFrom('event_outbox').select(['published_at','delivery_sequence']).where('id','in',retained.map(row=>row.id)).execute()).every(row=>row.published_at&&row.delivery_sequence)).toBe(true);
     const current = (await f.assignments.projectWork(f.teacher)).filter(item => item.assignment_id === id && item.stream === "needs_me");
     expect(current).toHaveLength(2); expect(new Set(current.map(item => item.message_id)).size).toBe(2);
     expect((await f.assignments.projectWork(f.otherTeacher)).filter(item => item.assignment_id === id)).toEqual([]);

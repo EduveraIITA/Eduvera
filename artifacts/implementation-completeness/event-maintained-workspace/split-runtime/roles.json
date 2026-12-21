@@ -1,0 +1,38 @@
+{
+  "api": {
+    "ready": {
+      "status": "ready",
+      "database": "ok",
+      "events": "external",
+      "runtime_role": "api"
+    },
+    "unauthenticated_routes": {
+      "/api/v1/workspace": 401,
+      "/api/v1/events/stream/": 404
+    }
+  },
+  "stream": {
+    "ready": {
+      "status": "ready",
+      "database": "ok",
+      "events": "ok",
+      "runtime_role": "stream"
+    },
+    "unauthenticated_routes": {
+      "/api/v1/workspace": 404,
+      "/api/v1/events/stream/": 401
+    }
+  },
+  "worker": {
+    "ready": {
+      "status": "ready",
+      "database": "ok",
+      "events": "publisher",
+      "runtime_role": "worker"
+    },
+    "unauthenticated_routes": {
+      "/api/v1/workspace": 404,
+      "/api/v1/events/stream/": 404
+    }
+  }
+}

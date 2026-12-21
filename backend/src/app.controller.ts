@@ -21,7 +21,9 @@ export class AppController {
   async ready() {
     try { await this.db.ping(); } catch { throw new ServiceUnavailableException("The database connection is not ready."); }
     if (!this.events.isReady()) throw new ServiceUnavailableException("The event delivery connection is not ready.");
-    return { status: "ready", database: "ok", events: "ok" };
+    const role = config().CAMPUS_RUNTIME_ROLE;
+    return { status: "ready", database: "ok", events: role === "api" ? "external" : role === "worker" ? "publisher" : "ok",
+      ...(role === "combined" ? {} : { runtime_role: role }) };
   }
 
   @Public()

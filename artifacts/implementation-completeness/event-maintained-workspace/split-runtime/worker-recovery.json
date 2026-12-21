@@ -1,0 +1,10 @@
+{
+  "status": "passed",
+  "tests": {
+    "ownerCommitStatus": 201,
+    "noPrematureStreamDelivery": true,
+    "apiAvailableWithWorkerDown": true,
+    "workerRestartToVisibleMs": 3040
+  },
+  "workerRestarted": true
+}

@@ -138,7 +138,6 @@ export class FinanceArrangementsReadService {
       let campus;
       try { campus = await this.access.campus(db, user, schoolId, true); }
       catch (error) { if (error instanceof ForbiddenException && error.message.includes("person/account link")) return { needs_me: [], waiting: [] }; throw error; }
-      const current = await this.owner(db, schoolId), manager = await this.access.manages(db, user, schoolId);
       const sources = (await sql<FinanceInstalmentRequest & { reference: string }>`SELECT request.*,invoice.reference FROM fee_instalment_requests request
         JOIN fee_invoices invoice ON invoice.id=request.invoice_id AND invoice.school_id=request.school_id
         WHERE request.school_id=${schoolId}::uuid AND (request.submitted_by=${user.id}::uuid OR request.reviewer_user_id=${user.id}::uuid)
@@ -146,6 +145,8 @@ export class FinanceArrangementsReadService {
           AND NOT EXISTS(SELECT 1 FROM fee_instalment_withdrawals withdrawal WHERE withdrawal.school_id=request.school_id AND withdrawal.request_id=request.id)
         ORDER BY request.created_at,request.id`.execute(db)).rows;
       const needs_me: FinanceArrangementWorkRecord[] = [], waiting: FinanceArrangementWorkRecord[] = [];
+      if (!sources.length) return { needs_me, waiting };
+      const current = await this.owner(db, schoolId), manager = await this.access.manages(db, user, schoolId);
       for (const source of sources) {
         const route = await this.routeState(db, source, current), base = { id: source.id, invoice_id: source.invoice_id, student_id: source.student_id, revision: source.stream_revision,
           created_at: new Date(source.created_at).toISOString(), message_id: route.message_id, due_at: route.due_at, title: `Instalment request · ${source.reference}`,

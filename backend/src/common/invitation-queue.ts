@@ -1,3 +1,4 @@
+import { campusRoleRunsJobs } from "../campus-runtime-role.js";
 import { deliverPendingNotificationPush } from "../school/notification-push.js";
 import { deliverPendingNotificationMail } from "../school/notification-email.js";
 import { createCipheriv, createDecipheriv, createHmac, randomBytes } from 'node:crypto';
@@ -69,7 +70,10 @@ export class InvitationEmailWorker implements OnModuleInit, OnModuleDestroy {
   private busy = false;
   private readonly logger = new Logger(InvitationEmailWorker.name);
   constructor(private readonly db: DatabaseService) {}
-  onModuleInit() { this.timer = setInterval(() => void this.deliverPending(), 5000).unref(); }
+  onModuleInit() {
+    if (!campusRoleRunsJobs()) return;
+    this.timer = setInterval(() => void this.deliverPending(), 5000).unref();
+  }
   onModuleDestroy() { if (this.timer) clearInterval(this.timer); }
   async deliverPending() {
     if (this.busy) return;

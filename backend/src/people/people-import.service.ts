@@ -1,3 +1,4 @@
+import { campusRoleRunsJobs } from "../campus-runtime-role.js";
 import { executionNow } from "../campus-model-core/execution-time.runtime.js";
 import { executionEnvironmentStorage } from "../campus-model-core/execution-time.runtime.js";
 import { institutionSchoolPermission } from "../roles/authorization.js";
@@ -31,7 +32,13 @@ export class PeopleImportService implements OnModuleInit,OnModuleDestroy {
     @Optional() @Inject(DOMAIN_COMMAND_GATEWAY_PORT) private readonly gateway?:DomainCommandGatewayPort,
     @Optional() @Inject(DOMAIN_EVENT_JOURNAL_PORT) private readonly journal?:DomainEventJournalPort,
     @Optional() private readonly attendance?:AcademicParticipationBridge){}
-  onModuleInit(){const run=()=>void this.expireDrafts().catch(()=>Logger.warn("Import retention cleanup will retry.","PeopleImportService"));run();this.timer=setInterval(run,15*60*1000);this.timer.unref();}
+  onModuleInit(){
+    if (!campusRoleRunsJobs()) return;
+    const run=()=>void this.expireDrafts().catch(()=>Logger.warn("Import retention cleanup will retry.","PeopleImportService"));
+    run();
+    this.timer=setInterval(run,15*60*1000);
+    this.timer.unref();
+  }
   onModuleDestroy(){if(this.timer)clearInterval(this.timer);}
   async expireDrafts(){
     const environment=executionEnvironmentStorage.getStore();

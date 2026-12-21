@@ -910,6 +910,8 @@ export interface EventOutboxTable {
   last_error: string | null;
   last_attempt_at: NullableTimestamp;
   dead_lettered_at: NullableTimestamp;
+  suppressed_at: NullableTimestamp;
+  suppression_reason: Generated<string | null>;
   claim_expires_at: NullableTimestamp;
   created_at: Timestamp;
 }

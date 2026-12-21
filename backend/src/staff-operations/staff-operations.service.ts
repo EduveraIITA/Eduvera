@@ -1,3 +1,4 @@
+import { campusRoleRunsJobs } from "../campus-runtime-role.js";
 import { staffCoverageHref } from "./staff-coverage-link.js";
 import type { StaffCsvReceipt, StaffCsvRowLimit } from "../../../packages/contracts/src/wire/features/staff-operations/staffCsv.js";
 import { executionEnvironmentStorage, executionNow } from "../campus-model-core/execution-time.runtime.js";
@@ -314,6 +315,7 @@ export class StaffOperationsService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit() {
+    if (!campusRoleRunsJobs()) return;
     this.coverageTimer = setInterval(() => {
       void this.reconcileCoverageDeadlines().catch(() => undefined);
     }, 60_000);

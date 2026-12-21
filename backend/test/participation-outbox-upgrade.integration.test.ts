@@ -74,25 +74,30 @@ describe.skipIf(!enabled)('immutable participation envelopes and pre-migration o
       VALUES(${f.schoolId}::uuid,'attendance.participation.updated','class_section',${f.registerId}::uuid,
         ${[f.user.id]}::uuid[],${JSON.stringify(f.payload)}::jsonb,${`malformed-new-${randomUUID()}`})`.execute(db)).rejects.toThrow('authoritative register');
     const transport=events as unknown as {claimPendingEvents(limit:number):Promise<string[]>;publishClaimedEvents(ids:string[]):Promise<number>;workerId:string};
+    // The oldest malformed envelope is settled explicitly. It cannot keep
+    // claiming the oldest slot or starve its valid neighbor on every pass.
+    expect(await transport.claimPendingEvents(1)).toEqual([]);
     expect(await transport.claimPendingEvents(1)).toEqual([validId]);
-    // Even a preexisting claim or replay audience is not evidence of a valid
-    // source. The publication boundary independently refuses the malformed row.
-    await sql`UPDATE event_outbox SET published_by=${transport.workerId},claim_expires_at=clock_timestamp()+interval '30 seconds'
-      WHERE id=${legacyId}::uuid`.execute(db);
     expect(await transport.publishClaimedEvents([validId,legacyId])).toBe(1);
     const state=(await sql<{id:string;published:boolean;notifications:number}>`SELECT id,(published_at IS NOT NULL) AS published,
       (SELECT count(*)::int FROM notifications WHERE dedupe_key='event:'||event_outbox.id::text) AS notifications
       FROM event_outbox WHERE id=ANY(${[validId,legacyId]}::uuid[]) ORDER BY id`.execute(db)).rows;
     expect(state.find(row=>row.id===validId)).toEqual({id:validId,published:true,notifications:1});
     expect(state.find(row=>row.id===legacyId)).toEqual({id:legacyId,published:false,notifications:0});
-    await sql`UPDATE event_outbox SET dead_lettered_at=clock_timestamp(),claim_expires_at=NULL,
-      last_error='Retained participation source fixture quarantined without changing its envelope.' WHERE id=${legacyId}::uuid`.execute(db);
+    const suppressed=await db.selectFrom('event_outbox').select(['suppressed_at','suppression_reason','dead_lettered_at','delivery_sequence','claim_expires_at']).where('id','=',legacyId).executeTakeFirstOrThrow();
+    expect(suppressed).toMatchObject({suppressed_at:expect.any(Date),suppression_reason:'source_unavailable',dead_lettered_at:null,delivery_sequence:null,claim_expires_at:null});
   },60000);
 
   it('binds source integrity to the selected store and rejects a foreign institution rather than borrowing Live',async()=>{
     const f=await fixture(),client=await pool.connect(),schema=`dt_event_source_test_${randomUUID().replaceAll('-','')}`;
     try{
       await client.query('BEGIN');await client.query(`CREATE SCHEMA "${schema}"`);
+      // Match the actual branch's server-owned virtual clock before binding
+      // the complete current delivery predicate, which has temporal owners.
+      await client.query(`CREATE FUNCTION "${schema}".simulation_now() RETURNS timestamptz LANGUAGE sql STABLE AS $clock$
+        SELECT current_setting('thatcampus.virtual_now')::timestamptz $clock$`);
+      await client.query("SELECT set_config('thatcampus.virtual_now',$1,true),set_config('thatcampus.namespace_id',$2,true)",
+        [new Date().toISOString(),`scenario:${randomUUID()}:run:${randomUUID()}`]);
       await client.query(`CREATE TABLE "${schema}".activity_attendance_registers AS SELECT * FROM public.activity_attendance_registers WHERE id=$1`,[f.registerId]);
       // The current public entry point delegates to the retained participation
       // predicate. Bind both functions as real branches do; copying only the

@@ -1,0 +1,29 @@
+{
+  "origin": "https://127.0.0.1:8443",
+  "roles": [
+    "director",
+    "teacher"
+  ],
+  "status": "failed",
+  "screenshots": [],
+  "reads": [
+    {
+      "path": "/api/v1/events/stream/",
+      "status": 200,
+      "time": 1797855747163
+    },
+    {
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "time": 1797855747494
+    }
+  ],
+  "errors": [],
+  "webLocks": true,
+  "streamReady": true,
+  "failure": "locator.waitFor: Timeout 15000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText('Live campus date f04987', { exact: true }).first() to be visible\u001b[22m\n",
+  "logout": {
+    "director": 204,
+    "teacher": 204
+  }
+}

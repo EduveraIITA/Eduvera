@@ -1,3 +1,4 @@
+import { campusRoleRunsJobs } from "../campus-runtime-role.js";
 import {
   Injectable,
   Inject,
@@ -36,6 +37,7 @@ export class SimulationWorkerService implements OnApplicationBootstrap, OnApplic
   }
 
   onApplicationBootstrap(): void {
+    if (!campusRoleRunsJobs()) return;
     if (this.timer) return;
     this.timer = setInterval(() => { this.scheduleDrain(); }, this.policy.worker_interval_ms);
     this.timer.unref();

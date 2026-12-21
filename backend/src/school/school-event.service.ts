@@ -20,6 +20,7 @@ import { Client as PgClient } from "pg";
 import { sql, type Kysely, type Transaction } from "kysely";
 import type { AuthenticatedRequest, AuthUser } from "../common/request.js";
 import { config } from "../config.js";
+import { campusRoleRunsJobs, campusRoleRunsStreams } from "../campus-runtime-role.js";
 import { DatabaseService } from "../database/database.service.js";
 import { postgresClientConnectionConfig } from "../database/connection-policy.js";
 import type { Database } from "../database/types.js";
@@ -175,6 +176,7 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
     expiresAt: number;
     pendingEvents: number;
     deadLetteredEvents: number;
+    suppressedEvents: number;
     oldestPendingSeconds: number;
   } | null = null;
 
@@ -186,18 +188,24 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
   ) {}
 
   onApplicationBootstrap(): void {
-    void this.connectBroker();
-    this.workerTimer = setInterval(() => {
+    if (campusRoleRunsStreams()) {
+      void this.connectBroker();
+      this.heartbeatTimer = setInterval(() => { void this.heartbeatAndValidateSessions(); }, HEARTBEAT_MS);
+      this.heartbeatTimer.unref();
+    }
+    if (campusRoleRunsJobs() || campusRoleRunsStreams()) {
+      this.workerTimer = setInterval(() => {
+        if (campusRoleRunsJobs()) void this.publishPending();
+        if (campusRoleRunsStreams()) void this.publishSimulationNamespaces();
+      }, config().EVENT_WORKER_INTERVAL_MS);
+      this.workerTimer.unref();
+    }
+    if (campusRoleRunsJobs()) {
+      this.liveMaintenanceTimer = setInterval(() => { void this.runLiveMaintenance(); }, LIVE_MAINTENANCE_INTERVAL_MS);
+      this.liveMaintenanceTimer.unref();
+      void this.runLiveMaintenance();
       void this.publishPending();
-      void this.publishSimulationNamespaces();
-    }, config().EVENT_WORKER_INTERVAL_MS);
-    this.workerTimer.unref();
-    this.heartbeatTimer = setInterval(() => { void this.heartbeatAndValidateSessions(); }, HEARTBEAT_MS);
-    this.heartbeatTimer.unref();
-    this.liveMaintenanceTimer = setInterval(() => { void this.runLiveMaintenance(); }, LIVE_MAINTENANCE_INTERVAL_MS);
-    this.liveMaintenanceTimer.unref();
-    void this.runLiveMaintenance();
-    void this.publishPending();
+    }
   }
 
   async beforeApplicationShutdown(): Promise<void> {
@@ -219,7 +227,7 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
   }
 
   isReady(): boolean {
-    return this.brokerReady;
+    return !campusRoleRunsStreams() || this.brokerReady;
   }
 
   async operationalStatus(): Promise<{
@@ -227,6 +235,7 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
     connected_clients: number;
     pending_events: number;
     dead_lettered_events: number;
+    suppressed_events: number;
     oldest_pending_seconds: number;
     last_publish_succeeded_at: string | null;
     last_publish_failed_at: string | null;
@@ -235,16 +244,18 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
       const result = await sql<{
         pending_events: string;
         dead_lettered_events: string;
+        suppressed_events: string;
         oldest_pending_seconds: string | null;
       }>`
         SELECT
           (SELECT count(*)::text FROM event_outbox
-            WHERE published_at IS NULL AND dead_lettered_at IS NULL) AS pending_events,
+            WHERE published_at IS NULL AND dead_lettered_at IS NULL AND suppressed_at IS NULL) AS pending_events,
           (SELECT count(*)::text FROM event_outbox
             WHERE dead_lettered_at IS NOT NULL) AS dead_lettered_events,
+          (SELECT count(*)::text FROM event_outbox WHERE suppressed_at IS NOT NULL) AS suppressed_events,
           (SELECT EXTRACT(epoch FROM (now() - created_at))::text
             FROM event_outbox
-            WHERE published_at IS NULL AND dead_lettered_at IS NULL
+            WHERE published_at IS NULL AND dead_lettered_at IS NULL AND suppressed_at IS NULL
             ORDER BY created_at LIMIT 1) AS oldest_pending_seconds
       `.execute(this.db);
       const row = result.rows[0];
@@ -252,6 +263,7 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
         expiresAt: executionNow().getTime() + 5_000,
         pendingEvents: Number(row?.pending_events ?? 0),
         deadLetteredEvents: Number(row?.dead_lettered_events ?? 0),
+        suppressedEvents: Number(row?.suppressed_events ?? 0),
         oldestPendingSeconds: Math.max(0, Number(row?.oldest_pending_seconds ?? 0)),
       };
     }
@@ -261,6 +273,7 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
       connected_clients: this.clients.size,
       pending_events: outbox.pendingEvents,
       dead_lettered_events: outbox.deadLetteredEvents,
+      suppressed_events: outbox.suppressedEvents,
       oldest_pending_seconds: outbox.oldestPendingSeconds,
       last_publish_succeeded_at: this.lastPublishSucceededAt?.toISOString() ?? null,
       last_publish_failed_at: this.lastPublishFailedAt?.toISOString() ?? null,
@@ -283,6 +296,9 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
       "# HELP omnischool_outbox_dead_lettered_events Events requiring operator intervention.",
       "# TYPE omnischool_outbox_dead_lettered_events gauge",
       `omnischool_outbox_dead_lettered_events ${status.dead_lettered_events}`,
+      "# HELP omnischool_outbox_suppressed_events Retained events whose source no longer permits delivery.",
+      "# TYPE omnischool_outbox_suppressed_events gauge",
+      `omnischool_outbox_suppressed_events ${status.suppressed_events}`,
       "# HELP omnischool_outbox_oldest_pending_seconds Age of the oldest deliverable event.",
       "# TYPE omnischool_outbox_oldest_pending_seconds gauge",
       `omnischool_outbox_oldest_pending_seconds ${status.oldest_pending_seconds}`,
@@ -965,6 +981,7 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
   }
 
   async openStream(user: AuthUser, reply: FastifyReply, request: AuthenticatedRequest): Promise<void> {
+    if (!campusRoleRunsStreams()) throw new HttpException("Live updates use the campus streaming service.", HttpStatus.NOT_FOUND);
     const environment = request.executionEnvironment;
     if (!environment) {
       throw new HttpException("Select an institution before opening live updates.", HttpStatus.CONFLICT);
@@ -1342,7 +1359,7 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
   }
 
   private async publishPending(): Promise<void> {
-    if (this.publishing || !this.brokerReady) return;
+    if (this.publishing || this.shuttingDown || !campusRoleRunsJobs()) return;
     this.publishing = true;
     try {
       await this.publishPendingInSelectedEnvironment(true);
@@ -1436,13 +1453,11 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
   }
 
   private async claimPendingEvents(limit: number): Promise<string[]> {
-    const result = await sql<{ id: string }>`
+    const result = await sql<{ id: string; deliverable: boolean }>`
       WITH candidates AS MATERIALIZED (
-        SELECT id
+        SELECT id,COALESCE(event_source_is_valid(school_id,event_type,aggregate_type,aggregate_id,payload),false) AS deliverable
         FROM event_outbox
-        WHERE published_at IS NULL
-          AND dead_lettered_at IS NULL
-          AND event_source_is_valid(school_id,event_type,aggregate_type,aggregate_id,payload)
+        WHERE published_at IS NULL AND dead_lettered_at IS NULL AND suppressed_at IS NULL
           AND available_at <= now()
           AND (claim_expires_at IS NULL OR claim_expires_at <= now())
         ORDER BY available_at, created_at, id
@@ -1450,28 +1465,33 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
         LIMIT ${limit}
       )
       UPDATE event_outbox event
-      SET published_by=${this.workerId},
-        claim_expires_at=clock_timestamp() + interval '30 seconds'
+      SET published_by=CASE WHEN candidates.deliverable THEN ${this.workerId} ELSE NULL END,
+        claim_expires_at=CASE WHEN candidates.deliverable THEN clock_timestamp() + interval '30 seconds' ELSE NULL END,
+        suppressed_at=CASE WHEN candidates.deliverable THEN NULL ELSE clock_timestamp() END,
+        suppression_reason=CASE WHEN candidates.deliverable THEN NULL ELSE 'source_unavailable' END
       FROM candidates
       WHERE event.id=candidates.id
-      RETURNING event.id
+      RETURNING event.id,candidates.deliverable
     `.execute(this.db);
-    return result.rows.map((row) => row.id);
+    return result.rows.filter(row => row.deliverable).map(row => row.id);
   }
 
   private async publishClaimedEvents(eventIds: string[]): Promise<number> {
     if (!eventIds.length) return 0;
     const result = await sql<EventEnvelope>`
-        WITH candidates AS MATERIALIZED (
-          SELECT id, created_at
+        WITH checked AS MATERIALIZED (
+          SELECT id, created_at,COALESCE(event_source_is_valid(school_id,event_type,aggregate_type,aggregate_id,payload),false) AS deliverable
           FROM event_outbox
-          WHERE id=ANY(${eventIds}::uuid[])
-            AND published_at IS NULL
-            AND dead_lettered_at IS NULL
-            AND event_source_is_valid(school_id,event_type,aggregate_type,aggregate_id,payload)
+          WHERE id=ANY(${eventIds}::uuid[]) AND published_at IS NULL AND dead_lettered_at IS NULL AND suppressed_at IS NULL
             AND published_by=${this.workerId}
           ORDER BY created_at, id
           FOR UPDATE SKIP LOCKED
+        ), suppressed AS (
+          UPDATE event_outbox event SET suppressed_at=clock_timestamp(),suppression_reason='source_unavailable',
+            published_by=NULL,claim_expires_at=NULL FROM checked WHERE event.id=checked.id AND NOT checked.deliverable
+          RETURNING event.id
+        ), candidates AS MATERIALIZED (
+          SELECT id,created_at FROM checked WHERE deliverable
         ), reservation AS MATERIALIZED (
           UPDATE event_delivery_cursor cursor
           SET last_sequence=cursor.last_sequence + (SELECT count(*) FROM candidates)
@@ -1680,7 +1700,7 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
             ELSE NULL
           END
         WHERE event.id=${eventId}::uuid
-          AND event.published_at IS NULL
+          AND event.published_at IS NULL AND event.suppressed_at IS NULL
           AND event.published_by=${this.workerId}
       `.execute(this.db);
     } catch (recordError) {

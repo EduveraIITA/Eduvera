@@ -1,3 +1,4 @@
+import { facilityRepairPresence, workOnlyMembership } from "../campus-model-core/workspace-operational-discovery.js";
 import { ConflictException,ForbiddenException,Injectable,NotFoundException,UnprocessableEntityException } from '@nestjs/common';
 import { createHash,randomUUID } from 'node:crypto';
 import { sql,type Selectable,type Transaction } from 'kysely';
@@ -438,7 +439,7 @@ export class FacilitiesService {
    return {items:rows.slice(0,50),has_more:rows.length>50};
   });
  }
- async discovery(user:AuthUser,school:string){try{return await this.db.transaction().execute(async tx=>{const actor=await this.access.campus(tx,user,school, true),manager=await this.access.manages(tx,user,school, true);const own=await tx.selectFrom('facilities_repairs').select('id').where('school_id','=',school).where(sql<boolean>`facilities_person_can_read(${school}::uuid,id,${actor.person_id}::uuid,${executionNow()}::timestamptz)`).executeTakeFirst();return {can_manage:manager,can_report:!await facilitiesWorkOnly(tx,school,user.id),has_repairs:Boolean(own)};});}catch(error){if(error instanceof ForbiddenException)return {can_manage:false,can_report:false,has_repairs:false};throw error;}}
+ async discovery(user:AuthUser,school:string){try{return await this.db.transaction().execute(async tx=>{const actor=await this.access.campus(tx,user,school, true),manager=await this.access.manages(tx,user,school, true);const flags=(await sql<{has_repairs:boolean;work_only:boolean}>`SELECT ${facilityRepairPresence(school,actor.person_id,executionNow())} AS has_repairs,${workOnlyMembership(school,user.id)} AS work_only`.execute(tx)).rows[0]!;return {can_manage:manager,can_report:!flags.work_only,has_repairs:flags.has_repairs};});}catch(error){if(error instanceof ForbiddenException)return {can_manage:false,can_report:false,has_repairs:false};throw error;}}
  async work(user:AuthUser,school:string,scope:{campus_id?:string}={}):Promise<{needs_me:FacilitiesWorkRecord[];waiting:FacilitiesWorkRecord[]}>{try{return await this.db.transaction().execute(async tx=>{
   const actor=await this.access.campus(tx,user,school, true),manager=await this.access.manages(tx,user,school, true),campusId=scope.campus_id?z.uuid().parse(scope.campus_id):null;
   if(campusId){const campus=await tx.selectFrom('institution_campuses').select('id').where('school_id','=',school).where('id','=',campusId).where('status','=','active').executeTakeFirst();if(!campus)throw new NotFoundException('Choose a current campus in this institution.');}

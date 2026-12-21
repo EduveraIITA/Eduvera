@@ -1,3 +1,4 @@
+import { campusRoleRunsJobs } from "../../campus-runtime-role.js";
 import { ConflictException,ForbiddenException,Injectable,Logger,NotFoundException,type OnModuleDestroy,type OnModuleInit } from '@nestjs/common';
 import { createHash,randomBytes,randomUUID } from 'node:crypto';
 import { sql } from 'kysely';
@@ -35,6 +36,7 @@ export class AgentChannelService implements OnModuleInit,OnModuleDestroy {
   constructor(private readonly db:DatabaseService,private readonly agent:AgentService,private readonly providers:MessagingChannelProviderRegistry) {}
 
   onModuleInit(){
+    if (!campusRoleRunsJobs()) return;
     // Optional integrations must never delay or abort campus application boot.
     const run=()=>void this.work().catch(()=>this.logger.warn('Channel worker is temporarily unavailable; a bounded retry is scheduled.'));
     this.timer=setInterval(run,config().AGENT_CHANNEL_WORKER_INTERVAL_MS);this.timer.unref();run();

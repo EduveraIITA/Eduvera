@@ -124,6 +124,13 @@ describe.skipIf(!enabled)('Facilities native DT repairs',()=>{
   ]));
   await at(12,()=>act(f,urgentId!,2,'accept'));
   expect((await visible(events[0]!.id,f.user.id)).rows[0]?.visible).toBe(false);
+  const publisher=f.events as unknown as {workerId:string;publishClaimedEvents(ids:string[]):Promise<number>};
+  const ids=events.map(row=>row.id);
+  await db.updateTable('event_outbox').set({published_by:publisher.workerId,claim_expires_at:new Date(Date.now()+30_000)}).where('id','in',ids).execute();
+  expect(await publisher.publishClaimedEvents(ids)).toBe(0);
+  const suppressed=await db.selectFrom('event_outbox').select(['suppressed_at','suppression_reason','published_at','delivery_sequence']).where('id','in',ids).execute();
+  expect(suppressed).toHaveLength(2);
+  expect(suppressed.every(row=>row.suppressed_at&&row.suppression_reason==='source_unavailable'&&row.published_at===null&&row.delivery_sequence===null)).toBe(true);
   await at(20,()=>worker.enqueueDue());
   expect(await notices()).toHaveLength(2);
  },60_000);
