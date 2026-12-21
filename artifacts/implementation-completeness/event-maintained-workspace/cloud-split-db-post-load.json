@@ -1,0 +1,8 @@
+{
+  "max_connections": 100,
+  "dt_role_cap": 24,
+  "active_total": 18,
+  "dt_connections": 6,
+  "dt_active": 1,
+  "note": "Point-in-time observation after bounded authenticated load; includes diagnostic connection."
+}

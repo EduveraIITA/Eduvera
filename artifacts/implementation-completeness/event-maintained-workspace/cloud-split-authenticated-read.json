@@ -1,0 +1,45 @@
+{
+  "origin": "https://app2.thatcampus.com",
+  "startedAt": "2026-12-21T18:31:31.558Z",
+  "checks": [
+    {
+      "path": "/api/v1/workspace",
+      "status": 400,
+      "ms": 260,
+      "shape": false
+    },
+    {
+      "path": "/api/v1/workspace?view=navigation",
+      "status": 400,
+      "ms": 253,
+      "shape": false
+    },
+    {
+      "path": "/api/v1/auth/me/",
+      "status": 200,
+      "ms": 277,
+      "shape": true
+    },
+    {
+      "path": "/api/v1/auth/pro-features/",
+      "status": 200,
+      "ms": 234,
+      "shape": true
+    },
+    {
+      "path": "/api/v1/notifications/?limit=1",
+      "status": 200,
+      "ms": 560,
+      "shape": true
+    }
+  ],
+  "loginStatus": 200,
+  "stream": {
+    "status": 409,
+    "contentType": "application/json; charset=utf-8",
+    "noStore": "private, no-store"
+  },
+  "passed": false,
+  "logoutStatus": 204,
+  "elapsedMs": 1405
+}
