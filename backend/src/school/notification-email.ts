@@ -42,14 +42,23 @@ export async function deliverPendingNotificationMail(db: Db,budget:number) {
   if (!canSend() || budget<1) return 0;
   await sql`UPDATE notifications SET email_delivery_state='unknown' WHERE email_delivery_state='sending'
     AND email_delivery_at<now()-interval '2 minutes'`.execute(db);
+  // The visibility function traverses all owning authorization sources. Never
+  // plan a visibility scan when no verified account has opted in.
+  const enabled=await db.selectFrom('notification_preferences as p').innerJoin('users as u','u.id','p.user_id')
+    .select('p.user_id').where('p.email_enabled_at','is not',null).where('u.is_active','=',true)
+    .where('u.email_verified_at','is not',null).limit(1).executeTakeFirst();
+  if(!enabled)return 0;
   let delivered=0;
   for(let index=0;index<budget;index++){
-    const claimed=(await sql<{id:string;recipient_id:string}>`WITH candidate AS (
+    const claimed=(await sql<{id:string;recipient_id:string}>`WITH eligible AS MATERIALIZED (
       SELECT n.id FROM notifications n JOIN notification_preferences p ON p.user_id=n.recipient_id
       JOIN users u ON u.id=n.recipient_id AND u.is_active AND u.email_verified_at IS NOT NULL
       WHERE p.email_enabled_at IS NOT NULL AND n.created_at>=p.email_enabled_at
         AND n.created_at>now()-interval '24 hours' AND n.read_at IS NULL AND n.email_delivery_state IS NULL
         AND (n.attention_eligible OR n.routine_category IS NULL OR NOT n.routine_category=ANY(p.muted_categories))
+    ), candidate AS (
+      SELECT n.id FROM eligible JOIN notifications n ON n.id=eligible.id
+      WHERE n.email_delivery_state IS NULL AND n.read_at IS NULL
         AND notification_is_currently_visible(n.id,n.recipient_id)
       ORDER BY n.created_at,n.id LIMIT 1 FOR UPDATE OF n SKIP LOCKED
     ) UPDATE notifications n SET email_delivery_state='sending',email_delivery_at=now()
