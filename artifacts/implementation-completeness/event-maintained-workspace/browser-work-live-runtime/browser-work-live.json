@@ -1,0 +1,149 @@
+{
+  "status": "passed",
+  "updates": [
+    {
+      "role": "dc_teacher",
+      "label": "notice-published",
+      "ms": 864,
+      "reads": 1
+    },
+    {
+      "role": "dc_teacher",
+      "label": "notice-acknowledged",
+      "ms": 296,
+      "reads": 1
+    },
+    {
+      "role": "dc_ops",
+      "label": "notice-cancelled",
+      "ms": 805,
+      "reads": 1
+    },
+    {
+      "role": "dc_ops",
+      "label": "repair-reported",
+      "ms": 1016,
+      "reads": 1
+    },
+    {
+      "role": "dc_teacher",
+      "label": "repair-awaiting-verification",
+      "ms": 929,
+      "reads": 1
+    },
+    {
+      "role": "dc_teacher",
+      "label": "repair-verified",
+      "ms": 960,
+      "reads": 1
+    }
+  ],
+  "reads": [
+    {
+      "role": "dc_teacher",
+      "path": "/api/v1/events/stream/",
+      "status": 200,
+      "at": 1797864957501
+    },
+    {
+      "role": "dc_teacher",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797864957780
+    },
+    {
+      "role": "dc_parent",
+      "path": "/api/v1/events/stream/",
+      "status": 200,
+      "at": 1797864958496
+    },
+    {
+      "role": "dc_parent",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797864958791
+    },
+    {
+      "role": "dc_ops",
+      "path": "/api/v1/events/stream/",
+      "status": 200,
+      "at": 1797864960158
+    },
+    {
+      "role": "dc_ops",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797864960397
+    },
+    {
+      "role": "dc_ops",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797864962498
+    },
+    {
+      "role": "dc_teacher",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797864962508
+    },
+    {
+      "role": "dc_teacher",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797864962959
+    },
+    {
+      "role": "dc_ops",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797864963522
+    },
+    {
+      "role": "dc_teacher",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797864963523
+    },
+    {
+      "role": "dc_ops",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797864964528
+    },
+    {
+      "role": "dc_teacher",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797864964540
+    },
+    {
+      "role": "dc_ops",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797864965516
+    },
+    {
+      "role": "dc_teacher",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797864965527
+    },
+    {
+      "role": "dc_ops",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797864966483
+    },
+    {
+      "role": "dc_teacher",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797864966492
+    }
+  ],
+  "errors": [],
+  "unrelatedParentExcluded": true,
+  "repairState": "closed",
+  "unrelatedParentWorkspaceReads": 0
+}

@@ -1,0 +1,44 @@
+{
+  "status": "failed",
+  "updates": [],
+  "reads": [
+    {
+      "role": "dc_teacher",
+      "path": "/api/v1/events/stream/",
+      "status": 200,
+      "at": 1797864805800
+    },
+    {
+      "role": "dc_teacher",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797864806107
+    },
+    {
+      "role": "dc_parent",
+      "path": "/api/v1/events/stream/",
+      "status": 200,
+      "at": 1797864807224
+    },
+    {
+      "role": "dc_parent",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797864807322
+    },
+    {
+      "role": "dc_ops",
+      "path": "/api/v1/events/stream/",
+      "status": 200,
+      "at": 1797864808229
+    },
+    {
+      "role": "dc_ops",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797864808440
+    }
+  ],
+  "errors": [],
+  "failure": "/api/v1/notices returned 403: {\"error\":{\"status\":403,\"code\":\"permission_denied\",\"detail\":\"Staff notices must stay within an assigned class or course audience.\",\"request_id\":\"9d9ab17c-f839-4b56-ae0b-11dad785ffb5\"}}"
+}

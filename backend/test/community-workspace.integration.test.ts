@@ -24,6 +24,9 @@ describe.skipIf(!isolated)("Community Workspace owner reads",()=>{
     db = new DatabaseService();
     const f = await createClassPracticeFixture(db);
     const notices = new NoticesService(db,f.events), schoolId = f.schoolId;
+    // An administrator can also have a staff membership. It must never demote
+    // authoring authority or multiply the recipient row on acknowledgement.
+    await db.insertInto("school_memberships").values({school_id:schoolId,user_id:f.owner.id,role:"staff"}).execute();
     const zone = "Asia/Kolkata", today = institutionLocalDate(zone,new Date());
     const read = (actor:AuthUser) => notices.workspaceSources(actor,schoolId,today,zone,false);
     const publish = async (responseMode:"acknowledgement"|"information",audience:"school_staff"|"school_guardians")=>{
@@ -72,6 +75,9 @@ describe.skipIf(!isolated)("Community Workspace owner reads",()=>{
     const own = (await read(staff)).items.find(item=>item.notice_id===staffNotice.id);
     expect(own).toMatchObject({kind:"response",recipient_role:"staff"});
     expect((await read(f.owner)).items).toContainEqual(expect.objectContaining({notice_id:staffNotice.id,kind:"response"}));
+    const ownerOpened=await notices.open(request(f.owner),staffNotice.id,{});
+    await notices.respond(request(f.owner),staffNotice.id,{expected_revision:ownerOpened.revision,idempotency_key:randomUUID()});
+    expect((await read(f.owner)).items).toContainEqual(expect.objectContaining({notice_id:staffNotice.id,kind:"completed"}));
     expect((await read(f.guardian)).items).not.toContainEqual(expect.objectContaining({notice_id:staffNotice.id}));
     expect((await read(staff)).direct_updates).toBe(true);
     expect(JSON.stringify(own)).not.toContain("Private announcement body");

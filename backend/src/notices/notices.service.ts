@@ -774,7 +774,7 @@ export class NoticesService {
     }
     const memberships = await db.selectFrom("school_memberships").select(["school_id", "role"])
       .where("school_id", "=", schoolId).where("user_id", "=", user.id).where("is_active", "=", true).execute();
-    const direct = memberships.find((membership) => membership.role === "staff" || membership.role === "admin");
+    const direct = memberships.find((membership) => membership.role === "admin") ?? memberships.find((membership) => membership.role === "staff");
     if (direct) return { school_id: schoolId, role: direct.role as "staff" | "admin", guardian_id: null, student_id: null };
     const guardian = (await sql<ActorScope>`SELECT student.school_id,'guardian'::text AS role,parent.id AS guardian_id,student.id AS student_id
       FROM parents parent JOIN guardian_relationships relationship ON relationship.guardian_id=parent.id
@@ -791,11 +791,8 @@ export class NoticesService {
 
   private async manageRole(db: Db, user: AuthUser, schoolId: string): Promise<"staff" | "admin"> {
     if (user.active_school_id && user.active_school_id !== schoolId) throw new ForbiddenException("Choose the school before creating a notice.");
-    const membership = await db.selectFrom("school_memberships").select("role")
-      .where("school_id", "=", schoolId).where("user_id", "=", user.id).where("is_active", "=", true)
-      .where("role", "in", ["staff", "admin"]).executeTakeFirst();
-    if (!membership) throw new ForbiddenException("Only authorized school staff can manage notices.");
-    return membership.role as "staff" | "admin";
+    const scope = await this.responsibilityScope(db, user, schoolId);
+    return scope.role as "staff" | "admin";
   }
 
   private async assertAdministrator(db: Db, user: AuthUser, schoolId: string) {
@@ -1055,9 +1052,9 @@ export class NoticesService {
       ORDER BY recipient.student_id ${lock ? sql`FOR UPDATE` : sql``}
     ` : sql<RecipientRow>`
       SELECT recipient.* FROM school_notice_recipients recipient
-      JOIN school_memberships membership ON membership.user_id=${user.id}::uuid AND membership.school_id=recipient.school_id
-        AND membership.is_active AND membership.role IN ('staff','admin')
       WHERE recipient.notice_id=${noticeId}::uuid AND recipient.user_id=${user.id}::uuid AND recipient.recipient_role IN ('staff','admin')
+        AND EXISTS(SELECT 1 FROM school_memberships membership WHERE membership.user_id=${user.id}::uuid AND membership.school_id=recipient.school_id
+          AND membership.is_active AND membership.role IN ('staff','admin'))
       ${lock ? sql`FOR UPDATE OF recipient` : sql``}
     `;
     return (await query.execute(db)).rows;
