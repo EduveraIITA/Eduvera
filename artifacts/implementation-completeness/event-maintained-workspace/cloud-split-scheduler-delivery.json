@@ -1,0 +1,16 @@
+[
+  {
+    "jsonPayload": {
+      "debugInfo": "URL_CRAWLED. Original HTTP response code number = 204"
+    },
+    "severity": "INFO",
+    "timestamp": "2026-12-21T18:25:12.431441054Z"
+  },
+  {
+    "jsonPayload": {
+      "debugInfo": "URL_CRAWLED. Original HTTP response code number = 204"
+    },
+    "severity": "INFO",
+    "timestamp": "2026-12-21T18:24:47.182929703Z"
+  }
+]

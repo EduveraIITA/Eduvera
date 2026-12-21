@@ -1,0 +1,17 @@
+{
+  "status": {
+    "latestReadyRevisionName": "thatcampus-dt-r-f4750bd21342-split1",
+    "traffic": [
+      {
+        "percent": 100,
+        "revisionName": "thatcampus-dt-r-dbac2cbaa7a7-50781992036-1"
+      },
+      {
+        "revisionName": "thatcampus-dt-r-f4750bd21342-split1",
+        "tag": "dt-candidate",
+        "url": "https://dt-candidate---thatcampus-dt-g4mo4unk4a-el.a.run.app"
+      }
+    ],
+    "url": "https://thatcampus-dt-g4mo4unk4a-el.a.run.app"
+  }
+}

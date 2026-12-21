@@ -1,0 +1,12 @@
+{
+  "status": {
+    "latestReadyRevisionName": "thatcampus-dt-r-f4750bd21342-split1",
+    "traffic": [
+      {
+        "percent": 100,
+        "revisionName": "thatcampus-dt-r-f4750bd21342-split1"
+      }
+    ],
+    "url": "https://thatcampus-dt-g4mo4unk4a-el.a.run.app"
+  }
+}

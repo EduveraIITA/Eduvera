@@ -1,0 +1,13 @@
+
+ ⛅️ wrangler 4.156.0 (update available 4.176.1)
+───────────────────────────────────────────────
+Total Upload: 2.95 KiB / gzip: 1.19 KiB
+Your Worker has access to the following bindings:
+Binding                                                                    Resource                  
+env.DT_ORIGIN_URL ("https://thatcampus-dt-g4mo4unk4a-el.a...")             Environment Variable      
+env.DT_STREAM_ORIGIN_URL ("https://thatcampus-dt-stream-g4mo4unk...")      Environment Variable      
+
+Uploaded thatcampus-dt-edge (11.20 sec)
+Deployed thatcampus-dt-edge triggers (4.46 sec)
+  app2.thatcampus.com (custom domain)
+Current Version ID: c6c1ba08-bb0d-4c8b-97d5-a9d66d769a01

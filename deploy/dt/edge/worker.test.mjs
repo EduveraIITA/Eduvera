@@ -99,3 +99,26 @@ test('split streaming route retains the same public authentication and never sen
     const res=await proxyDigitalTwin(new Request('https://app2.thatcampus.com/api/v1/events/stream/'),{...env,DT_STREAM_ORIGIN_URL:wrong},()=>{throw Error('Must not proxy')});assert.equal(res.status,503);
   }
 });
+
+test('Cloud Run canonical service status URLs route to their matching public role', async () => {
+  const split = {
+    DT_ORIGIN_URL: 'https://thatcampus-dt-g4mo4unk4a-el.a.run.app',
+    DT_STREAM_ORIGIN_URL: 'https://thatcampus-dt-stream-g4mo4unk4a-el.a.run.app',
+  };
+  const calls = [];
+  const send = async request => {
+    calls.push(new URL(request.url).origin);
+    return new Response('ok');
+  };
+  for (const path of ['/readyz', '/api/v1/events/stream']) {
+    const response = await proxyDigitalTwin(new Request('https://app2.thatcampus.com' + path), split, send);
+    assert.equal(response.status, 200);
+  }
+  assert.deepEqual(calls, [split.DT_ORIGIN_URL, split.DT_STREAM_ORIGIN_URL]);
+  const denied = await proxyDigitalTwin(new Request('https://app2.thatcampus.com/api/v1/events/stream'), {
+    ...split,
+    DT_STREAM_ORIGIN_URL: 'https://thatcampus-dt-outbox-g4mo4unk4a-el.a.run.app',
+  }, send);
+  assert.equal(denied.status, 503);
+  assert.equal(calls.length, 2);
+});

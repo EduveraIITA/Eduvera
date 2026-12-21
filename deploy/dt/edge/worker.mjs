@@ -13,8 +13,8 @@ export async function proxyDigitalTwin(request, env, send = fetch) {
   const configuredOrigin = streamRole ? env.DT_STREAM_ORIGIN_URL : env.DT_ORIGIN_URL;
   let origin;
   try { origin = new URL(configuredOrigin); } catch { return unavailable(request.method); }
-  const allowedHost = streamRole ? /^thatcampus-dt-stream-[a-z0-9-]+\.(?:asia-south1\.)?run\.app$/
-    : /^thatcampus-dt-(?!stream-|worker-|outbox-)[a-z0-9-]+\.(?:asia-south1\.)?run\.app$/;
+  const allowedHost = streamRole ? /^thatcampus-dt-stream-[a-z0-9-]+\.(?:(?:asia-south1|a)\.)?run\.app$/
+    : /^thatcampus-dt-(?!stream-|worker-|outbox-)[a-z0-9-]+\.(?:(?:asia-south1|a)\.)?run\.app$/;
   if (origin.protocol !== 'https:' || origin.username || origin.password || origin.pathname !== '/' || origin.port || origin.search || origin.hash
     || !allowedHost.test(origin.hostname)) return unavailable(request.method);
   const target = new URL(incoming.pathname + incoming.search, origin);

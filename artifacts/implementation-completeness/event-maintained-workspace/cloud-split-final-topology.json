@@ -1,0 +1,98 @@
+{
+  "topology": {
+    "origins": {
+      "api": "https://thatcampus-dt-g4mo4unk4a-el.a.run.app",
+      "stream": "https://thatcampus-dt-stream-g4mo4unk4a-el.a.run.app",
+      "worker": "https://thatcampus-dt-worker-g4mo4unk4a-el.a.run.app",
+      "outbox": "https://thatcampus-dt-outbox-g4mo4unk4a-el.a.run.app"
+    },
+    "envelope": {
+      "roles": {
+        "api": 4,
+        "stream": 3,
+        "worker": 2,
+        "outbox": 2
+      },
+      "steady": 11,
+      "overlapping": 22,
+      "approvedDtConnections": 24,
+      "steadyFits": true,
+      "overlappingFits": true
+    },
+    "image": "asia-south1-docker.pkg.dev/eduera-511111/thatcampus-dt/app@sha256:e8a7bd707dbb69688758f92beb72c2b9b77d3c069b30b0e775962a8e8ca003a3"
+  },
+  "roles": {
+    "api": {
+      "ready": true,
+      "releaseSha": "f4750bd21342924420050882a68c26fe3217156f"
+    },
+    "stream": {
+      "ready": true,
+      "releaseSha": "f4750bd21342924420050882a68c26fe3217156f"
+    },
+    "worker": {
+      "ready": true,
+      "releaseSha": "f4750bd21342924420050882a68c26fe3217156f"
+    },
+    "outbox": {
+      "ready": true,
+      "releaseSha": "f4750bd21342924420050882a68c26fe3217156f"
+    }
+  },
+  "wake": {
+    "subscription": "projects/eduera-511111/subscriptions/thatcampus-dt-outbox-push",
+    "scheduler": "projects/eduera-511111/locations/asia-south1/jobs/thatcampus-dt-outbox-reconcile",
+    "intervalSeconds": 60
+  },
+  "publicSmoke": {
+    "release": true,
+    "ready": true,
+    "expo": true,
+    "deepLink": true,
+    "scripts": 3,
+    "wasm": true,
+    "anonymousRefusal": true,
+    "nativeValidation": true
+  },
+  "traffic": [
+    {
+      "name": "thatcampus-dt",
+      "traffic": [
+        {
+          "percent": 100,
+          "revisionName": "thatcampus-dt-r-f4750bd21342-split1"
+        }
+      ]
+    },
+    {
+      "name": "thatcampus-dt-stream",
+      "traffic": [
+        {
+          "latestRevision": true,
+          "percent": 100,
+          "revisionName": "thatcampus-dt-stream-00001-5vp"
+        }
+      ]
+    },
+    {
+      "name": "thatcampus-dt-worker",
+      "traffic": [
+        {
+          "latestRevision": true,
+          "percent": 100,
+          "revisionName": "thatcampus-dt-worker-00001-8jh"
+        }
+      ]
+    },
+    {
+      "name": "thatcampus-dt-outbox",
+      "traffic": [
+        {
+          "latestRevision": true,
+          "percent": 100,
+          "revisionName": "thatcampus-dt-outbox-00002-psm"
+        }
+      ]
+    }
+  ]
+}

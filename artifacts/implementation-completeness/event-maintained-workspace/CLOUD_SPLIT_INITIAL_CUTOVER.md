@@ -1,0 +1,13 @@
+# Initial cloud cutover
+
+21 December 2026. The owner approved the split DT Core topology and the 24-connection runtime role budget. The existing Cloud SQL regional HA instance and machine tier were retained.
+
+The immutable build f4750bd21342924420050882a68c26fe3217156f, digest e8a7bd707dbb69688758f92beb72c2b9b77d3c069b30b0e775962a8e8ca003a3, passed Cloud Build, the tagged API candidate smoke, and migration execution thatcampus-dt-migrate-5fjn7 (one successful task). All four roles subsequently passed the live runtime verifier; the customer API and public application passed the full packaging and anonymous-authentication smoke. The exact serving revisions, image, routing, connection envelope and private role authorization results are retained in cloud-split-final-topology.json.
+
+The managed Pub/Sub push recovered from transient authorization propagation and acknowledged a wake with HTTP 204. Independently, Cloud Scheduler reported HTTP 204 for its authenticated reconciliation. Both delivery receipts are retained. All services have a maximum of one instance. Only the worker maintains a minimum of one. The planned steady-state DT allowance is 11 connections, with 22 during full revision overlap, within the approved role cap of 24.
+
+The initial Cloudflare deployment used the canonical Cloud Run status origin, which exposed an untested host-suffix validation case and briefly returned HTTP 503. The edge allowlist was corrected, deployed and verified with the actual canonical service origins. A regression test covers both API and stream canonical origins and rejects the private outbox. Public readiness returned HTTP 200 before the API traffic cutover. The final 52 release and edge tests passed. The exact production API release marker was verified after promotion.
+
+Google Cloud Console project-level report for Eduera showed ₹0.00 net cost, ₹8,307.92 savings and ₹0.00 forecast for 1–21 December. The signed-in account has project-level billing access but no access to the billing-account view exposing the remaining trial credit. No specific remaining credit balance or future zero charge is claimed.
+
+The 24-stream 144-request authenticated exercise and affected-role browser tests in MODULE_EVENT_COVERAGE.md were performed with an isolated synthetic fixture before the cutover. Post-cutover production role, anonymous authentication, static asset and managed delivery probes are verified. The previously approved synthetic live account credentials are unavailable for a fresh authenticated production load run at this point. A production event-mutation/load acceptance remains outstanding.

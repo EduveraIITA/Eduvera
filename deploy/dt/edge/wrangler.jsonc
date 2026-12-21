@@ -16,7 +16,8 @@
     }
   ],
   "vars": {
-    "DT_ORIGIN_URL": "https://thatcampus-dt-367469594690.asia-south1.run.app"
+    "DT_ORIGIN_URL": "https://thatcampus-dt-g4mo4unk4a-el.a.run.app",
+    "DT_STREAM_ORIGIN_URL": "https://thatcampus-dt-stream-g4mo4unk4a-el.a.run.app"
   },
   "cache": {
     "enabled": false

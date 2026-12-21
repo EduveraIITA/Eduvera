@@ -1,0 +1,24 @@
+{
+  "metadata": {
+    "annotations": {
+      "run.googleapis.com/client-name": "gcloud",
+      "run.googleapis.com/client-version": "588.0.0",
+      "run.googleapis.com/ingress": "all",
+      "run.googleapis.com/ingress-status": "all",
+      "run.googleapis.com/maxScale": "1",
+      "run.googleapis.com/operation-id": "bb4386f9-60e6-4043-b81e-935465619c23",
+      "run.googleapis.com/urls": "[\"https://thatcampus-dt-367469594690.asia-south1.run.app\",\"https://thatcampus-dt-g4mo4unk4a-el.a.run.app\"]",
+      "serving.knative.dev/creator": "abhishek.yadav2440@gmail.com",
+      "serving.knative.dev/lastModifier": "abhishek.yadav2440@gmail.com"
+    }
+  },
+  "status": {
+    "latestReadyRevisionName": "thatcampus-dt-r-f4750bd21342-split1",
+    "traffic": [
+      {
+        "percent": 100,
+        "revisionName": "thatcampus-dt-r-f4750bd21342-split1"
+      }
+    ]
+  }
+}

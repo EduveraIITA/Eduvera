@@ -1,0 +1,13 @@
+{
+  "metadata": {
+    "name": "thatcampus-dt-migrate"
+  },
+  "status": {
+    "conditions": [
+      {
+        "status": "True",
+        "type": "Ready"
+      }
+    ]
+  }
+}

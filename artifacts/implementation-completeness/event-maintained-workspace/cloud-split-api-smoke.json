@@ -1,0 +1,10 @@
+{
+  "release": true,
+  "ready": true,
+  "expo": true,
+  "deepLink": true,
+  "scripts": 3,
+  "wasm": true,
+  "anonymousRefusal": true,
+  "nativeValidation": true
+}

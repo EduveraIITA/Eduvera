@@ -1,0 +1,34 @@
+{
+  "metadata": {
+    "name": "thatcampus-dt-migrate-5fjn7"
+  },
+  "status": {
+    "conditions": [
+      {
+        "lastTransitionTime": "2026-12-21T18:21:22.350359Z",
+        "message": "Execution completed successfully in 8.32s.",
+        "status": "True",
+        "type": "Completed"
+      },
+      {
+        "lastTransitionTime": "2026-12-21T18:21:11.827277Z",
+        "message": "Provisioned imported containers.",
+        "status": "True",
+        "type": "ResourcesAvailable"
+      },
+      {
+        "lastTransitionTime": "2026-12-21T18:21:15.910632Z",
+        "message": "Started deployed execution in 4.08s.",
+        "status": "True",
+        "type": "Started"
+      },
+      {
+        "lastTransitionTime": "2026-12-21T18:21:11.699556Z",
+        "message": "Imported container image.",
+        "status": "True",
+        "type": "ContainerReady"
+      }
+    ],
+    "succeededCount": 1
+  }
+}
