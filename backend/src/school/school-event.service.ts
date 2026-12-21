@@ -25,7 +25,7 @@ import { postgresClientConnectionConfig } from "../database/connection-policy.js
 import type { Database } from "../database/types.js";
 import { ExecutionDataPlaneScope } from "../database/execution-data-plane.js";
 import { CAMPUS_MODEL_CORE_PORT, type CampusModelCorePort } from "../campus-model-core/campus-model-core.port.js";
-import { COORDINATION_RUNTIME_PORT, type CoordinationRuntimePort } from "../campus-model-core/coordination-runtime.port.js";
+import { acceptedSourceEventExists, COORDINATION_RUNTIME_PORT, type CoordinationRuntimePort } from "../campus-model-core/coordination-runtime.port.js";
 import {
   executionRealtimeBinding,
   executionRealtimeCursor,
@@ -38,8 +38,7 @@ type Db = Kysely<Database> | Transaction<Database>;
 
 const BROKER_CHANNEL = "omnischool_school_events_v1";
 const HEARTBEAT_MS = 20_000;
-const CLEANUP_MS = 60_000;
-const OVERDUE_REGISTER_CHECK_MS = 60_000;
+const LIVE_MAINTENANCE_INTERVAL_MS = 60_000;
 const MAX_EVENT_ATTEMPTS = 10;
 
 interface EventEnvelope {
@@ -157,8 +156,7 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
   private broker: PgClient | undefined;
   private workerTimer?: ReturnType<typeof setInterval>;
   private heartbeatTimer?: ReturnType<typeof setInterval>;
-  private cleanupTimer?: ReturnType<typeof setInterval>;
-  private overdueRegisterTimer?: ReturnType<typeof setInterval>;
+  private liveMaintenanceTimer?: ReturnType<typeof setInterval>;
   private liveMaintenanceRunning = false;
   private reconnectTimer: ReturnType<typeof setTimeout> | undefined;
   private reconnectAttempt = 0;
@@ -196,12 +194,9 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
     this.workerTimer.unref();
     this.heartbeatTimer = setInterval(() => { void this.heartbeatAndValidateSessions(); }, HEARTBEAT_MS);
     this.heartbeatTimer.unref();
-    this.cleanupTimer = setInterval(() => { void this.cleanupExpiredEvents(); }, CLEANUP_MS);
-    this.cleanupTimer.unref();
-    this.overdueRegisterTimer = setInterval(() => { void this.runLiveMaintenance(); }, OVERDUE_REGISTER_CHECK_MS);
-    this.overdueRegisterTimer.unref();
+    this.liveMaintenanceTimer = setInterval(() => { void this.runLiveMaintenance(); }, LIVE_MAINTENANCE_INTERVAL_MS);
+    this.liveMaintenanceTimer.unref();
     void this.runLiveMaintenance();
-    void this.cleanupExpiredEvents();
     void this.publishPending();
   }
 
@@ -212,8 +207,7 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
     this.brokerReady = false;
     if (this.workerTimer) clearInterval(this.workerTimer);
     if (this.heartbeatTimer) clearInterval(this.heartbeatTimer);
-    if (this.cleanupTimer) clearInterval(this.cleanupTimer);
-    if (this.overdueRegisterTimer) clearInterval(this.overdueRegisterTimer);
+    if (this.liveMaintenanceTimer) clearInterval(this.liveMaintenanceTimer);
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
     for (const client of this.clients.values()) this.closeClient(client);
     this.clients.clear();
@@ -766,7 +760,7 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
     const coordinationRuntime = this.coordinationRuntime;
     if (!coordinationRuntime) return 0;
     return this.db.transaction().execute(async (db) => {
-      const candidates = await sql<{
+      const { rows: work } = await sql<{
         outbox_id: string;
         school_id: string;
         event_type: "attendance.register.overdue" | "attendance.session.overdue";
@@ -799,18 +793,10 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
               OR (outbox.event_type='attendance.register.overdue' AND migrated.source_kind='daily_class'
                 AND migrated.source_id=concat(outbox.payload->>'class_section_id',':',outbox.payload->>'term_id',':',outbox.payload->>'date'))
             ))
+        AND NOT ${acceptedSourceEventExists(sql`outbox.school_id`, sql`outbox.id`)}
         ORDER BY outbox.created_at,outbox.id
-        LIMIT ${Math.max(1, Math.min(500, Math.trunc(batchSize) * 4))}
+        LIMIT ${Math.max(1, Math.min(500, Math.trunc(batchSize)))}
         FOR UPDATE OF outbox SKIP LOCKED`.execute(db);
-      const work: typeof candidates.rows = [];
-      for (const candidate of candidates.rows) {
-        const alreadyCoordinated = await coordinationRuntime.hasAcceptedSourceEvent(db, {
-          school_id: candidate.school_id,
-          source_outbox_event_id: candidate.outbox_id,
-        });
-        if (!alreadyCoordinated) work.push(candidate);
-        if (work.length >= batchSize) break;
-      }
       for (const item of work) {
         const occurredAt = new Date(item.occurred_at).toISOString();
         const date = typeof item.payload.date === "string" ? item.payload.date : occurredAt.slice(0, 10);
@@ -946,7 +932,13 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
     } catch (error) {
       this.logger.warn(`Scheduled domain work failed: ${error instanceof Error ? error.message : String(error)}`);
     } finally {
-      this.liveMaintenanceRunning = false;
+      try {
+        // Retention filters expired events on reads; cleanup can safely follow
+        // the domain work without occupying another connection.
+        if (!this.shuttingDown) await this.cleanupExpiredEvents();
+      } finally {
+        this.liveMaintenanceRunning = false;
+      }
     }
   }
 
