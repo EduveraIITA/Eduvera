@@ -125,42 +125,53 @@ export async function readAssignmentsReadiness(db: Db, identities: HumanAgentIde
   const base = { actor_user_id: user.id, environment_namespace_id: world?.namespace_id ?? `live:${schoolId}`, evaluated_at: now.toISOString(), requires_recheck: true as const };
   const identity = await identityFor(db, identities, user, schoolId);
   if (!identity) return { can_setup: false, contexts, academic_person_id: null, operation: { ...base, action: "unavailable", state: "unavailable", scope: null, source_revision: null, destination: assignmentsHubPath } satisfies AssignmentsOperationReadiness };
-  const academic = (await sql<{ available: boolean }>`SELECT EXISTS(
-    SELECT 1 FROM learning_offering_enrollments enrollment JOIN learning_offerings offering ON offering.school_id=enrollment.school_id AND offering.id=enrollment.offering_id
-    JOIN learning_offering_academic_contexts binding ON binding.school_id=offering.school_id AND binding.offering_id=offering.id JOIN schools school ON school.id=enrollment.school_id
-    WHERE enrollment.school_id=${schoolId}::uuid AND enrollment.person_id=${identity.person_id}::uuid AND offering.state='active'
-      AND enrollment.starts_on<=(${now}::timestamptz AT TIME ZONE school.timezone)::date
-      AND(enrollment.ends_on IS NULL OR enrollment.ends_on>(${now}::timestamptz AT TIME ZONE school.timezone)::date)
-    UNION ALL SELECT 1 FROM assessment_publication_results result WHERE result.school_id=${schoolId}::uuid AND result.person_id=${identity.person_id}::uuid AND result.student_id IS NULL
-    UNION ALL SELECT 1 FROM grading_report_students report JOIN grading_report_batches batch ON batch.school_id=report.school_id AND batch.id=report.batch_id AND batch.status='published'
-      WHERE report.school_id=${schoolId}::uuid AND report.person_id=${identity.person_id}::uuid AND report.student_id IS NULL
-  ) AS available`.execute(db)).rows[0]!.available;
-  const academicPersonId = academic ? identity.person_id : null;
-  const canSetup = Boolean(await db.selectFrom("school_memberships").select("id").where("school_id", "=", schoolId).where("user_id", "=", user.id).where("is_active", "=", true).where("role", "=", "admin").executeTakeFirst());
-  const classes = (await sql<{ id: string; label: string }>`SELECT DISTINCT section.id,concat('Class ',section.grade,section.section) AS label
+  const facts=(await sql<{
+    academic:boolean;can_setup:boolean;learner:boolean;resume_path:string|null;
+    classes:Array<{id:string;label:string}>;
+    offerings:Array<{id:string;name:string;can_publish:boolean;can_review:boolean}>;
+  }>`WITH campus AS MATERIALIZED (
+    SELECT id,(${now}::timestamptz AT TIME ZONE timezone)::date AS today FROM schools WHERE id=${schoolId}::uuid
+  ), registered AS MATERIALIZED (
+    SELECT enrollment.offering_id FROM learning_offering_enrollments enrollment
+    JOIN learning_offerings offering ON offering.id=enrollment.offering_id AND offering.school_id=enrollment.school_id
+    JOIN campus ON campus.id=enrollment.school_id
+    WHERE enrollment.person_id=${identity.person_id}::uuid AND offering.state='active'
+      AND enrollment.starts_on<=campus.today AND (enrollment.ends_on IS NULL OR enrollment.ends_on>campus.today)
+  ), classrooms AS (
+    SELECT DISTINCT section.id,concat('Class ',section.grade,section.section) AS label
     FROM staff_role_bindings binding JOIN staff_profiles staff ON staff.school_id=binding.school_id AND staff.user_id=binding.user_id
-    JOIN class_sections section ON section.id=binding.scope_id AND section.school_id=binding.school_id JOIN schools campus ON campus.id=binding.school_id
-    WHERE binding.school_id=${schoolId}::uuid AND binding.user_id=${user.id}::uuid AND staff.person_id=${identity.person_id}::uuid AND staff.status='active'
+    JOIN class_sections section ON section.id=binding.scope_id AND section.school_id=binding.school_id
+    JOIN campus ON campus.id=binding.school_id
+    WHERE binding.user_id=${user.id}::uuid AND staff.person_id=${identity.person_id}::uuid AND staff.status='active'
       AND binding.context_kind='class' AND binding.status='active' AND binding.role_active AND 'learning.assignments.manage'=ANY(binding.permissions)
-      AND (${now}::timestamptz AT TIME ZONE campus.timezone)::date>=binding.starts_on
-      AND (binding.ends_on IS NULL OR (${now}::timestamptz AT TIME ZONE campus.timezone)::date<=binding.ends_on) ORDER BY label,section.id LIMIT 100`.execute(db)).rows;
-  for (const row of classes) contexts.push({ kind: "class", id: row.id, label: row.label, href: `${assignmentsHubPath}?scope=class&class_section_id=${row.id}`, can_manage: true, can_publish: true, can_review: true });
-  const offerings = (await sql<{ id: string; name: string; can_publish: boolean; can_review: boolean }>`SELECT offering.id,offering.name,bool_or(appointment.can_publish) AS can_publish,bool_or(appointment.can_review) AS can_review
+      AND campus.today>=binding.starts_on AND (binding.ends_on IS NULL OR campus.today<=binding.ends_on)
+    ORDER BY label,section.id LIMIT 100
+  ), teaching AS (
+    SELECT offering.id,offering.name,bool_or(appointment.can_publish) AS can_publish,bool_or(appointment.can_review) AS can_review
     FROM learning_offerings offering JOIN learning_offering_teaching_assignments appointment ON appointment.school_id=offering.school_id AND appointment.offering_id=offering.id
-    JOIN schools campus ON campus.id=offering.school_id WHERE offering.school_id=${schoolId}::uuid AND offering.state='active' AND appointment.person_id=${identity.person_id}::uuid
-      AND appointment.starts_on<=(${now}::timestamptz AT TIME ZONE campus.timezone)::date
-      AND (appointment.ends_on IS NULL OR appointment.ends_on>(${now}::timestamptz AT TIME ZONE campus.timezone)::date)
-    GROUP BY offering.id ORDER BY offering.name,offering.id LIMIT 100`.execute(db)).rows;
-  for (const row of offerings) contexts.push({ kind: "offering", id: row.id, label: row.name, href: `${assignmentsHubPath}?scope=offering&offering_id=${row.id}`, can_manage: row.can_publish, can_publish: row.can_publish, can_review: row.can_review });
-  const learner = await db.selectFrom("learning_assignment_audience as audience").innerJoin("learning_assignments as assignment", "assignment.id", "audience.assignment_id")
-    .select("audience.person_id").where("audience.school_id", "=", schoolId).where("audience.person_id", "=", identity.person_id).where("assignment.context_kind", "=", "learning_offering").executeTakeFirst();
-  const registered = (await sql<{ id: string }>`SELECT enrollment.id FROM learning_offering_enrollments enrollment JOIN learning_offerings offering ON offering.id=enrollment.offering_id AND offering.school_id=enrollment.school_id
-    JOIN schools campus ON campus.id=enrollment.school_id WHERE enrollment.school_id=${schoolId}::uuid AND enrollment.person_id=${identity.person_id}::uuid AND offering.state='active'
-      AND enrollment.starts_on<=(${now}::timestamptz AT TIME ZONE campus.timezone)::date
-      AND(enrollment.ends_on IS NULL OR enrollment.ends_on>(${now}::timestamptz AT TIME ZONE campus.timezone)::date) LIMIT 1`.execute(db)).rows[0];
-  if (learner || registered) contexts.push({ kind: "person", id: identity.person_id, label: "My assignments", href: `${assignmentsHubPath}?scope=person&person_id=${identity.person_id}`, can_manage: false });
-  const retained = await db.selectFrom("progressive_onboarding_workspaces").select("resume_path").where("school_id", "=", schoolId).where("owner_user_id", "=", user.id).where("resume_goal_key", "=", "assignments").executeTakeFirst();
-  const preferred = retained ? await resolveAssignmentContinuation(db, identities, user, schoolId, retained.resume_path) : null;
+    JOIN campus ON campus.id=offering.school_id WHERE offering.state='active' AND appointment.person_id=${identity.person_id}::uuid
+      AND appointment.starts_on<=campus.today AND (appointment.ends_on IS NULL OR appointment.ends_on>campus.today)
+    GROUP BY offering.id ORDER BY offering.name,offering.id LIMIT 100
+  ) SELECT EXISTS(
+    SELECT 1 FROM registered enrollment JOIN learning_offering_academic_contexts binding ON binding.school_id=campus.id AND binding.offering_id=enrollment.offering_id
+    UNION ALL SELECT 1 FROM assessment_publication_results result WHERE result.school_id=campus.id AND result.person_id=${identity.person_id}::uuid AND result.student_id IS NULL
+    UNION ALL SELECT 1 FROM grading_report_students report JOIN grading_report_batches batch ON batch.school_id=report.school_id AND batch.id=report.batch_id AND batch.status='published'
+      WHERE report.school_id=campus.id AND report.person_id=${identity.person_id}::uuid AND report.student_id IS NULL
+  ) AS academic,
+    EXISTS(SELECT 1 FROM school_memberships member WHERE member.school_id=campus.id AND member.user_id=${user.id}::uuid AND member.is_active AND member.role='admin') AS can_setup,
+    (EXISTS(SELECT 1 FROM registered) OR EXISTS(SELECT 1 FROM learning_assignment_audience audience
+      JOIN learning_assignments assignment ON assignment.id=audience.assignment_id
+      WHERE audience.school_id=campus.id AND audience.person_id=${identity.person_id}::uuid AND assignment.context_kind='learning_offering')) AS learner,
+    (SELECT workspace.resume_path FROM progressive_onboarding_workspaces workspace
+      WHERE workspace.school_id=campus.id AND workspace.owner_user_id=${user.id}::uuid AND workspace.resume_goal_key='assignments' LIMIT 1) AS resume_path,
+    COALESCE((SELECT jsonb_agg(classrooms ORDER BY label,id) FROM classrooms),'[]'::jsonb) AS classes,
+    COALESCE((SELECT jsonb_agg(teaching ORDER BY name,id) FROM teaching),'[]'::jsonb) AS offerings
+  FROM campus`.execute(db)).rows[0]!;
+  const academicPersonId=facts.academic?identity.person_id:null,canSetup=facts.can_setup;
+  for (const row of facts.classes) contexts.push({ kind: "class", id: row.id, label: row.label, href: `${assignmentsHubPath}?scope=class&class_section_id=${row.id}`, can_manage: true, can_publish: true, can_review: true });
+  for (const row of facts.offerings) contexts.push({ kind: "offering", id: row.id, label: row.name, href: `${assignmentsHubPath}?scope=offering&offering_id=${row.id}`, can_manage: row.can_publish, can_publish: row.can_publish, can_review: row.can_review });
+  if (facts.learner) contexts.push({ kind: "person", id: identity.person_id, label: "My assignments", href: `${assignmentsHubPath}?scope=person&person_id=${identity.person_id}`, can_manage: false });
+  const preferred = facts.resume_path ? await resolveAssignmentContinuation(db, identities, user, schoolId, facts.resume_path) : null;
   if (preferred) return { can_setup: canSetup, contexts, academic_person_id: academicPersonId, operation: { ...base, action: preferred.source.state === "draft" ? "continue" : "view", state: preferred.source.state,
     scope: { kind: "assignment", id: preferred.source.id }, source_revision: preferred.source.revision, destination: preferred.path,
     ...(preferred.recovery ? { recovery: preferred.recovery } : {}) } satisfies AssignmentsOperationReadiness };

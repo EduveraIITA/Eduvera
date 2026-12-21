@@ -1,3 +1,4 @@
+import type { WorkspaceCommunityProjectionInput } from "../campus-model-core/workspace-community-projection.js";
 import { operationalDiscovery } from "../campus-model-core/workspace-operational-discovery.js";
 import { executionRealtimeBinding, executionRealtimeCursor } from "../school/execution-realtime.js";
 import { liveSessionExecutionEnvironment } from "../auth/session-execution-environment.js";
@@ -72,9 +73,9 @@ export class WorkspaceRepository {
     @Optional() @Inject(HUMAN_AGENT_IDENTITY_PORT) private readonly identities?: HumanAgentIdentityPort,
   ) {}
 
-  operationalDiscovery(user: AuthUser, snapshot: WorkspaceRepositorySnapshot, at: Date) {
+  operationalDiscovery(user: AuthUser, snapshot: WorkspaceRepositorySnapshot, at: Date, community:WorkspaceCommunityProjectionInput|null=null) {
     if (!snapshot.read_authority) return null;
-    return operationalDiscovery(this.db,user,snapshot.read_authority,at);
+    return operationalDiscovery(this.db,user,snapshot.read_authority,at,community);
   }
 
   attendanceTaskPlaces(schoolId: string, messages: readonly { id: string; payload: unknown }[]) {

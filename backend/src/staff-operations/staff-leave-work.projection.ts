@@ -69,35 +69,47 @@ export class StaffLeaveWorkProjection {
       const empty: StaffLeaveDiscovery = { has_personal_staff_work: false, can_review_staff_leave: false, coverage_available: false, source_revisions: [] };
       const identity = await resolveWorkspaceReadActor(this.identities, db, { school_id: schoolId, user_id: user.id, at: at.toISOString() });
       if (!identity.acting) return empty;
-      const memberships = await db.selectFrom("school_memberships").select(["id", "role"]).where("school_id", "=", schoolId)
-        .where("user_id", "=", user.id).where("is_active", "=", true).where("role", "in", ["admin", "staff"]).execute();
-      if (!memberships.length) return empty;
-      const sourceRevisions = memberships.map(membership => `membership:${membership.id}:${membership.role}`).sort();
-      let personal = false, reviewer = false;
-      let activeProfileId: string | null = null;
-      if (memberships.some(membership => membership.role === "staff")) {
-        const profile = await db.selectFrom("staff_profiles").select(["id", "revision", "status"]).where("school_id", "=", schoolId)
-          .where("user_id", "=", user.id).where("person_id", "=", identity.person_id).where("status", "!=", "inactive").executeTakeFirst();
-        if (profile) { personal = true; activeProfileId = profile.status === "active" ? profile.id : null; sourceRevisions.push(`staff-profile:${profile.id}:${profile.revision}`); }
-      }
-      try {
-        const authority = await this.authority.assertDecisionAuthority(db, schoolId, "staff_leave_decision", user.id, at);
-        if (authority.person.id === identity.person_id) {
-          reviewer = true;
-          sourceRevisions.push(`leave-rule:${authority.rule.id}:${authority.rule.revision}`,
-            `leave-office:${authority.office.id}:${authority.office.revision}`,
-            `leave-appointment:${authority.appointment.id}:${authority.appointment.revision}`,
-            ...authority.sources.map(source => `leave-source:${source.id}:${source.revision}`).sort());
+      const facts=(await sql<{
+        memberships:Array<{id:string;role:string}>;profile:{id:string;revision:number;status:string}|null;
+        coverage:{total:number;latest_revision:number;latest_update:string|null};candidate_reviewer:boolean;
+      }>`WITH memberships AS MATERIALIZED (
+        SELECT id,role FROM school_memberships WHERE school_id=${schoolId}::uuid AND user_id=${user.id}::uuid
+          AND is_active AND role IN('admin','staff')
+      ), profile AS MATERIALIZED (
+        SELECT id,revision,status FROM staff_profiles WHERE school_id=${schoolId}::uuid AND user_id=${user.id}::uuid
+          AND person_id=${identity.person_id}::uuid AND status<>'inactive'
+          AND EXISTS(SELECT 1 FROM memberships WHERE role='staff') LIMIT 1
+      ), coverage AS (
+        SELECT count(*)::int AS total,coalesce(max(task.revision),0)::int AS latest_revision,max(task.updated_at)::text AS latest_update
+        FROM staff_coverage_tasks task WHERE task.school_id=${schoolId}::uuid AND (
+          EXISTS(SELECT 1 FROM memberships WHERE role='admin') OR EXISTS(SELECT 1 FROM profile WHERE status='active'
+            AND profile.id IN(task.absent_staff_profile_id,task.replacement_staff_profile_id)))
+      ) SELECT COALESCE((SELECT jsonb_agg(memberships) FROM memberships),'[]'::jsonb) AS memberships,
+        (SELECT to_jsonb(profile) FROM profile) AS profile,(SELECT to_jsonb(coverage) FROM coverage) AS coverage,
+        EXISTS(SELECT 1 FROM institution_decision_matter_rules rule JOIN institution_governance_appointments appointment
+          ON appointment.school_id=rule.school_id AND appointment.office_id=rule.decision_office_id
+          WHERE rule.school_id=${schoolId}::uuid AND rule.code='staff_leave_decision' AND rule.status='confirmed'
+            AND appointment.status='active' AND appointment.linked_user_id=${user.id}::uuid AND appointment.person_id=${identity.person_id}::uuid) AS candidate_reviewer`.execute(db)).rows[0]!;
+      if (!facts.memberships.length) return empty;
+      const sourceRevisions=facts.memberships.map(membership=>`membership:${membership.id}:${membership.role}`).sort();
+      const personal=Boolean(facts.profile);
+      let reviewer=false;
+      if (facts.profile) sourceRevisions.push(`staff-profile:${facts.profile.id}:${facts.profile.revision}`);
+      if (facts.candidate_reviewer) {
+        try {
+          const authority = await this.authority.assertDecisionAuthority(db, schoolId, "staff_leave_decision", user.id, at);
+          if (authority.person.id === identity.person_id) {
+            reviewer = true;
+            sourceRevisions.push(`leave-rule:${authority.rule.id}:${authority.rule.revision}`,
+              `leave-office:${authority.office.id}:${authority.office.revision}`,
+              `leave-appointment:${authority.appointment.id}:${authority.appointment.revision}`,
+              ...authority.sources.map(source => `leave-source:${source.id}:${source.revision}`).sort());
+          }
+        } catch (error) {
+          if (!(error instanceof ForbiddenException || error instanceof ConflictException || error instanceof NotFoundException)) throw error;
         }
-      } catch (error) {
-        if (!(error instanceof ForbiddenException || error instanceof ConflictException || error instanceof NotFoundException)) throw error;
       }
-      const administrator = memberships.some(membership => membership.role === "admin");
-      const coverage = (await sql<{ total: number; latest_revision: number; latest_update: string | null }>`SELECT count(*)::int AS total,
-          coalesce(max(task.revision),0)::int AS latest_revision,max(task.updated_at)::text AS latest_update
-        FROM staff_coverage_tasks task WHERE task.school_id=${schoolId}::uuid AND (${administrator}
-          OR (${activeProfileId}::uuid IS NOT NULL AND (task.absent_staff_profile_id=${activeProfileId}::uuid
-            OR task.replacement_staff_profile_id=${activeProfileId}::uuid)))`.execute(db)).rows[0]!;
+      const coverage=facts.coverage;
       if (coverage.total) sourceRevisions.push(`coverage:${coverage.total}:${coverage.latest_revision}:${coverage.latest_update}`);
       return { has_personal_staff_work: personal, can_review_staff_leave: reviewer, coverage_available: coverage.total > 0, source_revisions: sourceRevisions };
     });

@@ -1,5 +1,6 @@
+import { currentPersonRecipients } from "../src/campus-model-core/human-agent-account-projections.js";
 import { randomUUID } from "node:crypto";
-import { Kysely, PostgresDialect } from "kysely";
+import { Kysely, PostgresDialect, sql } from "kysely";
 import { Pool, types } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { executionEnvironmentStorage } from "../src/campus-model-core/execution-time.runtime.js";
@@ -21,6 +22,28 @@ beforeAll(()=>{process.env.INVITATION_EMAIL_ENABLED="false"});
 afterAll(()=>db.destroy());
 
 describe.skipIf(!enabled)("Core batched operational discovery",()=>{
+  it("keeps canonical recipient batches identical to exact current identity and rejects revoked membership",async()=>{
+    const f=await createFacilitiesFixture(db);
+    const people=[f.custodianPersonId,f.borrowerPersonId,randomUUID()];
+    await f.run(async()=>{
+      const compare=()=>db.transaction().execute(async tx=>{
+        const at=new Date(f.now),batch=await currentPersonRecipients(tx,f.schoolId,[...people,people[0]!],at);
+        for(const person of people){
+          const one=await f.core.resolvePersonAgent(tx,{school_id:f.schoolId,person_id:person,at:f.now});
+          if(one.acting&&one.person_id===person)expect(batch.get(person)).toMatchObject({person_id:person,user_id:one.user_id});
+          else expect(batch.has(person)).toBe(false);
+        }
+        const users=[f.user.id,f.borrower.id];
+        const all=(await sql<{person_id:string;user_id:string}>`SELECT person_id,user_id FROM campus_model_current_account_endpoints_for_accounts(${f.schoolId}::uuid,${users}::uuid[],${at}::timestamptz) ORDER BY person_id,user_id`.execute(tx)).rows;
+        const separate=(await f.core.listCurrentAccountEndpoints(tx,{school_id:f.schoolId,at:f.now})).filter(row=>users.includes(row.user_id));
+        expect(all).toEqual(separate.sort((left,right)=>left.person_id.localeCompare(right.person_id)||left.user_id.localeCompare(right.user_id)));
+        return batch;
+      });
+      expect((await compare()).has(f.borrowerPersonId)).toBe(true);
+      await db.updateTable("school_memberships").set({is_active:false}).where("school_id","=",f.schoolId).where("user_id","=",f.borrower.id).execute();
+      expect((await compare()).has(f.borrowerPersonId)).toBe(false);
+    });
+  },60000);
   it("matches four independent owning-domain projections for the actual director and neutral member",async()=>{
     const f=await createFacilitiesFixture(db), {accommodation}=accommodationServices(db), {dining}=diningServices(db);
     await f.run(async()=>{

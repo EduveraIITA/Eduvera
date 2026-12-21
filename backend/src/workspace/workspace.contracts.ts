@@ -1,3 +1,4 @@
+import type { WorkspaceCommunityProjection } from "../campus-model-core/workspace-community-projection.js";
 import type { WorkspaceReadAuthority } from "../campus-model-core/workspace-read-authority.js";
 import { z } from "zod";
 import type { AuthUser, InstitutionMembershipRole } from "../common/request.js";
@@ -75,6 +76,7 @@ export interface WorkspaceContributionContext {
   readonly campusId?: string;
   readonly navigationOnly?: boolean;
   readonly includeAgenda?: boolean;
+  readonly communityProjection?: Promise<WorkspaceCommunityProjection|null>;
 }
 
 export interface WorkspaceDomainContribution {

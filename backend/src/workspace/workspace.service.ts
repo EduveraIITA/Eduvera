@@ -1,3 +1,4 @@
+import type { WorkspaceCommunityProjectionInput } from "../campus-model-core/workspace-community-projection.js";
 import type { WorkspaceWorkSourcePresence } from "../campus-model-core/workspace-operational-discovery.js";
 import { runWorkspaceReadAuthority } from "../campus-model-core/workspace-read-authority.js";
 import { executionEnvironmentStorage } from "../campus-model-core/execution-time.runtime.js";
@@ -1222,9 +1223,9 @@ export class WorkspaceService {
     @Optional() private readonly communityContribution?: CommunityWorkspaceContribution,
   ) {}
 
-  private operationPresence(user: AuthUser, snapshot: WorkspaceRepositorySnapshot, at: Date) {
+  private operationPresence(user: AuthUser, snapshot: WorkspaceRepositorySnapshot, at: Date, community:WorkspaceCommunityProjectionInput|null) {
     return snapshot.read_authority
-      ? this.projectionReads.run(() => this.repository.operationalDiscovery(user,snapshot,at)) : Promise.resolve(null);
+      ? this.projectionReads.run(() => this.repository.operationalDiscovery(user,snapshot,at,community)) : Promise.resolve(null);
   }
 
   /** Reuse the domain owners' current capability projections without loading operational queues. */
@@ -1232,7 +1233,8 @@ export class WorkspaceService {
     const schoolId = snapshot.institution.id, limited = snapshot.access_scope === 'assigned_work';
     let hasExistingFinanceAuthority = false;
     const nativeSources: string[] = [];
-    if (!limited && this.feeAuthority && snapshot.membership_roles.includes("admin")) {
+    if (!limited && this.feeAuthority && snapshot.membership_roles.includes("admin")
+      && (await operationPresence)?.feeAuthorityPossible !== false) {
       try {
         const authority = await this.projectionReads.run(() => this.feeAuthority!.workspace(user, schoolId));
         hasExistingFinanceAuthority = authority.candidates.some(candidate => candidate.can_confirm)
@@ -1332,11 +1334,11 @@ export class WorkspaceService {
     const localDate = institutionLocalDate(operatingTimeZone, at);
     const includeAgenda = options.includeAgenda !== false;
     const campusScope = campusId ? { campus_id: campusId } : undefined;
-    const activity = !limited && this.activities
+    const operationPresence = this.operationPresence(user, sourceSnapshot, at, limited ? null : {localDate,through:workspaceHorizon(localDate),timeZone:operatingTimeZone,includeAgenda});
+    const activity = !limited && this.activities && (await operationPresence)?.workSources.activity!==false
       ? await this.activities.load(user, sourceSnapshot, at, localDate, options.navigationOnly, campusId)
       : { assignments: [], now: [], next: [], work: [], completed: [] };
     const snapshot = { ...sourceSnapshot, assignments: [...sourceSnapshot.assignments, ...activity.assignments] };
-    const operationPresence = this.operationPresence(user, sourceSnapshot, at);
     const discoveryRead = this.workspaceDiscovery(user, sourceSnapshot, at, operationPresence);
     // A false flag is a negative source-existence proof, never a grant of
     // access. Positive flags retain the exact owning service checks. Legacy
@@ -1347,6 +1349,7 @@ export class WorkspaceService {
     };
     const contributionContext: WorkspaceContributionContext = {
       user, snapshot, at, localDate, timeZone: operatingTimeZone, includeAgenda,
+      ...(!limited&&this.communityContribution?{communityProjection:operationPresence.then(presence=>presence?.community??null)}:{}),
       ...(campusId ? { campusId } : {}), ...(options.navigationOnly === undefined ? {} : { navigationOnly: options.navigationOnly }),
     };
     const contributors = [

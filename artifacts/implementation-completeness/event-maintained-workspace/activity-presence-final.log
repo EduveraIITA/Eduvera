@@ -1,0 +1,19 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/today-campus-customer.ruefVQ/backend
+
+ ✓ test/workspace-operational-discovery.integration.test.ts (2 tests) 1576ms
+   ✓ Core batched operational discovery > keeps canonical recipient batches identical to exact current identity and rejects revoked membership  693ms
+   ✓ Core batched operational discovery > matches four independent owning-domain projections for the actual director and neutral member  880ms
+stdout | test/academic-workspace.integration.test.ts > Academic personal schedule and institution oversight > retains all eight civil days without repeating a weekly identifier and gives a director a scoped aggregate only
+Academic timeline: 18 dated periods over eight civil days in 33ms.
+
+ ✓ test/academic-workspace.integration.test.ts (2 tests) 794ms
+   ✓ Academic personal schedule and institution oversight > restarts a failed workspace snapshot on the real PostgreSQL deadlock SQLSTATE  311ms
+   ✓ Academic personal schedule and institution oversight > retains all eight civil days without repeating a weekly identifier and gives a director a scoped aggregate only  482ms
+ ✓ test/activity-workspace-projection.test.ts (3 tests) 5ms
+
+ Test Files  3 passed (3)
+      Tests  7 passed (7)
+   Start at  18:51:52
+   Duration  4.39s (transform 678ms, setup 0ms, collect 1.64s, tests 2.37s, environment 0ms, prepare 121ms)
+

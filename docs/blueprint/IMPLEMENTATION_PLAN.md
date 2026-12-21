@@ -21,7 +21,7 @@ source-immutable outbox delivery and four-owner batch discovery are also impleme
 Batched Work source discovery and bounded academic occurrence reads reduced that to 111.83 SQL
 with p95 1593 ms at concurrency 16, and cursor replay after stream interruption passed.
 Transport movement source batching and scoped permission consolidation are implemented;
-follow-up workload measurement remains open. The target remains 5–15 SQL and p95 <= 1 s. See the retained
+The next measured local checkpoint batches exact current-account recipients and community reads across owning domains, reducing director and teacher agenda reads to 96 SQL calls, with navigation at 76 and 78 respectively. The target remains 5–15 SQL and p95 <= 1 s; full persisted projection parity, temporal transitions and cloud acceptance remain open. See the retained
 [event-maintained Workspace evidence](../../artifacts/implementation-completeness/event-maintained-workspace/README.md).
 
 1. Inventory all source events, projections, time dependencies and visibility boundaries;

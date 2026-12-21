@@ -1,3 +1,4 @@
+import { currentPersonRecipients } from "../campus-model-core/human-agent-account-projections.js";
 import { resourceLoanPresence } from "../campus-model-core/workspace-operational-discovery.js";
 import { campusFilterOptions } from '../common/campus-filter.js';
 import { campusPlaceCaption, campusPlaceTrail } from '../common/campus-place-trail.js';
@@ -465,11 +466,14 @@ export class ResourceLoansService {
       AND item.id=loan.holding_id AND item.campus_id<>${scope.campus_id}::uuid
     )` : sql<boolean>`true`).orderBy('question.created_at').execute();
    const needs_me:ResourceLoanWorkRecord[]=[],waiting:ResourceLoanWorkRecord[]=[];
+   const endpoints=await currentPersonRecipients(tx,schoolId,rows.map(row=>row.custodian_person_id).filter(person=>person!==actor.person_id),executionNow());
    const recipients=new Map<string,Promise<{person_id:string;user_id:string}|null>>();
    const currentRecipient=(personId:string)=>{
     if(personId===actor.person_id)return Promise.resolve(manager?{person_id:actor.person_id,user_id:user.id}:null);
+    const endpoint=endpoints.get(personId);
+    if(!endpoint)return Promise.resolve(null);
     let pending=recipients.get(personId);
-    if(!pending){pending=this.recipient(tx,{school_id:schoolId,custodian_person_id:personId}).catch((error:unknown)=>{
+    if(!pending){pending=institutionSchoolPermissionForUser(tx,endpoint.user_id,schoolId,'resources.manage',true).then(()=>endpoint).catch((error:unknown)=>{
      if(error instanceof ConflictException||error instanceof ForbiddenException)return null;throw error;
     });recipients.set(personId,pending);}return pending;
    };

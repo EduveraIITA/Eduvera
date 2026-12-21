@@ -1,3 +1,4 @@
+import * as accountProjections from "../src/campus-model-core/human-agent-account-projections.js";
 import { randomUUID } from 'node:crypto';
 import { acceptWithRecipientProof } from "./invitation-recipient-proof.test-support.js";
 import { Kysely,PostgresDialect,sql } from 'kysely';
@@ -300,12 +301,13 @@ describe.skipIf(!enabled)('Resources exact physical custody owner',()=>{
    const loan=await f.run(()=>f.resources.issue(f.user,f.schoolId,issueInput(f,{holding_id:item.id})));
    await f.run(()=>f.resources.ask(f.borrower,f.schoolId,loan.id,{...command(loan.revision),kind:'question',note:`Native inquiry ${index}`}));
   }
-  const identities=vi.spyOn(f.core,'resolvePersonAgent');
+  const identities=vi.spyOn(f.core,'resolvePersonAgent'),batch=vi.spyOn(accountProjections,'currentPersonRecipients');
   try {
    expect((await f.run(()=>f.resources.work(f.user,f.schoolId))).needs_me).toHaveLength(3);expect(identities).not.toHaveBeenCalled();
-   const waiting=await f.run(()=>f.resources.work(f.borrower,f.schoolId));expect(waiting.waiting).toHaveLength(3);expect(identities).toHaveBeenCalledTimes(1);
+   const waiting=await f.run(()=>f.resources.work(f.borrower,f.schoolId));expect(waiting.waiting).toHaveLength(3);expect(identities).not.toHaveBeenCalled();
+   expect(batch).toHaveBeenCalledTimes(2);expect(batch.mock.calls[0]?.[2]).toEqual([]);expect(new Set(batch.mock.calls[1]?.[2])).toEqual(new Set([f.custodianPersonId]));
    expect(new Set(waiting.waiting.map(row=>row.question_id)).size).toBe(3);
-  }finally{identities.mockRestore();}
+  }finally{identities.mockRestore();batch.mockRestore();}
  },60_000);
 
  it('lets a Resources-only custodian select exact canonical borrowers without granting SIS or academic profiles',async()=>{

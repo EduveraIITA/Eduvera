@@ -1,0 +1,85 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/today-campus-customer.ruefVQ/backend
+
+ ✓ test/facilities.integration.test.ts (14 tests) 11396ms
+   ✓ Facilities native DT repairs > routes a preventive care repair through the existing handler workflow and records cost evidence once  554ms
+   ✓ Facilities native DT repairs > starts with one explicit handler and canonical People without academic scaffolding, with exact retry and command outcomes  353ms
+   ✓ Facilities native DT repairs > times exact urgent repair reminders and escalation, deduplicates overlapping ticks and withdraws accepted work  731ms
+   ✓ Facilities native DT repairs > preserves accepted work, concrete delays, estimates, worker completion, failed verification and checked closure as different facts  1182ms
+   ✓ Facilities native DT repairs > supports a passive reporter through assisted intake and named custodian verification without inventing app acceptance  867ms
+   ✓ Facilities native DT repairs > delegates only one repair to a normally accepted member and retains safe transfer confirmation without institution-wide authority  569ms
+   ✓ Facilities native DT repairs > offers minimal orphan recovery but never grants broad managers private healthy repair details or photos  1282ms
+   ✓ Facilities native DT repairs > retains the accountable coordinator after worker delegation and supports exact nonmanager coordination without widening campus access  632ms
+   ✓ Facilities native DT repairs > recovers a revoked coordinator explicitly even while the assigned worker remains active  807ms
+   ✓ Facilities native DT repairs > pages native lists/history while retaining complete Work and batches repeated handler resolution  2569ms
+   ✓ Facilities native DT repairs > reissues the same restored handler only by an explicit assignment, never by a photo or healthy no-op  632ms
+   ✓ Facilities native DT repairs > protects private photos, immutable metadata and exact retries without leaking private source into shared events  532ms
+   ✓ Facilities native DT repairs > rolls native/Core/outbox state back together and rejects forged orphan advances or cross-campus references  414ms
+ ✓ test/resource-loans.integration.test.ts (15 tests) 6673ms
+   ✓ Resources exact physical custody owner > reserves exact resources and enforces current condition before physical custody  782ms
+   ✓ Resources exact physical custody owner > projects the exact outstanding borrower return and named custodian wait until physical return  403ms
+   ✓ Resources exact physical custody owner > records one current overdue bell notice per deadline and recipient until return or changed terms  562ms
+   ✓ Resources exact physical custody owner > keeps a whole kit unavailable on partial or damaged receipt and appends exact corrections without rewriting evidence  330ms
+   ✓ Resources exact physical custody owner > can withdraw an entire mistaken full receipt, but cannot reopen custody after another issue  368ms
+   ✓ Resources exact physical custody owner > keeps reported physical times, due-date history, private claims, current work and explicit resolution separate  515ms
+   ✓ Resources exact physical custody owner > serializes concurrent issue, rolls all native/Core/outbox state back on journal failure, and preserves immutable typed boundaries  488ms
+   ✓ Resources exact physical custody owner > returns bounded option pages and preserves an explicitly selected copy beyond the first page  683ms
+   ✓ Resources exact physical custody owner > refuses orphan native advances, forged refresh evidence, late return quantities and cross-campus source references  461ms
+   ✓ Resources exact physical custody owner > does not infer item availability from a closed claim or inactive topology, and hides private bodies from other resource managers  456ms
+   ✓ Resources exact physical custody owner > projects every current question without per-question identity or redundant native loan lookup  451ms
+   ✓ Resources exact physical custody owner > lets a Resources-only custodian select exact canonical borrowers without granting SIS or academic profiles  362ms
+   ✓ Resources exact physical custody owner > retains an existing borrower follow-up without guessing a replacement when custodian permission is revoked  314ms
+ ✓ test/accommodation-worlds.integration.test.ts (2 tests) 18395ms
+   ✓ Accommodation in actual selected COW worlds > keeps offers, accepted plans, reported occupancy and actual key custody separate in one branch  14412ms
+   ✓ Accommodation in actual selected COW worlds > uses native direct allocation and reasoned end changes in one branch without resident-consent or Live effects  3983ms
+ ✓ test/resource-loans-worlds.integration.test.ts (3 tests) 13354ms
+   ✓ Resources custody in actual isolated COW worlds > hands captured outstanding custody and old question work to a successor without changing source or sibling  4740ms
+   ✓ Resources custody in actual isolated COW worlds > issues, reports, receives, corrects and settles only the selected world with exact current authority  5722ms
+   ✓ Resources custody in actual isolated COW worlds > advances captured custody order on same-instant reissue and refuses to reopen another borrower’s current loan  2891ms
+ ✓ test/dining-worlds.integration.test.ts (3 tests) 11343ms
+   ✓ Dining through actual isolated COW worlds > shows a cross-zone service in the owning actor's selected world only  2104ms
+   ✓ Dining through actual isolated COW worlds > reuses an open-ended weekly plan while isolating one-date exceptions and non-reserving context  3614ms
+   ✓ Dining through actual isolated COW worlds > preserves one campus structure while agents publish, report, correct and hand off service work only in their branch  5623ms
+ ✓ test/facilities-worlds.integration.test.ts (1 test) 9633ms
+   ✓ Facilities repairs in actual COW worlds > preserves captured evidence, completes and reopens only one branch, and never borrows Live photos  9631ms
+ ✓ test/accommodation.integration.test.ts (13 tests) 9205ms
+   ✓ Accommodation native DT and capacity > retains typed setup, exact offers, resident agreement, actual move and closure as separate native commands  1160ms
+   ✓ Accommodation native DT and capacity > keeps future arrival quiet and reviews an ended stay without inferring a physical departure or deadline  592ms
+   ✓ Accommodation native DT and capacity > does not invent another move-in when only the coordinator becomes unavailable during an ordinary stay  558ms
+   ✓ Accommodation native DT and capacity > calculates peak concurrency over half-open boundaries, and locks room and person against concurrent conflicting offers  816ms
+   ✓ Accommodation native DT and capacity > records assisted provenance and leaves declined extension agreement unchanged  608ms
+   ✓ Accommodation native DT and capacity > never frees actual occupancy when the planned end passes, including unnamed shared capacity  549ms
+   ✓ Accommodation native DT and capacity > projects named-bed status from current claims, actual moves and required access without exposing residents  811ms
+   ✓ Accommodation native DT and capacity > keeps temporary-key custody separate, blocks empty linkage closure and required-access capacity release until actual return  1297ms
+   ✓ Accommodation native DT and capacity > keeps setup rights separate from exact delegated movement, uses source revisions, and rejects unrelated private access  593ms
+   ✓ Accommodation native DT and capacity > retracts a mistaken departure with signed evidence, refuses an overlapping later actual resident, and safely retracts an unused arrival  1171ms
+   ✓ Accommodation native DT and capacity > keeps canonical hostel ancestors and named furniture stable, with explicit type defaults and source-bound movement options  354ms
+   ✓ Accommodation native DT and capacity > keeps unrelated managers out of private stays while exposing minimal explicit orphan recovery  429ms
+ ✓ test/dining.integration.test.ts (10 tests) 5356ms
+   ✓ Native Dining commands, facts and recovery > connects structured menus, group eligibility, declared diet and named service attendance to canonical sessions  739ms
+   ✓ Native Dining commands, facts and recovery > accepts explicitly resolved clock-change instants and gives exact stale-parent proof  325ms
+   ✓ Native Dining commands, facts and recovery > preserves the canonical campus and human agents through publish/run/cumulative correction/end  641ms
+   ✓ Native Dining commands, facts and recovery > pins immutable menu publication and permits only explicit reasoned visible changes  435ms
+   ✓ Native Dining commands, facts and recovery > serializes competing counts, exact retries and corrections without adding cumulative totals  495ms
+   ✓ Native Dining commands, facts and recovery > uses explicit exact-source shortage handling, private evidence and same-report reopening  617ms
+   ✓ Native Dining commands, facts and recovery > supports independent menu/operation ownership without copied provider facts or fake remote actions  897ms
+   ✓ Native Dining commands, facts and recovery > rejects foreign canonical IDs, passive workers and secret-bearing reference links  369ms
+   ✓ Native Dining commands, facts and recovery > keeps expired assignment routes disabled until an explicit same-person reissue  353ms
+   ✓ Native Dining commands, facts and recovery > keeps exact count pointers and private reports source-qualified even for campus managers  481ms
+ ✓ test/accommodation-allocation.integration.test.ts (4 tests) 2628ms
+   ✓ Explicit coordinator room allocation > atomically transfers an observed resident using existing move and allocation receipts  1201ms
+   ✓ Explicit coordinator room allocation > blocks a maintenance interval, rejects conflicting allocation, and restores new availability  405ms
+   ✓ Explicit coordinator room allocation > confirms an allocation without a resident decision or physical claim, then keeps a current occupied stay quiet  672ms
+   ✓ Explicit coordinator room allocation > keeps omitted-basis legacy offer hashes and resident-response requirements intact  348ms
+ ✓ test/dining-readiness.integration.test.ts (3 tests) 1538ms
+   ✓ Dining first operation remains native, actor and source qualified > starts with an exact weekly draft/publication and rechecks named operator access without manufacturing dated service  749ms
+   ✓ Dining first operation remains native, actor and source qualified > starts Dining alone, retains a draft without claiming publication, then resumes the accepted menu  327ms
+   ✓ Dining first operation remains native, actor and source qualified > rechecks assigned operator identity and never labels a reference menu as native first use  460ms
+ ✓ test/workspace-operational-discovery.integration.test.ts (2 tests) 970ms
+   ✓ Core batched operational discovery > matches four independent owning-domain projections for the actual director and neutral member  685ms
+
+ Test Files  11 passed (11)
+      Tests  70 passed (70)
+   Start at  18:44:42
+   Duration  95.03s (transform 821ms, setup 0ms, collect 3.36s, tests 90.49s, environment 1ms, prepare 233ms)
+

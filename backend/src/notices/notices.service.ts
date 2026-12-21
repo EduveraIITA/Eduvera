@@ -313,7 +313,7 @@ export class NoticesService {
     institutionCommunicationResponsibility: boolean): Promise<{ items: NoticeWorkspaceSource[]; direct_updates: boolean; person_update_id?: string }> {
     if (!user.is_active || (user.active_school_id && user.active_school_id !== schoolId)) return { items: [], direct_updates: false };
     const at = executionNow().toISOString();
-    const personal = (await sql<NoticeWorkspaceSource>`
+    const personal=sql<NoticeWorkspaceSource>`
       SELECT CASE WHEN recipient.responded_at IS NOT NULL THEN 'completed'
         WHEN notice.status='published' AND notice.response_mode<>'information' THEN 'response'
         ELSE 'information' END AS kind,
@@ -346,9 +346,8 @@ export class NoticesService {
           OR (recipient.last_seen_notice_revision<notice.revision
             AND ((notice.status='published' AND notice.response_mode='information' AND (notice.published_at AT TIME ZONE ${timeZone})::date=${localDate}::date)
               OR (notice.status='cancelled' AND recipient.responded_at IS NULL AND (notice.cancelled_at AT TIME ZONE ${timeZone})::date=${localDate}::date))))
-      ORDER BY notice.due_at NULLS LAST,notice.published_at,recipient.id
-    `.execute(this.db)).rows;
-    const followUp = (await sql<NoticeWorkspaceSource>`
+    `;
+    const followUp=sql<NoticeWorkspaceSource>`
       SELECT 'follow_up' AS kind,notice.id AS notice_id,NULL::uuid AS recipient_id,NULL::text AS recipient_role,
         NULL::uuid AS student_id,NULL::uuid AS person_id,NULL::text AS student_name,notice.title,notice.response_mode,notice.priority,
         notice.revision AS notice_revision,NULL::int AS recipient_revision,notice.due_at,notice.published_at,notice.cancelled_at,
@@ -364,16 +363,15 @@ export class NoticesService {
       GROUP BY notice.id
       HAVING count(*) FILTER(WHERE delivery.status='failed')>0 OR
         count(*) FILTER(WHERE notice.response_mode<>'information' AND notice.due_at<${at}::timestamptz AND recipient.responded_at IS NULL)>0
-      ORDER BY notice.due_at NULLS LAST,notice.id
-    `.execute(this.db)).rows;
-    const direct = (await sql<{ allowed: boolean }>`SELECT EXISTS(
+    `;
+    const direct=sql<{ allowed: boolean }>`SELECT EXISTS(
       SELECT 1 FROM school_notice_recipients recipient JOIN school_notices notice ON notice.id=recipient.notice_id AND notice.school_id=recipient.school_id
       JOIN school_memberships membership ON membership.school_id=recipient.school_id AND membership.user_id=recipient.user_id
         AND membership.is_active AND membership.role IN ('staff','admin')
       JOIN users account ON account.id=membership.user_id AND account.is_active
       WHERE recipient.school_id=${schoolId}::uuid AND recipient.user_id=${user.id}::uuid
-        AND recipient.recipient_role IN ('staff','admin') AND notice.status IN ('published','cancelled')) AS allowed`.execute(this.db)).rows[0];
-    const person = (await sql<{ person_id: string }>`
+        AND recipient.recipient_role IN ('staff','admin') AND notice.status IN ('published','cancelled')) AS allowed`;
+    const person=sql<{ person_id: string }>`
       SELECT DISTINCT endpoint.person_id FROM (${currentAccountEndpoints(sql`${schoolId}::uuid`, user.id, at)}) endpoint
       WHERE EXISTS (
         SELECT 1 FROM learning_offering_enrollments registration
@@ -388,9 +386,14 @@ export class NoticesService {
           AND recipient.recipient_role='person' AND notice.status IN ('published','cancelled')
       )
       LIMIT 1
-    `.execute(this.db)).rows[0];
-    return { items: [...personal,...followUp], direct_updates: institutionCommunicationResponsibility || Boolean(direct?.allowed) || followUp.length > 0,
-      ...(person ? { person_update_id: person.person_id } : {}) };
+    `;
+    const projection=(await sql<{personal:NoticeWorkspaceSource[];follow_up:NoticeWorkspaceSource[];direct:boolean;person_id:string|null}>`
+      SELECT (SELECT COALESCE(jsonb_agg(item ORDER BY due_at NULLS LAST,published_at,recipient_id),'[]'::jsonb) FROM (${personal}) item) AS personal,
+        (SELECT COALESCE(jsonb_agg(item ORDER BY due_at NULLS LAST,notice_id),'[]'::jsonb) FROM (${followUp}) item) AS follow_up,
+        (SELECT allowed FROM (${direct}) item) AS direct,(SELECT person_id FROM (${person}) item) AS person_id`.execute(this.db)).rows[0]!;
+    return { items: [...projection.personal,...projection.follow_up],
+      direct_updates: institutionCommunicationResponsibility || projection.direct || projection.follow_up.length>0,
+      ...(projection.person_id ? { person_update_id: projection.person_id } : {}) };
   }
 
   async detail(user: AuthUser, idValue: string, rawQuery: Record<string, string | undefined>) {

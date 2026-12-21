@@ -1,3 +1,4 @@
+import { currentPersonRecipients } from "../../campus-model-core/human-agent-account-projections.js";
 import { accommodationStayPresence } from "../../campus-model-core/workspace-operational-discovery.js";
 import { includeCampusLocation } from '../../common/campus-location-filter.js';
 import { placeDisplayCode, campusPlaceCaption, campusPlaceTrail } from '../../common/campus-place-trail.js';
@@ -2515,32 +2516,30 @@ export class AccommodationService {
             tx,
           )
         ).rows;
-        const endpointCache: EndpointCache = new Map(),
-          at = executionNow(),
-          summaries = new Map(
-            (
-              await this.summaries(
-                tx,
-                rows.filter((stay) =>
-                  this.participants(stay).includes(actor.person_id),
-                ),
-              )
-            ).map((stay) => [stay.id, stay]),
-          );
+        const at=executionNow(),people=[...new Set(rows.flatMap(stay=>this.participants(stay)))];
+        const recipients=await currentPersonRecipients(tx,school,people,at);
+        const endpointCache: EndpointCache=new Map(people.map(person=>[`${school}:${person}`,Promise.resolve(recipients.get(person)??null)]));
+        const candidates=await Promise.all(rows.map(async stay=>{
+          const next=await this.next(tx,stay,endpointCache),orphan=await this.unavailable(tx,stay,endpointCache);
+          const receipt=stay.coordination_receipt as AccommodationCoordinationReceipt;
+          return {stay,next,orphan,receipt};
+        }));
+        const references=candidates.flatMap(candidate=>{
+          const {stay,next,receipt}=candidate;
+          return next&&receipt.message_id&&!receipt.route_unavailable&&receipt.recipient_user_id===next.user_id
+            ? [{candidate,query:{school_id:school,source_domain:"accommodation",source_record_id:stay.id,event_type:receipt.event_type,source_revision:receipt.source_revision,message_id:receipt.message_id}}] : [];
+        });
+        const readyRoutes=new Set<Stay>();
+        for(let start=0;start<references.length;start+=1000){
+          const batch=references.slice(start,start+1000),traces=await this.model.coordination.findExactTraces(tx,batch.map(reference=>reference.query));
+          for(const [index,trace] of traces.entries())if(trace?.message_open===true)readyRoutes.add(batch[index]!.candidate.stay);
+        }
+        const summaries=new Map((await this.summaries(tx,rows.filter(stay=>this.participants(stay).includes(actor.person_id)))).map(stay=>[stay.id,stay]));
         const needs_me: AccommodationWorkRecord[] = [],
           waiting: AccommodationWorkRecord[] = [];
-        for (const stay of rows) {
-          const participant = this.participants(stay).includes(actor.person_id),
-            orphan = await this.unavailable(tx, stay, endpointCache);
-          const next = await this.next(tx, stay, endpointCache),
-            ready = await this.routeReady(tx, stay, endpointCache),
-            person = next
-              ? await this.person(tx, school, next.person_id)
-              : null,
-            response =
-              stay.state === "offered" || Boolean(stay.proposed_ends_at),
-            receipt =
-              stay.coordination_receipt as AccommodationCoordinationReceipt;
+        for (const {stay,next,orphan,receipt} of candidates) {
+          const participant=this.participants(stay).includes(actor.person_id),ready=readyRoutes.has(stay),
+            person=next?recipients.get(next.person_id):null,response=stay.state==="offered"||Boolean(stay.proposed_ends_at);
           // A standing handoff permits a voluntary move, but is not itself
           // unfinished work throughout an ordinary stay or before arrival.
           // Recheck this from the selected world's clock on every projection;

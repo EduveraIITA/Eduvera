@@ -95,7 +95,7 @@ export function eventWorkspaceRecord(item: CampusEventWorkspaceSource, context: 
     href, action_label: "Open event", source_label: "Campus events", tone: current && !invited ? "info" : "neutral" };
 }
 
-export function campusDateWorkspaceRecord(item: CampusDateDto, context: WorkspaceContributionContext): WorkspaceRecord {
+export function campusDateWorkspaceRecord(item: Pick<CampusDateDto,"id"|"title"|"category_label"|"starts_on">, context: WorkspaceContributionContext): WorkspaceRecord {
   const current = item.starts_on <= context.localDate;
   const day = current ? context.localDate : item.starts_on;
   return { id: `campus-date:${item.id}`, title: item.title, detail: item.category_label,
@@ -126,6 +126,7 @@ export class CommunityWorkspaceContribution {
     const { user,snapshot,localDate,timeZone,campusId } = context;
     if (snapshot.access_scope === "assigned_work") return { work: [],now: [],next: [] };
     const schoolId = snapshot.institution.id;
+    const community=await context.communityProjection;
     const limitations: string[] = [];
     const read = async <T>(label: string, operation: () => Promise<T>, unavailable: T): Promise<T> => {
       try { return await operation(); }
@@ -152,12 +153,12 @@ export class CommunityWorkspaceContribution {
       const record = eventWorkspaceRecord(event,context);
       (Date.parse(record.starts_at!) <= context.at.getTime() && event.participation !== "invited" ? now : next).push(record);
     }
-    const publishedDates = context.includeAgenda === false ? [] : await read("Campus dates", () => this.dates.workspaceTimeline(user,schoolId,localDate,until), []);
+    const publishedDates = community?.dates ?? (context.includeAgenda === false ? [] : await read("Campus dates", () => this.dates.workspaceTimeline(user,schoolId,localDate,until), []));
     for (const date of publishedDates) {
       const record = campusDateWorkspaceRecord(date,context);
       (date.starts_on <= localDate ? now : next).push(record);
     }
-    const calendarDays = context.includeAgenda === false ? [] : await read("Campus calendar", () => this.school.calendarDays(user,{ school_id:schoolId,from:localDate,to:until }), []);
+    const calendarDays = community?.calendarDays ?? (context.includeAgenda === false ? [] : await read("Campus calendar", () => this.school.calendarDays(user,{ school_id:schoolId,from:localDate,to:until }), []));
     for (const day of calendarDays) {
       const record: WorkspaceRecord = { id: `calendar-day:${day.id}`, title: day.label || "Campus date",
         status_label: !day.is_instructional ? "No classes" : "Teaching day changed", local_date: day.date, time_zone: timeZone,
@@ -165,7 +166,7 @@ export class CommunityWorkspaceContribution {
         action_label: "Open calendar", source_label: "Campus calendar", tone: day.date === localDate ? "info" : "neutral" };
       (day.date === localDate ? now : next).push(record);
     }
-    for (const policy of await read("Policy acknowledgements", () => this.governance.workspaceAcknowledgements(user,schoolId,localDate,timeZone), [])) {
+    for (const policy of community?.acknowledgements ?? await read("Policy acknowledgements", () => this.governance.workspaceAcknowledgements(user,schoolId,localDate,timeZone), [])) {
       if (!policy.acknowledged_at) continue;
       completed.push({ id: `policy-acknowledged:${policy.id}`, title: policy.title, status_label: "Acknowledged",
         starts_at: new Date(policy.acknowledged_at).toISOString(), local_date: localDate, time_zone: timeZone,

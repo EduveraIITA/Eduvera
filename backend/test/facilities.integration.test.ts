@@ -1,3 +1,4 @@
+import * as accountProjections from "../src/campus-model-core/human-agent-account-projections.js";
 import {FacilitiesMaintenanceService} from "../src/facilities/facilities-maintenance.service.js";
 import { randomUUID } from 'node:crypto';
 import { mkdtemp,rm } from 'node:fs/promises';
@@ -275,7 +276,8 @@ describe.skipIf(!enabled)('Facilities native DT repairs',()=>{
   const f=await createFacilitiesFixture(db);await f.run(async()=>{
    await setup(f);let first='';for(let index=0;index<12;index++){const repair=await f.facilities.report(f.borrower,f.schoolId,report(f,{problem:`Fictional repeated fixture ${String(index).padStart(2,'0')}`}));first ||= repair.id;}
    const one=await f.facilities.workspace(f.borrower,f.schoolId,{page:1}),two=await f.facilities.workspace(f.borrower,f.schoolId,{page:2});expect(one.pagination).toEqual({page:1,page_size:10,total:12});expect(one.repairs).toHaveLength(10);expect(two.repairs).toHaveLength(2);
-   const identities=vi.spyOn(f.facilities.access.identities,'resolvePersonAgent');expect((await f.facilities.work(f.user,f.schoolId)).needs_me).toHaveLength(12);expect(identities).toHaveBeenCalledTimes(1);identities.mockRestore();
+   const identities=vi.spyOn(f.facilities.access.identities,'resolvePersonAgent'),batch=vi.spyOn(accountProjections,'currentPersonRecipients');
+   try { expect((await f.facilities.work(f.user,f.schoolId)).needs_me).toHaveLength(12);expect(identities).not.toHaveBeenCalled();expect(batch).toHaveBeenCalledTimes(1);expect(batch.mock.calls[0]?.[2]).toEqual([f.custodianPersonId]); }finally{identities.mockRestore();batch.mockRestore();}
    let repair=await act(f,first,1,'accept');for(let index=0;index<11;index++)repair=await act(f,first,repair.revision,'update',{status:'in_progress',note:`Fictional visit progress ${index}`});
    const initial=await f.facilities.detail(f.user,f.schoolId,first),older=await f.facilities.detail(f.user,f.schoolId,first,{history_page:2});expect(initial.history).toHaveLength(10);expect(initial.history_pagination.total).toBe(13);expect(initial.history_has_more).toBe(true);expect(older.history).toHaveLength(3);expect(older.history.at(-1)?.action).toBe('reported');
    expect(initial.latest_progress).toMatchObject({revision:13,action:'updated',note:'Fictional visit progress 10'});expect(older.latest_progress).toEqual(initial.latest_progress);

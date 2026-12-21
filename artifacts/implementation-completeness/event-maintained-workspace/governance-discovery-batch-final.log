@@ -1,0 +1,22 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/today-campus-customer.ruefVQ/backend
+
+ ✓ test/staff-leave-work.integration.test.ts (10 tests) 10885ms
+   ✓ source-owned leave tracking and complete Work > records an internal delegation, requires independent document review, then completes the ordinary leave workflow  463ms
+   ✓ source-owned leave tracking and complete Work > discovers personal staff work without teaching duties and only the exact existing reviewer before delivery setup  443ms
+   ✓ source-owned leave tracking and complete Work > discovers Coverage only from already-readable native records, retains history and removes revoked access  693ms
+   ✓ source-owned leave tracking and complete Work > keeps requester waiting separate from exact reviewer attention, and closes both on a real decision or withdrawal  694ms
+   ✓ source-owned leave tracking and complete Work > explicitly transfers pending review without changing its submission, and supports requester withdrawal after reviewer takeover  706ms
+   ✓ source-owned leave tracking and complete Work > keeps all 101 exact obligations discoverable without Core/native duplicate counting  1517ms
+   ✓ source-owned leave tracking and complete Work > confirms the successor route, reroutes and withdraws in one COW world with unchanged Live/sibling work  5614ms
+ ✓ test/fee-authority.integration.test.ts (7 tests) 4065ms
+   ✓ existing Finance authority adoption through real selected-world Core > confirms only pre-existing power, retains immutable evidence and replays one accepted action  473ms
+   ✓ existing Finance authority adoption through real selected-world Core > reconfirms a changed mandate only inside one COW world, preserving Live and sibling authority  2759ms
+ ✓ test/workspace-operational-discovery.integration.test.ts (1 test) 941ms
+   ✓ Core batched operational discovery > matches four independent owning-domain projections for the actual director and neutral member  940ms
+
+ Test Files  3 passed (3)
+      Tests  18 passed (18)
+   Start at  18:38:32
+   Duration  18.84s (transform 1.07s, setup 0ms, collect 2.33s, tests 15.89s, environment 0ms, prepare 193ms)
+

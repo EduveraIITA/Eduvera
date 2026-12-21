@@ -1,3 +1,4 @@
+import {workspaceCommunityProjection,type WorkspaceCommunityProjection,type WorkspaceCommunityProjectionInput} from "./workspace-community-projection.js";
 import { sql, type Kysely, type Transaction } from "kysely";
 import type { Database } from "../database/types.js";
 import type { AuthUser } from "../common/request.js";
@@ -32,6 +33,7 @@ export function workOnlyMembership(schoolId: string, userId: string) {
  * captured for this Workspace and fenced again before its response is sent.
  * A presence bit never authorizes an action on an underlying source record. */
 export interface WorkspaceWorkSourcePresence {
+  activity: boolean;
   assignments: boolean;
   arrangements: boolean;
   nativeReviews: boolean;
@@ -46,21 +48,29 @@ export interface WorkspaceWorkSourcePresence {
 }
 
 export async function operationalDiscovery(db: Kysely<Database> | Transaction<Database>,
-  user: AuthUser, authority: WorkspaceReadAuthority, at: Date) {
+  user: AuthUser, authority: WorkspaceReadAuthority, at: Date, community:WorkspaceCommunityProjectionInput|null=null) {
   const schoolId=authority.actor.school_id, personId=authority.actor.person_id;
   if (!user.is_active || user.active_school_id!==schoolId || user.id!==authority.actor.user_id)
     throw new Error("The operational discovery authority does not match the selected account.");
   const access=await workspaceReadSchoolAccess(db,user.id,schoolId);
   const manages=(permission:string)=> access.role==="admin" || access.sources.some(source=>source.permission===permission && source.scope_kind==="institution");
   const row=(await sql<{
-    has_loans:boolean; has_repairs:boolean; work_only:boolean; has_stays:boolean; has_services:boolean; has_published_sessions:boolean; work_sources:WorkspaceWorkSourcePresence;
-  }>`SELECT ${resourceLoanPresence(schoolId,personId)} AS has_loans,
+    has_loans:boolean; has_repairs:boolean; work_only:boolean; has_stays:boolean; has_services:boolean; has_published_sessions:boolean; fee_authority_possible:boolean; work_sources:WorkspaceWorkSourcePresence; community:WorkspaceCommunityProjection|null;
+  }>`SELECT ${workspaceCommunityProjection(db,schoolId,user.id,community)} AS community,${resourceLoanPresence(schoolId,personId)} AS has_loans,
     ${facilityRepairPresence(schoolId,personId,at)} AS has_repairs,
     ${workOnlyMembership(schoolId,user.id)} AS work_only,
     ${accommodationStayPresence(schoolId,personId)} AS has_stays,
     ${diningServicePresence(schoolId)} AS has_services,
     ${diningSessionPresence(schoolId,personId)} AS has_published_sessions,
+    EXISTS(SELECT 1 FROM institution_authority_mandates mandate
+      JOIN institution_governance_offices office ON office.school_id=mandate.school_id AND office.id=mandate.holder_office_id AND office.status='active'
+      JOIN institution_governance_appointments appointment ON appointment.school_id=office.school_id AND appointment.office_id=office.id AND appointment.status='active'
+      WHERE mandate.school_id=${schoolId}::uuid AND mandate.status='active' AND mandate.holder_body_id IS NULL AND mandate.responsibility_type_id IS NULL
+        AND 'decide'=ANY(mandate.powers) AND 'fee_instalment_decision'=ANY(mandate.matter_codes)
+        AND appointment.linked_user_id=${user.id}::uuid AND appointment.person_id=${personId}::uuid) AS fee_authority_possible,
     jsonb_build_object(
+      'activity', EXISTS(SELECT 1 FROM schedule_versions version WHERE version.school_id=${schoolId}::uuid AND version.planning_origin='activity' AND version.state IN('published','cancelled'))
+        OR EXISTS(SELECT 1 FROM schedule_activity_occurrences occurrence WHERE occurrence.school_id=${schoolId}::uuid AND occurrence.source='activity'),
       'assignments', EXISTS(SELECT 1 FROM learning_assignments assignment
         JOIN learning_assignment_audience audience ON audience.school_id=assignment.school_id AND audience.assignment_id=assignment.id
         LEFT JOIN students student ON student.school_id=audience.school_id AND student.id=audience.student_id
@@ -93,6 +103,8 @@ export async function operationalDiscovery(db: Kysely<Database> | Transaction<Da
   const resourcesManager=!row.work_only && manages("resources.manage"), accommodationManager=!row.work_only && manages("accommodation.manage");
   return {
     workSources:row.work_sources,
+    community:row.community,
+    feeAuthorityPossible:row.fee_authority_possible,
     resources: {can_manage:resourcesManager,can_issue:resourcesManager,borrower:!row.work_only && row.has_loans,has_loans:!row.work_only && row.has_loans},
     facilities: {can_manage:manages("facilities.manage"),can_report:!row.work_only,has_repairs:row.has_repairs},
     accommodation: {can_manage:accommodationManager,can_offer:accommodationManager,has_stays:!row.work_only && row.has_stays},

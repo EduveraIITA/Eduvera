@@ -1,0 +1,15 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/today-campus-customer.ruefVQ/backend
+
+ ✓ test/notices.integration.test.ts (7 tests) 7345ms
+   ✓ School notices and response tracking > publishes an immutable family audience and keeps delivery separate from response  1767ms
+   ✓ School notices and response tracking > revokes authored-notice management everywhere when the class communication assignment ends  331ms
+   ✓ School notices and response tracking > records non-app delivery and assisted responses with actor and observed time  1508ms
+   ✓ School notices and response tracking > keeps expired responses out of Requests while exposing the overdue notice exception  1598ms
+   ✓ School notices and response tracking > raises a new revision-aware cancellation signal and reconciles only the exact bell  1534ms
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  18:48:53
+   Duration  8.75s (transform 470ms, setup 0ms, collect 1.19s, tests 7.34s, environment 0ms, prepare 81ms)
+

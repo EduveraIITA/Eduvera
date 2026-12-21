@@ -123,7 +123,7 @@ describe.skipIf(!enabled || !target)("Dining through actual isolated COW worlds"
           name: "Branch-only dining hall", code: "WEEKLY-HALL", kind: "other",
         }, resourceLoanRequest(f.user));
         const renamed = await world.dining.options(f.user, f.schoolId, { search: "Branch-only" });
-        expect(renamed.spaces).toEqual([{ id: hall.id, label: "Resources room › Branch-only dining hall (WEEKLY-HALL)" }]);
+        expect(renamed.spaces).toEqual([{ id: hall.id, label: "Resources room › Branch-only dining hall (WEEKLY-HALL)", timezone: "UTC" }]);
         const before = await world.dining.availability(f.borrower, f.schoolId, { from: date, until: nextDate, page: 1 });
         const next = before.items.find(item => item.local_date === nextDate);
         const body = { command_id: randomUUID(), expected_plan_version_id: planId, expected_plan_revision: revision,
