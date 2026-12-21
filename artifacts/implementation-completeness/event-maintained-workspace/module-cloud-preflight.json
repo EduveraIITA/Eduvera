@@ -1,0 +1,14 @@
+{
+  "observed_on": "2026-12-21",
+  "production_readiness_http": 200,
+  "production_release_sha": "dbac2cbaa7a7dd6c58ab317a4f18ed6aed856450",
+  "existing_customer_service": "thatcampus-dt",
+  "existing_customer_revision": "thatcampus-dt-r-dbac2cbaa7a7-50781992036-1",
+  "independent_stream_and_worker_services_observed": false,
+  "cloud_scheduler_api_enabled": false,
+  "release_branch_head_before_promotion": "46f053d1b02a40e5149194a90c5a5562df8634e3",
+  "feature_branch": "codex/event-driven-module-coverage",
+  "verified_implementation_commit": "ce2f4e2dda28b7696f72b120de693d0cc4f6ae79",
+  "production_promotion": "pending_explicit_topology_approval",
+  "cloud_api_mutations": 0
+}
