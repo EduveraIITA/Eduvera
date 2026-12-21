@@ -76,7 +76,7 @@ try {
           membership_roles:snapshot.membership_roles,relationships:snapshot.relationships,assignments:snapshot.assignments,
           coveredKinds:new Set(['notice_response','notice_exception','assessment_work','assessment_moderation','assessment_publish','report_card_review','teacher_feedback','departure_change','transport_assignment','collector_duty_gap','departure_plan_exception','fee_review'])};
         const raw=await requests.workspaceItems(actor,context);
-        const grouped=await requests.workspaceItems(actor,{...context,sourcePresence:discovery.legacySources,pendingPolicies:discovery.community?.pendingPolicies,attendanceFacts:discovery.attendanceFacts,careOwnerWork:discovery.careOwnerWork});
+        const grouped=await requests.workspaceItems(actor,{...context,sourcePresence:discovery.legacySources,pendingPolicies:discovery.community?.pendingPolicies,attendanceFacts:discovery.attendanceFacts,careOwnerWork:discovery.careOwnerWork,eventFacts:discovery.eventFacts});
         assert.deepEqual(grouped,raw);
         console.log(JSON.stringify({role:username,items:raw.length,negativeSources:Object.values(discovery.legacySources).filter(value=>!value).length,parity:true}));
       });

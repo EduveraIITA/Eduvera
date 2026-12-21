@@ -4,6 +4,7 @@ import { Pool, types } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { CampusEventAttendanceWindow } from '../../packages/contracts/src/wire/features/campusEventAttendanceWindow.js';
 import type { CampusEventObservationWindow } from '../../packages/contracts/src/wire/features/campusEventObservationWindow.js';
+import { workspaceEventFacts,nextEventTransition,visibleEventSessions,type WorkspaceEventFacts } from '../src/campus-events/workspace-event-projection.js';
 import { hashPassword } from '../src/auth/password.js';
 import type { DatabaseService } from '../src/database/database.service.js';
 import type { Database } from '../src/database/types.js';
@@ -129,6 +130,23 @@ describe.runIf(enabled)('Campus event attendance windows through authenticated H
     const work = await recorder.json<{ work: { items: Array<{ href: string }> } }>('/api/v1/workspace/');
     expect(work.work.items.some(item => item.href.includes(south!.id))).toBe(false);
     expect(work.work.items.some(item => item.href.includes(north!.id))).toBe(true);
+    const readFacts=async(at:Date,userId=f.teacher.id) => (await sql<{facts:WorkspaceEventFacts}>`
+      SELECT ${workspaceEventFacts(f.schoolId,userId,at,true,false,f.south.id)} AS facts
+    `.execute(db)).rows[0]!.facts;
+    const before=new Date(starts-1),opens=new Date(starts),ends=new Date(starts+30*60_000),expires=new Date(ends.getTime()+3_600_000+1);
+    const oneSession=(facts:WorkspaceEventFacts)=>({...facts,teacher:{duties:[],sessions:facts.teacher.sessions.filter(item=>item.id===south!.id)}});
+    const hidden=oneSession(await readFacts(before));
+    expect(visibleEventSessions(hidden.teacher.sessions,'teacher',before)).toEqual([]);
+    expect(nextEventTransition(hidden,before)).toBe(opens.toISOString());
+    const open=oneSession(await readFacts(opens));
+    expect(visibleEventSessions(open.teacher.sessions,'teacher',opens)).toHaveLength(1);
+    expect(nextEventTransition(open,opens)).toBe(ends.toISOString());
+    const ended=oneSession(await readFacts(ends));
+    expect(visibleEventSessions(ended.teacher.sessions,'teacher',ends)[0]).toMatchObject({status_label:'Attendance incomplete',urgent:true});
+    expect(nextEventTransition(ended,ends)).toBe(expires.toISOString());
+    expect(oneSession(await readFacts(expires)).teacher.sessions).toEqual([]);
+    expect(oneSession(await readFacts(opens,f.otherTeacher.id)).teacher.sessions).toEqual([]);
+
     await appointee.json(path, 'PUT', { ...body, request_id: randomUUID(), expected_revision: 1, override: null });
     expect((await roster(south!.id)).permissions.can_take_attendance).toBe(true);
     const unlocatedWindow = { starts_at: iso(starts - 60 * 60_000), ends_at: iso(starts - 30 * 60_000) };

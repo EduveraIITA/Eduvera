@@ -1,0 +1,11 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/today-campus-customer.ruefVQ/backend
+
+ ✓ test/campus-event-window-worlds.integration.test.ts (2 tests) 6918ms
+   ✓ Campus event attendance windows in captured worlds > applies edits and replay only to the selected branch  5750ms
+   ✓ Verified staff event register cutoff with isolated data > accepts a complete register at the final instant, refuses the next millisecond and replays the accepted lock  1168ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  21:08:23
+   Duration  8.20s (transform 601ms, setup 0ms, collect 1.15s, tests 6.92s, environment 0ms, prepare 41ms)

@@ -1,0 +1,11 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/today-campus-customer.ruefVQ/backend
+
+ ✓ test/campus-event-window-http.integration.test.ts (2 tests) 4540ms
+   ✓ Campus event attendance windows through authenticated HTTP > applies the exact appointment, event location and saved window to permission and Work  2692ms
+   ✓ Campus event attendance windows through authenticated HTTP > delegates observation timing alone and revokes replay with the campus appointment  534ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  21:07:44
+   Duration  5.50s (transform 277ms, setup 0ms, collect 785ms, tests 4.54s, environment 0ms, prepare 79ms)

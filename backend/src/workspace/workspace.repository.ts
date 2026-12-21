@@ -77,10 +77,11 @@ export class WorkspaceRepository {
   operationalDiscovery(user: AuthUser, snapshot: WorkspaceRepositorySnapshot, at: Date, community:WorkspaceCommunityProjectionInput|null=null, campusId?:string) {
     if (!snapshot.read_authority) return null;
     const staff = snapshot.access_scope!=="assigned_work" && snapshot.membership_roles.some(role=>role==="admin"||role==="staff");
-    const oversight = staff && snapshot.membership_roles.includes("admin") &&
-      institutionOperationalCategories({school_id:snapshot.institution.id,assignments:snapshot.assignments}).has("attendance");
-    const attendance = staff ? {date:institutionLocalDate(snapshot.institution.timezone,at),teacher:true,principal:oversight,...(snapshot.attendance_academic_mode?{mode:snapshot.attendance_academic_mode}:{})} : null;
-    return operationalDiscovery(this.db,user,snapshot.read_authority,at,community,campusId,attendance);
+    const oversight=staff && snapshot.membership_roles.includes("admin")
+      ? institutionOperationalCategories({school_id:snapshot.institution.id,assignments:snapshot.assignments}) : null;
+    const attendance = staff ? {date:institutionLocalDate(snapshot.institution.timezone,at),teacher:true,principal:oversight?.has("attendance")??false,...(snapshot.attendance_academic_mode?{mode:snapshot.attendance_academic_mode}:{})} : null;
+    const events=staff?{teacher:true,principal:oversight?.has("events")??false}:null;
+    return operationalDiscovery(this.db,user,snapshot.read_authority,at,community,campusId,attendance,events);
   }
 
   attendanceTaskPlaces(schoolId: string, messages: readonly { id: string; payload: unknown }[]) {

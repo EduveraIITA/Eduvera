@@ -5,7 +5,7 @@ import type { PolicyWorkspacePending } from "../campus-model-core/workspace-comm
 import { hasWorkspaceReadAuthority, workspaceReadSchoolAccess } from "../campus-model-core/workspace-read-authority.js";
 import { staffCoverageHref } from "../staff-operations/staff-coverage-link.js";
 import { RestrictedCareService, restrictedCareCaseHref } from "../restricted-care/restricted-care.service.js";
-import { eventAttendanceWindowJoin, eventEntryHours, eventStaffHours } from "../operating-rules/campus-event-attendance-window.js";
+import { eventDutyCandidates,eventSessionCandidates,visibleEventSessions,hydrateEventAction,type WorkspaceEventFacts } from "../campus-events/workspace-event-projection.js";
 import { publishedPolicyVersions } from "../governance/published-policy-versions.js";
 import { policyFamilyApplicability } from "../governance/policy-applicability.js";
 import { eventActorConsentAuthority, eventConsentDecisionAuthorityActive, eventFamilyResponseOpen } from "../campus-events/family-event-response-policy.js";
@@ -61,6 +61,7 @@ interface Scope {
   coveredKinds?: ReadonlySet<string> | undefined;
   sourcePresence?: Readonly<Record<string, boolean>> | undefined;
   attendanceFacts?: WorkspaceAttendanceFacts | undefined;
+  eventFacts?:WorkspaceEventFacts|undefined;
   allowedCategories?: ReadonlySet<RequestCategory> | undefined;
   school_name: string;
   timezone: string;
@@ -99,6 +100,7 @@ export interface WorkspaceRequestContext {
   readonly pendingPolicies?: readonly PolicyWorkspacePending[] | undefined;
   readonly careOwnerWork?:readonly RestrictedCareOwnerWorkFact[]|undefined;
   readonly attendanceFacts?: WorkspaceAttendanceFacts | undefined;
+  readonly eventFacts?:WorkspaceEventFacts|undefined;
   readonly timezone: string;
   readonly membership_roles: readonly InstitutionMembershipRole[];
   readonly relationships: readonly {
@@ -610,6 +612,7 @@ export class RequestsService {
       throw new ConflictException("This Work projection is not bound to the selected Live campus.");
     }
     const attendanceFacts=hasWorkspaceReadAuthority(user.id,context.school_id,context.recorded_at)?context.attendanceFacts:undefined;
+    const eventFacts=hasWorkspaceReadAuthority(user.id,context.school_id,context.recorded_at)?context.eventFacts:undefined;
     const batches: RequestInboxItem[][] = [];
     for (const relationship of context.relationships) {
       const scope: Scope = {
@@ -642,7 +645,7 @@ export class RequestsService {
         coveredKinds: context.coveredKinds,
         sourcePresence: context.sourcePresence,
         work_campus_id: context.work_campus_id,
-        attendanceFacts,
+        attendanceFacts,eventFacts,
         school_name: context.school_name,
         timezone: context.timezone,
         student_id: null,
@@ -662,7 +665,7 @@ export class RequestsService {
         sourcePresence: context.sourcePresence,
         allowedCategories: oversightCategories,
         work_campus_id: context.work_campus_id,
-        attendanceFacts,
+        attendanceFacts,eventFacts,
         school_name: context.school_name,
         timezone: context.timezone,
         student_id: null,
@@ -887,77 +890,10 @@ export class RequestsService {
     scope: Scope,
     portal: "teacher" | "principal",
   ): Promise<RequestInboxItem[]> {
-    const eventDay = sql`campus_permission_date(session.school_id,${executionNow()}::timestamptz)`;
-    const result = await sql<StaffActionRow>`
-      SELECT session.id,event.id AS target_id,concat(event.title,' · ',session.title)::text AS title,
-        concat(counts.recorded,'/',counts.roster_count,' recorded',
-          CASE WHEN counts.checkout_pending>0 THEN ' · '||counts.checkout_pending||' awaiting checkout'
-            WHEN counts.not_recorded>0 THEN ' · '||counts.not_recorded||' not recorded' ELSE '' END)::text AS detail,
-        CASE WHEN session.ends_at<=now() AND counts.incomplete>0 THEN 'Attendance incomplete'
-          WHEN session.ends_at<=now() THEN 'Ready to lock' ELSE 'Register open' END::text AS status_label,
-        session.ends_at AS due_at,session.starts_at AS occurs_at,session.created_at,
-        (session.ends_at<=now())::boolean AS urgent,
-        CASE WHEN attendance_campus.id IS NOT NULL THEN concat_ws(' › ',attendance_campus.name,attendance_place.name)
-          WHEN session.use_event_space THEN COALESCE(NULLIF(session.venue,''),NULLIF(event.venue,''))
-          ELSE NULLIF(session.venue,'') END::text AS subject_label,
-        CASE WHEN session.ends_at<=now() THEN 'urgent' ELSE 'high' END::text AS priority
-      FROM campus_event_sessions session
-      JOIN campus_events event ON event.id=session.event_id AND event.school_id=session.school_id
-      JOIN schools school ON school.id=event.school_id
-      ${eventAttendanceWindowJoin}
-      LEFT JOIN LATERAL (
-        SELECT count(roster.student_id)::int AS roster_count,
-          count(roster.student_id) FILTER(WHERE record.status IS NOT NULL AND record.status<>'not_recorded')::int AS recorded,
-          count(roster.student_id) FILTER(WHERE record.status IS NULL OR record.status='not_recorded')::int AS not_recorded,
-          count(roster.student_id) FILTER(WHERE session.attendance_mode='check_in_out' AND record.status IN ('present','late'))::int AS checkout_pending,
-          count(roster.student_id) FILTER(WHERE record.status IS NULL OR record.status='not_recorded'
-            OR (session.attendance_mode='check_in_out' AND record.status IN ('present','late')))::int AS incomplete
-        FROM campus_event_session_participants roster
-        LEFT JOIN campus_event_attendance_records record ON record.session_id=roster.session_id AND record.student_id=roster.student_id
-        WHERE roster.session_id=session.id
-      ) counts ON true
-      WHERE session.school_id=${scope.school_id}::uuid AND event.status='published'
-        ${scope.work_campus_id ? sql`AND (attendance_campus.id IS NULL OR attendance_campus.id=${scope.work_campus_id}::uuid)` : sql``}
-        AND session.attendance_mode<>'none' AND session.state='open'
-        AND now()>=session.starts_at-make_interval(hours => ${eventEntryHours})
-        AND (now()<=session.ends_at+make_interval(hours => ${eventStaffHours})
-          OR counts.checkout_pending>0)
-        AND (session.ends_at<=now() OR counts.incomplete>0)
-        AND (
-          (${portal}='principal' AND (session.ends_at<=now() OR EXISTS(
-            SELECT 1 FROM campus_event_staff assigned
-            WHERE assigned.school_id=event.school_id AND assigned.event_id=event.id AND assigned.user_id=${user.id}::uuid
-          )))
-          OR
-          (${portal}='teacher' AND now()<=session.ends_at+make_interval(hours => ${eventStaffHours}) AND (
-            EXISTS(
-              SELECT 1 FROM staff_role_bindings binding
-              WHERE binding.school_id=event.school_id AND binding.context_kind='event' AND binding.scope_id=event.id
-                AND binding.user_id=${user.id}::uuid AND binding.role_active
-                AND binding.source_kind='event_assignment' AND binding.status='active'
-                AND binding.starts_on<=${eventDay} AND (binding.ends_on IS NULL OR binding.ends_on>=${eventDay})
-                AND 'events.attendance'=ANY(binding.permissions)
-            )
-            OR (event.event_type='class_test' AND event.subject_id IS NOT NULL AND EXISTS(
-              SELECT 1 FROM campus_event_class_sections target
-              JOIN staff_role_bindings binding ON binding.school_id=target.school_id
-                AND binding.context_kind='class' AND binding.scope_id=target.class_section_id
-              WHERE target.school_id=event.school_id AND target.event_id=event.id
-                AND binding.user_id=${user.id}::uuid AND binding.status='active' AND binding.role_active
-                AND 'events.manage'=ANY(binding.permissions)
-                AND ${eventDay} BETWEEN binding.starts_on AND COALESCE(binding.ends_on,'infinity'::date)
-                AND (event.starts_at AT TIME ZONE school.timezone)::date
-                  BETWEEN binding.starts_on AND COALESCE(binding.ends_on,'infinity'::date)
-                AND (binding.subject_id=event.subject_id OR (binding.subject_id IS NULL AND EXISTS(
-                  SELECT 1 FROM timetable_slots slot
-                  WHERE slot.class_section_id=target.class_section_id AND slot.subject_id=event.subject_id
-                )))
-            ))
-          ))
-        )
-      ORDER BY session.ends_at,session.id
-    `.execute(this.db);
-    return result.rows.map((row) => this.item(row, {
+    const at=executionNow();
+    const candidates=scope.eventFacts?.[portal].sessions ?? (await eventSessionCandidates(scope.school_id,user.id,at,portal,scope.work_campus_id).execute(this.db)).rows;
+    const rows=visibleEventSessions(candidates,portal,at);
+    return rows.map((row) => this.item(hydrateEventAction(row), {
       kind: "event_session_register",
       category: "events",
       action_label: row.status_label === "Ready to lock" ? "Lock register" : "Open register",
@@ -1571,24 +1507,8 @@ export class RequestsService {
           : this.projectionReads.run(() => attendanceWorkspace(this.db, scope.school_id, user.id, role, clock.date, clock.academic_mode === "daily_class")) : [],
       clock?.academic_mode === "scheduled_session"
         ? this.projectionReads.run(() => this.subjectAttendanceCompletionItems(user, scope, portal, now)) : [],
-      readRequestedRows(scope, "event_duty", "events", () => this.projectionReads.run(() => sql<StaffActionRow>`
-        SELECT event.id,event.title,
-          concat(replace(staff.role,'_',' '),' duty',CASE WHEN event.venue<>'' THEN ' · '||event.venue ELSE '' END)::text AS detail,
-          'Assigned event duty'::text AS status_label,event.starts_at AS due_at,event.starts_at AS occurs_at,event.created_at,
-          (event.starts_at<=now()+interval '48 hours')::boolean AS urgent,NULL::text AS subject_label
-        FROM campus_event_staff staff
-        JOIN campus_events event ON event.id=staff.event_id AND event.school_id=staff.school_id
-        WHERE staff.school_id=${scope.school_id}::uuid AND staff.user_id=${user.id}::uuid
-          AND event.status='published' AND event.ends_at>=now()
-          AND (${portal}='principal' OR EXISTS(
-            SELECT 1 FROM staff_role_bindings binding
-            WHERE binding.school_id=event.school_id AND binding.context_kind='event' AND binding.scope_id=event.id
-              AND binding.user_id=${user.id}::uuid AND binding.source_kind='event_assignment'
-              AND binding.status='active' AND binding.role_active AND 'events.view'=ANY(binding.permissions)
-              AND binding.starts_on<=current_date AND (binding.ends_on IS NULL OR binding.ends_on>=current_date)
-          ))
-        ORDER BY event.starts_at,event.id
-      `.execute(this.db))),
+      readRequestedRows(scope, "event_duty", "events", () => scope.eventFacts ? Promise.resolve({rows:scope.eventFacts[portal].duties})
+        : this.projectionReads.run(() => eventDutyCandidates(scope.school_id,user.id,now,portal).execute(this.db))),
       readRequestedRows(scope, "report_card_review", "academics", () => this.projectionReads.run(() => portal === "principal" ? sql<StaffActionRow>`
         SELECT batch.id,scheme.name AS title,
           concat('Class ',section.grade,section.section,' · ',term.name,' · Release ',batch.sequence)::text AS detail,
@@ -1633,7 +1553,7 @@ export class RequestsService {
         : []),
       ...subjectAttendance,
       ...(clock && portal === "principal" ? principalAttendanceExceptionItems(clock.date, visibleClasses) : []),
-      ...duties.rows.map((row) => this.item(row, { kind: "event_duty", category: "events", action_label: "Open duty", href: eventDutyAttentionHref(portal, row.id) }, row.urgent ? "urgent" : "normal")),
+      ...duties.rows.map((row) => this.item(hydrateEventAction(row), { kind: "event_duty", category: "events", action_label: "Open duty", href: eventDutyAttentionHref(portal, row.id) }, row.urgent ? "urgent" : "normal")),
       ...reports.rows.map((row) => this.item(row, { kind: "report_card_review", category: "academics", action_label: portal === "principal" ? "Review reports" : "Open remarks", href: `/areas/reports/remarks?view=releases&batch=${encodeURIComponent(row.id)}` }, row.priority ?? (row.urgent ? "high" : "normal"))),
       ...assignedSafeguardingReports,
       ...eventSessions,

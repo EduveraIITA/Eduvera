@@ -1459,6 +1459,7 @@ export class WorkspaceService {
         pendingPolicies: (await operationPresence)?.community?.pendingPolicies,
         careOwnerWork:(await operationPresence)?.careOwnerWork,
         attendanceFacts: (await operationPresence)?.attendanceFacts,
+        eventFacts:(await operationPresence)?.eventFacts,
         environment_namespace_id: snapshot.environment_namespace_id,
         recorded_at: reading.iso_instant,
         school_name: snapshot.institution.name,
