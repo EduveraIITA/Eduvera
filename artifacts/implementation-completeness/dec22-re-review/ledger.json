@@ -66,9 +66,11 @@
     {
       "id": "F08",
       "finding": "Attendance percentages, pre-session and export",
-      "status": "implemented",
+      "status": "verified",
       "evidence": [
-        "Class summary and individual percentages with daily/session scope, exact CSV/PDF export and daily paper register; scheduled academic attendance already opens on selected day; event/exam physical observations retain start windows."
+        "Class summary and individual percentages with daily/session scope, exact CSV/PDF export and daily paper register; scheduled academic attendance already opens on selected day; event/exam physical observations retain start windows.",
+        "Real PostgreSQL regression: same-day teaching activity supports early draft marks, rejects early submission, opens submit at start, and preserves non-teaching safety windows.",
+        "Scheduled-session summary returns 100% for both saved learners, and generic owner register supports exact PDF/CSV exports and class-based aggregation."
       ]
     },
     {
@@ -167,7 +169,8 @@
       "status": "verified",
       "evidence": [
         "One native web select arrow; custom caret on native.",
-        "One padded native select arrow and visible wrapped control caret. Records desktop/mobile inspected."
+        "One padded native select arrow and visible wrapped control caret. Records desktop/mobile inspected.",
+        "Final wrapped field screenshot: wrapped-selector-final.jpg; single visibly padded caret."
       ]
     },
     {
@@ -237,6 +240,7 @@
     "production_role_check": "rls-non-owner-check.txt",
     "migration": "419, 420, 421 applied to isolated DB",
     "release": "pending",
-    "visual": "records-desktop.jpg, records-mobile.jpg, records-mobile-bottom.jpg, calendar-week-desktop.jpg, calendar-week-timed-slots.jpg, assistant-paused-mobile.jpg, dining-draft-saved.jpg, resource-exact-equipment-mobile.jpg"
+    "visual": "records-desktop.jpg, records-mobile.jpg, records-mobile-bottom.jpg, calendar-week-desktop.jpg, calendar-week-timed-slots.jpg, assistant-paused-mobile.jpg, dining-draft-saved.jpg, resource-exact-equipment-mobile.jpg",
+    "attendance": "21 passed, 2 optional simulation-target cases skipped; dec22-attendance-complete-integration.txt"
   }
 }

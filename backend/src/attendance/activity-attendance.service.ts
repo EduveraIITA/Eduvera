@@ -24,7 +24,7 @@ import { automaticParticipationPolicyMatches, readParticipationFinalization, typ
 import { authorizedEnrollmentRosterSource, type EnrollmentRosterChangeSource } from "./academic-enrollment-roster.source.js";
 import { lockSchedule } from "../day-plans/schedule.js";
 import {
-  attendanceHistorySchema, participationCounts, participationEvidenceDecisionSchema, participationEvidenceSchema,
+  attendanceHistorySchema, participationCounts, teachingDraftOpen, participationEvidenceDecisionSchema, participationEvidenceSchema,
   initialAttendanceMarksSchema, initialAttendancePreviewQuery,
   participationMarksSchema, participationRosterFingerprint, participationTransitionSchema,
   type ParticipationRegisterState, type ParticipationRosterRow, type ParticipationStatus, type ParticipationCaptureSources,
@@ -42,7 +42,7 @@ interface RegisterRow {
   submitted_by: string | null; submitted_at: Date | null; locked_by: string | null; locked_at: Date | null;
   auto_finalize_at: Date | null; title: string; presentation_title: string; purpose: string; starts_at: Date; ends_at: Date; timezone: string;
   local_date: string; occurrence_state: "expected" | "cancelled"; occurrence_revision: number;
-  source: "activity" | "academic" | "event" | "examination"; source_ref: string; source_revision: number; context_ref: string | null;
+  source: "activity" | "academic" | "event" | "examination"; source_ref: string; source_revision: number; context_kind: string; context_ref: string | null;
   term_id: string | null; scheduled_teacher_id: string | null; plan_version_id: string | null;
   space_label: string | null;
   software_actor_schema: boolean;
@@ -293,7 +293,7 @@ export class ActivityAttendanceService {
         occurrence.purpose,occurrence.starts_at,occurrence.ends_at,
         occurrence.timezone,occurrence.local_date::text,occurrence.state AS occurrence_state,
         occurrence.revision AS occurrence_revision,occurrence.source,occurrence.source_ref,occurrence.source_revision,
-        occurrence.context_ref,occurrence.term_id,occurrence.scheduled_teacher_id,occurrence.plan_version_id,space.name AS space_label,
+        occurrence.context_kind,occurrence.context_ref,occurrence.term_id,occurrence.scheduled_teacher_id,occurrence.plan_version_id,space.name AS space_label,
         EXISTS(SELECT 1 FROM information_schema.columns column_definition WHERE column_definition.table_schema=current_schema()
           AND column_definition.table_name='activity_attendance_entries' AND column_definition.column_name='recorded_by_agent_id') AS software_actor_schema
       FROM activity_attendance_registers register
@@ -332,9 +332,9 @@ export class ActivityAttendanceService {
     const actor = await this.readerContext(user, schoolId, tx);
     const occurrence = (await sql<{
       occurrence_id: string; school_id: string; title: string; starts_at: Date; ends_at: Date;
-      local_date: string; timezone: string; revision: number; state: "expected" | "cancelled";
+      local_date: string; timezone: string; purpose: string; revision: number; state: "expected" | "cancelled";
     }>`SELECT occurrence.id AS occurrence_id,occurrence.school_id,occurrence.title,occurrence.starts_at,occurrence.ends_at,
-        occurrence.local_date::text,occurrence.timezone,occurrence.revision,occurrence.state
+        occurrence.local_date::text,occurrence.timezone,occurrence.purpose,occurrence.revision,occurrence.state
       FROM schedule_activity_occurrences occurrence
       WHERE occurrence.school_id=${schoolId}::uuid AND occurrence.id=${occurrenceId}::uuid
         AND occurrence.source='activity' AND occurrence.attendance_mode='roll_call'
@@ -343,7 +343,7 @@ export class ActivityAttendanceService {
     if (occurrence.state !== "expected") throw new ConflictException("This activity was cancelled; its existing evidence is retained.");
     const authority = await this.occurrenceAuthority(tx, user, occurrence, actor);
     if (!authority.canRecord) throw new ForbiddenException("Recording this register is not part of your current appointment.");
-    if (executionNow().getTime() < new Date(occurrence.starts_at).getTime()) throw new BadRequestException("Attendance opens when this activity starts.");
+    if (!teachingDraftOpen(occurrence,executionNow())) throw new BadRequestException("Attendance opens when this activity starts.");
 
     const roster = await this.sourceRoster(tx, schoolId, occurrenceId);
     const policy = await this.participationPolicy(tx, schoolId, lock);
@@ -455,7 +455,7 @@ export class ActivityAttendanceService {
   private openReason(register: RegisterRow, access: Access): string | null {
     if (register.occurrence_state !== "expected") return "This activity was cancelled. Its attendance history is retained.";
     if (register.state === "locked") return "This register is final. An appointed reviewer must reopen it to make a correction.";
-    if (executionNow().getTime() < new Date(access.owning?.record_not_before ?? register.starts_at).getTime()) return "Attendance opens when this activity starts.";
+    if (executionNow().getTime() < new Date(access.owning?.record_not_before ?? register.starts_at).getTime() && !(register.source === "activity" && !access.owning && register.state === "draft" && teachingDraftOpen(register,executionNow()))) return "Attendance opens when this activity starts.";
     if (access.owning) return "Use the owning activity's attendance action so its safety and eligibility checks remain intact.";
     if (!access.can_record) return "You can view this register, but recording is assigned to another person.";
     return null;
@@ -497,10 +497,11 @@ export class ActivityAttendanceService {
         submitted_at: iso(register.submitted_at), finalized_at: iso(register.locked_at), auto_finalize_at: iso(register.auto_finalize_at),
         policy_revision: register.policy_revision, policy: register.policy_snapshot,
         ...(finalization ? { finalization } : {}),
+        ...(register.source==="activity"&&register.purpose==="teaching"&&register.context_kind==="academic_class" ? {class_context_id:register.context_ref,local_date:register.local_date} : {}),
         source_kind: register.source === "academic" ? register.source_ref.startsWith("daily:") ? "daily_class" : "scheduled_session" : register.source,
         ...(access.owning ? { source: access.owning.source } : {}) },
       roster, counts,
-      capabilities: { can_record: canRecord, can_submit: canRecord && counts.participants > 0,
+      capabilities: { can_record: canRecord, can_submit: canRecord && counts.participants > 0 && !(register.source === "activity" && executionNow().getTime()<new Date(register.starts_at).getTime()),
         can_finalize: access.can_review && register.state === "submitted" && register.occurrence_state === "expected" && pendingEvidence.length === 0,
         can_reopen: access.can_review && register.state === "locked", can_review: access.can_review, can_review_evidence: (access.can_review_evidence ?? access.can_review) && register.state !== "locked" },
       allowed_statuses: access.owning?.allowed_statuses ?? this.allowedStatuses(register),
@@ -667,7 +668,8 @@ export class ActivityAttendanceService {
       if (register.revision !== input.expected_revision) throw new ConflictException({ code: "revision_conflict", message: "This register changed. Refresh before saving.", current_revision: register.revision });
       if (operation !== "reopen" && register.state === "locked") throw new ForbiddenException("This register is final. Ask its reviewer to reopen it.");
       if (operation !== "reopen" && register.occurrence_state !== "expected") throw new ConflictException("The activity was cancelled; its existing evidence is retained.");
-      if (!["reopen", "evidence_review"].includes(operation) && !approvedLeave && !rosterChange && executionNow().getTime() < new Date(access.owning?.record_not_before ?? register.starts_at).getTime()) throw new BadRequestException("Attendance opens when this activity starts.");
+      if (!["reopen", "evidence_review"].includes(operation) && !approvedLeave && !rosterChange && executionNow().getTime() < new Date(access.owning?.record_not_before ?? register.starts_at).getTime()
+        && !(operation === "marks" && register.source === "activity" && !access.owning && register.state === "draft" && teachingDraftOpen(register,executionNow()))) throw new BadRequestException(operation === "submit" && register.source === "activity" && register.purpose === "teaching" ? "Submit attendance when this class starts." : "Attendance opens when this activity starts.");
       await this.assertRoster(tx, register);
       const now = executionNow(), revision = register.revision + 1;
       const prepared = await this.commands.prepareDomainCommand(tx, {

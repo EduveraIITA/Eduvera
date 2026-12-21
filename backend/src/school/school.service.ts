@@ -2716,7 +2716,17 @@ export class SchoolService {
       WITH record AS (${scope === "session" ? sql`SELECT register.class_section_id, register.session_date AS date, entry.student_id, entry.status
         FROM attendance_session_registers register JOIN attendance_session_entries entry ON entry.session_id=register.id
         WHERE register.school_id=${schoolId}::uuid AND register.class_section_id=${classSectionId}::uuid
-          AND register.session_date BETWEEN ${from}::date AND ${to}::date AND register.state IN ('submitted','locked')`
+          AND register.session_date BETWEEN ${from}::date AND ${to}::date AND register.state IN ('submitted','locked')
+        UNION ALL
+        SELECT occurrence.context_ref,occurrence.local_date,student.id,entry.status
+        FROM activity_attendance_registers register
+        JOIN schedule_activity_occurrences occurrence ON occurrence.id=register.occurrence_id AND occurrence.school_id=register.school_id
+        JOIN activity_attendance_entries entry ON entry.register_id=register.id AND entry.school_id=register.school_id
+        JOIN students student ON student.person_id=entry.person_id AND student.school_id=register.school_id
+        WHERE register.school_id=${schoolId}::uuid AND occurrence.source='activity' AND occurrence.purpose='teaching'
+          AND occurrence.context_kind='academic_class' AND occurrence.context_ref=${classSectionId}::uuid
+          AND occurrence.local_date BETWEEN ${from}::date AND ${to}::date AND register.state IN ('submitted','locked')
+          AND entry.status IS NOT NULL`
         : sql`SELECT class_section_id,date,student_id,status FROM attendance_records WHERE class_section_id=${classSectionId}::uuid AND date BETWEEN ${from}::date AND ${to}::date`})
       SELECT student.id AS student_id,trim(concat_ws(' ',person.first_name,person.last_name)) AS name,student.admission_number,
         count(*) FILTER(WHERE record.status<>'excused')::int AS total,

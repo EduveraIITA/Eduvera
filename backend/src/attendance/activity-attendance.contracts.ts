@@ -141,3 +141,13 @@ export function participationRosterFingerprint(rows: readonly {
     requirement: row.requirement,
   })).sort((left, right) => JSON.stringify(left).localeCompare(JSON.stringify(right))));
 }
+
+/** Teachers may prepare a manual draft on the teaching date before class starts.
+ * Other physical activity evidence and final submission retain their source window. */
+export function teachingDraftOpen(source: { purpose: string; starts_at: Date | string; local_date: string; timezone: string }, now: Date) {
+  if (new Date(source.starts_at).getTime() <= now.getTime()) return true;
+  if (source.purpose !== "teaching") return false;
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: source.timezone, year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(now);
+  const part = (type: string) => parts.find(value=>value.type===type)?.value;
+  return `${part("year")}-${part("month")}-${part("day")}` === source.local_date;
+}

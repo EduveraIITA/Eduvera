@@ -9,7 +9,7 @@ import { AttendanceModelService } from "../attendance-model/attendance-model.ser
 import { ResponsibilityAttendanceRepository } from "./responsibility-attendance.repository.js";
 import { ActivityAttendanceService } from "./activity-attendance.service.js";
 import { AcademicParticipationBridge } from "./academic-participation-bridge.service.js";
-import { attendanceQueueSchema, type ActivityAttendanceSummary } from "./activity-attendance.contracts.js";
+import { attendanceQueueSchema, teachingDraftOpen, type ActivityAttendanceSummary } from "./activity-attendance.contracts.js";
 import { composeAttendanceQueue } from "./activity-attendance-queue.js";
 
 const iso = (value: Date | string) => new Date(value).toISOString();
@@ -67,10 +67,10 @@ export class ActivityAttendanceWorkspaceService {
     const actor = await this.attendance.readerContext(user, schoolId);
     const candidates = (await sql<{
       occurrence_id: string; id: string | null; title: string; kind: string; starts_at: Date; ends_at: Date;
-      time_zone: string; place_label: string; state: "draft" | "submitted" | "locked"; revision: number;
+      time_zone: string; local_date: string; place_label: string; state: "draft" | "submitted" | "locked"; revision: number;
       participant_count: number; recorded_count: number; can_record: boolean; can_review: boolean; occurrence_state: string;
     }>`SELECT occurrence.id AS occurrence_id,register.id,occurrence.title,occurrence.purpose AS kind,
-      occurrence.starts_at,occurrence.ends_at,occurrence.timezone AS time_zone,COALESCE(space.name,'') AS place_label,
+      occurrence.starts_at,occurrence.ends_at,occurrence.local_date::text,occurrence.timezone AS time_zone,COALESCE(space.name,'') AS place_label,
       COALESCE(register.state,'draft') AS state,COALESCE(register.revision,0) AS revision,occurrence.state AS occurrence_state,
       CASE WHEN register.id IS NULL THEN (SELECT count(*)::int FROM schedule_activity_occurrence_people expected WHERE expected.occurrence_id=occurrence.id AND expected.attendance_expected)
         ELSE (SELECT count(*)::int FROM activity_attendance_roster expected WHERE expected.register_id=register.id) END AS participant_count,
@@ -102,7 +102,7 @@ export class ActivityAttendanceWorkspaceService {
     const summaries: ActivityAttendanceSummary[] = candidates.map((row) => {
       const reason = row.occurrence_state !== "expected" ? "This activity was cancelled. Its attendance history is retained."
         : row.state === "locked" ? "This register is final. Its reviewer can reopen it."
-          : new Date(row.starts_at).getTime()>executionNow().getTime() ? "Attendance opens when this activity starts."
+          : !teachingDraftOpen({purpose:row.kind,starts_at:row.starts_at,local_date:row.local_date,timezone:row.time_zone},executionNow()) ? "Attendance opens when this activity starts."
             : !row.can_record ? "Recording is assigned to another person." : null;
       return { ...row, id: row.id ?? row.occurrence_id, starts_at: iso(row.starts_at), ends_at: iso(row.ends_at),
         ...(row.id && finalization.has(row.id) ? { finalization: finalization.get(row.id)! } : {}),

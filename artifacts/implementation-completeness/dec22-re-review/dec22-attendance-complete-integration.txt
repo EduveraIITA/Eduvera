@@ -1,0 +1,11 @@
+   ✓ one person-based participation lifecycle with real PostgreSQL and DT evidence > supersedes every earlier correction and withdraws a draft observation without inventing absence  306ms
+   ✓ one person-based participation lifecycle with real PostgreSQL and DT evidence > records no-account mixed people, requires complete submission, corrects with history and retains exact idempotency  987ms
+   ✓ one person-based participation lifecycle with real PostgreSQL and DT evidence > keeps one overnight register across midnight and does not infer authority from administrator membership  525ms
+   ✓ one person-based participation lifecycle with real PostgreSQL and DT evidence > retains pending paper evidence, requires an explicit review and rejects tenant/roster/future claims  429ms
+   ✓ one person-based participation lifecycle with real PostgreSQL and DT evidence > atomically submits a reviewed roster and never finalizes unresolved evidence  525ms
+   ✓ one person-based participation lifecycle with real PostgreSQL and DT evidence > runs only explicit automatic policy as a software actor without inventing a human review  381ms
+
+ Test Files  1 passed (1)
+      Tests  21 passed | 2 skipped (23)
+   Start at  03:08:42
+   Duration  12.88s (transform 991ms, setup 0ms, collect 1.95s, tests 10.75s, environment 0ms, prepare 74ms)

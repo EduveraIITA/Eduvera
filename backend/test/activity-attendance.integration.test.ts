@@ -67,8 +67,8 @@ async function fixture() {
   const environment = createLiveExecutionEnvironment({ institution_id: schoolId,
     clock: { now: () => new Date(now), nowIso: () => now.toISOString() } });
   const run = <T>(action: () => Promise<T>) => executionEnvironmentStorage.run(environment, action);
-  const create = async (title = "Mixed workshop", starts = "09:00", ends = "10:00", offset = 0) => run(async () => {
-    const draft = await planning.create(request(user), schoolId, { idempotency_key: randomUUID(), title, purpose: "training",
+  const create = async (title = "Mixed workshop", starts = "09:00", ends = "10:00", offset = 0, purpose = "training") => run(async () => {
+    const draft = await planning.create(request(user), schoolId, { idempotency_key: randomUUID(), title, purpose,
       timezone: "Asia/Kolkata", starts_on: today, recurrence: "once", starts_at: starts, ends_at: ends, end_day_offset: offset,
       person_ids: people, attendance_mode: "roll_call", recorder_person_id: identity.person_id, reviewer_person_id: identity.person_id });
     await planning.publish(request(user), schoolId, draft.id, { idempotency_key: randomUUID(), expected_revision: draft.revision });
@@ -352,6 +352,23 @@ describe.skipIf(!enabled)("one person-based participation lifecycle with real Po
     });
   });
 
+  it("allows same-day teaching drafts before start but preserves submission and non-teaching observation windows", async()=>{
+    const f=await fixture();
+    const {registerId}=await f.create("Early teaching register","10:00","11:00",0,"teaching");
+    await f.run(async()=>{
+      const before=await service.detail(f.user,f.schoolId,registerId);
+      expect(before.capabilities).toMatchObject({can_record:true,can_submit:false});
+      const saved=await service.marks(f.user,f.schoolId,registerId,{expected_revision:0,records:f.people.map(person_id=>({person_id,status:"present"}))},request(f.user)) as typeof before;
+      expect(saved.register.state).toBe("draft");
+      await expect(service.transition(f.user,f.schoolId,registerId,"submit",{expected_revision:saved.register.revision},request(f.user))).rejects.toThrow(/class starts/);
+      const training=await f.create("Early training register","12:00","13:00");
+      expect((await service.detail(f.user,f.schoolId,training.registerId)).capabilities.can_record).toBe(false);
+      f.setNow(`${f.today}T04:30:00Z`);
+      expect((await service.detail(f.user,f.schoolId,registerId)).capabilities.can_submit).toBe(true);
+      const submitted=await service.transition(f.user,f.schoolId,registerId,"submit",{expected_revision:saved.register.revision},request(f.user));
+      expect(submitted).toMatchObject({register:{state:"submitted"}});
+    });
+  });
   it("reads recorded attendance without initializing an empty register or inferring attendance from the roster", async()=>{
     const f=await fixture();
     await f.run(async()=>{
@@ -871,6 +888,10 @@ describe.skipIf(!enabled)("one person-based participation lifecycle with real Po
         AND source_kind='scheduled_session' AND source_id=${sessionId} AND state='active'`.execute(db)).rows[0]!;
       const common=await service.detail(user,schoolId,source.register_id);
       expect(common.counts).toMatchObject({recorded:2,unrecorded:0,present:2});
+      const report=await school.classAttendanceReport(user,initial.class.id,initial.date,initial.date,"session");
+      expect(report.summary).toMatchObject({total:2,present:2,percentage:100});
+      expect(report.learners).toHaveLength(2);
+      expect(report.learners.every(person=>person.percentage===100)).toBe(true);
       await sessions.setLock(user,sessionId,true,{},request(user));
       expect((await service.detail(user,schoolId,source.register_id)).register.state).toBe('locked');
       await sessions.setLock(user,sessionId,false,{reason:'Review the lesson source'},request(user));
