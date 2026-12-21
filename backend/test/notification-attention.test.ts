@@ -309,7 +309,8 @@ describe("typed notification attention", () => {
     expect(notificationVisibilityMigration).toContain("notification_attention_is_currently_authorized(notification.id,actor)");
     expect(departurePlanExceptionMigration).toContain("notification_departure_plan_exception_is_currently_authorized(");
     expect(departurePlanExceptionMigration).toContain("notification_source_kind='departure_plan_exception'");
-    expect(schoolServiceSource.match(/notification_is_currently_visible\(/g)).toHaveLength(5);
+    // Both unread counting and history pagination re-check current visibility.
+    expect(schoolServiceSource.match(/notification_is_currently_visible\(/g)).toHaveLength(6);
   });
 
   it("clears typed attention only from its owning path and broadcasts the attention refresh idempotently", () => {
