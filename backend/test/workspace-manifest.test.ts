@@ -1,3 +1,4 @@
+import { WorkspaceProjectionUnavailable } from "../src/campus-model-core/workspace-projection-unavailable.js";
 import "reflect-metadata";
 import { describe, expect, it, vi } from "vitest";
 import type { AuthenticatedRequest, AuthUser } from "../src/common/request.js";
@@ -344,6 +345,19 @@ describe("responsibility-composed workspace manifest", () => {
     expect(result.today.attention.total).toBe(0);
     expect(result.work.items[0]).toMatchObject({ href: "/areas/accommodation?stay_id=stay-1",
       source: { domain: "accommodation", id: "stay-1", action: "await_move" }, core_trace: { message_ids: ["exact-stay-message"] } });
+  });
+  it("keeps unrelated workspace sections readable while an exact source projection awaits recovery", async () => {
+    const facilities = {
+      discovery: vi.fn().mockResolvedValue({ can_manage: true, can_report: true, has_repairs: true }),
+      work: vi.fn().mockRejectedValue(new WorkspaceProjectionUnavailable("Repair work is awaiting its current source projection.")),
+    };
+    const current = service({ ...base, read_cursor: "test-cursor" }, { facilities });
+    const view = { mode: "live" as const, institution_id: ids.school, namespace_id: `live:${ids.school}` as const };
+    const result = await current.instance.manifest(user, null, view);
+    expect(result.work.coverage).toBe("partial");
+    expect(result.work.limitations).toContain("Repair work is awaiting its current source projection.");
+    expect(result.areas.some(area => area.key === "facilities")).toBe(true);
+    expect(result).not.toHaveProperty("read_cursor");
   });
   it("discovers native repair access and never duplicates its stale protocol mirror", async () => {
     const current = service({ ...base, membership_roles: ["member"] }, { facilities: {

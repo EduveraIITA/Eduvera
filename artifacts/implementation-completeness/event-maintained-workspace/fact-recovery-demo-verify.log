@@ -1,0 +1,6 @@
+
+> thatcampus-node-backend@1.0.0 db:workspace-facts
+> node --import tsx src/database/workspace-fact-recovery.ts --school ***
+
+{"school_id":"8f52dca3-0779-403b-aa98-ddd7fac2d47b","source":"repairs","mode":"verify","initial":{"inspected":5,"mismatched":0,"rebuilt":0,"unresolved":[]},"final":{"inspected":5,"mismatched":0,"rebuilt":0,"unresolved":[]}}
+{"school_id":"8f52dca3-0779-403b-aa98-ddd7fac2d47b","source":"resource_returns","mode":"verify","initial":{"inspected":4,"mismatched":0,"rebuilt":0,"unresolved":[]},"final":{"inspected":4,"mismatched":0,"rebuilt":0,"unresolved":[]}}

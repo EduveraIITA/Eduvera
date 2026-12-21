@@ -1,0 +1,37 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/today-campus-customer.ruefVQ/backend
+
+ ✓ test/requests.test.ts (23 tests) 9ms
+ ✓ test/workspace-campus-http.integration.test.ts (6 tests) 7367ms
+   ✓ Campus filtering through authenticated Today and Work > filters authorized schedules and repair work while retaining unlocated reports  1894ms
+   ✓ Campus filtering through authenticated Today and Work > projects the selected campus day and keeps each activity on its published clock  773ms
+   ✓ Campus filtering through authenticated Today and Work > prepares an unplaced class on the selected campus day and projects the accepted clock  562ms
+   ✓ Campus filtering through authenticated Today and Work > filters assignment submissions and reviews by the current class placement without changing exact access  1138ms
+   ✓ Campus filtering through authenticated Today and Work > anchors a repair to its reported room when linked equipment moves to a sibling campus  864ms
+   ✓ Campus filtering through authenticated Today and Work > keeps unlocated attendance work and filters positioned reviews without changing exact source access  1225ms
+ ✓ test/staff-leave-work.integration.test.ts (10 tests) 12902ms
+   ✓ source-owned leave tracking and complete Work > records an internal delegation, requires independent document review, then completes the ordinary leave workflow  549ms
+   ✓ source-owned leave tracking and complete Work > projects scoped persisted staff work without reconciling cover or probing delivery  301ms
+   ✓ source-owned leave tracking and complete Work > discovers personal staff work without teaching duties and only the exact existing reviewer before delivery setup  421ms
+   ✓ source-owned leave tracking and complete Work > discovers Coverage only from already-readable native records, retains history and removes revoked access  637ms
+   ✓ source-owned leave tracking and complete Work > keeps requester waiting separate from exact reviewer attention, and closes both on a real decision or withdrawal  625ms
+   ✓ source-owned leave tracking and complete Work > explicitly transfers pending review without changing its submission, and supports requester withdrawal after reviewer takeover  666ms
+   ✓ source-owned leave tracking and complete Work > keeps all 101 exact obligations discoverable without Core/native duplicate counting  1308ms
+   ✓ source-owned leave tracking and complete Work > confirms the successor route, reroutes and withdraws in one COW world with unchanged Live/sibling work  7929ms
+ ✓ test/workspace-operational-discovery.integration.test.ts (2 tests) 1090ms
+   ✓ Core batched operational discovery > keeps canonical recipient batches identical to exact current identity and rejects revoked membership  386ms
+   ✓ Core batched operational discovery > matches four independent owning-domain projections for the actual director and neutral member  702ms
+ ✓ test/family-event-work.integration.test.ts (2 tests) 671ms
+   ✓ exact family event Work > projects only each eligible child's consent and clears it after receipt, revocation or start  387ms
+ ✓ test/homework-completion.integration.test.ts (4 tests) 2609ms
+   ✓ homework completion is separate learner evidence > preserves independent acknowledgement/completion through learner and guardian changes, retries and reopen  303ms
+   ✓ homework completion is separate learner evidence > completes and reopens in one captured COW world without changing Live, sibling or acknowledgement  2046ms
+ ✓ test/requests-academic-work-clocks.integration.test.ts (1 test) 418ms
+   ✓ Academic Work operating clocks > uses the class campus day, next actual lesson and retained teacher appointment rather than the institution weekday  417ms
+ ✓ test/requests-projection-admission.test.ts (2 tests) 175ms
+ ✓ test/workspace-manifest.test.ts (55 tests) 42ms
+
+ Test Files  9 passed (9)
+      Tests  105 passed (105)
+   Start at  19:02:44
+   Duration  29.15s (transform 1.17s, setup 0ms, collect 2.80s, tests 25.28s, environment 0ms, prepare 207ms)

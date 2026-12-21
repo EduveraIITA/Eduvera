@@ -17,6 +17,7 @@
     "test:ci": "npm run simulation:conformance && vitest run",
     "test:watch": "vitest",
     "db:migrate": "node --env-file-if-exists=.env --import tsx src/database/migrate.ts",
+    "db:workspace-facts": "node --import tsx src/database/workspace-fact-recovery.ts",
     "db:audit": "node --import tsx src/database/audit-structure.ts",
     "db:generate": "python3 scripts/generate_school_data.py",
     "db:seed": "python3 scripts/generate_school_data.py --load && npm run db:seed:roles && npm run db:seed:human-agents && npm run db:seed:departure && npm run db:seed:governance-authority && npm run db:seed:staff-leave-coordination && npm run db:seed:transport-duty-coordination && npm run db:seed:assessment-invigilation-coordination && npm run db:seed:attendance-completion-coordination && npm run db:seed:access-roles && npm run db:seed:campus-lab",

@@ -1,3 +1,4 @@
+import { WorkspaceProjectionUnavailable } from "../campus-model-core/workspace-projection-unavailable.js";
 import type { WorkspaceCommunityProjectionInput } from "../campus-model-core/workspace-community-projection.js";
 import type { WorkspaceWorkSourcePresence } from "../campus-model-core/workspace-operational-discovery.js";
 import { runWorkspaceReadAuthority } from "../campus-model-core/workspace-read-authority.js";
@@ -1343,9 +1344,16 @@ export class WorkspaceService {
     // A false flag is a negative source-existence proof, never a grant of
     // access. Positive flags retain the exact owning service checks. Legacy
     // and other execution worlds retain their previous independent reads.
+    const limitations: string[] = [];
     const readWork = async <T>(source: keyof WorkspaceWorkSourcePresence, empty: T, operation: () => Promise<T> | T): Promise<T> => {
       const presence = await operationPresence;
-      return presence?.workSources[source] === false ? empty : this.projectionReads.run(operation);
+      if (presence?.workSources[source] === false) return empty;
+      try { return await this.projectionReads.run(operation); }
+      catch (error) {
+        if (!(error instanceof WorkspaceProjectionUnavailable)) throw error;
+        limitations.push(error.message);
+        return empty;
+      }
     };
     const contributionContext: WorkspaceContributionContext = {
       user, snapshot, at, localDate, timeZone: operatingTimeZone, includeAgenda,
@@ -1424,7 +1432,6 @@ export class WorkspaceService {
     const diningSchedule = diningTodayRecords({ items: visibleDining, warnings: visibleDiningWarnings }, at);
     const contributionsResults = await contributionsRead;
     const contributions: WorkspaceDomainContribution[] = [];
-    const limitations: string[] = [];
     contributionsResults.forEach((result, index) => {
       if (result.status === "fulfilled") {
         contributions.push(result.value);
@@ -1442,6 +1449,7 @@ export class WorkspaceService {
         school_id: schoolId,
         work_campus_id: campusId,
         coveredKinds,
+        sourcePresence: (await operationPresence)?.legacySources,
         environment_namespace_id: snapshot.environment_namespace_id,
         recorded_at: reading.iso_instant,
         school_name: snapshot.institution.name,

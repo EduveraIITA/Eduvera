@@ -1,3 +1,4 @@
+import { WorkspaceRepairReadModel } from "../src/campus-model-core/workspace-repair-read-model.js";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -179,6 +180,9 @@ describe.skipIf(!enabled || !target)("Facilities repairs in actual COW worlds", 
         repair = await world.facilities.act(f.borrower, f.schoolId, repairId, { command_id: randomUUID(), expected_revision: 9,
           action: "verify", note: "Resident checked: no more dripping." });
         expect(repair).toMatchObject({ id: repairId, state: "closed", revision: 10 });
+        const recovery=new WorkspaceRepairReadModel(new ExecutionDataPlaneScope());
+        await world.database.deleteFrom('campus_model_workspace_repair_facts').where('repair_id','=',repairId).execute();
+        await world.database.transaction().execute(tx=>recovery.rebuildAcceptedRepair(tx,f.schoolId,repairId));
         expect(await world.database.selectFrom('campus_model_workspace_repair_facts').select(['environment_namespace_id','source_revision','state']).where('repair_id','=',repairId).executeTakeFirst()).toEqual({environment_namespace_id:world.namespace,source_revision:10,state:'closed'});
         expect(await db.selectFrom('campus_model_workspace_repair_facts').select(['environment_namespace_id','source_revision','state']).where('repair_id','=',repairId).executeTakeFirst()).toEqual({environment_namespace_id:`live:${f.schoolId}`,source_revision:2,state:'reported'});
 

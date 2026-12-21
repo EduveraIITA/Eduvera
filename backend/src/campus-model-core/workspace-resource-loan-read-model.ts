@@ -1,7 +1,8 @@
-import { ConflictException, Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { sql, type Transaction } from 'kysely';
 import type { Database } from '../database/types.js';
 import { ExecutionDataPlaneScope } from '../database/execution-data-plane.js';
+import { WorkspaceProjectionUnavailable } from './workspace-projection-unavailable.js';
 import { executionNamespaceForSchool } from './operational-realm.js';
 
 interface WorkspaceLoanFact {
@@ -41,6 +42,28 @@ export class WorkspaceResourceLoanReadModel {
     if (!row) throw new ConflictException('The accepted loan event could not be applied to its exact return projection.');
   }
 
+  /** Restore receipt-derived custody using only the current accepted loan
+   * source. Holder, borrower and physical receipt state remain untouched. */
+  async rebuildAcceptedLoan(transaction: Transaction<Database>, schoolId: string, loanId: string) {
+    const namespace = executionNamespaceForSchool(schoolId, this.executionScope.current());
+    const source = (await sql<{ revision: number; event_id: string; outbox_id: string }>`
+      SELECT loan.revision,event.id AS event_id,event.source_outbox_event_id AS outbox_id
+      FROM resource_loans loan
+      JOIN campus_model_events event ON event.school_id=loan.school_id
+        AND event.environment_namespace_id=${namespace} AND event.source_domain='resource_loans'
+        AND event.source_record_id=loan.id::text AND event.source_revision=loan.revision
+      JOIN event_outbox outbox ON outbox.school_id=loan.school_id AND outbox.id=event.source_outbox_event_id
+        AND outbox.aggregate_id=loan.id AND outbox.aggregate_type='resource_loan_event'
+      WHERE loan.school_id=${schoolId}::uuid AND loan.id=${loanId}::uuid
+      FOR UPDATE OF loan`.execute(transaction)).rows;
+    if (source.length !== 1) throw new ConflictException('The current accepted custody source is unavailable or ambiguous for recovery.');
+    const current = source[0]!;
+    await sql`DELETE FROM campus_model_workspace_resource_loan_facts
+      WHERE school_id=${schoolId}::uuid AND environment_namespace_id=${namespace} AND loan_id=${loanId}::uuid`.execute(transaction);
+    await this.applyAcceptedLoan(transaction, { schoolId, loanId, revision: current.revision, outboxId: current.outbox_id });
+    return { loan_id: loanId, source_revision: current.revision, source_event_id: current.event_id };
+  }
+
   async readCurrentReturns(transaction: Transaction<Database>, input: { schoolId: string; personId: string; manager: boolean; campusId?: string }) {
     const namespace = executionNamespaceForSchool(input.schoolId, this.executionScope.current());
     // Verify current relationship and holding location against their owning
@@ -61,7 +84,7 @@ export class WorkspaceResourceLoanReadModel {
         AND (fact.source_revision IS DISTINCT FROM loan.revision OR fact.outstanding_count>0)
       ORDER BY fact.due_at,loan.id`.execute(transaction)).rows;
     if (rows.some(row => row.fact_revision !== row.current_revision)) {
-      throw new ServiceUnavailableException('Resource returns are awaiting their current source projection.');
+      throw new WorkspaceProjectionUnavailable('Resource returns are awaiting their current source projection.');
     }
     return rows;
   }

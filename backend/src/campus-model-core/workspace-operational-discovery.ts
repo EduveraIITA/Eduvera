@@ -55,7 +55,7 @@ export async function operationalDiscovery(db: Kysely<Database> | Transaction<Da
   const access=await workspaceReadSchoolAccess(db,user.id,schoolId);
   const manages=(permission:string)=> access.role==="admin" || access.sources.some(source=>source.permission===permission && source.scope_kind==="institution");
   const row=(await sql<{
-    has_loans:boolean; has_repairs:boolean; work_only:boolean; has_stays:boolean; has_services:boolean; has_published_sessions:boolean; fee_authority_possible:boolean; work_sources:WorkspaceWorkSourcePresence; community:WorkspaceCommunityProjection|null;
+    has_loans:boolean; has_repairs:boolean; work_only:boolean; has_stays:boolean; has_services:boolean; has_published_sessions:boolean; fee_authority_possible:boolean; work_sources:WorkspaceWorkSourcePresence; legacy_sources:Record<string,boolean>; community:WorkspaceCommunityProjection|null;
   }>`SELECT ${workspaceCommunityProjection(db,schoolId,user.id,community)} AS community,${resourceLoanPresence(schoolId,personId)} AS has_loans,
     ${facilityRepairPresence(schoolId,personId,at)} AS has_repairs,
     ${workOnlyMembership(schoolId,user.id)} AS work_only,
@@ -99,10 +99,46 @@ export async function operationalDiscovery(db: Kysely<Database> | Transaction<Da
         AND receipt.state='closed' AND receipt.recorded_at<=${at} AND receipt.recorded_at>${at}::timestamptz-interval '7 days'),
       'staffLeave', EXISTS(SELECT 1 FROM staff_leave_requests request JOIN staff_profiles profile ON profile.school_id=request.school_id AND profile.id=request.staff_profile_id
         WHERE request.school_id=${schoolId}::uuid AND profile.user_id=${user.id}::uuid AND request.status='submitted')
-    ) AS work_sources`.execute(db)).rows[0]!;
+    ) AS work_sources,
+    jsonb_build_object(
+      'staff_leave_review', EXISTS(SELECT 1 FROM staff_leave_requests request WHERE request.school_id=${schoolId}::uuid AND request.status='submitted'),
+      'responsibility_offer', EXISTS(SELECT 1 FROM staff_responsibility_assignments assignment WHERE assignment.school_id=${schoolId}::uuid AND assignment.status='offered'),
+      'coverage_offer', EXISTS(SELECT 1 FROM staff_coverage_tasks task WHERE task.school_id=${schoolId}::uuid AND task.status='offered'),
+      'coverage_gap', EXISTS(SELECT 1 FROM staff_coverage_tasks task WHERE task.school_id=${schoolId}::uuid AND task.status IN('open','declined')),
+      'transport_swap', EXISTS(SELECT 1 FROM transport_duty_swap_requests request WHERE request.school_id=${schoolId}::uuid AND request.target_user_id=${user.id}::uuid AND request.status='submitted'),
+      'transport_swap_approval', EXISTS(SELECT 1 FROM transport_duty_swap_requests request WHERE request.school_id=${schoolId}::uuid AND request.status='accepted'),
+      'assessment_invigilation', EXISTS(SELECT 1 FROM assessment_sitting_invigilators assignment WHERE assignment.school_id=${schoolId}::uuid AND assignment.user_id=${user.id}::uuid AND assignment.status='offered'),
+      'event_duty', EXISTS(SELECT 1 FROM campus_event_staff staff WHERE staff.school_id=${schoolId}::uuid AND staff.user_id=${user.id}::uuid),
+      'event_session_register', EXISTS(SELECT 1 FROM campus_event_sessions session WHERE session.school_id=${schoolId}::uuid AND session.state='open' AND session.attendance_mode<>'none'),
+      'people_import_review', EXISTS(SELECT 1 FROM people_imports source WHERE source.school_id=${schoolId}::uuid AND source.state='draft'),
+      'attendance_followup', EXISTS(SELECT 1 FROM attendance_followups source WHERE source.school_id=${schoolId}::uuid AND source.state<>'resolved'),
+      'student_leave_review', EXISTS(SELECT 1 FROM leave_requests request JOIN students student ON student.id=request.student_id
+        WHERE student.school_id=${schoolId}::uuid AND request.status='authorized'),
+      'leave_signature', EXISTS(SELECT 1 FROM leave_requests request JOIN students student ON student.id=request.student_id
+        WHERE student.school_id=${schoolId}::uuid AND request.status='pending_guardian'),
+      'departure_change', EXISTS(SELECT 1 FROM departure_change_requests request WHERE request.school_id=${schoolId}::uuid AND request.status='submitted'),
+      'policy_review', EXISTS(SELECT 1 FROM institution_policy_versions version WHERE version.school_id=${schoolId}::uuid AND version.status='in_review'),
+      'policy_lifecycle', EXISTS(SELECT 1 FROM institution_policy_versions version WHERE version.school_id=${schoolId}::uuid AND
+        (version.status='published' AND version.review_due_on IS NOT NULL OR version.status='draft' AND version.reviewed_at IS NOT NULL)),
+      'attendance_reconciliation', EXISTS(SELECT 1 FROM attendance_reconciliation_cases review WHERE review.school_id=${schoolId}::uuid AND review.state='open'),
+      'student_concern', EXISTS(SELECT 1 FROM chat_message_reports report JOIN chat_messages message ON message.id=report.message_id
+        JOIN chat_conversations conversation ON conversation.id=message.conversation_id
+        WHERE conversation.school_id=${schoolId}::uuid AND report.status IN('open','under_review')),
+      'restricted_care_case', EXISTS(SELECT 1 FROM restricted_care_cases care WHERE care.school_id=${schoolId}::uuid AND care.owner_user_id=${user.id}::uuid AND care.status<>'closed'),
+      'event_refund_reconciliation', EXISTS(SELECT 1 FROM campus_event_participants participant WHERE participant.school_id=${schoolId}::uuid AND participant.fee_invoice_id IS NOT NULL),
+      'journey_reconciliation', EXISTS(SELECT 1 FROM transport_trips trip WHERE trip.school_id=${schoolId}::uuid AND trip.state NOT IN('completed','cancelled')),
+      'day_plan_draft', EXISTS(SELECT 1 FROM day_plans plan WHERE plan.school_id=${schoolId}::uuid AND plan.draft_version IS NOT NULL),
+      'schedule_draft', EXISTS(SELECT 1 FROM schedule_versions version WHERE version.school_id=${schoolId}::uuid AND version.state='draft' AND version.planning_origin='academic' AND NOT version.baseline),
+      'responsibility_reassignment', EXISTS(SELECT 1 FROM staff_responsibility_assignments assignment WHERE assignment.school_id=${schoolId}::uuid AND assignment.status='declined'),
+      'payment_capture_review', EXISTS(SELECT 1 FROM fee_gateway_orders gateway WHERE gateway.school_id=${schoolId}::uuid AND gateway.state='review_required'),
+      'diary_acknowledgement', EXISTS(SELECT 1 FROM diary_items item WHERE item.school_id=${schoolId}::uuid AND item.requires_acknowledgement),
+      'homework_completion', EXISTS(SELECT 1 FROM diary_items item WHERE item.school_id=${schoolId}::uuid AND item.item_type='homework'),
+      'family_event', EXISTS(SELECT 1 FROM campus_event_participants participant WHERE participant.school_id=${schoolId}::uuid)
+    ) AS legacy_sources`.execute(db)).rows[0]!;
   const resourcesManager=!row.work_only && manages("resources.manage"), accommodationManager=!row.work_only && manages("accommodation.manage");
   return {
     workSources:row.work_sources,
+    legacySources:row.legacy_sources,
     community:row.community,
     feeAuthorityPossible:row.fee_authority_possible,
     resources: {can_manage:resourcesManager,can_issue:resourcesManager,borrower:!row.work_only && row.has_loans,has_loans:!row.work_only && row.has_loans},

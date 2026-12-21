@@ -325,7 +325,7 @@ describe("request inbox projection", () => {
       .resolves.toBe(false);
 
     const source = readFileSync(resolve(process.cwd(), "src/requests/requests.service.ts"), "utf8");
-    expect(source).toContain('const canReviewTransportDutyChange = requestsCategory(scope, "transport") && await this.canReviewTransportDutyChange(user, scope.school_id, transaction)');
+    expect(source).toContain('const canReviewTransportDutyChange = requestsSource(scope, "transport_swap_approval", "transport") && await this.canReviewTransportDutyChange(user, scope.school_id, transaction)');
     expect(source).toContain("AND ${canReviewTransportDutyChange}");
   });
 

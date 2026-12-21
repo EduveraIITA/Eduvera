@@ -1,0 +1,3 @@
+{"phase":"before","status":200,"coverage":"complete","readCursor":true,"limitations":[],"areas":6,"items":9}
+{"phase":"corrupt","status":200,"coverage":"partial","readCursor":false,"limitations":["Repair work is awaiting its current source projection."],"areas":6,"items":5}
+{"phase":"restored","status":200,"coverage":"complete","readCursor":true,"limitations":[],"areas":6,"items":9}

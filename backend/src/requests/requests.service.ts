@@ -56,6 +56,7 @@ interface Scope {
   school_id: string;
   work_campus_id?: string | undefined;
   coveredKinds?: ReadonlySet<string> | undefined;
+  sourcePresence?: Readonly<Record<string, boolean>> | undefined;
   allowedCategories?: ReadonlySet<RequestCategory> | undefined;
   school_name: string;
   timezone: string;
@@ -69,8 +70,12 @@ function requestsCategory(scope: Scope, category: RequestCategory): boolean {
   return !scope.allowedCategories || scope.allowedCategories.has(category);
 }
 
+function requestsSource(scope: Scope, kind: string, category: RequestCategory): boolean {
+  return scope.sourcePresence?.[kind] !== false && !scope.coveredKinds?.has(kind) && requestsCategory(scope, category);
+}
+
 function readRequestedRows<Row>(scope: Scope, kind: string, category: RequestCategory, read: () => Promise<{ rows: Row[] }>): Promise<{ rows: Row[] }> {
-  return scope.coveredKinds?.has(kind) || !requestsCategory(scope, category) ? Promise.resolve({ rows: [] }) : read();
+  return requestsSource(scope, kind, category) ? read() : Promise.resolve({ rows: [] });
 }
 
 /**
@@ -86,6 +91,7 @@ export interface WorkspaceRequestContext {
   readonly school_name: string;
   readonly work_campus_id?: string | undefined;
   readonly coveredKinds?: ReadonlySet<string> | undefined;
+  readonly sourcePresence?: Readonly<Record<string, boolean>> | undefined;
   readonly timezone: string;
   readonly membership_roles: readonly InstitutionMembershipRole[];
   readonly relationships: readonly {
@@ -624,6 +630,7 @@ export class RequestsService {
       const scope: Scope = {
         school_id: context.school_id,
         coveredKinds: context.coveredKinds,
+        sourcePresence: context.sourcePresence,
         school_name: context.school_name,
         timezone: context.timezone,
         student_id: relationship.student_id,
@@ -648,6 +655,7 @@ export class RequestsService {
       const scope: Scope = {
         school_id: context.school_id,
         coveredKinds: context.coveredKinds,
+        sourcePresence: context.sourcePresence,
         work_campus_id: context.work_campus_id,
         school_name: context.school_name,
         timezone: context.timezone,
@@ -665,6 +673,7 @@ export class RequestsService {
       const scope: Scope = {
         school_id: context.school_id,
         coveredKinds: context.coveredKinds,
+        sourcePresence: context.sourcePresence,
         allowedCategories: oversightCategories,
         work_campus_id: context.work_campus_id,
         school_name: context.school_name,
@@ -681,7 +690,7 @@ export class RequestsService {
 
     // The policy query verifies explicitly published audiences against current membership.
     batches.push(await this.policyAcknowledgementItems(user,context.school_id));
-    if (context.membership_roles.some(role => role === "staff" || role === "admin")) {
+    if (context.sourcePresence?.restricted_care_case !== false && context.membership_roles.some(role => role === "staff" || role === "admin")) {
       batches.push(await this.restrictedCareItems(user, context.school_id));
     }
     const deduplicated = new Map<string, RequestInboxItem>();
@@ -1285,7 +1294,7 @@ export class RequestsService {
           )
         ORDER BY assignment.starts_on,assignment.id
       `.execute(this.db))),
-      requestsCategory(scope, "finance") ? this.projectionReads.run(() => this.paymentCaptureItems(scope)) : [],
+      requestsSource(scope, "payment_capture_review", "finance") ? this.projectionReads.run(() => this.paymentCaptureItems(scope)) : [],
       readRequestedRows(scope, "collector_duty_gap", "transport", () => this.projectionReads.run(() => sql<StaffActionRow>`
         SELECT trip.id,route.name::text AS title,
           concat_ws(' · ',concat_ws(' ',collector.first_name,collector.last_name),route.vehicle_label,
@@ -1370,6 +1379,7 @@ export class RequestsService {
   }
 
   private async homeworkWorkspaceItems(user: AuthUser, scope: Scope, relationship: "self" | "dependent"): Promise<RequestInboxItem[]> {
+    if (!requestsSource(scope, "homework_completion", "academics")) return [];
     const rows = (await sql<StaffActionRow>`SELECT DISTINCT item.id,item.title,
       'Report your practice completion, or open the instructions.'::text AS detail,
       'To do'::text AS status_label,item.due_at,item.date AS occurs_at,item.created_at,
@@ -1396,7 +1406,7 @@ export class RequestsService {
 
   private async parentCanonicalItems(user: AuthUser, scope: Scope): Promise<RequestInboxItem[]> {
     const [followups, diary, leave, events, feedback] = await Promise.all([
-      sql<StaffActionRow>`
+      readRequestedRows(scope, "attendance_followup", "attendance", () => sql<StaffActionRow>`
         SELECT followup.id,concat('Reply about ',concat_ws(' ',person.first_name,person.last_name),'''s attendance')::text AS title,
           followup.question AS detail,
           CASE WHEN followup.due_at<now() THEN 'Response overdue' ELSE 'Guardian response needed' END::text AS status_label,
@@ -1408,8 +1418,8 @@ export class RequestsService {
         WHERE followup.student_id=${scope.student_id}::uuid AND followup.state='awaiting_response'
           AND coordination_actor_authorized(followup.school_id,followup.student_id,${user.id}::uuid,'guardian')
         ORDER BY followup.due_at,followup.id
-      `.execute(this.db),
-      sql<StaffActionRow>`
+      `.execute(this.db)),
+      readRequestedRows(scope, "diary_acknowledgement", "communication", () => sql<StaffActionRow>`
         SELECT DISTINCT ON (item.id) item.id,item.title,
           'Review and acknowledge this diary item.'::text AS detail,'Acknowledgement needed'::text AS status_label,
           item.due_at,item.date AS occurs_at,item.created_at,(item.due_at IS NOT NULL AND item.due_at<now())::boolean AS urgent,
@@ -1421,8 +1431,8 @@ export class RequestsService {
           AND NOT EXISTS(SELECT 1 FROM diary_acknowledgements acknowledgement
             WHERE acknowledgement.item_id=item.id AND acknowledgement.student_id=${scope.student_id}::uuid)
         ORDER BY item.id,item.due_at NULLS LAST,item.created_at
-      `.execute(this.db),
-      sql<StaffActionRow>`
+      `.execute(this.db)),
+      readRequestedRows(scope, "leave_signature", "leave", () => sql<StaffActionRow>`
         SELECT request.id,concat_ws(' ',person.first_name,person.last_name)||' · Student leave' AS title,
           concat(to_char(request.starts_on,'DD Mon'),'–',to_char(request.ends_on,'DD Mon'),' · ',request.reason)::text AS detail,
           'Guardian authorization needed'::text AS status_label,request.starts_on AS due_at,
@@ -1439,8 +1449,8 @@ export class RequestsService {
           AND parent.user_id=${user.id}::uuid
           AND guardian_may_sign_leave(guardian_link,(now() AT TIME ZONE school.timezone)::date)
         ORDER BY request.starts_on,request.id
-      `.execute(this.db),
-      sql<EventActionRow>`
+      `.execute(this.db)),
+      readRequestedRows(scope, "family_event", "events", () => sql<EventActionRow>`
         SELECT event.id AS event_id,event.title,event.starts_at,event.payment_due_on::text,
           ((event.payment_due_on + 1)::timestamp AT TIME ZONE ${scope.timezone}) - interval '1 millisecond' AS payment_due_at,
           event.requires_rsvp,event.requires_guardian_consent,event.payment_required,
@@ -1469,7 +1479,7 @@ export class RequestsService {
             WHERE relationship.school_id=participant.school_id AND relationship.student_id=participant.student_id
               AND parent.user_id=${user.id}::uuid)
         ORDER BY event.starts_at,event.id
-      `.execute(this.db),
+      `.execute(this.db)),
       readRequestedRows(scope, "teacher_feedback", "academics", () => sql<StaffActionRow>`
         SELECT DISTINCT ON (campaign.id) campaign.id,campaign.title,
           concat('Share a short, confidential check-in about ',
@@ -1532,7 +1542,7 @@ export class RequestsService {
           AND (notice.due_at IS NULL OR notice.due_at>=now())
         ORDER BY notice.due_at,notice.id
       `.execute(this.db)),
-      sql<StaffActionRow>`
+      readRequestedRows(scope, "diary_acknowledgement", "communication", () => sql<StaffActionRow>`
         SELECT DISTINCT ON (item.id) item.id,item.title,
           'Review and acknowledge this diary item.'::text AS detail,'Acknowledgement needed'::text AS status_label,
           item.due_at,item.date AS occurs_at,item.created_at,(item.due_at IS NOT NULL AND item.due_at<now())::boolean AS urgent,
@@ -1545,8 +1555,8 @@ export class RequestsService {
           AND NOT EXISTS(SELECT 1 FROM diary_acknowledgements acknowledgement
             WHERE acknowledgement.item_id=item.id AND acknowledgement.student_id=student.id)
         ORDER BY item.id,item.due_at NULLS LAST,item.created_at
-      `.execute(this.db),
-      sql<EventActionRow>`
+      `.execute(this.db)),
+      readRequestedRows(scope, "family_event", "events", () => sql<EventActionRow>`
         SELECT event.id AS event_id,event.title,event.starts_at,event.payment_due_on::text,
           ((event.payment_due_on + 1)::timestamp AT TIME ZONE ${scope.timezone}) - interval '1 millisecond' AS payment_due_at,
           event.requires_rsvp,event.requires_guardian_consent,event.payment_required,
@@ -1572,7 +1582,7 @@ export class RequestsService {
         WHERE participant.student_id=${scope.student_id}::uuid AND participant.school_id=${scope.school_id}::uuid
           AND event.status='published' AND event.ends_at>=now()
         ORDER BY event.starts_at,event.id
-      `.execute(this.db),
+      `.execute(this.db)),
     ]);
     return [
       ...await this.homeworkWorkspaceItems(user, scope, "self"),
@@ -1673,10 +1683,10 @@ export class RequestsService {
               AND binding.starts_on<=CURRENT_DATE AND (binding.ends_on IS NULL OR binding.ends_on>=CURRENT_DATE))
         ORDER BY batch.generated_at,batch.id
       `.execute(this.db))),
-      this.projectionReads.run(() => portal === "teacher"
+      this.projectionReads.run(() => portal === "teacher" && requestsSource(scope, "student_concern", "care")
         ? this.teacherSafeguardingReportItems(user, scope)
         : Promise.resolve([])),
-      requestsCategory(scope, "events") ? this.projectionReads.run(() => this.eventSessionRegisterItems(user, scope, portal)) : [],
+      requestsSource(scope, "event_session_register", "events") ? this.projectionReads.run(() => this.eventSessionRegisterItems(user, scope, portal)) : [],
     ]);
     const visibleClasses = scope.work_campus_id ? classes.filter(row => !row.campus_id || row.campus_id === scope.work_campus_id) : classes;
     return [
@@ -1746,7 +1756,7 @@ export class RequestsService {
   private async teacherCanonicalItems(user: AuthUser, scope: Scope): Promise<RequestInboxItem[]> {
     const [base, followups, peopleImports] = await Promise.all([
       this.staffCanonicalBase(user, scope, "teacher"),
-      sql<StaffActionRow>`
+      readRequestedRows(scope, "attendance_followup", "attendance", () => sql<StaffActionRow>`
         SELECT followup.id,concat('Attendance follow-up · ',concat_ws(' ',person.first_name,person.last_name))::text AS title,
           followup.question AS detail,
           CASE WHEN followup.due_at<now() THEN 'Overdue' ELSE 'School review needed' END::text AS status_label,
@@ -1760,8 +1770,8 @@ export class RequestsService {
           AND (followup.state='in_review' OR followup.due_at<now())
           AND coordination_actor_authorized(followup.school_id,followup.student_id,${user.id}::uuid,'staff')
         ORDER BY (followup.due_at<now()) DESC,followup.due_at,followup.id
-      `.execute(this.db),
-      this.peopleImportItems(user, scope, "teacher"),
+      `.execute(this.db)),
+      requestsSource(scope, "people_import_review", "academics") ? this.peopleImportItems(user, scope, "teacher") : [],
     ]);
     return [
       ...base,
@@ -1829,7 +1839,7 @@ export class RequestsService {
         ORDER BY assessment.moderated_at,assessment.id
       `.execute(this.db))),
       requestsCategory(scope, "attendance") ? this.projectionReads.run(() => attendanceDeclineWorkQuery(scope.school_id, scope.timezone).execute(this.db)) : { rows: [] },
-      requestsCategory(scope, "academics") ? this.projectionReads.run(() => this.peopleImportItems(user, scope, "principal")) : [],
+      requestsSource(scope, "people_import_review", "academics") ? this.projectionReads.run(() => this.peopleImportItems(user, scope, "principal")) : [],
     ]);
     const operational = await this.principalOperationalItems(scope);
     return [
@@ -1908,11 +1918,11 @@ export class RequestsService {
 
   private async teacherItems(user: AuthUser, scope: Scope): Promise<RequestInboxItem[]> {
     const [profile, canReadCommunication, leave] = await Promise.all([
-      this.db.selectFrom("staff_profiles").select("id")
-        .where("school_id", "=", scope.school_id).where("user_id", "=", user.id)
-        .where("status", "=", "active").executeTakeFirst(),
+      (requestsSource(scope, "responsibility_offer", "staffing") || requestsSource(scope, "coverage_offer", "staffing"))
+        ? this.db.selectFrom("staff_profiles").select("id").where("school_id", "=", scope.school_id).where("user_id", "=", user.id)
+          .where("status", "=", "active").executeTakeFirst() : undefined,
       scope.coveredKinds?.has("notice_response") ? Promise.resolve(false) : this.canReadCommunication(user, scope.school_id),
-      this.staffLeaveDecisionItems(user, scope),
+      requestsSource(scope, "staff_leave_review", "leave") ? this.staffLeaveDecisionItems(user, scope) : [],
     ]);
     const [notices, assignments, coverage, trips, swaps, invigilation, assessments] = await Promise.all([
       canReadCommunication ? readRequestedRows(scope, "notice_response", "communication", () => sql<StaffActionRow>`
@@ -1931,7 +1941,7 @@ export class RequestsService {
           AND (notice.due_at IS NULL OR notice.due_at>=now())
         ORDER BY notice.due_at,notice.id
       `.execute(this.db)) : Promise.resolve({ rows: [] as StaffActionRow[] }),
-      profile ? sql<StaffActionRow>`
+      profile && requestsSource(scope, "responsibility_offer", "staffing") ? sql<StaffActionRow>`
         SELECT assignment.id,type.name AS title,
           concat_ws(' · ',NULLIF(assignment.scope_label,''),NULLIF(assignment.location,'')) AS detail,
           'Response requested'::text AS status_label,assignment.starts_on AS due_at,
@@ -1944,7 +1954,7 @@ export class RequestsService {
           AND assignment.status='offered'
         ORDER BY assignment.starts_on,assignment.id
       `.execute(this.db) : Promise.resolve({ rows: [] as StaffActionRow[] }),
-      profile ? sql<StaffActionRow & { revision: number }>`
+      profile && requestsSource(scope, "coverage_offer", "staffing") ? sql<StaffActionRow & { revision: number }>`
         SELECT task.id,task.revision,task.title,
           concat_ws(' · ',to_char(task.duty_date,'DD Mon'),NULLIF(task.location,'')) AS detail,
           'Cover response needed'::text AS status_label,task.duty_date AS due_at,
@@ -1976,7 +1986,7 @@ export class RequestsService {
               AND 'departure.collect'=ANY(binding.permissions))
         ORDER BY trip.service_date,trip.scheduled_departure_time,trip.id
       `.execute(this.db)),
-      sql<StaffActionRow>`
+      readRequestedRows(scope, "transport_swap", "transport", () => sql<StaffActionRow>`
         SELECT swap.id,'Transport duty change'::text AS title,
           concat(requester.first_name,' ',requester.last_name,': ',swap.reason)::text AS detail,
           'Your response needed'::text AS status_label,requester_trip.service_date AS due_at,
@@ -1989,8 +1999,8 @@ export class RequestsService {
         JOIN transport_routes route ON route.id=requester_trip.route_id
         WHERE swap.school_id=${scope.school_id}::uuid AND swap.target_user_id=${user.id}::uuid AND swap.status='submitted'
         ORDER BY requester_trip.service_date,swap.id
-      `.execute(this.db),
-      sql<StaffActionRow>`
+      `.execute(this.db)),
+      readRequestedRows(scope, "assessment_invigilation", "academics", () => sql<StaffActionRow>`
         SELECT assignment.id,assessment.id AS entity_id,assessment.title,
           concat_ws(' · ',concat('Class ',section.grade,section.section),subject.name)::text AS detail,
           'Invigilation response needed'::text AS status_label,sitting.starts_at AS due_at,
@@ -2019,7 +2029,7 @@ export class RequestsService {
               AND membership.is_active AND membership.role IN ('staff','admin')
           )
         ORDER BY sitting.starts_at,assignment.id
-      `.execute(this.db),
+      `.execute(this.db)),
       readRequestedRows(scope, "assessment_work", "academics", () => sql<StaffActionRow>`
         SELECT assessment.id,assessment.title,
           concat('Class ',section.grade,section.section,' · ',subject.name)::text AS detail,
@@ -2060,8 +2070,8 @@ export class RequestsService {
 
   private async principalItems(user: AuthUser, scope: Scope): Promise<RequestInboxItem[]> {
     return this.db.transaction().execute(async (transaction) => {
-    const canReviewStaffLeave = requestsCategory(scope, "leave") && await this.canReviewStaffLeave(user, scope.school_id, transaction);
-    const canReviewTransportDutyChange = requestsCategory(scope, "transport") && await this.canReviewTransportDutyChange(user, scope.school_id, transaction);
+    const canReviewStaffLeave = requestsSource(scope, "staff_leave_review", "leave") && await this.canReviewStaffLeave(user, scope.school_id, transaction);
+    const canReviewTransportDutyChange = requestsSource(scope, "transport_swap_approval", "transport") && await this.canReviewTransportDutyChange(user, scope.school_id, transaction);
     const [notices, noticeExceptions, leave, departure, swaps, fees, policies, assessments, continuity, concerns] = await Promise.all([
       readRequestedRows(scope, "notice_response", "communication", () => sql<StaffActionRow>`
         SELECT notice.id,notice.title,

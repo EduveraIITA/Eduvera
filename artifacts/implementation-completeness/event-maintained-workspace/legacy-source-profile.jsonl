@@ -1,0 +1,4 @@
+{"role":"dc_admin","view":"agenda","status":200,"ms":257,"queries":71,"cursor":true,"coverage":"complete"}
+{"role":"dc_admin","view":"navigation","status":200,"ms":122,"queries":51,"cursor":true,"coverage":"complete"}
+{"role":"dc_teacher","view":"agenda","status":200,"ms":160,"queries":79,"cursor":true,"coverage":"complete"}
+{"role":"dc_teacher","view":"navigation","status":200,"ms":92,"queries":61,"cursor":true,"coverage":"complete"}

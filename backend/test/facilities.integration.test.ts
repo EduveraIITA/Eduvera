@@ -1,4 +1,7 @@
 import * as accountProjections from "../src/campus-model-core/human-agent-account-projections.js";
+import { WorkspaceFactRecovery } from "../src/campus-model-core/workspace-fact-recovery.js";
+import { WorkspaceResourceLoanReadModel } from "../src/campus-model-core/workspace-resource-loan-read-model.js";
+import { WorkspaceRepairReadModel } from "../src/campus-model-core/workspace-repair-read-model.js";
 import {FacilitiesMaintenanceService} from "../src/facilities/facilities-maintenance.service.js";
 import { randomUUID } from 'node:crypto';
 import { mkdtemp,rm } from 'node:fs/promises';
@@ -29,6 +32,30 @@ const setup=(f:Fixture,extra:Record<string,unknown>={})=>f.facilities.saveSettin
 const report=(f:Fixture,extra:Record<string,unknown>={})=>({...command(0),problem:'Fictional water leak by window',location_note:'Fictional hostel room seventeen',...extra});
 const act=(f:Fixture,id:string,revision:number,action:string,extra:Record<string,unknown>={})=>f.facilities.act(f.user,f.schoolId,id,{...command(revision),action,...extra});
 describe.skipIf(!enabled)('Facilities native DT repairs',()=>{
+ it('recovers a missing or corrupt repair fact without editing the owning state',async()=>{
+  const f=await createFacilitiesFixture(db), scope=new ExecutionDataPlaneScope(), model=new WorkspaceRepairReadModel(scope);
+  const recovery=new WorkspaceFactRecovery(db,scope,model,new WorkspaceResourceLoanReadModel(scope));
+  await f.run(async()=>{
+   await setup(f);
+   const repair=await f.facilities.report(f.borrower,f.schoolId,report(f));
+   const current=()=>db.selectFrom('campus_model_workspace_repair_facts').selectAll().where('repair_id','=',repair.id).executeTakeFirstOrThrow();
+   const original=await current();
+   // Corruption is confined to the isolated projected data, not the owning domain.
+   await db.updateTable('campus_model_workspace_repair_facts').set({source_revision:original.source_revision+5,title:'corrupt'}).where('repair_id','=',repair.id).execute();
+   await expect(f.facilities.work(f.user,f.schoolId)).rejects.toThrow(/projection/);
+   expect(await recovery.scan(f.schoolId,'repairs')).toEqual([{id:repair.id,revision:original.source_revision,matches:false,recoverable:true}]);
+   const rebuild=()=>db.transaction().execute(tx=>model.rebuildAcceptedRepair(tx,f.schoolId,repair.id));
+   await expect(rebuild()).resolves.toMatchObject({repair_id:repair.id,source_event_id:original.source_event_id,source_revision:original.source_revision});
+   expect(await current()).toEqual(original);
+   expect(await recovery.scan(f.schoolId,'repairs')).toEqual([{id:repair.id,revision:original.source_revision,matches:true,recoverable:true}]);
+   await db.deleteFrom('campus_model_workspace_repair_facts').where('repair_id','=',repair.id).execute();
+   await expect(f.facilities.work(f.user,f.schoolId)).rejects.toThrow(/projection/);
+   await expect(db.transaction().execute(tx=>model.rebuildAcceptedRepair(tx,randomUUID(),repair.id))).rejects.toThrow(/another operational realm/);
+   await rebuild(); await rebuild();
+   expect(await current()).toEqual(original);
+   expect((await f.facilities.work(f.user,f.schoolId)).needs_me.some(item=>item.repair_id===repair.id)).toBe(true);
+  });
+ },60000);
  it('routes a preventive care repair through the existing handler workflow and records cost evidence once',async()=>{
   const f=await createFacilitiesFixture(db),maintenance=new FacilitiesMaintenanceService(db,f.facilities.access,f.facilities,f.core,f.core,f.core);
   await f.run(async()=>{

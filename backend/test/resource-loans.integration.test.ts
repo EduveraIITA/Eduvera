@@ -1,3 +1,6 @@
+import { WorkspaceFactRecovery } from "../src/campus-model-core/workspace-fact-recovery.js";
+import { WorkspaceRepairReadModel } from "../src/campus-model-core/workspace-repair-read-model.js";
+import { WorkspaceResourceLoanReadModel } from "../src/campus-model-core/workspace-resource-loan-read-model.js";
 import * as accountProjections from "../src/campus-model-core/human-agent-account-projections.js";
 import { randomUUID } from 'node:crypto';
 import { acceptWithRecipientProof } from "./invitation-recipient-proof.test-support.js";
@@ -58,6 +61,20 @@ describe.skipIf(!enabled)('Resources exact physical custody owner',()=>{
     .select(['fact.source_revision','fact.outstanding_count','event.source_record_id','event.source_revision as event_revision'])
     .where('fact.school_id','=',f.schoolId).where('fact.loan_id','=',loan.id).executeTakeFirstOrThrow();
   expect(await fact()).toEqual({source_revision:1,outstanding_count:2,source_record_id:loan.id,event_revision:1});
+  const scope=new ExecutionDataPlaneScope(), model=new WorkspaceResourceLoanReadModel(scope);
+  const recovery=new WorkspaceFactRecovery(db,scope,new WorkspaceRepairReadModel(scope),model);
+  const rebuild=()=>f.run(()=>db.transaction().execute(tx=>model.rebuildAcceptedLoan(tx,f.schoolId,loan.id)));
+  await db.updateTable('campus_model_workspace_resource_loan_facts').set({source_revision:8,outstanding_count:0}).where('loan_id','=',loan.id).execute();
+  await expect(borrower()).rejects.toThrow(/projection/);
+  expect(await recovery.scan(f.schoolId,"resource_returns")).toEqual([{id:loan.id,revision:1,matches:false,recoverable:true}]);
+  await expect(rebuild()).resolves.toMatchObject({loan_id:loan.id,source_revision:1});
+  expect(await fact()).toEqual({source_revision:1,outstanding_count:2,source_record_id:loan.id,event_revision:1});
+  expect(await recovery.scan(f.schoolId,"resource_returns")).toEqual([{id:loan.id,revision:1,matches:true,recoverable:true}]);
+  await db.deleteFrom('campus_model_workspace_resource_loan_facts').where('loan_id','=',loan.id).execute();
+  await expect(borrower()).rejects.toThrow(/projection/);
+  await rebuild(); await rebuild();
+  expect(await fact()).toMatchObject({source_revision:1,outstanding_count:2});
+
   expect(await borrower()).toMatchObject([{id:loan.id,revision:1,outstanding_count:2, direction:'needs_me',href:`/areas/resources?loan_id=${loan.id}&view=mine`}]);
   expect(await custodian()).toMatchObject([{id:loan.id,direction:'waiting',outstanding_count:2}]);
   expect(await f.run(()=>f.resources.returnObligations(f.borrower,f.schoolId,{campus_id:randomUUID()}))).toEqual([]);

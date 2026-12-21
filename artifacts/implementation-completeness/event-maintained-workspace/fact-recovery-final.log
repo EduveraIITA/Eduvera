@@ -1,0 +1,44 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/today-campus-customer.ruefVQ/backend
+
+ ✓ test/facilities.integration.test.ts (15 tests) 11445ms
+   ✓ Facilities native DT repairs > recovers a missing or corrupt repair fact without editing the owning state  665ms
+   ✓ Facilities native DT repairs > routes a preventive care repair through the existing handler workflow and records cost evidence once  392ms
+   ✓ Facilities native DT repairs > starts with one explicit handler and canonical People without academic scaffolding, with exact retry and command outcomes  401ms
+   ✓ Facilities native DT repairs > times exact urgent repair reminders and escalation, deduplicates overlapping ticks and withdraws accepted work  686ms
+   ✓ Facilities native DT repairs > preserves accepted work, concrete delays, estimates, worker completion, failed verification and checked closure as different facts  1143ms
+   ✓ Facilities native DT repairs > supports a passive reporter through assisted intake and named custodian verification without inventing app acceptance  770ms
+   ✓ Facilities native DT repairs > delegates only one repair to a normally accepted member and retains safe transfer confirmation without institution-wide authority  491ms
+   ✓ Facilities native DT repairs > offers minimal orphan recovery but never grants broad managers private healthy repair details or photos  715ms
+   ✓ Facilities native DT repairs > retains the accountable coordinator after worker delegation and supports exact nonmanager coordination without widening campus access  651ms
+   ✓ Facilities native DT repairs > recovers a revoked coordinator explicitly even while the assigned worker remains active  753ms
+   ✓ Facilities native DT repairs > pages native lists/history while retaining complete Work and batches repeated handler resolution  2762ms
+   ✓ Facilities native DT repairs > reissues the same restored handler only by an explicit assignment, never by a photo or healthy no-op  602ms
+   ✓ Facilities native DT repairs > protects private photos, immutable metadata and exact retries without leaking private source into shared events  635ms
+   ✓ Facilities native DT repairs > rolls native/Core/outbox state back together and rejects forged orphan advances or cross-campus references  489ms
+ ✓ test/resource-loans-worlds.integration.test.ts (3 tests) 16641ms
+   ✓ Resources custody in actual isolated COW worlds > hands captured outstanding custody and old question work to a successor without changing source or sibling  7589ms
+   ✓ Resources custody in actual isolated COW worlds > issues, reports, receives, corrects and settles only the selected world with exact current authority  6114ms
+   ✓ Resources custody in actual isolated COW worlds > advances captured custody order on same-instant reissue and refuses to reopen another borrower’s current loan  2937ms
+ ✓ test/facilities-worlds.integration.test.ts (1 test) 9981ms
+   ✓ Facilities repairs in actual COW worlds > preserves captured evidence, completes and reopens only one branch, and never borrows Live photos  9978ms
+ ✓ test/resource-loans.integration.test.ts (15 tests) 6841ms
+   ✓ Resources exact physical custody owner > reserves exact resources and enforces current condition before physical custody  815ms
+   ✓ Resources exact physical custody owner > projects the exact outstanding borrower return and named custodian wait until physical return  419ms
+   ✓ Resources exact physical custody owner > records one current overdue bell notice per deadline and recipient until return or changed terms  555ms
+   ✓ Resources exact physical custody owner > keeps a whole kit unavailable on partial or damaged receipt and appends exact corrections without rewriting evidence  343ms
+   ✓ Resources exact physical custody owner > can withdraw an entire mistaken full receipt, but cannot reopen custody after another issue  387ms
+   ✓ Resources exact physical custody owner > keeps reported physical times, due-date history, private claims, current work and explicit resolution separate  480ms
+   ✓ Resources exact physical custody owner > serializes concurrent issue, rolls all native/Core/outbox state back on journal failure, and preserves immutable typed boundaries  475ms
+   ✓ Resources exact physical custody owner > returns bounded option pages and preserves an explicitly selected copy beyond the first page  735ms
+   ✓ Resources exact physical custody owner > refuses orphan native advances, forged refresh evidence, late return quantities and cross-campus source references  504ms
+   ✓ Resources exact physical custody owner > does not infer item availability from a closed claim or inactive topology, and hides private bodies from other resource managers  461ms
+   ✓ Resources exact physical custody owner > projects every current question without per-question identity or redundant native loan lookup  462ms
+   ✓ Resources exact physical custody owner > lets a Resources-only custodian select exact canonical borrowers without granting SIS or academic profiles  362ms
+   ✓ Resources exact physical custody owner > retains an existing borrower follow-up without guessing a replacement when custodian permission is revoked  306ms
+ ✓ test/workspace-manifest.test.ts (56 tests) 39ms
+
+ Test Files  5 passed (5)
+      Tests  90 passed (90)
+   Start at  19:07:18
+   Duration  48.09s (transform 760ms, setup 0ms, collect 2.32s, tests 44.95s, environment 0ms, prepare 282ms)

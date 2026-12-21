@@ -1,8 +1,9 @@
-import { ConflictException, Injectable, ServiceUnavailableException } from '@nestjs/common';
+import { ConflictException, Injectable } from '@nestjs/common';
 import { sql, type Transaction } from 'kysely';
 import type { Database } from '../database/types.js';
 import { ExecutionDataPlaneScope } from '../database/execution-data-plane.js';
 import type { FacilitiesRepairTable } from '../facilities/facilities.types.js';
+import { WorkspaceProjectionUnavailable } from './workspace-projection-unavailable.js';
 import { executionNamespaceForSchool } from './operational-realm.js';
 
 export type WorkspaceRepairFact = Pick<FacilitiesRepairTable,
@@ -49,6 +50,29 @@ export class WorkspaceRepairReadModel {
     if (!projected) throw new ConflictException('The accepted repair event could not be applied to its exact work projection.');
   }
 
+  /** Restore the current exact accepted source under the owning row lock.
+   * A recovery transaction may repair a corrupt fact even when its recorded
+   * revision is ahead of the canonical owner. It cannot recreate an event or
+   * roll the owner back. Legacy snapshots without accepted lineage require
+   * the separately verified migration snapshot. */
+  async rebuildAcceptedRepair(transaction: Transaction<Database>, schoolId: string, repairId: string) {
+    const namespace = executionNamespaceForSchool(schoolId, this.executionScope.current());
+    const source = (await sql<{ revision: number; event_id: string }>`
+      SELECT repair.revision,event.id AS event_id
+      FROM facilities_repairs repair
+      JOIN campus_model_events event ON event.school_id=repair.school_id
+        AND event.environment_namespace_id=${namespace} AND event.source_domain='facilities'
+        AND event.source_record_id=repair.id::text AND event.source_revision=repair.revision
+        AND event.id::text=repair.coordination_receipt->>'event_id'
+      WHERE repair.school_id=${schoolId}::uuid AND repair.id=${repairId}::uuid
+      FOR UPDATE OF repair`.execute(transaction)).rows[0];
+    if (!source) throw new ConflictException('The current accepted repair source is unavailable for recovery.');
+    await sql`DELETE FROM campus_model_workspace_repair_facts
+      WHERE school_id=${schoolId}::uuid AND environment_namespace_id=${namespace} AND repair_id=${repairId}::uuid`.execute(transaction);
+    await this.applyAcceptedRepair(transaction, { schoolId, repairId, revision: source.revision, eventId: source.event_id });
+    return { repair_id: repairId, source_revision: source.revision, source_event_id: source.event_id };
+  }
+
   async readCurrentRepairs(transaction: Transaction<Database>, input: { schoolId: string; personId: string; manager: boolean; campusId: string | null; at: Date }): Promise<WorkspaceRepairFact[]> {
     const namespace = executionNamespaceForSchool(input.schoolId, this.executionScope.current());
     // Candidate authority is evaluated against the current owner, including
@@ -84,7 +108,7 @@ export class WorkspaceRepairReadModel {
           OR (${input.manager} AND NOT facilities_repair_coordination_available(repair.school_id,repair.id)))
       ORDER BY fact.updated_at,repair.id`.execute(transaction)).rows;
     if (rows.some(row => row.fact_revision !== row.current_revision)) {
-      throw new ServiceUnavailableException('Repair work is awaiting its current source projection.');
+      throw new WorkspaceProjectionUnavailable('Repair work is awaiting its current source projection.');
     }
     return rows;
   }
