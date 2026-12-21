@@ -1,0 +1,26 @@
+{
+  "origin": "https://app2.thatcampus.com",
+  "release": "e2cd750a8d6de893c06ccb3d1f3d762cdf9ed919",
+  "checks": [
+    {
+      "label": "phone-dark",
+      "path": "artifacts/implementation-completeness/phase8/customer-live-phone-dark-login.png",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "page": "/login"
+    },
+    {
+      "label": "desktop-light",
+      "path": "artifacts/implementation-completeness/phase8/customer-live-desktop-light-login.png",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "page": "/login"
+    }
+  ],
+  "errors": [],
+  "status": "passed"
+}

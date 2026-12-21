@@ -1,0 +1,5 @@
+AssertionError [ERR_ASSERTION]: Expected values to be strictly equal:
+
+429 !== 200
+
+    at /Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/completeness/sales-live-browser.cjs:13:152

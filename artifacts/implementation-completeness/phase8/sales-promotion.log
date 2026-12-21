@@ -1,0 +1,14 @@
+Updating traffic...
+Routing traffic..........................done
+Done.
+URL: https://thatcampus-sales-demo-g4mo4unk4a-el.a.run.app
+Traffic:
+  100% thatcampus-sales-demo-complete-06839dde3093
+  0%   thatcampus-sales-demo-period-5c2b45e3c254
+         period-candidate:   https://period-candidate---thatcampus-sales-demo-g4mo4unk4a-el.a.run.app
+  0%   thatcampus-sales-demo-polish-e646804f6751
+         polish-candidate:   https://polish-candidate---thatcampus-sales-demo-g4mo4unk4a-el.a.run.app
+  0%   thatcampus-sales-demo-review-5b5233be6908
+         review-candidate:   https://review-candidate---thatcampus-sales-demo-g4mo4unk4a-el.a.run.app
+  0%   thatcampus-sales-demo-verified-ab77fc4dfd6d
+         verified-candidate: https://verified-candidate---thatcampus-sales-demo-g4mo4unk4a-el.a.run.app

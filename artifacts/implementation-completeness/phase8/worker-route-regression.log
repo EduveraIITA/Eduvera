@@ -1,0 +1,29 @@
+
+> thatcampus-node-backend@1.0.0 simulation:conformance
+> node --import tsx scripts/verify-simulation-conformance.ts
+
+Simulation conformance lock verified (sha256:e59c369e1264fb88d089317b598fb81b90a233f1f0b82664e3d8f09c6ef9d031).
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/today-campus-customer.ruefVQ/backend
+
+ ✓ test/notification-worker-http.test.ts (1 test) 3ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  05:34:51
+   Duration  187ms (transform 32ms, setup 0ms, collect 92ms, tests 3ms, environment 0ms, prepare 21ms)
+
+
+> thatcampus-node-backend@1.0.0 simulation:conformance
+> node --import tsx scripts/verify-simulation-conformance.ts
+
+Simulation conformance lock verified (sha256:af6ef1db34b7bf8d6093f816b49cb206566ab571d91de1c93921f61fc2143a6f).
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/campus-catalogue-release.TjrERu/backend
+
+ ✓ test/notification-worker-http.test.ts (1 test) 3ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  05:34:54
+   Duration  190ms (transform 34ms, setup 0ms, collect 95ms, tests 3ms, environment 0ms, prepare 21ms)

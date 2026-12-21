@@ -1,0 +1,544 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/notification-bell.integration.test.ts (10 tests | 1 skipped) 4357ms
+   ✓ Notification bell real PostgreSQL list/count parity > matches every keyset page with timestamp ties, interspersed invisible rows, read history and a global unread count after the final row  3132ms
+   ✓ Notification bell real PostgreSQL list/count parity > keeps the assigned-work-only bell gate after ordinary exact-source invitation acceptance  699ms
+ ❯ test/workspace-manifest.test.ts (54 tests | 3 failed) 47ms
+   ✓ workspace HTTP boundary > serves ordinary authorized destinations and ignores retired execution negotiation headers 5ms
+   ✓ workspace HTTP boundary > rejects a request for the wrong institution before querying the workspace 1ms
+   ✓ responsibility-composed workspace manifest > exposes Departure coordination from current native authority without requiring an assignment 1ms
+   ✓ responsibility-composed workspace manifest > discovers only registered visitor plans without granting management or organiser private-thread access 1ms
+   ✓ responsibility-composed workspace manifest > discovers native protected intake, assigned receipts and team setup without a fabricated responsibility or private case projection 1ms
+   ✓ responsibility-composed workspace manifest > merges nearer Dining before five later duties and retains an unresolved warning (false) 2ms
+   ✓ responsibility-composed workspace manifest > merges nearer Dining before five later duties and retains an unresolved warning (true) 1ms
+   ✓ responsibility-composed workspace manifest > projects complete exact-owned Dining availability through the selected clock without a duty or audience grant 1ms
+   ✓ responsibility-composed workspace manifest > does not conceal a Dining availability store failure as a current empty Today 0ms
+   ✓ responsibility-composed workspace manifest > composes exact daily priorities, all Work states and independent source limitations 1ms
+   ✓ responsibility-composed workspace manifest > discovers exact Dining work without turning source-backed Waiting into attention or setup authority 1ms
+   ✓ responsibility-composed workspace manifest > discovers an exact resident stay without granting room setup or showing Waiting as attention 0ms
+   ✓ responsibility-composed workspace manifest > discovers native repair access and never duplicates its stale protocol mirror 0ms
+   ✓ responsibility-composed workspace manifest > uses the selected London or Perth day at the same instant without changing the institution clock 1ms
+   ✓ responsibility-composed workspace manifest > discovers session teaching and public dates without granting planning or private learning work 1ms
+   ✓ responsibility-composed workspace manifest > discovers only current native offering and own-person Assignment contexts for a neutral member 1ms
+   × responsibility-composed workspace manifest > keeps Assignment setup discovery distinct from acting teaching authority 4ms
+     → expected true to be false // Object.is equality
+   ✓ responsibility-composed workspace manifest > gives a reviewer-only offering its exact review surface, not publishing authority 1ms
+   ✓ responsibility-composed workspace manifest > discovers Finance only from this holder's current native mandate, never an administrator title 1ms
+   ✓ responsibility-composed workspace manifest > counts source-owned assignment and fee obligations, not Waiting or retained protocol mirrors 1ms
+   ✓ responsibility-composed workspace manifest > contributes class practice only from the exact learning publisher assignment, without Attendance or a title grant 1ms
+   ✓ responsibility-composed workspace manifest > projects source-owned attendance review into Work and Today, then clears it on source closure 2ms
+   ✓ responsibility-composed workspace manifest > discovers current native assessment assignments without broad staff/report authority (simulation=false) 1ms
+   ✓ responsibility-composed workspace manifest > discovers current native assessment assignments without broad staff/report authority (simulation=true) 1ms
+   × responsibility-composed workspace manifest > treats administrator membership as setup authority plus institution oversight 3ms
+     → expected [ { key: 'attendance', …(8) }, …(8) ] to deeply equal [ ObjectContaining{…}, …(7) ]
+   ✓ responsibility-composed workspace manifest > does not treat two related classes with the same name as one family scope 1ms
+   ✓ responsibility-composed workspace manifest > scopes a current attendance completion message by its register place while retaining unknown locations 1ms
+   ✓ responsibility-composed workspace manifest > composes separately scoped duties and team-owned work without selecting a role portal 1ms
+   ✓ responsibility-composed workspace manifest > contributes assigned Insights only from effective analytical responsibilities 0ms
+   ✓ responsibility-composed workspace manifest > keeps an administrator's assigned Insights separate from their institution contribution 0ms
+   ✓ responsibility-composed workspace manifest > composes delegated setup links from exact capabilities without administrator-only tools 0ms
+   ✓ responsibility-composed workspace manifest > contributes Simulation to every customer institution administrator without development controls 0ms
+   × responsibility-composed workspace manifest > adds explicit operational responsibility alongside administrator schedule planning 2ms
+     → expected [ { key: 'attendance', …(8) }, …(9) ] to deeply equal [ ObjectContaining{…}, …(8) ]
+   ✓ responsibility-composed workspace manifest > gives a delegated In & Out operator visits and movements without entry-point administration 0ms
+   ✓ responsibility-composed workspace manifest > provides learner and guardian relationship areas without turning a relationship into a role portal 0ms
+   ✓ responsibility-composed workspace manifest > composes feedback coordination and response together when both authorities are present 0ms
+   ✓ responsibility-composed workspace manifest > discovers only the learner's own departure plan in the selected live world 0ms
+   ✓ responsibility-composed workspace manifest > discovers only the learner's own departure plan in the selected simulation world 0ms
+   ✓ responsibility-composed workspace manifest > keeps operational, self and each dependent surface independently addressable 1ms
+   ✓ responsibility-composed workspace manifest > uses concrete canonical surfaces instead of self-linking Area roots 0ms
+   ✓ responsibility-composed workspace manifest > keeps ThatCampus AI discoverable through its canonical conversation 0ms
+   ✓ responsibility-composed workspace manifest > qualifies the entire manifest with the server-selected Simulation namespace and virtual time 0ms
+   ✓ responsibility-composed workspace manifest > does not grant contained Connections to a simulated member without an authorized connection scope 2ms
+   ✓ responsibility-composed workspace manifest > projects real operating-day occurrences into Today with exact responsibility actions 1ms
+   ✓ responsibility-composed workspace manifest > projects domain obligations through the selected Live or isolated Simulation context 1ms
+   ✓ bounded Today schedule ordering > sorts source instants across offsets, dates and years without interpreting labels or changing records 0ms
+   ✓ bounded Today schedule ordering > keeps source time warnings first and normal untimed context in source order without guessing instants 0ms
+   ✓ bounded Today schedule ordering > does not let five neutral untimed duties hide a nearer dated meal, while retaining every source record 0ms
+   ✓ bounded Today schedule ordering > breaks simultaneous-source ties by stable identity and retains distinct same-title occurrences 0ms
+   ✓ workspace boundary contracts > accepts only a valid effective weekly schedule 0ms
+   ✓ workspace boundary contracts > never echoes a persona-prefixed action path from an operational message 0ms
+   ✓ workspace boundary contracts > opens configured Staff Offers at the response revision ({}) 0ms
+   ✓ workspace boundary contracts > opens configured Staff Offers at the response revision ({"offered_task_revision":3}) 0ms
+   ✓ workspace boundary contracts > uses the canonical Staff work and Departure namespaces for coordinated work 0ms
+ ✓ test/community-workspace.integration.test.ts (1 test) 325ms
+   ✓ Community Workspace owner reads > exposes exact personal announcement obligations, completion, information and follow-up  324ms
+ ✓ test/notification-email.integration.test.ts (1 test) 2569ms
+   ✓ Account notification email > requires verified opt-in, delivers only visible new updates and is idempotent  2568ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 3 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/workspace-manifest.test.ts > responsibility-composed workspace manifest > keeps Assignment setup discovery distinct from acting teaching authority
+AssertionError: expected true to be false // Object.is equality
+
+- Expected
++ Received
+
+- false
++ true
+
+ ❯ test/workspace-manifest.test.ts:423:109
+    421|       operation: { state: "unavailable", action: "unavailable", scope:…
+    422|     const current = service(base, { learning }), view = { mode: "live"…
+    423|     expect((await current.instance.manifest(user, null, view)).areas.s…
+       |                                                                                                             ^
+    424|     learning.readiness.mockResolvedValue({ can_setup: true, contexts: …
+    425|     const ready = await current.instance.manifest(user, null, view), m…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/3]⎯
+
+ FAIL  test/workspace-manifest.test.ts > responsibility-composed workspace manifest > treats administrator membership as setup authority plus institution oversight
+AssertionError: expected [ { key: 'attendance', …(8) }, …(8) ] to deeply equal [ ObjectContaining{…}, …(7) ]
+
+- Expected
++ Received
+
+@@ -93,63 +93,201 @@
+          "href": "/areas/events/manage",
+          "key": "manage",
+        },
+      ],
+    },
+-   ObjectContaining {
++   {
++     "attention_count": 0,
++     "capabilities": [
++       "messages.send",
++       "messages.view",
++     ],
++     "description": "Conversations, announcements and learning updates",
++     "href": "/areas/messages",
++     "icon": "messages",
++     "key": "messages",
++     "label": "Messages",
++     "scopes": [
++       {
++         "id": "00000000-0000-4000-8000-000000000001",
++         "kind": "institution",
++         "label": "Cambridge International School",
++       },
++     ],
++     "surfaces": [
++       {
++         "capabilities": [
++           "messages.send",
++           "messages.view",
++         ],
++         "description": "Direct and group conversations within your current responsibility",
++         "href": "/areas/messages/conversations",
++         "key": "conversations",
++         "label": "Inbox",
++         "scopes": [
++           {
++             "id": "00000000-0000-4000-8000-000000000001",
++             "kind": "institution",
++             "label": "Cambridge International School",
++           },
++         ],
++       },
++       {
++         "capabilities": [
++           "messages.send",
++           "messages.view",
++         ],
++         "description": "Publish notices, review delivery and collect authorized responses",
++         "href": "/areas/messages/updates",
++         "key": "updates",
++         "label": "Announcements",
++         "scopes": [
++           {
++             "id": "00000000-0000-4000-8000-000000000001",
++             "kind": "institution",
++             "label": "Cambridge International School",
++           },
++         ],
++       },
++     ],
++   },
++   {
++     "attention_count": 0,
+      "capabilities": [
+        "reports.comment",
+      ],
++     "description": "Learning reports and authorized remarks",
++     "href": "/areas/reports",
++     "icon": "insights",
+      "key": "reports",
++     "label": "Reports",
++     "scopes": [
++       {
++         "id": "00000000-0000-4000-8000-000000000001",
++         "kind": "institution",
++         "label": "Cambridge International School",
++       },
++     ],
+      "surfaces": [
+-       ObjectContaining {
++       {
++         "capabilities": [
++           "reports.comment",
++         ],
++         "description": "Authorized learning reports and remarks",
+          "href": "/areas/reports/remarks",
+          "key": "remarks",
++         "label": "Reports & remarks",
++         "scopes": [
++           {
++             "id": "00000000-0000-4000-8000-000000000001",
++             "kind": "institution",
++             "label": "Cambridge International School",
+            },
+          ],
+        },
+-   ObjectContaining {
++     ],
++   },
++   {
++     "attention_count": 0,
+      "capabilities": [
+        "insights.manage",
+      ],
++     "description": "Authorized trends, review and operational evidence",
++     "href": "/areas/insights",
++     "icon": "insights",
+      "key": "insights",
++     "label": "Insights",
+      "scopes": [
+        {
+          "id": "00000000-0000-4000-8000-000000000001",
+          "kind": "institution",
+          "label": "Cambridge International School",
+        },
+      ],
+      "surfaces": [
+-       ObjectContaining {
++       {
+          "capabilities": [
+            "insights.manage",
+          ],
++         "description": "Institution, attendance, learning, operations and finance review",
+          "href": "/areas/insights?scope=institution",
+          "key": "institution",
++         "label": "Institution insights",
++         "scopes": [
++           {
++             "id": "00000000-0000-4000-8000-000000000001",
++             "kind": "institution",
++             "label": "Cambridge International School",
++           },
++         ],
+        },
+      ],
+    },
+-   ObjectContaining {
++   {
++     "attention_count": 0,
+      "capabilities": [
+        "sis.manage",
+      ],
++     "description": "People and groups within your responsibility",
++     "href": "/areas/people",
++     "icon": "people",
+      "key": "people",
++     "label": "People",
++     "scopes": [
++       {
++         "id": "00000000-0000-4000-8000-000000000001",
++         "kind": "institution",
++         "label": "Cambridge International School",
++       },
++     ],
+      "surfaces": [
+-       ObjectContaining {
++       {
++         "capabilities": [
++           "sis.manage",
++         ],
++         "description": "One directory of campus people, their groups and connections",
+          "href": "/areas/people/participants",
+          "key": "participants",
+          "label": "People & groups",
++         "scopes": [
++           {
++             "id": "00000000-0000-4000-8000-000000000001",
++             "kind": "institution",
++             "label": "Cambridge International School",
++           },
++         ],
+        },
+-       ObjectContaining {
++       {
++         "capabilities": [
++           "sis.manage",
++         ],
++         "description": "Review academic enrollment and its own recorded history",
+          "href": "/areas/people/records",
+          "key": "records",
+          "label": "Enrollment records",
++         "scopes": [
++           {
++             "id": "00000000-0000-4000-8000-000000000001",
++             "kind": "institution",
++             "label": "Cambridge International School",
+            },
+-       ObjectContaining {
++         ],
++       },
++       {
++         "capabilities": [
++           "sis.manage",
++         ],
++         "description": "Review and commit an academic enrollment import",
+          "href": "/areas/people/import",
+          "key": "import",
+          "label": "Enroll from file",
++         "scopes": [
++           {
++             "id": "00000000-0000-4000-8000-000000000001",
++             "kind": "institution",
++             "label": "Cambridge International School",
++           },
++         ],
+        },
+      ],
+    },
+  ]
+
+ ❯ test/workspace-manifest.test.ts:558:26
+    556|     });
+    557|
+    558|     expect(result.areas).toEqual([
+       |                          ^
+    559|       expect.objectContaining({ key: "attendance", capabilities: ["att…
+    560|         surfaces: [
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/3]⎯
+
+ FAIL  test/workspace-manifest.test.ts > responsibility-composed workspace manifest > adds explicit operational responsibility alongside administrator schedule planning
+AssertionError: expected [ { key: 'attendance', …(8) }, …(9) ] to deeply equal [ ObjectContaining{…}, …(8) ]
+
+- Expected
++ Received
+
+@@ -67,24 +67,201 @@
+          "href": "/areas/events/manage",
+          "key": "manage",
+        },
+      ],
+    },
+-   ObjectContaining {
++   {
++     "attention_count": 0,
++     "capabilities": [
++       "messages.send",
++       "messages.view",
++     ],
++     "description": "Conversations, announcements and learning updates",
++     "href": "/areas/messages",
++     "icon": "messages",
++     "key": "messages",
++     "label": "Messages",
++     "scopes": [
++       {
++         "id": "00000000-0000-4000-8000-000000000001",
++         "kind": "institution",
++         "label": "Cambridge International School",
++       },
++     ],
++     "surfaces": [
++       {
++         "capabilities": [
++           "messages.send",
++           "messages.view",
++         ],
++         "description": "Direct and group conversations within your current responsibility",
++         "href": "/areas/messages/conversations",
++         "key": "conversations",
++         "label": "Inbox",
++         "scopes": [
++           {
++             "id": "00000000-0000-4000-8000-000000000001",
++             "kind": "institution",
++             "label": "Cambridge International School",
++           },
++         ],
++       },
++       {
++         "capabilities": [
++           "messages.send",
++           "messages.view",
++         ],
++         "description": "Publish notices, review delivery and collect authorized responses",
++         "href": "/areas/messages/updates",
++         "key": "updates",
++         "label": "Announcements",
++         "scopes": [
++           {
++             "id": "00000000-0000-4000-8000-000000000001",
++             "kind": "institution",
++             "label": "Cambridge International School",
++           },
++         ],
++       },
++     ],
++   },
++   {
++     "attention_count": 0,
+      "capabilities": [
+        "reports.comment",
+      ],
++     "description": "Learning reports and authorized remarks",
++     "href": "/areas/reports",
++     "icon": "insights",
+      "key": "reports",
++     "label": "Reports",
++     "scopes": [
++       {
++         "id": "00000000-0000-4000-8000-000000000001",
++         "kind": "institution",
++         "label": "Cambridge International School",
+        },
+-   ObjectContaining {
++     ],
++     "surfaces": [
++       {
++         "capabilities": [
++           "reports.comment",
++         ],
++         "description": "Authorized learning reports and remarks",
++         "href": "/areas/reports/remarks",
++         "key": "remarks",
++         "label": "Reports & remarks",
++         "scopes": [
++           {
++             "id": "00000000-0000-4000-8000-000000000001",
++             "kind": "institution",
++             "label": "Cambridge International School",
++           },
++         ],
++       },
++     ],
++   },
++   {
++     "attention_count": 0,
+      "capabilities": [
+        "insights.manage",
+      ],
++     "description": "Authorized trends, review and operational evidence",
++     "href": "/areas/insights",
++     "icon": "insights",
+      "key": "insights",
++     "label": "Insights",
++     "scopes": [
++       {
++         "id": "00000000-0000-4000-8000-000000000001",
++         "kind": "institution",
++         "label": "Cambridge International School",
+        },
+-   ObjectContaining {
++     ],
++     "surfaces": [
++       {
++         "capabilities": [
++           "insights.manage",
++         ],
++         "description": "Institution, attendance, learning, operations and finance review",
++         "href": "/areas/insights?scope=institution",
++         "key": "institution",
++         "label": "Institution insights",
++         "scopes": [
++           {
++             "id": "00000000-0000-4000-8000-000000000001",
++             "kind": "institution",
++             "label": "Cambridge International School",
++           },
++         ],
++       },
++     ],
++   },
++   {
++     "attention_count": 0,
+      "capabilities": [
+        "sis.manage",
+      ],
++     "description": "People and groups within your responsibility",
++     "href": "/areas/people",
++     "icon": "people",
+      "key": "people",
++     "label": "People",
++     "scopes": [
++       {
++         "id": "00000000-0000-4000-8000-000000000001",
++         "kind": "institution",
++         "label": "Cambridge International School",
++       },
++     ],
++     "surfaces": [
++       {
++         "capabilities": [
++           "sis.manage",
++         ],
++         "description": "One directory of campus people, their groups and connections",
++         "href": "/areas/people/participants",
++         "key": "participants",
++         "label": "People & groups",
++         "scopes": [
++           {
++             "id": "00000000-0000-4000-8000-000000000001",
++             "kind": "institution",
++             "label": "Cambridge International School",
++           },
++         ],
++       },
++       {
++         "capabilities": [
++           "sis.manage",
++         ],
++         "description": "Review academic enrollment and its own recorded history",
++         "href": "/areas/people/records",
++         "key": "records",
++         "label": "Enrollment records",
++         "scopes": [
++           {
++             "id": "00000000-0000-4000-8000-000000000001",
++             "kind": "institution",
++             "label": "Cambridge International School",
++           },
++         ],
++       },
++       {
++         "capabilities": [
++           "sis.manage",
++         ],
++         "description": "Review and commit an academic enrollment import",
++         "href": "/areas/people/import",
++         "key": "import",
++         "label": "Enroll from file",
++         "scopes": [
++           {
++             "id": "00000000-0000-4000-8000-000000000001",
++             "kind": "institution",
++             "label": "Cambridge International School",
++           },
++         ],
++       },
++     ],
+    },
+  ]
+
+ ❯ test/workspace-manifest.test.ts:881:26
+    879|     });
+    880|
+    881|     expect(result.areas).toEqual([
+       |                          ^
+    882|       expect.objectContaining({ key: "attendance", capabilities: ["att…
+    883|         surfaces: [
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/3]⎯
+
+
+ Test Files  1 failed | 3 passed (4)
+      Tests  3 failed | 62 passed | 1 skipped (66)
+   Start at  03:49:55
+   Duration  9.59s (transform 707ms, setup 0ms, collect 1.81s, tests 7.30s, environment 0ms, prepare 140ms)

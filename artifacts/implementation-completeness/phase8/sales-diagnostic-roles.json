@@ -1,0 +1,430 @@
+{
+  "status": "passed",
+  "release": "a7b2adc37e70d2d8170729e8f006c03ee8b473d8",
+  "origin": "https://completeness-candidate---thatcampus-sales-demo-g4mo4unk4a-el.a.run.app",
+  "accounts": [
+    {
+      "demo": "coaching",
+      "account": "owner",
+      "role": "admin",
+      "status": "passed",
+      "checks": {
+        "workspace": 200,
+        "channels": 200,
+        "configuredPush": true,
+        "publishedCampuses": 1,
+        "fees/charge-series/": 200,
+        "fees/workspace/": 200,
+        "resources/workspace?view=items&state=all&search=&page=1": 200,
+        "facilities/maintenance": 200,
+        "facilities/workspace?view=mine&state=open&search=&page=1": 200,
+        "facilities/accommodation/workspace?view=rooms&state=active&search=&page=1": 200,
+        "dining/workspace?view=services&search=&page=1": 200,
+        "care": 200
+      },
+      "logout": 204
+    },
+    {
+      "demo": "coaching",
+      "account": "admin",
+      "role": "admin",
+      "status": "passed",
+      "checks": {
+        "workspace": 200,
+        "channels": 200,
+        "configuredPush": true
+      },
+      "logout": 204
+    },
+    {
+      "demo": "coaching",
+      "account": "teacher",
+      "role": "staff",
+      "status": "passed",
+      "checks": {
+        "workspace": 200,
+        "channels": 200,
+        "configuredPush": true
+      },
+      "logout": 204
+    },
+    {
+      "demo": "coaching",
+      "account": "student",
+      "role": "student",
+      "status": "passed",
+      "checks": {
+        "workspace": 200,
+        "channels": 200,
+        "configuredPush": true
+      },
+      "logout": 204
+    },
+    {
+      "demo": "coaching",
+      "account": "parent",
+      "role": "guardian",
+      "status": "passed",
+      "checks": {
+        "workspace": 200,
+        "channels": 200,
+        "configuredPush": true
+      },
+      "logout": 204
+    },
+    {
+      "demo": "coaching",
+      "account": "ops",
+      "role": "staff",
+      "status": "passed",
+      "checks": {
+        "workspace": 200,
+        "channels": 200,
+        "configuredPush": true
+      },
+      "logout": 204
+    },
+    {
+      "demo": "coaching",
+      "account": "reception",
+      "role": "staff",
+      "status": "passed",
+      "checks": {
+        "workspace": 200,
+        "channels": 200,
+        "configuredPush": true
+      },
+      "logout": 204
+    },
+    {
+      "demo": "coaching",
+      "account": "counsellor",
+      "role": "staff",
+      "status": "passed",
+      "checks": {
+        "workspace": 200,
+        "channels": 200,
+        "configuredPush": true
+      },
+      "logout": 204
+    },
+    {
+      "demo": "school",
+      "account": "owner",
+      "role": "admin",
+      "status": "passed",
+      "checks": {
+        "workspace": 200,
+        "channels": 200,
+        "configuredPush": true,
+        "publishedCampuses": 1,
+        "fees/charge-series/": 200,
+        "fees/workspace/": 200,
+        "resources/workspace?view=items&state=all&search=&page=1": 200,
+        "facilities/maintenance": 200,
+        "facilities/workspace?view=mine&state=open&search=&page=1": 200,
+        "facilities/accommodation/workspace?view=rooms&state=active&search=&page=1": 200,
+        "dining/workspace?view=services&search=&page=1": 200,
+        "care": 200
+      },
+      "logout": 204
+    },
+    {
+      "demo": "school",
+      "account": "admin",
+      "role": "admin",
+      "status": "passed",
+      "checks": {
+        "workspace": 200,
+        "channels": 200,
+        "configuredPush": true
+      },
+      "logout": 204
+    },
+    {
+      "demo": "school",
+      "account": "teacher",
+      "role": "staff",
+      "status": "passed",
+      "checks": {
+        "workspace": 200,
+        "channels": 200,
+        "configuredPush": true
+      },
+      "logout": 204
+    },
+    {
+      "demo": "school",
+      "account": "student",
+      "role": "student",
+      "status": "passed",
+      "checks": {
+        "workspace": 200,
+        "channels": 200,
+        "configuredPush": true
+      },
+      "logout": 204
+    },
+    {
+      "demo": "school",
+      "account": "parent",
+      "role": "guardian",
+      "status": "passed",
+      "checks": {
+        "workspace": 200,
+        "channels": 200,
+        "configuredPush": true
+      },
+      "logout": 204
+    },
+    {
+      "demo": "school",
+      "account": "ops",
+      "role": "staff",
+      "status": "passed",
+      "checks": {
+        "workspace": 200,
+        "channels": 200,
+        "configuredPush": true
+      },
+      "logout": 204
+    },
+    {
+      "demo": "school",
+      "account": "reception",
+      "role": "staff",
+      "status": "passed",
+      "checks": {
+        "workspace": 200,
+        "channels": 200,
+        "configuredPush": true
+      },
+      "logout": 204
+    },
+    {
+      "demo": "school",
+      "account": "counsellor",
+      "role": "staff",
+      "status": "passed",
+      "checks": {
+        "workspace": 200,
+        "channels": 200,
+        "configuredPush": true
+      },
+      "logout": 204
+    },
+    {
+      "demo": "engineering",
+      "account": "owner",
+      "role": "admin",
+      "status": "passed",
+      "checks": {
+        "workspace": 200,
+        "channels": 200,
+        "configuredPush": true,
+        "publishedCampuses": 3,
+        "fees/charge-series/": 200,
+        "fees/workspace/": 200,
+        "resources/workspace?view=items&state=all&search=&page=1": 200,
+        "facilities/maintenance": 200,
+        "facilities/workspace?view=mine&state=open&search=&page=1": 200,
+        "facilities/accommodation/workspace?view=rooms&state=active&search=&page=1": 200,
+        "dining/workspace?view=services&search=&page=1": 200,
+        "care": 200
+      },
+      "logout": 204
+    },
+    {
+      "demo": "engineering",
+      "account": "admin",
+      "role": "admin",
+      "status": "passed",
+      "checks": {
+        "workspace": 200,
+        "channels": 200,
+        "configuredPush": true
+      },
+      "logout": 204
+    },
+    {
+      "demo": "engineering",
+      "account": "teacher",
+      "role": "staff",
+      "status": "passed",
+      "checks": {
+        "workspace": 200,
+        "channels": 200,
+        "configuredPush": true
+      },
+      "logout": 204
+    },
+    {
+      "demo": "engineering",
+      "account": "student",
+      "role": "member",
+      "status": "passed",
+      "checks": {
+        "workspace": 200,
+        "channels": 200,
+        "configuredPush": true
+      },
+      "logout": 204
+    },
+    {
+      "demo": "engineering",
+      "account": "reception",
+      "role": "staff",
+      "status": "passed",
+      "checks": {
+        "workspace": 200,
+        "channels": 200,
+        "configuredPush": true
+      },
+      "logout": 204
+    },
+    {
+      "demo": "engineering",
+      "account": "ops",
+      "role": "staff",
+      "status": "passed",
+      "checks": {
+        "workspace": 200,
+        "channels": 200,
+        "configuredPush": true
+      },
+      "logout": 204
+    },
+    {
+      "demo": "engineering",
+      "account": "counsellor",
+      "role": "staff",
+      "status": "passed",
+      "checks": {
+        "workspace": 200,
+        "channels": 200,
+        "configuredPush": true
+      },
+      "logout": 204
+    },
+    {
+      "demo": "engineering",
+      "account": "accounts",
+      "role": "staff",
+      "status": "passed",
+      "checks": {
+        "workspace": 200,
+        "channels": 200,
+        "configuredPush": true
+      },
+      "logout": 204
+    },
+    {
+      "demo": "engineering",
+      "account": "warden",
+      "role": "staff",
+      "status": "passed",
+      "checks": {
+        "workspace": 200,
+        "channels": 200,
+        "configuredPush": true
+      },
+      "logout": 204
+    },
+    {
+      "demo": "engineering",
+      "account": "jk_admin",
+      "role": "staff",
+      "status": "passed",
+      "checks": {
+        "workspace": 200,
+        "channels": 200,
+        "configuredPush": true
+      },
+      "logout": 204
+    },
+    {
+      "demo": "engineering",
+      "account": "jk_teacher",
+      "role": "staff",
+      "status": "passed",
+      "checks": {
+        "workspace": 200,
+        "channels": 200,
+        "configuredPush": true
+      },
+      "logout": 204
+    },
+    {
+      "demo": "engineering",
+      "account": "jk_student",
+      "role": "member",
+      "status": "passed",
+      "checks": {
+        "workspace": 200,
+        "channels": 200,
+        "configuredPush": true
+      },
+      "logout": 204
+    },
+    {
+      "demo": "engineering",
+      "account": "jk_ops",
+      "role": "staff",
+      "status": "passed",
+      "checks": {
+        "workspace": 200,
+        "channels": 200,
+        "configuredPush": true
+      },
+      "logout": 204
+    },
+    {
+      "demo": "engineering",
+      "account": "up_admin",
+      "role": "staff",
+      "status": "passed",
+      "checks": {
+        "workspace": 200,
+        "channels": 200,
+        "configuredPush": true
+      },
+      "logout": 204
+    },
+    {
+      "demo": "engineering",
+      "account": "up_teacher",
+      "role": "staff",
+      "status": "passed",
+      "checks": {
+        "workspace": 200,
+        "channels": 200,
+        "configuredPush": true
+      },
+      "logout": 204
+    },
+    {
+      "demo": "engineering",
+      "account": "up_student",
+      "role": "member",
+      "status": "passed",
+      "checks": {
+        "workspace": 200,
+        "channels": 200,
+        "configuredPush": true
+      },
+      "logout": 204
+    },
+    {
+      "demo": "engineering",
+      "account": "up_ops",
+      "role": "staff",
+      "status": "passed",
+      "checks": {
+        "workspace": 200,
+        "channels": 200,
+        "configuredPush": true
+      },
+      "logout": 204
+    }
+  ]
+}

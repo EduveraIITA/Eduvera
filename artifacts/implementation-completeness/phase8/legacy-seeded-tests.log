@@ -1,0 +1,13 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend
+
+ ✓ test/notices.integration.test.ts (7 tests) 1343ms
+ ✓ test/campus-events.integration.test.ts (11 tests) 3604ms
+   ✓ campus event business rules > updates optimistic session revisions with optional RSVP roster changes without leaking the child id in SSE  1084ms
+   ✓ campus event business rules > gives organizers bounded event management and reports required checklist readiness separately  1006ms
+   ✓ campus event business rules > persists physical observation time separately from receipt time and preserves a reasoned clear revision  934ms
+
+ Test Files  2 passed (2)
+      Tests  18 passed (18)
+   Start at  05:27:57
+   Duration  6.00s (transform 442ms, setup 0ms, collect 829ms, tests 4.95s, environment 0ms, prepare 40ms)

@@ -1,0 +1,5 @@
+HTTP/2 200
+x-content-type-options: nosniff
+cache-control: public, max-age=0
+content-type: application/javascript; charset=utf-8
+510762a4539014f2e64ec19ab774cb9db478ece2f683e7f09337dd7964697ad2  /tmp/thatcampus-notification-worker-fixed.js

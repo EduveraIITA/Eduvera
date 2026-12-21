@@ -1,0 +1,55 @@
+{
+  "status": "passed",
+  "checkedAt": "2026-12-21T00:17:48.190118+00:00",
+  "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "release": "06839dde3093020aa4cf6bbfab68bb9d3f9f1d07",
+  "traffic": [
+    {
+      "revision": "thatcampus-sales-demo-complete-06839dde3093",
+      "percent": 100,
+      "tag": null
+    },
+    {
+      "revision": "thatcampus-sales-demo-period-5c2b45e3c254",
+      "percent": 0,
+      "tag": "period-candidate"
+    },
+    {
+      "revision": "thatcampus-sales-demo-polish-e646804f6751",
+      "percent": 0,
+      "tag": "polish-candidate"
+    },
+    {
+      "revision": "thatcampus-sales-demo-review-5b5233be6908",
+      "percent": 0,
+      "tag": "review-candidate"
+    },
+    {
+      "revision": "thatcampus-sales-demo-verified-ab77fc4dfd6d",
+      "percent": 0,
+      "tag": "verified-candidate"
+    }
+  ],
+  "activeRevision": "thatcampus-sales-demo-complete-06839dde3093",
+  "image": "asia-south1-docker.pkg.dev/eduera-511111/thatcampus-dt/app@sha256:1c16b2308ebfade547f130e6512f49cb6e5d782e8e6b2e8b636783205522cb3b",
+  "pushSecretRefs": {
+    "WEB_PUSH_PUBLIC_KEY": {
+      "key": "1",
+      "name": "thatcampus-sales-demo-web-push-public-key"
+    },
+    "WEB_PUSH_PRIVATE_KEY": {
+      "key": "1",
+      "name": "thatcampus-sales-demo-web-push-private-key"
+    },
+    "WEB_PUSH_SUBJECT": {
+      "key": "1",
+      "name": "thatcampus-sales-demo-web-push-subject"
+    }
+  },
+  "notificationWorker": {
+    "mime": "application/javascript",
+    "bytes": 1021,
+    "status": 200
+  },
+  "readiness": "ready"
+}

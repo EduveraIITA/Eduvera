@@ -1,0 +1,18 @@
+{
+  "backupContext": {
+    "backupId": "1797810820697",
+    "kind": "sql#backupContext",
+    "name": "projects/eduera-511111/backups/9ab043e7-a17d-4ecb-a6b0-4293794730a2"
+  },
+  "insertTime": "2026-12-20T23:53:40.703Z",
+  "kind": "sql#operation",
+  "name": "e7fc719b-3b28-4ff5-846e-728c0000002f",
+  "operationType": "BACKUP_VOLUME",
+  "selfLink": "https://sqladmin.googleapis.com/sql/v1beta4/projects/eduera-511111/operations/e7fc719b-3b28-4ff5-846e-728c0000002f",
+  "startTime": "2026-12-20T23:53:40.757Z",
+  "status": "RUNNING",
+  "targetId": "thatcampus-sales-demo-db",
+  "targetLink": "https://sqladmin.googleapis.com/sql/v1beta4/projects/eduera-511111/instances/thatcampus-sales-demo-db",
+  "targetProject": "eduera-511111",
+  "user": "abhishek.yadav2440@gmail.com"
+}

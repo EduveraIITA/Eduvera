@@ -1,0 +1,7 @@
+{
+  "status": "SUCCESS",
+  "id": "306c74f1-2219-41a3-a809-5f5ce4fcff5c",
+  "release": "a7b2adc37e70d2d8170729e8f006c03ee8b473d8",
+  "immutableImage": "asia-south1-docker.pkg.dev/eduera-511111/thatcampus-dt/app@sha256:0e3287183d4b7067763ea996dd9359d424eb4e032cc727eca5aa0ddc6ff3f032",
+  "finishTime": "2026-12-20T23:59:22.187767Z"
+}

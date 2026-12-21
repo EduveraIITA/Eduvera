@@ -240,7 +240,7 @@
             "phase3/synthetic-paper-register-1.png",
             "phase3/academic-final-integration.log"
           ],
-          "resolution": "Authorized class and learner totals, explicit absence/late/half-day/excused treatment, CSV and server-generated PDF, printable roster. Compiled HTTP denies learner access to another person\u2019s register."
+          "resolution": "Authorized class and learner totals, explicit absence/late/half-day/excused treatment, CSV and server-generated PDF, printable roster. Compiled HTTP denies learner access to another person’s register."
         },
         {
           "id": "3.4",
@@ -587,13 +587,21 @@
     {
       "phase": 8,
       "title": "Final acceptance and deployment",
-      "status": "in_progress",
+      "status": "verified",
       "findings": [
         {
           "id": "8.1",
           "finding": "Three demos, all relevant roles, school/coaching/college",
-          "status": "pending",
-          "evidence": []
+          "status": "verified",
+          "evidence": [
+            "phase8/sales-candidate-roles.json",
+            "phase8/sales-candidate-web-auth.json",
+            "phase8/sales-candidate-native-insights.json",
+            "phase8/sales-live-host.json",
+            "phase8/sales-live-deployment.json",
+            "phase8/sales-live-native-insights.json"
+          ],
+          "resolution": "All 33 distinct fictional accounts across coaching (8), school (8) and engineering (17) authenticated and loaded their scoped workspace, verified push channel availability, and logged out. All three owners verified campus-map operations and owner domain reads, including five published campuses (three engineering). Separate cookie auth and native Insights tests passed all owners, followed by live host and release receipts."
         },
         {
           "id": "8.2",
@@ -605,14 +613,21 @@
             "phase7/desktop-light-occupancy.png",
             "phase6/browser.json",
             "phase5/browser.json",
-            "phase4/browser.json"
+            "phase4/browser.json",
+            "phase8/sales-live-browser.json",
+            "phase8/sales-live-engineering-desktop-campus.png",
+            "phase8/sales-live-coaching-work.png",
+            "phase8/sales-live-school-today.png",
+            "phase8/customer-live-browser.json",
+            "phase8/customer-live-phone-dark-login.png",
+            "phase8/customer-live-desktop-light-login.png"
           ],
-          "resolution": "Actual authenticated mobile and desktop screenshots and interaction evidence across phases 1\u20137, including light and dark map, occupancy, interior, route and record-link checks."
+          "resolution": "Actual authenticated mobile and desktop screenshots and interaction evidence across phases 1–7, including light and dark map, occupancy, interior, route and record-link checks. Final hosted browser proof includes 16 settled screens across all three demos, five published campus maps and dark phone/desktop sizes, with no API or page errors. Exact live Coimbatore, Srinagar and Lucknow operational markers visually checked. The customer public login passed dark phone and light desktop screenshot checks; no page errors."
         },
         {
           "id": "8.3",
           "finding": "Authorization, integrity and regression checks",
-          "status": "in_progress",
+          "status": "verified",
           "evidence": [
             "phase8/backend-fast.log",
             "phase8/final-isolated-migration.log",
@@ -622,23 +637,67 @@
             "phase8/sales-backend-types.log",
             "phase8/sales-mobile-types.log",
             "phase8/release-guard.log",
-            "phase7/final-mobile-suite.log"
+            "phase7/final-mobile-suite.log",
+            "phase8/final-domains.log",
+            "phase8/legacy-seeded-tests.log",
+            "phase8/final-events.log",
+            "phase8/worker-route-regression.log",
+            "phase8/customer-final-lint.log",
+            "phase8/customer-ci-run.json",
+            "phase8/customer-ci-verify-summary.log",
+            "phase8/customer-release-guard-receipt.json"
           ],
-          "resolution": "Fresh isolated migrations, 626 backend fast checks, 2,493 mobile checks, native domain and permission integrations, mobile/customer/sales typechecks, exact release guard and source verification. Final hosted role and release checks pending."
+          "resolution": "Fresh isolated migrations, 626 backend fast checks, 2,493 mobile checks, native domain and permission integrations, mobile/customer/sales typechecks, exact release guard and source verification. Final hosted role and release checks pending. Additional isolated domain cases: 126 passed, 28 skipped at first run; the 18 legacy fixture assertions were subsequently passed after seeding the disposable database, and four event assertions passed. First hosted candidate exposed the missing root service worker route. Corrected that route and passed the focused owner-side regression on both branches; refreshed strict source seals at revision 738. Final customer CI ran 371 real PostgreSQL cases across 67 suites with no skips or failures, 2,479 mobile cases and 45 release/edge checks with no failures. All deployment gates passed."
         },
         {
           "id": "8.4",
           "finding": "Customer and sales deployment, exact live receipts",
-          "status": "pending",
+          "status": "verified",
           "evidence": [
             "phase8/push-secret-receipt.json",
-            "phase8/release-guard.log"
-          ]
+            "phase8/release-guard.log",
+            "phase8/sales-first-candidate.json",
+            "phase8/sales-first-migration.log",
+            "phase8/sales-backup-receipt.json",
+            "phase8/worker-candidate-recovery.txt",
+            "phase8/sales-build-receipt.json",
+            "phase8/sales-candidate.json",
+            "phase8/sales-candidate-worker.txt",
+            "phase8/sales-migration-verified.txt",
+            "phase8/sales-live-deployment.json",
+            "phase8/sales-live-host.json",
+            "phase8/customer-live-deployment.json",
+            "phase8/customer-live-host.json",
+            "phase8/customer-release-guard-receipt.json",
+            "phase8/customer-ci-run.json",
+            "phase8/sales-promotion.log"
+          ],
+          "resolution": "Customer e2cd750a8d6de893c06ccb3d1f3d762cdf9ed919 and sales 06839dde3093020aa4cf6bbfab68bb9d3f9f1d07 both deployed to their exact immutable revisions at 100% traffic. Customer CI and one-attempt migration thatcampus-dt-migrate-qtl59 succeeded. Sales dedicated database reached 397_facilities_maintenance_plans.sql. Both public origins ready, branded web install assets passed, explicit same-origin notification worker returns JavaScript; all three VAPID secrets pinned version 1 on each service. The first candidate fault and controlled rebuild are documented."
         }
       ],
       "deployment_requirements": [
         "Provision or reuse version-pinned Web Push VAPID private key, public key and subject for customer and sales services; verify channel configuration and service worker asset on the deployed origins. Provider integration tests use a mocked dispatch and no external send. Native-only push capability depends on a future platform notification provider."
       ]
     }
-  ]
+  ],
+  "release": {
+    "status": "complete",
+    "customer": {
+      "origin": "https://app2.thatcampus.com",
+      "sha": "e2cd750a8d6de893c06ccb3d1f3d762cdf9ed919",
+      "revision": "thatcampus-dt-r-e2cd750a8d6d-50698242716-1",
+      "workflow": 50698242716
+    },
+    "sales": {
+      "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+      "sha": "06839dde3093020aa4cf6bbfab68bb9d3f9f1d07",
+      "revision": "thatcampus-sales-demo-complete-06839dde3093"
+    },
+    "limitations": [
+      "Assistant and new Simulation product development are explicitly deferred.",
+      "Native platform push provider delivery remains deferred; web notification worker and VAPID configuration live, provider dispatch tested with mocks. No external message was sent.",
+      "Existing deployment lint baseline has 34 accepted pre-existing errors; no new gate violations.",
+      "Physical iPhone app installation and customer-account authenticated production writes were outside this release acceptance; actual authenticated browser role and owner checks used the isolated sales service and disposable local fixtures."
+    ]
+  }
 }

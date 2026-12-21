@@ -1066,7 +1066,7 @@ Read the owning contract before extending a workflow and inspect its exact recei
 | Simulation | Institution-neutral capture/run, same-app amber context, virtual workers, isolated effects, owner capacity/retention, unified Saved/History/Compare and guarded draft discard | Safety readiness is not exhaustive capability evidence. Cold large-campus first-open reads still took14–38seconds; universal performance remains under review. Physical iPhone Simulation mutations remain unverified; hardware checks are not an old-web retirement prerequisite. |
 | Cambridge Campus Lab | Retained synthetic development/sales reference and guarded normal-domain actor harness | Local-only conformance tooling, not a separate product route or production authority. Hosted enablement requires reviewed isolation/credentials. |
 
-## Implementation completeness audit (active)
+## Implementation completeness audit (verified and deployed)
 
 The owner approved eight sequential phases on 21 December 2026. Track exact
 findings and evidence in [the acceptance ledger](../../artifacts/implementation-completeness/ledger.json).
@@ -1075,9 +1075,7 @@ Insights period discovery, resources, transport prerequisites and explicit term
 activation. Phase 2 verified People, governance, organization, invitations and fee
 onboarding improvements. Phase 3 verified academic timetable, Calendar, attendance,
 assessment and report workflows. Phase 4 verified communication, announcement
-acknowledgement and notification delivery controls. Phase 5 verified recurring fee structures, reviewed charges, direct verified receipts, refunds, overdue balances and exact PDFs. Phase 6 verified connected visits, transport changes, room transfers and blocks, resource reservations, dining participation, maintenance and protected Care lookup. Phase 7 verified source-owned live map markers, private residential occupancy, exact operational links and reviewed walking suggestions. Phase 8 final verification and deployment is underway. Release acceptance remains
-pending all eight phases. Maintain owning domain/DT Core paths and existing authority boundaries;
-new Assistant and Simulation product development are outside this scope.
+acknowledgement and notification delivery controls. Phase 5 verified recurring fee structures, reviewed charges, direct verified receipts, refunds, overdue balances and exact PDFs. Phase 6 verified connected visits, transport changes, room transfers and blocks, resource reservations, dining participation, maintenance and protected Care lookup. Phase 7 verified source-owned live map markers, private residential occupancy, exact operational links and reviewed walking suggestions. Phase 8 verified all 33 sales identities, all five published campuses, protected operational reads, and responsive hosted screens. The mandatory customer CI and both deployment gates passed. Customer release `e2cd750a8d6de893c06ccb3d1f3d762cdf9ed919` and sales release `06839dde3093020aa4cf6bbfab68bb9d3f9f1d07` serve 100% traffic. All 46 acceptance findings are closed in the ledger. Maintain owning domain/DT Core paths and existing authority boundaries. New Assistant and Simulation product development remain outside this scope. Web Push is configured and deployed; native provider delivery remains deferred.
 
 ## Latest accepted changes
 

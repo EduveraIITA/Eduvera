@@ -9243,3 +9243,43 @@ suite passed 2,493 tests. Sixteen browser checks and the editor check
 captured actual phone and desktop map views, live occupancy, the exact
 Accommodation destination, interior floor navigation and an 87 metre
 reviewed walking route. Evidence is in [Phase 7](../artifacts/implementation-completeness/phase7/).
+
+
+### Implementation completeness phase 8 — final acceptance and deployment
+
+All eight agreed phases and 46 acceptance findings are verified in the
+[acceptance ledger](../artifacts/implementation-completeness/ledger.json).
+The existing DT Core and domain authority boundaries remain the single operational
+record path. The final customer release `e2cd750a8d6de893c06ccb3d1f3d762cdf9ed919`
+passed [GitHub deployment 50698242716](https://github.com/EduveraIITA/Eduvera/actions/runs/50698242716)
+and one-attempt migration `thatcampus-dt-migrate-qtl59`. CI exercised 371 actual
+PostgreSQL cases in 67 suites with no skips or failures, 2,479 mobile tests, and
+45 release and edge tests. The local sales/root suite passed 2,493 mobile tests;
+626 backend fast checks and the focused new-domain suites passed. The additional
+final isolated test run initially lacked its legacy Cambridge fixture; all 18
+legacy fixture assertions subsequently passed after seeding only the disposable
+local database. The existing customer lint baseline accepted 34 pre-existing
+errors and introduced no new gate violations.
+
+Sales release `06839dde3093020aa4cf6bbfab68bb9d3f9f1d07` was built and promoted
+from an immutable candidate after an isolated database backup and migration. All
+33 exact sales personas authenticated and loaded their own authorized workspace
+and notification channels, then logged out. Five published campuses (including
+all three engineering sites), owner domain reads, cookie sign-in, and native
+Insights passed on the candidate. The corresponding live owner/Insights checks
+and sixteen settled sales browser screenshots passed. Customer public login
+was visually checked in dark phone and light desktop viewports. Both origins
+serve the exact release at 100% traffic with live readiness, install assets
+and version-pinned Web Push configuration verified. The first zero-traffic
+sales candidate exposed a missing public worker route; it was corrected and
+revalidated before either replacement candidate was promoted. Early map capture
+was repeated after actual canvas settlement and the PIN rate limit was respected.
+
+All final release receipts, role records, test counts, migration evidence and
+rendered screens are in [Phase 8](../artifacts/implementation-completeness/phase8/).
+Browser Push worker/provider configuration and mock dispatch passed. Native
+platform push delivery remains deferred, and no external notification or
+real payment was sent as part of acceptance. Existing safeguarding records and
+provider boundaries remain protected. New Assistant and Simulation development
+were explicitly excluded. Production customer personal-account writes and a new
+physical iPhone installation were outside this release verification.

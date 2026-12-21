@@ -1,0 +1,14 @@
+Generated 200 students, 199 parents, 17 teachers/staff; attendance remains unreported until recorded through the owning services.
+SQL: /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/generated/medium-school.sql
+Summary: /Volumes/MacSSD/Projects/ThatCampus/digital-twin/backend/generated/medium-school-summary.json
+Loaded and verified Cambridge International School in PostgreSQL.
+
+> thatcampus-node-backend@1.0.0 db:seed:roles
+> DEMO_MODE=true node --import tsx src/database/seed-roles.ts
+
+{"admin":true,"company_demo":true}
+
+> thatcampus-node-backend@1.0.0 db:seed:human-agents
+> DEMO_MODE=true node --import tsx src/database/seed-human-agent-identities.ts
+
+{"agents":418,"endpoints":418}

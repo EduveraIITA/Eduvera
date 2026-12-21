@@ -1,0 +1,186 @@
+{
+  "status": "passed",
+  "origin": "https://thatcampus-sales-demo-367469594690.asia-south1.run.app",
+  "release": "06839dde3093020aa4cf6bbfab68bb9d3f9f1d07",
+  "checks": [
+    {
+      "demo": "coaching",
+      "route": "/today",
+      "label": "today",
+      "path": "artifacts/implementation-completeness/phase8/sales-live-coaching-today.png",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "text": "ALC\nAaroh Learning Centre\n11\nMonday, 21 Dec 2026\n5:58 AM\nToday's schedule\nCalendar\n9:00\u20139:15 AM\nMorning centre and faculty check-in\nScheduled at Administration office \u00b7 3 scheduled people\n3:00\u20134:00 PM\nPhysics mock test \u2014 next series\nJEE Class 11 \u00b7 Physics \u00b7 Aaroh Learning Centre\nScheduled\nCampus at a glance\nNext class at 10:00 AM\nCampus timetable\n10 scheduled classes \u00b7 0 in progress \u00b7 10 upcoming\nToday\nAll day\nDecember mock test window\nMock tests\nToday\n3 other items in Work\nComing up\nCalendar\nTuesday, 22 Dec 2026\n9:00\u20139:15 AM\nMorning centre and faculty check-in\nScheduled at Administration office \u00b7 3 scheduled people\n3:00\u20134:00 PM\nPhysics mock test \u2014 next series\nJEE Class 12 \u00b7 Physics \u00b7 Aaroh Learning Centre\nScheduled\nWednesday, 23 Dec 2026\n9:00\u20139:15 AM\nMorning centre and faculty check-in\nScheduled at Administration office \u00b7 3 scheduled people\n3:00\u20134:00 PM\nPhysics mock test \u2014 next series\nN"
+    },
+    {
+      "demo": "coaching",
+      "route": "/work",
+      "label": "work",
+      "path": "artifacts/implementation-completeness/phase8/sales-live-coaching-work.png",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "text": "ALC\nAaroh Learning Centre\n11\nWork\nNeeds me\n3\nWaiting\n2\nCompleted\n1\nFilters\nOpen work\n3 items\nFaculty planning and resource safety\nAcknowledgement needed\nDue Tue, Dec 22 \u00b7 10:20 PM\nRead and acknowledge the update.\nAnnouncements\nAcknowledge update\nMock test strategy and stress management\nAssigned event duty\nDue in 5d 7h\norganizer duty\nEvents\nOpen duty\nMonday revision: work-energy reasoning check\nSubmission to review\nAarav Deshmukh\nAssignments\nReview submission\nToday\n3\nWork\nAreas\nMore"
+    },
+    {
+      "demo": "coaching",
+      "route": "/areas",
+      "label": "areas",
+      "path": "artifacts/implementation-completeness/phase8/sales-live-coaching-areas.png",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "text": "ALC\nAaroh Learning Centre\n11\nAreas\nTimetable\nYour schedules, sessions and cover\nCalendar\nImportant dates, deadlines and campus changes\nIn & Out\nAuthorized entry, exit and visitor operations\nEvents\nCampus events and assigned activities\n1\nMessages\nConversations, announcements and learning updates\n2\nDeparture\nHandover, journey and collection work\nPeople\nPeople and groups within your responsibility\nRepairs & maintenance\nReport problems and follow repairs\nStudent care\nRestricted care and safeguarding work\nMore available areas\nToday\n3\nWork\nAreas\nMore"
+    },
+    {
+      "demo": "coaching",
+      "route": "/more/virtual-campus?campus_id=70785aab-53b4-4f57-b2c0-2c6271dd13bd",
+      "label": "campus-1",
+      "path": "artifacts/implementation-completeness/phase8/sales-live-coaching-campus-1.png",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "text": "More\n11\nAaroh Learning Centre \u00b7 Nagpur\nVirtual campus\nFind a place"
+    },
+    {
+      "demo": "school",
+      "route": "/today",
+      "label": "today",
+      "path": "artifacts/implementation-completeness/phase8/sales-live-school-today.png",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "text": "NGS\nNirvaan Grove School\n20\nMonday, 21 Dec 2026\n5:56 AM\nNeeds attention\nAll work\nLibrary reading and storytelling workshop\nAssigned event duty \u00b7 Due in 1d 8h\nToday's schedule\nCalendar\n8:00\u20138:15 AM\nSchool leadership morning check-in\nScheduled at School office \u00b7 3 scheduled people\n8:30\u20139:05 AM\nMathematics class test \u2014 revision\nClass 8 B \u00b7 Mathematics\nScheduled\n8:30\u20139:05 AM\nMathematics class test \u2014 revision\nClass 10 B \u00b7 Mathematics\nScheduled\n9:20\u20139:55 AM\nMathematics class test \u2014 revision\nClass 6 A \u00b7 Mathematics\nScheduled\nShow all 13\nCampus at a glance\nNext class at 8:30 AM\nCampus timetable\n60 scheduled classes \u00b7 0 in progress \u00b7 60 upcoming\nToday\n6 other items in Work\nComing up\nCalendar\nTuesday, 22 Dec 2026\n8:00\u20138:15 AM\nSchool leadership morning check-in\nScheduled at School office \u00b7 3 scheduled people\n12:00\u201312:30 PM\nParent progress meeting\nStudent counselling room\nScheduled visit\n2:45\u20133:30 P"
+    },
+    {
+      "demo": "school",
+      "route": "/work",
+      "label": "work",
+      "path": "artifacts/implementation-completeness/phase8/sales-live-school-work.png",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "text": "NGS\nNirvaan Grove School\n20\nWork\nNeeds me\n7\nWaiting\n0\nCompleted\n0\nFilters\nOpen work\n7 items\nLibrary reading and storytelling workshop\nAssigned event duty\nDue in 1d 8h\norganizer duty\nEvents\nOpen duty\nStaff safeguarding and attendance reminder\nAcknowledgement needed\nDue Wed, Dec 23 \u00b7 11:24 AM\nRead and acknowledge the update.\nAnnouncements\nAcknowledge update\nScience and art project showcase\nAssigned event duty\nDue in 2d 8h\norganizer duty\nEvents\nOpen duty\nAttendance and register certification\nAcknowledgement needed\nRead and acknowledge the published policy.\nGovernance\nReview policy\nCommunications and acceptable use\nAcknowledgement needed\nRead and acknowledge the published policy.\nGovernance\nReview policy\nDeparture change\nReview requested\nAarav Deshmukh\nExternal transport\nIn & out\nReview change\nReview staff leave request\nResponse needed\nA submitted staff leave request requires your authorized"
+    },
+    {
+      "demo": "school",
+      "route": "/areas",
+      "label": "areas",
+      "path": "artifacts/implementation-completeness/phase8/sales-live-school-areas.png",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "text": "NGS\nNirvaan Grove School\n20\nAreas\nTimetable\nYour schedules, sessions and cover\nCalendar\nImportant dates, deadlines and campus changes\nIn & Out\nAuthorized entry, exit and visitor operations\nEvents\nCampus events and assigned activities\n2\nMessages\nConversations, announcements and learning updates\n1\nDeparture\nHandover, journey and collection work\n1\nPeople\nPeople and groups within your responsibility\nRepairs & maintenance\nReport problems and follow repairs\nStudent care\nRestricted care and safeguarding work\nMore available areas\nToday\n7\nWork\nAreas\nMore"
+    },
+    {
+      "demo": "school",
+      "route": "/more/virtual-campus?campus_id=12b13108-d506-4646-9ec7-1a469cc518f2",
+      "label": "campus-1",
+      "path": "artifacts/implementation-completeness/phase8/sales-live-school-campus-1.png",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "text": "More\n20\nNirvaan Grove School \u00b7 Pune\nVirtual campus\nFind a place"
+    },
+    {
+      "demo": "engineering",
+      "route": "/today",
+      "label": "today",
+      "path": "artifacts/implementation-completeness/phase8/sales-live-engineering-today.png",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "text": "MIO\nMeridian Institute of Engineering & Technology\n11\nMonday, 21 Dec 2026\n5:55 AM\nCampus\nToday's schedule\nCalendar\n8:15\u20138:35 AM\nCoimbatore campus operations coordination\nScheduled at Academic administration office \u00b7 2 scheduled people\n8:15\u20138:35 AM\nLucknow campus operations coordination\nScheduled at Academic administration office \u00b7 2 scheduled people\n8:15\u20138:35 AM\nSrinagar campus operations coordination\nScheduled at Academic administration office \u00b7 2 scheduled people\n9:00\u201310:00 AM\nCSE101 \u00b7 Engineering mathematics I \u00b7 JK\nScheduled at Lecture room 01 \u00b7 30 expected participants\nShow all 153\n22 other items in Work\nComing up\nCalendar\nTuesday, 22 Dec 2026\n8:15\u20138:35 AM\nCoimbatore campus operations coordination\nScheduled at Academic administration office \u00b7 2 scheduled people\n8:15\u20138:35 AM\nLucknow campus operations coordination\nScheduled at Academic administration office \u00b7 2 scheduled people\n8:15\u20138:"
+    },
+    {
+      "demo": "engineering",
+      "route": "/work",
+      "label": "work",
+      "path": "artifacts/implementation-completeness/phase8/sales-live-engineering-work.png",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "text": "MIO\nMeridian Institute of Engineering & Technology\n11\nWork\nCampus\nNeeds me\n22\nWaiting\n0\nCompleted\n0\nFilters\nOpen work\n1\u201310 of 22\nDecember engineering lab safety briefing\nAcknowledgement needed\nDue Thu, Dec 24 \u00b7 1:25 PM\nRead and acknowledge the update.\nAnnouncements\nAcknowledge update\nSemester viva and project review guidance\nAcknowledgement needed\nDue Thu, Dec 24 \u00b7 1:25 PM\nRead and acknowledge the update.\nAnnouncements\nAcknowledge update\nAssessment and academic integrity\nAcknowledgement needed\nRead and acknowledge the published policy.\nGovernance\nReview policy\nFees, refunds and payment arrangements\nAcknowledgement needed\nRead and acknowledge the published policy.\nGovernance\nReview policy\nHealth, laboratory and emergency safety\nAcknowledgement needed\nRead and acknowledge the published policy.\nGovernance\nReview policy\nInstalment request \u00b7 MIET-JK-JAN27-CSE-1/026\nPayment plan to review\nFees"
+    },
+    {
+      "demo": "engineering",
+      "route": "/areas",
+      "label": "areas",
+      "path": "artifacts/implementation-completeness/phase8/sales-live-engineering-areas.png",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "text": "MIO\nMeridian Institute of Engineering & Technology\n11\nAreas\nAttendance\nRegisters and attendance follow-up\n6\nTimetable\nYour schedules, sessions and cover\nCalendar\nImportant dates, deadlines and campus changes\nIn & Out\nAuthorized entry, exit and visitor operations\nEvents\nCampus events and assigned activities\nMessages\nConversations, announcements and learning updates\n2\nDeparture\nHandover, journey and collection work\nPeople\nPeople and groups within your responsibility\nFees\nAuthorized fee and receipt operations\n8\nRepairs & maintenance\nReport problems and follow repairs\nStudent care\nRestricted care and safeguarding work\nMore available areas\nToday\n22\nWork\nAreas\nMore"
+    },
+    {
+      "demo": "engineering",
+      "route": "/more/virtual-campus?campus_id=5d99e6ea-21ca-4444-a370-9154714f1034",
+      "label": "campus-1",
+      "path": "artifacts/implementation-completeness/phase8/sales-live-engineering-campus-1.png",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "text": "More\n11\nMeridian \u00b7 Coimbatore\nVirtual campus\nChange\nFind a place"
+    },
+    {
+      "demo": "engineering",
+      "route": "/more/virtual-campus?campus_id=1a37f7f0-cea5-4431-9bed-8644daba91ad",
+      "label": "campus-2",
+      "path": "artifacts/implementation-completeness/phase8/sales-live-engineering-campus-2.png",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "text": "More\n11\nMeridian \u00b7 Lucknow\nVirtual campus\nChange\nFind a place"
+    },
+    {
+      "demo": "engineering",
+      "route": "/more/virtual-campus?campus_id=f42f7fbd-46d7-401f-9e31-97cad6a17905",
+      "label": "campus-3",
+      "path": "artifacts/implementation-completeness/phase8/sales-live-engineering-campus-3.png",
+      "viewport": {
+        "width": 393,
+        "height": 852
+      },
+      "text": "More\n11\nMeridian \u00b7 Srinagar\nVirtual campus\nChange\nFind a place"
+    },
+    {
+      "demo": "engineering",
+      "route": "/more/virtual-campus?campus_id=5d99e6ea-21ca-4444-a370-9154714f1034",
+      "label": "desktop-campus",
+      "path": "artifacts/implementation-completeness/phase8/sales-live-engineering-desktop-campus.png",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "text": "More\n11\nMeridian \u00b7 Coimbatore\nVirtual campus\nChange\nFind a place"
+    },
+    {
+      "demo": "engineering",
+      "route": "/today",
+      "label": "desktop-today",
+      "path": "artifacts/implementation-completeness/phase8/sales-live-engineering-desktop-today.png",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "text": "MIO\nMeridian Institute of Engineering & Technology\nToday\n22\nWork\nAreas\nMore\nYour workspace\nMeridian Institute of Engineering & Technology\nTools available through your responsibilities.\n11\nMonday, 21 Dec 2026\n5:55 AM\nCampus\nToday's schedule\nCalendar\n8:15\u20138:35 AM\nCoimbatore campus operations coordination\nScheduled at Academic administration office \u00b7 2 scheduled people\n8:15\u20138:35 AM\nLucknow campus operations coordination\nScheduled at Academic administration office \u00b7 2 scheduled people\n8:15\u20138:35 AM\nSrinagar campus operations coordination\nScheduled at Academic administration office \u00b7 2 scheduled people\n9:00\u201310:00 AM\nCSE101 \u00b7 Engineering mathematics I \u00b7 JK\nScheduled at Lecture room 01 \u00b7 30 expected participants\nShow all 153\n22 other items in Work\nComing up\nCalendar\nTuesday, 22 Dec 2026\n8:15\u20138:35 AM\nCoimbatore campus operations coordination\nScheduled at Academic administration office \u00b7 2 schedul"
+    }
+  ],
+  "errors": [],
+  "apiFailures": [],
+  "notes": "First navigation-only capture was too early for the engineering scenes. The three settled runs waited for network idle, the visible canvas and completion of loading before capture; shared PIN limits were honored. Final 16 screenshots inspected across three institutions and five maps."
+}

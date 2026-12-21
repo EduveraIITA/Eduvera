@@ -1,0 +1,33 @@
+{
+  "status": "passed",
+  "checkedAt": "2026-12-21T00:17:09.528317+00:00",
+  "release": "06839dde3093020aa4cf6bbfab68bb9d3f9f1d07",
+  "origin": "https://completeness-fixed---thatcampus-sales-demo-g4mo4unk4a-el.a.run.app",
+  "stage": "after-completeness-candidate",
+  "accounts": [
+    {
+      "demo": "coaching",
+      "status": "ready",
+      "guidance": "whole_campus",
+      "authGuidanceRedirect": false,
+      "authGuidancePath": null,
+      "logout": 204
+    },
+    {
+      "demo": "school",
+      "status": "ready",
+      "guidance": "whole_campus",
+      "authGuidanceRedirect": false,
+      "authGuidancePath": null,
+      "logout": 204
+    },
+    {
+      "demo": "engineering",
+      "status": "ready",
+      "guidance": "whole_campus",
+      "authGuidanceRedirect": false,
+      "authGuidancePath": null,
+      "logout": 204
+    }
+  ]
+}

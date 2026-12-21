@@ -1,0 +1,3 @@
+Uploading local file [/Users/abhishekyadav/Documents/thatcampus workspace/digital-twin/.runtime/completeness/sales-a7b2adc37e70d2d8170729e8f006c03ee8b473d8.tar.gz] to [gs://eduera-511111_cloudbuild/source/1797810771.002738-fb0a327507c84e41b84b5a205a888f33.gz].
+Created [https://cloudbuild.googleapis.com/v1/projects/eduera-511111/locations/asia-south1/builds/306c74f1-2219-41a3-a809-5f5ce4fcff5c].
+Logs are available at [ https://console.cloud.google.com/cloud-build/builds;region=asia-south1/306c74f1-2219-41a3-a809-5f5ce4fcff5c?project=367469594690 ].

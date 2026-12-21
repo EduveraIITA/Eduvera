@@ -1,0 +1,13 @@
+Applied 385_notification_routine_categories.sql
+Applied 386_notification_email_delivery.sql
+Applied 387_notification_web_push.sql
+Applied 388_fee_charge_series.sql
+Applied 389_general_fee_refunds.sql
+Applied 390_counter_fee_payment_event.sql
+Applied 391_transport_route_commands.sql
+Applied 392_gate_visit_individual_link.sql
+Applied 393_accommodation_room_blocks.sql
+Applied 394_resource_reservations_and_conditions.sql
+Applied 395_resource_item_event_scope.sql
+Applied 396_dining_participation.sql
+Applied 397_facilities_maintenance_plans.sql

@@ -1,0 +1,6 @@
+Deploying container to Cloud Run service [thatcampus-sales-demo] in project [eduera-511111] region [asia-south1]
+Deploying...
+Creating Revision...........................................................................................................................................................done
+Done.
+Service [thatcampus-sales-demo] revision [thatcampus-sales-demo-complete-06839dde3093] has been deployed and is serving 0 percent of traffic.
+The revision can be reached directly at https://completeness-fixed---thatcampus-sales-demo-g4mo4unk4a-el.a.run.app
