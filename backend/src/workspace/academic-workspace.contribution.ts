@@ -132,6 +132,7 @@ export class AcademicWorkspaceContribution {
     if (context.navigationOnly || !user.is_active || user.active_school_id !== schoolId || snapshot.access_scope === "assigned_work") {
       return { work, now, next, coveredLegacyKinds };
     }
+    const presence = await context.contributionPresence;
     const staff = snapshot.membership_roles.some(role => role === "admin" || role === "staff");
     const admin = snapshot.membership_roles.includes("admin");
     const oversight = (domain: string) => snapshot.assignments.some(assignment => assignment.scope.kind === "institution"
@@ -153,26 +154,26 @@ export class AcademicWorkspaceContribution {
     // Native owner reads run serially within the workspace's shared read budget.
     // An administrative membership alone does not make all exams personally assigned.
     if (staff && snapshot.acting_agent_id) {
-      work.push(...(await read(() => this.assessments.workspaceActions(user, schoolId, { ...(campusId ? { campusId } : {}), oversee: admin && oversight("assessments") }), [])).map(assessmentWorkRecord));
-      work.push(...(await read(() => this.reports.workspaceActions(user, schoolId, { ...(campusId ? { campusId } : {}), oversee: admin && oversight("reports") }), [])).map(reportWorkRecord));
+      if (presence?.assessmentActions !== false) work.push(...(await read(() => this.assessments.workspaceActions(user, schoolId, { ...(campusId ? { campusId } : {}), oversee: admin && oversight("assessments") }), [])).map(assessmentWorkRecord));
+      if (presence?.reportActions !== false) work.push(...(await read(() => this.reports.workspaceActions(user, schoolId, { ...(campusId ? { campusId } : {}), oversee: admin && oversight("reports") }), [])).map(reportWorkRecord));
       if (context.includeAgenda !== false) {
         const overview = await read(() => this.timetableOverview(context), null);
         if (overview) now.push(overview);
-        addAgenda(await read(() => this.assessments.workspaceCalendar(user, schoolId, localDate, until,
+        if (presence?.assessmentAgenda !== false) addAgenda(await read(() => this.assessments.workspaceCalendar(user, schoolId, localDate, until,
           timeZone, undefined, undefined, campusId, admin && !oversight("assessments")), []), undefined, true);
       }
-    } else if (context.includeAgenda !== false && snapshot.acting_agent_id && !snapshot.relationships.length) {
+    } else if (context.includeAgenda !== false && presence?.assessmentAgenda !== false && snapshot.acting_agent_id && !snapshot.relationships.length) {
       addAgenda(await read(() => this.assessments.workspaceCalendar(user, schoolId, localDate, until,
         timeZone, undefined, undefined, campusId), []));
     }
-    for (const relationship of context.includeAgenda === false ? [] : snapshot.relationships) {
+    for (const relationship of context.includeAgenda === false || presence?.assessmentAgenda === false ? [] : snapshot.relationships) {
       const items = await read(() => this.assessments.workspaceCalendar(user, schoolId, localDate, until,
         timeZone, relationship.student_id, undefined, campusId), []);
       // Preserve the exact family context. A person who is both staff and a
       // guardian has two legitimate contexts, not two tasks for the same child.
       addAgenda(items, relationship);
     }
-    if (snapshot.membership_roles.some(role => role === "student" || role === "guardian")) {
+    if (presence?.feedback !== false && snapshot.membership_roles.some(role => role === "student" || role === "guardian")) {
       const pending = (await read(() => this.feedback.pending(user, schoolId), { campaigns: [] })).campaigns;
       const campuses = campusId
         ? await classCampuses(this.db, schoolId, localDate, pending.map(item => item.class_section_id)) : null;

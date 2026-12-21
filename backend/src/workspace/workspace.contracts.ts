@@ -1,3 +1,4 @@
+import type { WorkspaceContributionPresence } from "../campus-model-core/workspace-operational-discovery.js";
 import type { WorkspaceCommunityProjection } from "../campus-model-core/workspace-community-projection.js";
 import type { WorkspaceReadAuthority } from "../campus-model-core/workspace-read-authority.js";
 import { z } from "zod";
@@ -77,6 +78,7 @@ export interface WorkspaceContributionContext {
   readonly navigationOnly?: boolean;
   readonly includeAgenda?: boolean;
   readonly communityProjection?: Promise<WorkspaceCommunityProjection|null>;
+  readonly contributionPresence?: Promise<WorkspaceContributionPresence | null>;
 }
 
 export interface WorkspaceDomainContribution {

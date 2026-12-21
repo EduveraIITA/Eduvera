@@ -93,6 +93,7 @@ export class OperationsWorkspaceContribution {
   async load(context:WorkspaceContributionContext):Promise<WorkspaceDomainContribution> {
     const {user,snapshot,at,timeZone,localDate,campusId}=context;
     const school=snapshot.institution.id,through=dayAfter(localDate,6);
+    const presence = await context.contributionPresence;
     const work:WorkspaceWorkRecord[]=[],now:WorkspaceRecord[]=[],next:WorkspaceRecord[]=[],completed:WorkspaceRecord[]=[],limitations:string[]=[];
     // A point in the past stays in Work if unresolved; the agenda contains
     // upcoming points and active scheduled intervals.
@@ -112,7 +113,7 @@ export class OperationsWorkspaceContribution {
 
     // Visit participants can have assigned-work-only accounts. Their owner
     // resolves the exact still-active link before contributing any schedule.
-    if (context.includeAgenda !== false) await read("Visits",()=>this.visits.workspaceSchedule(user,school,through,timeZone,campusId),items=>{
+    if (context.includeAgenda !== false && presence?.visitAgenda !== false) await read("Visits",()=>this.visits.workspaceSchedule(user,school,through,timeZone,campusId),items=>{
       for(const visit of items) {
         const zone=visit.schedule_timezone??timeZone;
         const starts_at=iso(visit.starts_at),ends_at=iso(visit.ends_at);
@@ -122,10 +123,10 @@ export class OperationsWorkspaceContribution {
       }
     });
     if(snapshot.access_scope==="assigned_work")return {work,now,next,limitations};
-    await read("Resource returns",()=>this.resources.returnObligations(user,school,campusId?{campus_id:campusId}:{}),items=>{
+    if (presence?.resourceReturns !== false) await read("Resource returns",()=>this.resources.returnObligations(user,school,campusId?{campus_id:campusId}:{}),items=>{
       work.push(...items.map(loan=>resourceReturnWork(loan,context)));
     });
-    await read("Accommodation",()=>this.accommodation.workspaceSchedule(user,school,through,timeZone,campusId),items=>{
+    if (presence?.accommodationAgenda !== false) await read("Accommodation",()=>this.accommodation.workspaceSchedule(user,school,through,timeZone,campusId),items=>{
       for(const stay of items) {
         const zone=stay.room_timezone??timeZone,detail=stay.resident_label?`${stay.resident_label} · ${stay.room_label}`:stay.room_label;
         if(stay.move_in_recorded_at)completed.push({id:`stay:${stay.id}:move-in-completed`,title:"Move-in recorded",detail,
@@ -135,7 +136,7 @@ export class OperationsWorkspaceContribution {
         point(`stay:${stay.id}:departure`,"Planned stay end",stay.planned_ends_at,zone,stay.href,"Accommodation",detail);
       }
     });
-    await read("Residential outings",()=>this.outings.workspaceObligations(user,school,campusId),items=>{
+    if (presence?.residentialOutings !== false) await read("Residential outings",()=>this.outings.workspaceObligations(user,school,campusId),items=>{
       for(const outing of items) {
         const item=outingWork(outing);if(item)work.push(item);
         if(outing.state==="approved")schedule({
@@ -146,7 +147,7 @@ export class OperationsWorkspaceContribution {
         if(outing.state==="approved"||outing.state==="away")point(`outing:${outing.id}:return`,"Expected return",outing.return_by,outing.timezone,outing.href,"Accommodation",outing.student_name);
       }
     });
-    const movementLoaded = await read("Transport and departure",()=>this.departure.workspaceMovement(user,school,localDate,through,timeZone,campusId),movement=>{
+    const movementLoaded = presence?.departureMovement === false || await read("Transport and departure",()=>this.departure.workspaceMovement(user,school,localDate,through,timeZone,campusId),movement=>{
       work.push(...movement.requests.map(departureChangeWork));
       for(const exception of movement.exceptions)work.push({
         id:`departure-exception:${exception.id}`,title:"Departure outcome unresolved",subject_label:exception.student_label,
@@ -226,14 +227,14 @@ export class OperationsWorkspaceContribution {
         });
       }
     });
-    await read("Care assignment recovery",()=>this.care.workspaceRecoveryCount(user,school),count=>{
+    if (presence?.careRecovery !== false) await read("Care assignment recovery",()=>this.care.workspaceRecoveryCount(user,school),count=>{
       if(!count)return;
       work.push({id:`care-recovery:${school}`,title:"Care assignment recovery",detail:`${count} ${count===1?"case needs":"cases need"} a current owner`,
         kind:"task",direction:"needs_me",state:"needs_reassignment",urgency:"critical",status_label:"Reassignment needed",
         href:"/areas/care/concerns?section=team",action_label:"Open care team",source_label:"Student care",
         source:{domain:"restricted_care",kind:"care_recovery_queue",id:school,action:"review",revision:null},tone:"attention"});
     });
-    if (context.includeAgenda !== false) await read("Staff leave",()=>this.staff.workspaceSchedule(user,school,localDate,through,at),items=>{
+    if (context.includeAgenda !== false && presence?.staffLeaveAgenda !== false) await read("Staff leave",()=>this.staff.workspaceSchedule(user,school,localDate,through,at),items=>{
       for(const leave of items)schedule({
         id:`staff-leave:${leave.id}`,title:leave.policy_label,detail:[leave.portion==="full_day"?"Approved leave":leave.portion==="first_half"?"First half of day":"Second half of day",
           leave.starts_on===leave.ends_on?null:`Through ${new Intl.DateTimeFormat("en",{timeZone:"UTC",day:"numeric",month:"short"}).format(new Date(`${leave.ends_on}T00:00:00Z`))}`].filter(Boolean).join(" · "),

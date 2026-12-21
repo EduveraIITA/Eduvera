@@ -1,0 +1,40 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/today-campus-customer.ruefVQ/backend
+
+ ✓ test/assessment-pilot-http.integration.test.ts (5 tests) 5493ms
+   ✓ Assessment pilot through compiled HTTP > creates a physical exam, routes the actual invitation and reviews teaching conflicts by retained campus instants  2039ms
+   ✓ Assessment pilot through compiled HTTP > requires sole staff authority, records a reviewed result, and switches an open pilot to independent review  620ms
+   ✓ Assessment pilot through compiled HTTP > lets an appointed teacher plan their first class test through the ordinary Assessments entry  900ms
+   ✓ Assessment pilot through compiled HTTP > uses a published class test period and roster date across the institution date boundary  718ms
+   ✓ Assessment pilot through compiled HTTP > revises a draft with scoped authority, shows scheduled work separately from results, and discards a draft  369ms
+ ✓ test/staff-leave-work.integration.test.ts (10 tests | 1 skipped) 5036ms
+   ✓ source-owned leave tracking and complete Work > records an internal delegation, requires independent document review, then completes the ordinary leave workflow  511ms
+   ✓ source-owned leave tracking and complete Work > discovers personal staff work without teaching duties and only the exact existing reviewer before delivery setup  419ms
+   ✓ source-owned leave tracking and complete Work > discovers Coverage only from already-readable native records, retains history and removes revoked access  565ms
+   ✓ source-owned leave tracking and complete Work > keeps requester waiting separate from exact reviewer attention, and closes both on a real decision or withdrawal  658ms
+   ✓ source-owned leave tracking and complete Work > explicitly transfers pending review without changing its submission, and supports requester withdrawal after reviewer takeover  708ms
+   ✓ source-owned leave tracking and complete Work > keeps all 101 exact obligations discoverable without Core/native duplicate counting  1357ms
+ ✓ test/progressive-assignments-readiness.integration.test.ts (3 tests | 1 skipped) 1370ms
+   ✓ actor-qualified Assignments progressive first use > starts from setup-only authority, retains the accepted own draft and advances only on publication  889ms
+   ✓ actor-qualified Assignments progressive first use > keeps other owners and primary goals intact and rechecks an ended appointment on every resume read  480ms
+ ✓ test/learning-assignments.integration.test.ts (9 tests) 3640ms
+   ✓ individual assignment owning-domain lifecycle > admits class assignments and learner submissions on the class campus date without changing the deadline clock  554ms
+   ✓ individual assignment owning-domain lifecycle > keeps class assignments in their teaching calendar from authoring through frozen learner history  470ms
+   ✓ individual assignment owning-domain lifecycle > saves a durable private draft, submits exactly once, returns changes and closes a second immutable attempt  500ms
+   ✓ individual assignment owning-domain lifecycle > keeps due separate from cutoff and enforces mode, attempt limit, frozen audience and stale/changed commands  517ms
+   ✓ individual assignment owning-domain lifecycle > denies unrelated/admin/guardian writers, revoked reviewers and ended current endpoints without erasing history  370ms
+   ✓ individual assignment owning-domain lifecycle > returns exact obsolete proof only after receipt lookup and prevents a delayed old draft from applying after changes  343ms
+   ✓ individual assignment owning-domain lifecycle > retains unavailable protocol work as Waiting and never offers actionable closed review/revision  396ms
+   ✓ individual assignment owning-domain lifecycle > rechecks source-aware refresh/replay access after reviewer or guardian authority changes and rejects forged events  311ms
+ ✓ test/assessments.integration.test.ts (7 tests) 1704ms
+   ✓ offline assessment and result lifecycle > opens marking against a reviewed grading window and preserves the teaching roster through release  722ms
+   ✓ offline assessment and result lifecycle > keeps marking, moderation, publication and correction as separate states  632ms
+ ✓ test/workspace-operational-discovery.integration.test.ts (2 tests) 1213ms
+   ✓ Core batched operational discovery > keeps canonical recipient batches identical to exact current identity and rejects revoked membership  383ms
+   ✓ Core batched operational discovery > matches four independent owning-domain projections for the actual director and neutral member  828ms
+ ✓ test/workspace-manifest.test.ts (56 tests) 39ms
+
+ Test Files  7 passed (7)
+      Tests  90 passed | 2 skipped (92)
+   Start at  19:44:24
+   Duration  22.07s (transform 1.40s, setup 0ms, collect 2.82s, tests 18.49s, environment 0ms, prepare 169ms)

@@ -1,3 +1,4 @@
+import { assessmentWorkspaceDiscovery } from "./assessment-workspace-discovery.js";
 import { resolveWorkspaceReadActor, workspaceReadPermission } from "../campus-model-core/workspace-read-authority.js";
 import { classTestDayContext, classTestDraftClock, scheduledClassTestClock } from './class-test-clock.js';
 import { assessmentOperatingZone, examVenueClock, readAssessmentOperatingZone } from './examination-clock.js';
@@ -422,46 +423,14 @@ export class AssessmentsService {
     uuid.parse(schoolId);
     if (user.active_school_id !== schoolId) throw new ForbiddenException("Choose this institution before opening assessment work.");
     return this.db.transaction().execute(async db => {
-      const result = await sql<{ has_assigned: boolean; can_plan_class_test: boolean }>`SELECT EXISTS (
-        SELECT 1 FROM school_memberships membership JOIN users account ON account.id=membership.user_id AND account.is_active
-        WHERE membership.school_id=${schoolId}::uuid AND membership.user_id=${user.id}::uuid
-          AND membership.is_active AND membership.role IN ('admin','staff') AND (
-            EXISTS (SELECT 1 FROM assessment_staff_assignments assignment JOIN assessments assessment
-              ON assessment.id=assignment.assessment_id AND assessment.school_id=assignment.school_id
-              WHERE assignment.school_id=membership.school_id AND assignment.user_id=membership.user_id
-                AND staff_has_resource_permission(membership.school_id,membership.user_id,'assessments.view','assessment',assessment.id))
-            OR EXISTS (SELECT 1 FROM assessment_sitting_invigilators assignment JOIN assessment_sittings sitting ON sitting.id=assignment.sitting_id
-              JOIN assessments assessment ON assessment.id=sitting.assessment_id AND assessment.school_id=sitting.school_id
-              WHERE assignment.school_id=membership.school_id AND sitting.school_id=membership.school_id
-                AND assignment.user_id=membership.user_id AND assignment.status IN ('offered','accepted'))
-          )
-      ) AS has_assigned,
-      EXISTS (
-        SELECT 1 FROM school_memberships membership JOIN users account ON account.id=membership.user_id AND account.is_active
-        WHERE membership.school_id=${schoolId}::uuid AND membership.user_id=${user.id}::uuid
-          AND membership.is_active AND membership.role='staff'
-          AND EXISTS (${classTestTeachingPairs(schoolId, user.id)})
-          AND EXISTS (${assessmentReviewerAccounts(schoolId)})
-      ) AS can_plan_class_test`.execute(db);
-      const assigned = result.rows[0]?.has_assigned === true;
-      const canPlanClassTest = result.rows[0]?.can_plan_class_test === true;
-      // Reuse the actual course-create permission floor, independent of an
-      // account title or an appointment alone. Missing current proof stays hidden.
-      try { await workspaceReadPermission(db, user, schoolId, "assessments.mark"); }
-      catch (cause) { if (!(cause instanceof ForbiddenException)) throw cause; return { has_assigned: assigned, can_plan_class_test: canPlanClassTest, can_plan_course: false }; }
-      const actor = this.identities ? await resolveWorkspaceReadActor(this.identities, db, {
-        school_id: schoolId, user_id: user.id, at: executionNow().toISOString(),
+      let canMark = false;
+      try { await workspaceReadPermission(db, user, schoolId, "assessments.mark"); canMark = true; }
+      catch (cause) { if (!(cause instanceof ForbiddenException)) throw cause; }
+      const at = executionNow();
+      const actor = canMark && this.identities ? await resolveWorkspaceReadActor(this.identities, db, {
+        school_id: schoolId, user_id: user.id, at: at.toISOString(),
       }) : null;
-      const canPlan = actor?.acting ? (await sql<{ allowed: boolean }>`SELECT EXISTS (
-        SELECT 1 FROM learning_offering_teaching_assignments appointment
-        JOIN schools school ON school.id=appointment.school_id
-        JOIN learning_offerings offering ON offering.school_id=appointment.school_id AND offering.id=appointment.offering_id AND offering.state='active'
-        JOIN learning_offering_academic_contexts binding ON binding.school_id=offering.school_id AND binding.offering_id=offering.id
-        WHERE appointment.school_id=${schoolId}::uuid AND appointment.person_id=${actor.person_id}::uuid AND appointment.can_publish
-          AND appointment.starts_on<=(${executionNow()}::timestamptz AT TIME ZONE school.timezone)::date
-          AND(appointment.ends_on IS NULL OR appointment.ends_on>(${executionNow()}::timestamptz AT TIME ZONE school.timezone)::date)
-      ) AS allowed`.execute(db)).rows[0]?.allowed === true : false;
-      return { has_assigned: assigned, can_plan_class_test: canPlanClassTest, can_plan_course: canPlan };
+      return (await assessmentWorkspaceDiscovery(schoolId, user.id, actor?.acting ? actor.person_id : null, canMark, at).execute(db)).rows[0]!;
     });
   }
 

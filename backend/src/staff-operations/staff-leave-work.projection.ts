@@ -1,4 +1,4 @@
-import { resolveWorkspaceReadActor } from "../campus-model-core/workspace-read-authority.js";
+import { hasWorkspaceReadAuthority, resolveWorkspaceReadActor } from "../campus-model-core/workspace-read-authority.js";
 import { ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { sql } from "kysely";
 import { z } from "zod";
@@ -27,6 +27,43 @@ export interface StaffLeaveDiscovery {
   can_review_staff_leave: boolean;
   coverage_available: boolean;
   source_revisions: string[];
+}
+
+export interface StaffLeaveDiscoveryFacts {
+        memberships:Array<{id:string;role:string}>;profile:{id:string;revision:number;status:string}|null;
+        coverage:{total:number;latest_revision:number;latest_update:string|null};candidate_reviewer:boolean;
+      }
+export function staffLeaveDiscoveryFacts(schoolId: string, userId: string, personId: string) {
+  return sql<StaffLeaveDiscoveryFacts>`WITH memberships AS MATERIALIZED (
+        SELECT id,role FROM school_memberships WHERE school_id=${schoolId}::uuid AND user_id=${userId}::uuid
+          AND is_active AND role IN('admin','staff')
+      ), profile AS MATERIALIZED (
+        SELECT id,revision,status FROM staff_profiles WHERE school_id=${schoolId}::uuid AND user_id=${userId}::uuid
+          AND person_id=${personId}::uuid AND status<>'inactive'
+          AND EXISTS(SELECT 1 FROM memberships WHERE role='staff') LIMIT 1
+      ), coverage AS (
+        SELECT count(*)::int AS total,coalesce(max(task.revision),0)::int AS latest_revision,max(task.updated_at)::text AS latest_update
+        FROM staff_coverage_tasks task WHERE task.school_id=${schoolId}::uuid AND (
+          EXISTS(SELECT 1 FROM memberships WHERE role='admin') OR EXISTS(SELECT 1 FROM profile WHERE status='active'
+            AND profile.id IN(task.absent_staff_profile_id,task.replacement_staff_profile_id)))
+      ) SELECT COALESCE((SELECT jsonb_agg(memberships) FROM memberships),'[]'::jsonb) AS memberships,
+        (SELECT to_jsonb(profile) FROM profile) AS profile,(SELECT to_jsonb(coverage) FROM coverage) AS coverage,
+        EXISTS(SELECT 1 FROM institution_decision_matter_rules rule JOIN institution_governance_appointments appointment
+          ON appointment.school_id=rule.school_id AND appointment.office_id=rule.decision_office_id
+          WHERE rule.school_id=${schoolId}::uuid AND rule.code='staff_leave_decision' AND rule.status='confirmed'
+            AND appointment.status='active' AND appointment.linked_user_id=${userId}::uuid AND appointment.person_id=${personId}::uuid) AS candidate_reviewer`;
+}
+function staffLeaveDiscoveryBase(facts: StaffLeaveDiscoveryFacts): StaffLeaveDiscovery {
+  if (!facts.memberships.length) return { has_personal_staff_work: false, can_review_staff_leave: false, coverage_available: false, source_revisions: [] };
+  const sourceRevisions = facts.memberships.map(membership => `membership:${membership.id}:${membership.role}`).sort();
+  if (facts.profile) sourceRevisions.push(`staff-profile:${facts.profile.id}:${facts.profile.revision}`);
+  return { has_personal_staff_work: Boolean(facts.profile), can_review_staff_leave: false, coverage_available: facts.coverage.total > 0, source_revisions: sourceRevisions };
+}
+function includeCoverage(result: StaffLeaveDiscovery, facts: StaffLeaveDiscoveryFacts) {
+  const coverage = facts.coverage;
+  if (facts.memberships.length && coverage.total)
+    result.source_revisions.push(`coverage:${coverage.total}:${coverage.latest_revision}:${coverage.latest_update}`);
+  return result;
 }
 
 const object = (value: unknown): Record<string, unknown> => value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
@@ -61,45 +98,26 @@ export class StaffLeaveWorkProjection {
 
   /** Navigation is a read-only projection of native employment and current
    * decision authority, not a fabricated dated duty or administrator grant. */
-  async discovery(user: AuthUser, schoolId: string, at: Date): Promise<StaffLeaveDiscovery> {
+  async discovery(user: AuthUser, schoolId: string, at: Date, preloaded?: StaffLeaveDiscoveryFacts): Promise<StaffLeaveDiscovery> {
     const environment = executionEnvironmentStorage.getStore();
     if ((user.active_school_id && user.active_school_id !== schoolId) || (environment?.institution_id && environment.institution_id !== schoolId))
       throw new ForbiddenException("Staff work must belong to the selected campus.");
+    if (preloaded && !hasWorkspaceReadAuthority(user.id, schoolId, at.toISOString())) preloaded = undefined;
+    if (preloaded && !preloaded.candidate_reviewer)
+      return includeCoverage(staffLeaveDiscoveryBase(preloaded), preloaded);
     return this.db.transaction().setIsolationLevel("repeatable read").execute(async db => {
       const empty: StaffLeaveDiscovery = { has_personal_staff_work: false, can_review_staff_leave: false, coverage_available: false, source_revisions: [] };
       const identity = await resolveWorkspaceReadActor(this.identities, db, { school_id: schoolId, user_id: user.id, at: at.toISOString() });
       if (!identity.acting) return empty;
-      const facts=(await sql<{
-        memberships:Array<{id:string;role:string}>;profile:{id:string;revision:number;status:string}|null;
-        coverage:{total:number;latest_revision:number;latest_update:string|null};candidate_reviewer:boolean;
-      }>`WITH memberships AS MATERIALIZED (
-        SELECT id,role FROM school_memberships WHERE school_id=${schoolId}::uuid AND user_id=${user.id}::uuid
-          AND is_active AND role IN('admin','staff')
-      ), profile AS MATERIALIZED (
-        SELECT id,revision,status FROM staff_profiles WHERE school_id=${schoolId}::uuid AND user_id=${user.id}::uuid
-          AND person_id=${identity.person_id}::uuid AND status<>'inactive'
-          AND EXISTS(SELECT 1 FROM memberships WHERE role='staff') LIMIT 1
-      ), coverage AS (
-        SELECT count(*)::int AS total,coalesce(max(task.revision),0)::int AS latest_revision,max(task.updated_at)::text AS latest_update
-        FROM staff_coverage_tasks task WHERE task.school_id=${schoolId}::uuid AND (
-          EXISTS(SELECT 1 FROM memberships WHERE role='admin') OR EXISTS(SELECT 1 FROM profile WHERE status='active'
-            AND profile.id IN(task.absent_staff_profile_id,task.replacement_staff_profile_id)))
-      ) SELECT COALESCE((SELECT jsonb_agg(memberships) FROM memberships),'[]'::jsonb) AS memberships,
-        (SELECT to_jsonb(profile) FROM profile) AS profile,(SELECT to_jsonb(coverage) FROM coverage) AS coverage,
-        EXISTS(SELECT 1 FROM institution_decision_matter_rules rule JOIN institution_governance_appointments appointment
-          ON appointment.school_id=rule.school_id AND appointment.office_id=rule.decision_office_id
-          WHERE rule.school_id=${schoolId}::uuid AND rule.code='staff_leave_decision' AND rule.status='confirmed'
-            AND appointment.status='active' AND appointment.linked_user_id=${user.id}::uuid AND appointment.person_id=${identity.person_id}::uuid) AS candidate_reviewer`.execute(db)).rows[0]!;
-      if (!facts.memberships.length) return empty;
-      const sourceRevisions=facts.memberships.map(membership=>`membership:${membership.id}:${membership.role}`).sort();
-      const personal=Boolean(facts.profile);
-      let reviewer=false;
-      if (facts.profile) sourceRevisions.push(`staff-profile:${facts.profile.id}:${facts.profile.revision}`);
+      const facts = preloaded ?? (await staffLeaveDiscoveryFacts(schoolId, user.id, identity.person_id!).execute(db)).rows[0]!;
+      const result = staffLeaveDiscoveryBase(facts);
+      if (!facts.memberships.length) return result;
+      const sourceRevisions = result.source_revisions;
       if (facts.candidate_reviewer) {
         try {
           const authority = await this.authority.assertDecisionAuthority(db, schoolId, "staff_leave_decision", user.id, at);
           if (authority.person.id === identity.person_id) {
-            reviewer = true;
+            result.can_review_staff_leave = true;
             sourceRevisions.push(`leave-rule:${authority.rule.id}:${authority.rule.revision}`,
               `leave-office:${authority.office.id}:${authority.office.revision}`,
               `leave-appointment:${authority.appointment.id}:${authority.appointment.revision}`,
@@ -109,9 +127,7 @@ export class StaffLeaveWorkProjection {
           if (!(error instanceof ForbiddenException || error instanceof ConflictException || error instanceof NotFoundException)) throw error;
         }
       }
-      const coverage=facts.coverage;
-      if (coverage.total) sourceRevisions.push(`coverage:${coverage.total}:${coverage.latest_revision}:${coverage.latest_update}`);
-      return { has_personal_staff_work: personal, can_review_staff_leave: reviewer, coverage_available: coverage.total > 0, source_revisions: sourceRevisions };
+      return includeCoverage(result, facts);
     });
   }
 

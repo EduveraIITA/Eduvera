@@ -1,4 +1,4 @@
-import { resolveWorkspaceReadActor } from "../campus-model-core/workspace-read-authority.js";
+import { hasWorkspaceReadAuthority, resolveWorkspaceReadActor } from "../campus-model-core/workspace-read-authority.js";
 import { sql, type Kysely, type Transaction } from "kysely";
 import { z } from "zod";
 import type { AuthUser } from "../common/request.js";
@@ -120,53 +120,58 @@ export async function vettedAssignmentsResume(db: Db, identities: HumanAgentIden
     ...(step === "first_use" ? { continuation: { kind: "learning_assignment" as const, actor_user_id: user.id, school_id: workspace.school_id,
       source_id: found.source.id, source_revision: found.source.revision, requires_recheck: true as const } } : {}) };
 }
-export async function readAssignmentsReadiness(db: Db, identities: HumanAgentIdentityPort | undefined, user: AuthUser, schoolId: string) {
-  const world = executionEnvironmentStorage.getStore(), now = executionNow(), contexts: AssignmentContextReadiness[] = [];
-  const base = { actor_user_id: user.id, environment_namespace_id: world?.namespace_id ?? `live:${schoolId}`, evaluated_at: now.toISOString(), requires_recheck: true as const };
-  const identity = await identityFor(db, identities, user, schoolId);
-  if (!identity) return { can_setup: false, contexts, academic_person_id: null, operation: { ...base, action: "unavailable", state: "unavailable", scope: null, source_revision: null, destination: assignmentsHubPath } satisfies AssignmentsOperationReadiness };
-  const facts=(await sql<{
+export interface AssignmentReadinessFacts {
     academic:boolean;can_setup:boolean;learner:boolean;resume_path:string|null;
     classes:Array<{id:string;label:string}>;
     offerings:Array<{id:string;name:string;can_publish:boolean;can_review:boolean}>;
-  }>`WITH campus AS MATERIALIZED (
+  }
+export function assignmentReadinessFacts(schoolId: string, userId: string, personId: string, now: Date) {
+  return sql<AssignmentReadinessFacts>`WITH campus AS MATERIALIZED (
     SELECT id,(${now}::timestamptz AT TIME ZONE timezone)::date AS today FROM schools WHERE id=${schoolId}::uuid
   ), registered AS MATERIALIZED (
     SELECT enrollment.offering_id FROM learning_offering_enrollments enrollment
     JOIN learning_offerings offering ON offering.id=enrollment.offering_id AND offering.school_id=enrollment.school_id
     JOIN campus ON campus.id=enrollment.school_id
-    WHERE enrollment.person_id=${identity.person_id}::uuid AND offering.state='active'
+    WHERE enrollment.person_id=${personId}::uuid AND offering.state='active'
       AND enrollment.starts_on<=campus.today AND (enrollment.ends_on IS NULL OR enrollment.ends_on>campus.today)
   ), classrooms AS (
     SELECT DISTINCT section.id,concat('Class ',section.grade,section.section) AS label
     FROM staff_role_bindings binding JOIN staff_profiles staff ON staff.school_id=binding.school_id AND staff.user_id=binding.user_id
     JOIN class_sections section ON section.id=binding.scope_id AND section.school_id=binding.school_id
     JOIN campus ON campus.id=binding.school_id
-    WHERE binding.user_id=${user.id}::uuid AND staff.person_id=${identity.person_id}::uuid AND staff.status='active'
+    WHERE binding.user_id=${userId}::uuid AND staff.person_id=${personId}::uuid AND staff.status='active'
       AND binding.context_kind='class' AND binding.status='active' AND binding.role_active AND 'learning.assignments.manage'=ANY(binding.permissions)
       AND campus.today>=binding.starts_on AND (binding.ends_on IS NULL OR campus.today<=binding.ends_on)
     ORDER BY label,section.id LIMIT 100
   ), teaching AS (
     SELECT offering.id,offering.name,bool_or(appointment.can_publish) AS can_publish,bool_or(appointment.can_review) AS can_review
     FROM learning_offerings offering JOIN learning_offering_teaching_assignments appointment ON appointment.school_id=offering.school_id AND appointment.offering_id=offering.id
-    JOIN campus ON campus.id=offering.school_id WHERE offering.state='active' AND appointment.person_id=${identity.person_id}::uuid
+    JOIN campus ON campus.id=offering.school_id WHERE offering.state='active' AND appointment.person_id=${personId}::uuid
       AND appointment.starts_on<=campus.today AND (appointment.ends_on IS NULL OR appointment.ends_on>campus.today)
     GROUP BY offering.id ORDER BY offering.name,offering.id LIMIT 100
   ) SELECT EXISTS(
     SELECT 1 FROM registered enrollment JOIN learning_offering_academic_contexts binding ON binding.school_id=campus.id AND binding.offering_id=enrollment.offering_id
-    UNION ALL SELECT 1 FROM assessment_publication_results result WHERE result.school_id=campus.id AND result.person_id=${identity.person_id}::uuid AND result.student_id IS NULL
+    UNION ALL SELECT 1 FROM assessment_publication_results result WHERE result.school_id=campus.id AND result.person_id=${personId}::uuid AND result.student_id IS NULL
     UNION ALL SELECT 1 FROM grading_report_students report JOIN grading_report_batches batch ON batch.school_id=report.school_id AND batch.id=report.batch_id AND batch.status='published'
-      WHERE report.school_id=campus.id AND report.person_id=${identity.person_id}::uuid AND report.student_id IS NULL
+      WHERE report.school_id=campus.id AND report.person_id=${personId}::uuid AND report.student_id IS NULL
   ) AS academic,
-    EXISTS(SELECT 1 FROM school_memberships member WHERE member.school_id=campus.id AND member.user_id=${user.id}::uuid AND member.is_active AND member.role='admin') AS can_setup,
+    EXISTS(SELECT 1 FROM school_memberships member WHERE member.school_id=campus.id AND member.user_id=${userId}::uuid AND member.is_active AND member.role='admin') AS can_setup,
     (EXISTS(SELECT 1 FROM registered) OR EXISTS(SELECT 1 FROM learning_assignment_audience audience
       JOIN learning_assignments assignment ON assignment.id=audience.assignment_id
-      WHERE audience.school_id=campus.id AND audience.person_id=${identity.person_id}::uuid AND assignment.context_kind='learning_offering')) AS learner,
+      WHERE audience.school_id=campus.id AND audience.person_id=${personId}::uuid AND assignment.context_kind='learning_offering')) AS learner,
     (SELECT workspace.resume_path FROM progressive_onboarding_workspaces workspace
-      WHERE workspace.school_id=campus.id AND workspace.owner_user_id=${user.id}::uuid AND workspace.resume_goal_key='assignments' LIMIT 1) AS resume_path,
+      WHERE workspace.school_id=campus.id AND workspace.owner_user_id=${userId}::uuid AND workspace.resume_goal_key='assignments' LIMIT 1) AS resume_path,
     COALESCE((SELECT jsonb_agg(classrooms ORDER BY label,id) FROM classrooms),'[]'::jsonb) AS classes,
     COALESCE((SELECT jsonb_agg(teaching ORDER BY name,id) FROM teaching),'[]'::jsonb) AS offerings
-  FROM campus`.execute(db)).rows[0]!;
+  FROM campus`;
+}
+
+export async function readAssignmentsReadiness(db: Db, identities: HumanAgentIdentityPort | undefined, user: AuthUser, schoolId: string, preloaded?: AssignmentReadinessFacts) {
+  const world = executionEnvironmentStorage.getStore(), now = executionNow(), contexts: AssignmentContextReadiness[] = [];
+  const base = { actor_user_id: user.id, environment_namespace_id: world?.namespace_id ?? `live:${schoolId}`, evaluated_at: now.toISOString(), requires_recheck: true as const };
+  const identity = await identityFor(db, identities, user, schoolId);
+  if (!identity) return { can_setup: false, contexts, academic_person_id: null, operation: { ...base, action: "unavailable", state: "unavailable", scope: null, source_revision: null, destination: assignmentsHubPath } satisfies AssignmentsOperationReadiness };
+  const facts = (hasWorkspaceReadAuthority(user.id, schoolId, now.toISOString()) ? preloaded : undefined) ?? (await assignmentReadinessFacts(schoolId, user.id, identity.person_id, now).execute(db)).rows[0]!;
   const academicPersonId=facts.academic?identity.person_id:null,canSetup=facts.can_setup;
   for (const row of facts.classes) contexts.push({ kind: "class", id: row.id, label: row.label, href: `${assignmentsHubPath}?scope=class&class_section_id=${row.id}`, can_manage: true, can_publish: true, can_review: true });
   for (const row of facts.offerings) contexts.push({ kind: "offering", id: row.id, label: row.name, href: `${assignmentsHubPath}?scope=offering&offering_id=${row.id}`, can_manage: row.can_publish, can_publish: row.can_publish, can_review: row.can_review });

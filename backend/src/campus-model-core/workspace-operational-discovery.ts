@@ -1,3 +1,6 @@
+import { assessmentWorkspaceDiscovery, type AssessmentWorkspaceDiscovery } from "../assessments/assessment-workspace-discovery.js";
+import { assignmentReadinessFacts, type AssignmentReadinessFacts } from "../learning/learning-assignment-readiness.js";
+import { staffLeaveDiscoveryFacts, type StaffLeaveDiscoveryFacts } from "../staff-operations/staff-leave-work.projection.js";
 import { financeWorkspaceDiscoveryFacts,financeWorkspaceDiscoveryResult,type FinanceDiscoveryFacts } from "../operations/finance-workspace-discovery.js";
 import { visitSharingDiscovery,type VisitSharingDiscovery } from "../gate/visit-sharing-discovery.js";
 import { restrictedCareDiscoveryFacts,type RestrictedCareDiscoveryFacts } from "../restricted-care/restricted-care-discovery.js";
@@ -52,6 +55,24 @@ export interface WorkspaceWorkSourcePresence {
   staffLeave: boolean;
 }
 
+/** Necessary source predicates for supplementary owner reads. A false value
+ * proves the owner has no candidate; true still requires its authorization
+ * and canonical source-state projection. */
+export interface WorkspaceContributionPresence {
+  visitAgenda: boolean;
+  resourceReturns: boolean;
+  accommodationAgenda: boolean;
+  residentialOutings: boolean;
+  departureMovement: boolean;
+  careRecovery: boolean;
+  staffLeaveAgenda: boolean;
+  diningAgenda: boolean;
+  assessmentActions: boolean;
+  reportActions: boolean;
+  assessmentAgenda: boolean;
+  feedback: boolean;
+}
+
 export async function operationalDiscovery(db: Kysely<Database> | Transaction<Database>,
   user: AuthUser, authority: WorkspaceReadAuthority, at: Date, community:WorkspaceCommunityProjectionInput|null=null) {
   const schoolId=authority.actor.school_id, personId=authority.actor.person_id;
@@ -60,8 +81,12 @@ export async function operationalDiscovery(db: Kysely<Database> | Transaction<Da
   const access=await workspaceReadSchoolAccess(db,user.id,schoolId);
   const manages=(permission:string)=> access.role==="admin" || access.sources.some(source=>source.permission===permission && source.scope_kind==="institution");
   const row=(await sql<{
-    has_loans:boolean; has_repairs:boolean; work_only:boolean; has_stays:boolean; has_services:boolean; has_published_sessions:boolean; fee_authority_possible:boolean; work_sources:WorkspaceWorkSourcePresence; legacy_sources:Record<string,boolean>; finance:FinanceDiscoveryFacts; visits:VisitSharingDiscovery; care:RestrictedCareDiscoveryFacts; departure_manager:boolean; next_transition:Date|null; community:WorkspaceCommunityProjection|null;
-  }>`SELECT ${financeWorkspaceDiscoveryFacts(user.id,schoolId,personId,at)} AS finance,
+    assessment:AssessmentWorkspaceDiscovery; assignments:AssignmentReadinessFacts; staff:StaffLeaveDiscoveryFacts; contribution_sources:WorkspaceContributionPresence; has_loans:boolean; has_repairs:boolean; work_only:boolean; has_stays:boolean; has_services:boolean; has_published_sessions:boolean; fee_authority_possible:boolean; work_sources:WorkspaceWorkSourcePresence; legacy_sources:Record<string,boolean>; finance:FinanceDiscoveryFacts; visits:VisitSharingDiscovery; care:RestrictedCareDiscoveryFacts; departure_manager:boolean; next_transition:Date|null; community:WorkspaceCommunityProjection|null;
+  }>`SELECT
+    (SELECT to_jsonb(assessment) FROM (${assessmentWorkspaceDiscovery(schoolId,user.id,personId,access.role==="admin" || access.sources.some(source=>source.permission==="assessments.mark"),at)}) assessment) AS assessment,
+    (SELECT to_jsonb(assignments) FROM (${assignmentReadinessFacts(schoolId,user.id,personId,at)}) assignments) AS assignments,
+    (SELECT to_jsonb(staff) FROM (${staffLeaveDiscoveryFacts(schoolId,user.id,personId)}) staff) AS staff,
+    ${financeWorkspaceDiscoveryFacts(user.id,schoolId,personId,at)} AS finance,
     ${visitSharingDiscovery(user.id,schoolId,personId,at)} AS visits,
     ${restrictedCareDiscoveryFacts(user.id,schoolId,at)} AS care,
     ${scopedSchoolPermissionPredicate(user.id,schoolId,"departure.manage","institution",sql`${schoolId}::uuid`,at)} AS departure_manager,
@@ -79,6 +104,33 @@ export async function operationalDiscovery(db: Kysely<Database> | Transaction<Da
       WHERE mandate.school_id=${schoolId}::uuid AND mandate.status='active' AND mandate.holder_body_id IS NULL AND mandate.responsibility_type_id IS NULL
         AND 'decide'=ANY(mandate.powers) AND 'fee_instalment_decision'=ANY(mandate.matter_codes)
         AND appointment.linked_user_id=${user.id}::uuid AND appointment.person_id=${personId}::uuid) AS fee_authority_possible,
+    jsonb_build_object(
+      'visitAgenda', EXISTS(SELECT 1 FROM gate_visit_arrangements visit WHERE visit.school_id=${schoolId}::uuid AND visit.state='confirmed' AND visit.ends_at>${at}),
+      'resourceReturns', EXISTS(SELECT 1 FROM resource_loans loan LEFT JOIN campus_model_workspace_resource_loan_facts fact
+        ON fact.school_id=loan.school_id AND fact.environment_namespace_id=${authority.namespace} AND fact.loan_id=loan.id
+        WHERE loan.school_id=${schoolId}::uuid AND ${personId}::uuid IN(loan.borrower_person_id,loan.custodian_person_id)
+          AND (fact.source_revision IS DISTINCT FROM loan.revision OR fact.outstanding_count>0)),
+      'accommodationAgenda', EXISTS(SELECT 1 FROM accommodation_stays stay WHERE stay.school_id=${schoolId}::uuid
+        AND stay.state='accepted' AND stay.actual_move_out_at IS NULL AND stay.planned_ends_at>${at}
+        AND ${personId}::uuid IN(stay.resident_person_id,stay.coordinator_person_id,stay.recorder_person_id)),
+      'residentialOutings', EXISTS(SELECT 1 FROM residential_outings outing WHERE outing.school_id=${schoolId}::uuid AND outing.state IN('submitted','approved','away')),
+      'departureMovement', EXISTS(SELECT 1 FROM transport_trips trip WHERE trip.school_id=${schoolId}::uuid AND trip.state IN('planned','boarding','in_progress'))
+        OR EXISTS(SELECT 1 FROM departure_plans plan WHERE plan.school_id=${schoolId}::uuid AND plan.is_current AND plan.state IN('planned','change_pending','ready','exception'))
+        OR EXISTS(SELECT 1 FROM departure_change_requests request WHERE request.school_id=${schoolId}::uuid AND request.status='submitted')
+        OR EXISTS(SELECT 1 FROM transport_duty_swap_requests swap WHERE swap.school_id=${schoolId}::uuid AND swap.status IN('submitted','accepted'))
+        OR EXISTS(SELECT 1 FROM residential_outings outing WHERE outing.school_id=${schoolId}::uuid AND outing.state IN('submitted','approved','away')),
+      'careRecovery', ${access.role==="admin"} AND EXISTS(SELECT 1 FROM restricted_care_cases care WHERE care.school_id=${schoolId}::uuid AND care.status<>'closed'),
+      'staffLeaveAgenda', EXISTS(SELECT 1 FROM staff_leave_requests request JOIN staff_profiles profile
+        ON profile.id=request.staff_profile_id AND profile.school_id=request.school_id WHERE request.school_id=${schoolId}::uuid
+        AND profile.user_id=${user.id}::uuid AND profile.person_id=${personId}::uuid AND profile.status='active' AND request.status='approved'),
+      'diningAgenda', EXISTS(SELECT 1 FROM dining_sessions session WHERE session.school_id=${schoolId}::uuid AND session.published_at IS NOT NULL
+        AND ${personId}::uuid IN(session.operator_person_id,session.coordinator_person_id))
+        OR EXISTS(SELECT 1 FROM dining_weekly_plans plan WHERE plan.school_id=${schoolId}::uuid AND plan.published_at IS NOT NULL),
+      'assessmentActions', EXISTS(SELECT 1 FROM assessments assessment WHERE assessment.school_id=${schoolId}::uuid AND assessment.status NOT IN('published','cancelled')),
+      'reportActions', EXISTS(SELECT 1 FROM grading_report_batches batch WHERE batch.school_id=${schoolId}::uuid AND batch.status IN('draft','reviewed')),
+      'assessmentAgenda', EXISTS(SELECT 1 FROM assessments assessment WHERE assessment.school_id=${schoolId}::uuid),
+      'feedback', EXISTS(SELECT 1 FROM teacher_feedback_campaigns campaign WHERE campaign.school_id=${schoolId}::uuid AND campaign.closed_at IS NULL)
+    ) AS contribution_sources,
     jsonb_build_object(
       'activity', EXISTS(SELECT 1 FROM schedule_versions version WHERE version.school_id=${schoolId}::uuid AND version.planning_origin='activity' AND version.state IN('published','cancelled'))
         OR EXISTS(SELECT 1 FROM schedule_activity_occurrences occurrence WHERE occurrence.school_id=${schoolId}::uuid AND occurrence.source='activity'),
@@ -99,7 +151,9 @@ export async function operationalDiscovery(db: Kysely<Database> | Transaction<Da
         JOIN resource_loans loan ON loan.school_id=question.school_id AND loan.id=question.loan_id
         WHERE question.school_id=${schoolId}::uuid AND question.state='open'
           AND ${personId}::uuid IN(loan.borrower_person_id,loan.custodian_person_id)),
-      'facilities', EXISTS(SELECT 1 FROM facilities_repairs repair WHERE repair.school_id=${schoolId}::uuid AND repair.state<>'closed'),
+       'facilities', EXISTS(SELECT 1 FROM facilities_repairs repair WHERE repair.school_id=${schoolId}::uuid AND repair.state<>'closed'
+        AND (facilities_person_can_read(repair.school_id,repair.id,${personId}::uuid,${at}::timestamptz)
+          OR ${manages("facilities.manage")} AND NOT facilities_repair_coordination_available(repair.school_id,repair.id))),
       'accommodation', EXISTS(SELECT 1 FROM accommodation_stays stay WHERE stay.school_id=${schoolId}::uuid AND stay.state IN('offered','accepted')),
       'dining', EXISTS(SELECT 1 FROM dining_sessions session WHERE session.school_id=${schoolId}::uuid AND session.state NOT IN('ended','cancelled'))
         OR EXISTS(SELECT 1 FROM dining_issues issue WHERE issue.school_id=${schoolId}::uuid AND issue.state<>'resolved'),
@@ -148,6 +202,10 @@ export async function operationalDiscovery(db: Kysely<Database> | Transaction<Da
     ) AS legacy_sources`.execute(db)).rows[0]!;
   const resourcesManager=!row.work_only && manages("resources.manage"), accommodationManager=!row.work_only && manages("accommodation.manage");
   return {
+    contributionSources:row.contribution_sources,
+    assessment:row.assessment,
+    assignments:row.assignments,
+    staff:row.staff,
     workSources:row.work_sources,
     legacySources:row.legacy_sources,
     nextTransition:row.next_transition ? new Date(row.next_transition).toISOString() : null,

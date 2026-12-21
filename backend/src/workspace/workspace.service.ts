@@ -1247,7 +1247,7 @@ export class WorkspaceService {
     }
     const [assignmentReadiness, financeDiscovery, resourcesDiscovery, facilitiesDiscovery, accommodationDiscovery,
       diningDiscovery, visitsDiscovery, careDiscovery, assessmentDiscovery, staffDiscovery, departureDiscovery] = await Promise.all([
-      this.projectionReads.run(() => !limited && this.learning ? this.learning.readiness(user) : null),
+      operationPresence.then(presence => this.projectionReads.run(() => !limited && this.learning ? this.learning.readiness(user, presence?.assignments) : null)),
       operationPresence.then(presence => !limited && presence ? presence.finance : this.projectionReads.run(() => !limited && this.financeArrangements?.discovery ? this.financeArrangements.discovery(user, schoolId) : { can_record_charge: false, accounts: [] })),
       operationPresence.then(presence => presence?.resources ?? this.projectionReads.run(() => !limited && this.resources ? this.resources.discovery(user, schoolId) : { can_manage: false, can_issue: false, borrower: false, has_loans: false })),
       operationPresence.then(presence => presence?.facilities ?? this.projectionReads.run(() => this.facilities ? this.facilities.discovery(user, schoolId) : { can_manage: false, can_report: false, has_repairs: false })),
@@ -1255,10 +1255,10 @@ export class WorkspaceService {
       operationPresence.then(presence => presence?.dining ?? this.projectionReads.run(() => !limited && this.dining ? this.dining.discovery(user, schoolId) : { can_manage: false, has_services: false, has_published_sessions: false })),
       operationPresence.then(presence => presence?.visits ?? this.projectionReads.run(() => this.visits ? this.visits.discovery(user, schoolId) : { can_manage: false, has_shared: false, has_questions: false })),
       operationPresence.then(presence => !limited && presence ? presence.care : this.projectionReads.run(() => !limited && this.care ? this.care.discovery(user, schoolId) : { can_report: false, can_manage_team: false, has_assignments: false })),
-      this.projectionReads.run(() => !limited && snapshot.membership_roles.includes("staff") && !snapshot.membership_roles.includes("admin") && this.assessments ? this.assessments.discovery(user, schoolId) : { has_assigned: false, can_plan_class_test: false, can_plan_course: false }),
-      this.projectionReads.run(() => !limited && this.staffLeave ? this.staffLeave.discovery(user, schoolId, at) : {
+      operationPresence.then(presence => this.projectionReads.run(() => !limited && snapshot.membership_roles.includes("staff") && !snapshot.membership_roles.includes("admin") && this.assessments ? presence?.assessment ?? this.assessments.discovery(user, schoolId) : { has_assigned: false, can_plan_class_test: false, can_plan_course: false })),
+      operationPresence.then(presence => this.projectionReads.run(() => !limited && this.staffLeave ? this.staffLeave.discovery(user, schoolId, at, presence?.staff) : {
         has_personal_staff_work: false, can_review_staff_leave: false, coverage_available: false, source_revisions: [],
-      } satisfies StaffLeaveDiscovery),
+      } satisfies StaffLeaveDiscovery)),
       operationPresence.then(presence => !limited && presence ? presence.departure : this.projectionReads.run(() => !limited && this.departure ? this.departure.discovery(user, schoolId) : { can_manage: false })),
     ]);
     nativeSources.push(...Object.entries({ finance: financeDiscovery, resources: resourcesDiscovery, facilities: facilitiesDiscovery,
@@ -1357,6 +1357,7 @@ export class WorkspaceService {
     };
     const contributionContext: WorkspaceContributionContext = {
       user, snapshot, at, localDate, timeZone: operatingTimeZone, includeAgenda,
+      contributionPresence: operationPresence.then(presence => presence?.contributionSources ?? null),
       ...(!limited&&this.communityContribution?{communityProjection:operationPresence.then(presence=>presence?.community??null)}:{}),
       ...(campusId ? { campusId } : {}), ...(options.navigationOnly === undefined ? {} : { navigationOnly: options.navigationOnly }),
     };
@@ -1412,7 +1413,7 @@ export class WorkspaceService {
       readWork("gate", { needs_me: [], waiting: [] }, () => this.gate ? this.gate.approvalWork(user, schoolId) : { needs_me: [], waiting: [] }),
       readWork("recentRepairs", [], () => this.facilities?.recentVerifiedWork ? this.facilities.recentVerifiedWork(user, schoolId, campusScope) : []),
     ]);
-    const diningAvailability = includeAgenda && !limited && this.dining
+    const diningAvailability = includeAgenda && !limited && this.dining && (await operationPresence)?.contributionSources.diningAgenda !== false
       ? await this.dining.ownedAvailability(user, schoolId, { from: localDate, until: workspaceHorizon(localDate) }, operatingTimeZone)
       : { items: [], warnings: [] };
     nativeSources.push(`dining-availability:${JSON.stringify({ items: diningAvailability.items.map(item => ({

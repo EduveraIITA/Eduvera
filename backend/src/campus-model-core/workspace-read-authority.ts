@@ -42,6 +42,10 @@ function current(userId: string, schoolId: string, at: string): WorkspaceReadAut
   return authority;
 }
 
+export function hasWorkspaceReadAuthority(userId: string, schoolId: string, at: string) {
+  return Boolean(current(userId, schoolId, at));
+}
+
 export function resolveWorkspaceReadActor(identities: HumanAgentIdentityPort, db: Transaction<Database>, input: HumanAgentAccountResolution) {
   const authority = current(input.user_id, input.school_id, input.at);
   return authority ? Promise.resolve({ ...authority.actor }) : identities.resolveAccountEndpoint(db, input);

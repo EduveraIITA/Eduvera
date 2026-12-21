@@ -1,0 +1,58 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/today-campus-customer.ruefVQ/backend
+
+ ✓ test/residential-outings.integration.test.ts (8 tests | 1 skipped) 4021ms
+   ✓ Residential outings > requires an occupied stay, reviewed authority and an exact decision while retaining occupancy  658ms
+   ✓ Residential outings > includes only the exact family and decision-owner outing, then exposes native pickup preparation  478ms
+   ✓ Residential outings > rechecks collection authority at approval and allows the exact guardian to withdraw  386ms
+   ✓ Residential outings > links an already verified matching plan only by its reviewed identity and rejects a different plan  536ms
+   ✓ Residential outings > corrects a mistaken outing pickup and requires a separate fresh gate departure  799ms
+   ✓ Residential outings > links the exact approved outing to one pickup and one physical return, with overdue visible only while away  726ms
+   ✓ Residential outings > withdraws the family credential from an outing plan cancelled before gate dispatch  435ms
+ ✓ test/workspace-campus-http.integration.test.ts (6 tests) 7336ms
+   ✓ Campus filtering through authenticated Today and Work > filters authorized schedules and repair work while retaining unlocated reports  1926ms
+   ✓ Campus filtering through authenticated Today and Work > projects the selected campus day and keeps each activity on its published clock  726ms
+   ✓ Campus filtering through authenticated Today and Work > prepares an unplaced class on the selected campus day and projects the accepted clock  528ms
+   ✓ Campus filtering through authenticated Today and Work > filters assignment submissions and reviews by the current class placement without changing exact access  1246ms
+   ✓ Campus filtering through authenticated Today and Work > anchors a repair to its reported room when linked equipment moves to a sibling campus  884ms
+   ✓ Campus filtering through authenticated Today and Work > keeps unlocated attendance work and filters positioned reviews without changing exact source access  1169ms
+ ✓ test/visit-arrangements.integration.test.ts (12 tests | 1 skipped) 4103ms
+   ✓ Arranged visits remain separate from identity, authority and observed movement > connects individually recorded checkpoint visitors to the exact arranged visit without inventing group attendance  431ms
+   ✓ Arranged visits remain separate from identity, authority and observed movement > keeps both selected people beyond a full directory page with their current account state  375ms
+   ✓ Arranged visits remain separate from identity, authority and observed movement > retains an explicit entire-campus destination, exact history and replay without creating a synthetic room  397ms
+   ✓ Arranged visits remain separate from identity, authority and observed movement > uses an explicit current Person, never a name match, and refuses stale or foreign identity/place references  452ms
+   ✓ Arranged visits remain separate from identity, authority and observed movement > retains exact edits, rejects stale races and leaves cancellation distinct from departure  418ms
+   ✓ Arranged visits remain separate from identity, authority and observed movement > corrects only the latest exact headcount and retains the original observation and history  465ms
+   ✓ Arranged visits remain separate from identity, authority and observed movement > records what was actually observed, including departure first and extra guests, without inventing missing arrivals or rewriting counts  539ms
+ ✓ test/accommodation-http.integration.test.ts (2 tests) 5835ms
+   ✓ Accommodation through the ordinary compiled authenticated application > builds canonical hostel/room context, respects resident consent and settles real temporary-key custody independently  3706ms
+   ✓ Accommodation through the ordinary compiled authenticated application > assigns a room directly without a resident-decision task, and clears movement work after actual check-in  1439ms
+ ✓ test/resource-loans-http.integration.test.ts (3 tests) 6765ms
+   ✓ Resources through the ordinary authenticated API > disambiguates duplicate rooms and equipment before paging in Repairs and Resources  2153ms
+   ✓ Resources through the ordinary authenticated API > hands over exact custody and its open question through the ordinary named responsibility action  1712ms
+   ✓ Resources through the ordinary authenticated API > starts with borrowing alone and resolves a private claimed return without inventing physical receipt  2106ms
+ ✓ test/transport-lifecycle.integration.test.ts (27 tests) 5910ms
+   ✓ transport lifecycle and privacy > projects only exact assigned transport duties and dependent journey rosters  362ms
+   ✓ transport lifecycle and privacy > operates a 40-rider to_institution bus across eight geotagged stops  1279ms
+   ✓ transport lifecycle and privacy > operates a 40-rider from_institution bus across eight geotagged stops  1234ms
+ ✓ test/dining-http.integration.test.ts (4 tests) 3720ms
+   ✓ Dining through the ordinary authenticated app > reviews the serving venue clock and retains the accepted date after campus clock changes  851ms
+   ✓ Dining through the ordinary authenticated app > finds campus-qualified dining places and preserves the chosen place on reopening  481ms
+   ✓ Dining through the ordinary authenticated app > completes native menu/service/count/correction/shortage work without granting operator setup authority  995ms
+   ✓ Dining through the ordinary authenticated app > publishes weekly availability and corrects one authenticated date without rewriting other dates  639ms
+ ✓ test/restricted-care.integration.test.ts (7 tests) 1789ms
+ ✓ test/workspace-operational-discovery.integration.test.ts (2 tests) 1110ms
+   ✓ Core batched operational discovery > keeps canonical recipient batches identical to exact current identity and rejects revoked membership  356ms
+   ✓ Core batched operational discovery > matches four independent owning-domain projections for the actual director and neutral member  754ms
+ ✓ test/teacher-feedback.integration.test.ts (11 tests) 939ms
+stdout | test/academic-workspace.integration.test.ts > Academic personal schedule and institution oversight > retains all eight civil days without repeating a weekly identifier and gives a director a scoped aggregate only
+Academic timeline: 18 dated periods over eight civil days in 25ms.
+
+ ✓ test/academic-workspace.integration.test.ts (2 tests) 763ms
+   ✓ Academic personal schedule and institution oversight > retains all eight civil days without repeating a weekly identifier and gives a director a scoped aggregate only  478ms
+ ✓ test/workspace-manifest.test.ts (56 tests) 38ms
+
+ Test Files  12 passed (12)
+      Tests  138 passed | 2 skipped (140)
+   Start at  19:48:43
+   Duration  47.20s (transform 1.20s, setup 0ms, collect 3.55s, tests 42.33s, environment 1ms, prepare 252ms)

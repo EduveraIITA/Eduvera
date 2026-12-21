@@ -1,0 +1,29 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/today-campus-customer.ruefVQ/backend
+
+ ✓ test/visit-arrangements.integration.test.ts (12 tests) 8870ms
+   ✓ Arranged visits remain separate from identity, authority and observed movement > connects individually recorded checkpoint visitors to the exact arranged visit without inventing group attendance  435ms
+   ✓ Arranged visits remain separate from identity, authority and observed movement > qualifies unpublished meeting places by their campus, parent and code and retains the exact choice  371ms
+   ✓ Arranged visits remain separate from identity, authority and observed movement > keeps both selected people beyond a full directory page with their current account state  496ms
+   ✓ Arranged visits remain separate from identity, authority and observed movement > saves a provisional group directly without accounts, individual rosters, arrivals or academic setup  306ms
+   ✓ Arranged visits remain separate from identity, authority and observed movement > retains an explicit entire-campus destination, exact history and replay without creating a synthetic room  470ms
+   ✓ Arranged visits remain separate from identity, authority and observed movement > uses an explicit current Person, never a name match, and refuses stale or foreign identity/place references  572ms
+   ✓ Arranged visits remain separate from identity, authority and observed movement > retains exact edits, rejects stale races and leaves cancellation distinct from departure  554ms
+   ✓ Arranged visits remain separate from identity, authority and observed movement > corrects only the latest exact headcount and retains the original observation and history  539ms
+   ✓ Arranged visits remain separate from identity, authority and observed movement > records what was actually observed, including departure first and extra guests, without inventing missing arrivals or rewriting counts  642ms
+   ✓ Arranged visits remain separate from identity, authority and observed movement > requires immutable domain versions and exact typed command evidence, without leaking visit details into refreshes or work  334ms
+   ✓ Visitor arrangements through actual selected COW worlds > creates, changes, records and cancels only one branch, retaining virtual time and unchanged Live and sibling state  3895ms
+ ✓ test/residential-outings.integration.test.ts (8 tests) 7377ms
+   ✓ Residential outings > requires an occupied stay, reviewed authority and an exact decision while retaining occupancy  655ms
+   ✓ Residential outings > includes only the exact family and decision-owner outing, then exposes native pickup preparation  451ms
+   ✓ Residential outings > rechecks collection authority at approval and allows the exact guardian to withdraw  379ms
+   ✓ Residential outings > links an already verified matching plan only by its reviewed identity and rejects a different plan  527ms
+   ✓ Residential outings > corrects a mistaken outing pickup and requires a separate fresh gate departure  777ms
+   ✓ Residential outings > links the exact approved outing to one pickup and one physical return, with overdue visible only while away  699ms
+   ✓ Residential outings > withdraws the family credential from an outing plan cancelled before gate dispatch  420ms
+   ✓ Residential outings > sends two exact, deduplicated overdue notices only in the selected branch  3467ms
+
+ Test Files  2 passed (2)
+      Tests  20 passed (20)
+   Start at  19:49:46
+   Duration  17.81s (transform 713ms, setup 0ms, collect 1.35s, tests 16.25s, environment 0ms, prepare 43ms)

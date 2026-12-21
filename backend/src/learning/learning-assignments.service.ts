@@ -20,7 +20,7 @@ import {
 import { LearningAssignmentContextService, type AssignmentSource } from "./learning-assignment-context.service.js";
 import { assignmentHash, LearningAssignmentModelService, type AssignmentRoute } from "./learning-assignment-model.service.js";
 import { assignmentHandoverReferences, currentAssignmentAttempt } from "./learning-assignment-handover-state.js";
-import { readAssignmentsReadiness, searchAssignmentReadinessContexts, type AssignmentContextKind } from "./learning-assignment-readiness.js";
+import { readAssignmentsReadiness, searchAssignmentReadinessContexts, type AssignmentContextKind, type AssignmentReadinessFacts } from "./learning-assignment-readiness.js";
 import { retainAssignmentsContinuation } from "../institution-onboarding/operating-resume.js";
 
 const pageOf = (value?: string) => { const page = Number(value ?? 1); if (!Number.isInteger(page) || page < 1 || page > 10000) throw new BadRequestException("Choose a valid page."); return page; };
@@ -47,7 +47,7 @@ export interface LearningAssignmentWorkItem {
 export class LearningAssignmentsService {
   constructor(private readonly db: DatabaseService, private readonly context: LearningAssignmentContextService, private readonly model: LearningAssignmentModelService) {}
 
-  readiness(user: AuthUser) { return readAssignmentsReadiness(this.db, this.model.identityPort(), user, user.active_school_id ?? "00000000-0000-0000-0000-000000000000"); }
+  readiness(user: AuthUser, facts?: AssignmentReadinessFacts) { return readAssignmentsReadiness(this.db, this.model.identityPort(), user, user.active_school_id ?? "00000000-0000-0000-0000-000000000000", facts); }
 
   async discoverAssignmentContexts(user: AuthUser, query: string, allowedKinds: readonly AssignmentContextKind[]) {
     if (!user.is_active || !user.active_school_id || allowedKinds.length === 0) return [];

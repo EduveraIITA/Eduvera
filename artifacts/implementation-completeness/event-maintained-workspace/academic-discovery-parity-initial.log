@@ -1,0 +1,159 @@
+node:internal/modules/run_main:107
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: Expected values to be strictly deep-equal:
++ actual - expected
+... Skipped lines
+
+  {
+    academic_person_id: null,
+    can_setup: true,
+    contexts: [
+      {
+...
+      environment_namespace_id: 'live:8f52dca3-0779-403b-aa98-ddd7fac2d47b',
++     evaluated_at: '2026-12-21T14:14:25.214Z',
+-     evaluated_at: '2026-12-21T14:14:25.223Z',
+      requires_recheck: true,
+      scope: {
+        id: 'bda9ed37-1a19-4343-95fd-1a855b49db36',
+        kind: 'class'
+      },
+
+    at file:///Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/today-campus-customer.ruefVQ/backend/.academic-discovery-parity.mjs:39:16
+    at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+    at async file:///Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/today-campus-customer.ruefVQ/backend/dist/campus-model-core/workspace-read-authority.js:11:20
+    at async file:///Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/today-campus-customer.ruefVQ/backend/.academic-discovery-parity.mjs:30:7
+    at async file:///Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/today-campus-customer.ruefVQ/backend/.academic-discovery-parity.mjs:27:5 {
+  generatedMessage: true,
+  code: 'ERR_ASSERTION',
+  actual: {
+    can_setup: true,
+    contexts: [
+      {
+        kind: 'class',
+        id: 'bda9ed37-1a19-4343-95fd-1a855b49db36',
+        label: 'Class JEEClass 11',
+        href: '/areas/messages/assignments?scope=class&class_section_id=bda9ed37-1a19-4343-95fd-1a855b49db36',
+        can_manage: true,
+        can_publish: true,
+        can_review: true
+      },
+      {
+        kind: 'class',
+        id: '6764a642-34c0-4783-b7d1-bc6a2ee85cd5',
+        label: 'Class JEEClass 12',
+        href: '/areas/messages/assignments?scope=class&class_section_id=6764a642-34c0-4783-b7d1-bc6a2ee85cd5',
+        can_manage: true,
+        can_publish: true,
+        can_review: true
+      },
+      {
+        kind: 'class',
+        id: '51c55f68-befb-47d4-8684-207adef662e2',
+        label: 'Class JEEDropper',
+        href: '/areas/messages/assignments?scope=class&class_section_id=51c55f68-befb-47d4-8684-207adef662e2',
+        can_manage: true,
+        can_publish: true,
+        can_review: true
+      },
+      {
+        kind: 'class',
+        id: '8b621426-84ce-46df-9dd2-99be41a3b539',
+        label: 'Class NEETClass 11',
+        href: '/areas/messages/assignments?scope=class&class_section_id=8b621426-84ce-46df-9dd2-99be41a3b539',
+        can_manage: true,
+        can_publish: true,
+        can_review: true
+      },
+      {
+        kind: 'class',
+        id: '8f8cdf4f-ab4b-4262-adf6-1d33564db7d6',
+        label: 'Class NEETClass 12',
+        href: '/areas/messages/assignments?scope=class&class_section_id=8f8cdf4f-ab4b-4262-adf6-1d33564db7d6',
+        can_manage: true,
+        can_publish: true,
+        can_review: true
+      }
+    ],
+    academic_person_id: null,
+    operation: {
+      actor_user_id: 'a67e3df5-5bc7-49b0-b587-10ae3a6df280',
+      environment_namespace_id: 'live:8f52dca3-0779-403b-aa98-ddd7fac2d47b',
+      evaluated_at: '2026-12-21T14:14:25.214Z',
+      requires_recheck: true,
+      action: 'create',
+      state: 'ready_to_create',
+      scope: { kind: 'class', id: 'bda9ed37-1a19-4343-95fd-1a855b49db36' },
+      source_revision: null,
+      destination: '/areas/messages/assignments?scope=class&class_section_id=bda9ed37-1a19-4343-95fd-1a855b49db36'
+    }
+  },
+  expected: {
+    can_setup: true,
+    contexts: [
+      {
+        kind: 'class',
+        id: 'bda9ed37-1a19-4343-95fd-1a855b49db36',
+        label: 'Class JEEClass 11',
+        href: '/areas/messages/assignments?scope=class&class_section_id=bda9ed37-1a19-4343-95fd-1a855b49db36',
+        can_manage: true,
+        can_publish: true,
+        can_review: true
+      },
+      {
+        kind: 'class',
+        id: '6764a642-34c0-4783-b7d1-bc6a2ee85cd5',
+        label: 'Class JEEClass 12',
+        href: '/areas/messages/assignments?scope=class&class_section_id=6764a642-34c0-4783-b7d1-bc6a2ee85cd5',
+        can_manage: true,
+        can_publish: true,
+        can_review: true
+      },
+      {
+        kind: 'class',
+        id: '51c55f68-befb-47d4-8684-207adef662e2',
+        label: 'Class JEEDropper',
+        href: '/areas/messages/assignments?scope=class&class_section_id=51c55f68-befb-47d4-8684-207adef662e2',
+        can_manage: true,
+        can_publish: true,
+        can_review: true
+      },
+      {
+        kind: 'class',
+        id: '8b621426-84ce-46df-9dd2-99be41a3b539',
+        label: 'Class NEETClass 11',
+        href: '/areas/messages/assignments?scope=class&class_section_id=8b621426-84ce-46df-9dd2-99be41a3b539',
+        can_manage: true,
+        can_publish: true,
+        can_review: true
+      },
+      {
+        kind: 'class',
+        id: '8f8cdf4f-ab4b-4262-adf6-1d33564db7d6',
+        label: 'Class NEETClass 12',
+        href: '/areas/messages/assignments?scope=class&class_section_id=8f8cdf4f-ab4b-4262-adf6-1d33564db7d6',
+        can_manage: true,
+        can_publish: true,
+        can_review: true
+      }
+    ],
+    academic_person_id: null,
+    operation: {
+      actor_user_id: 'a67e3df5-5bc7-49b0-b587-10ae3a6df280',
+      environment_namespace_id: 'live:8f52dca3-0779-403b-aa98-ddd7fac2d47b',
+      evaluated_at: '2026-12-21T14:14:25.223Z',
+      requires_recheck: true,
+      action: 'create',
+      state: 'ready_to_create',
+      scope: { kind: 'class', id: 'bda9ed37-1a19-4343-95fd-1a855b49db36' },
+      source_revision: null,
+      destination: '/areas/messages/assignments?scope=class&class_section_id=bda9ed37-1a19-4343-95fd-1a855b49db36'
+    }
+  },
+  operator: 'deepStrictEqual',
+  diff: 'simple'
+}
+
+Node.js v24.22.1
