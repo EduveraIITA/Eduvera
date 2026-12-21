@@ -270,6 +270,7 @@ export function normalizeWorkspaceManifest(value: unknown): WorkspaceManifest {
       environment: selectedEnvironment,
     },
     today: {
+      ...(typeof today.agenda_included === "boolean" ? { agenda_included: today.agenda_included } : {}),
       now: list(today.now, "today.now").map((item, index) => entry(item, `today.now[${index}]`)),
       attention: {
         total: nonNegativeNumber(attention.total, "today.attention.total"),

@@ -1,3 +1,4 @@
+import { resolveWorkspaceReadActor } from "../campus-model-core/workspace-read-authority.js";
 import { ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from "@nestjs/common";
 import { sql } from "kysely";
 import { z } from "zod";
@@ -44,7 +45,7 @@ export class StaffLeaveWorkProjection {
     const environment = executionEnvironmentStorage.getStore();
     if (!user.is_active || user.active_school_id !== schoolId || (environment && environment.institution_id !== schoolId)) return [];
     return this.db.transaction().execute(async db => {
-      const identity = await this.identities.resolveAccountEndpoint(db, { school_id: schoolId, user_id: user.id, at: at.toISOString() });
+      const identity = await resolveWorkspaceReadActor(this.identities, db, { school_id: schoolId, user_id: user.id, at: at.toISOString() });
       if (!identity.acting || !identity.person_id) return [];
       return (await sql<{id:string;revision:number;policy_label:string;starts_on:string;ends_on:string;portion:'full_day'|'first_half'|'second_half'}>`
         SELECT request.id,request.revision,policy.name policy_label,request.starts_on::text,request.ends_on::text,request.portion
@@ -66,7 +67,7 @@ export class StaffLeaveWorkProjection {
       throw new ForbiddenException("Staff work must belong to the selected campus.");
     return this.db.transaction().setIsolationLevel("repeatable read").execute(async db => {
       const empty: StaffLeaveDiscovery = { has_personal_staff_work: false, can_review_staff_leave: false, coverage_available: false, source_revisions: [] };
-      const identity = await this.identities.resolveAccountEndpoint(db, { school_id: schoolId, user_id: user.id, at: at.toISOString() });
+      const identity = await resolveWorkspaceReadActor(this.identities, db, { school_id: schoolId, user_id: user.id, at: at.toISOString() });
       if (!identity.acting) return empty;
       const memberships = await db.selectFrom("school_memberships").select(["id", "role"]).where("school_id", "=", schoolId)
         .where("user_id", "=", user.id).where("is_active", "=", true).where("role", "in", ["admin", "staff"]).execute();
@@ -112,7 +113,7 @@ export class StaffLeaveWorkProjection {
       throw new ForbiddenException("Leave decisions must belong to the selected campus.");
     }
     return this.db.transaction().setIsolationLevel("repeatable read").execute(async db => {
-      const identity = await this.identities.resolveAccountEndpoint(db, { school_id: schoolId, user_id: user.id, at: at.toISOString() });
+      const identity = await resolveWorkspaceReadActor(this.identities, db, { school_id: schoolId, user_id: user.id, at: at.toISOString() });
       if (!identity.acting) return new Map();
       try { await this.authority.assertDecisionAuthority(db, schoolId, "staff_leave_decision", user.id, at); }
       catch (error) {
@@ -142,7 +143,7 @@ export class StaffLeaveWorkProjection {
       throw new ForbiddenException("Waiting work must belong to the selected campus.");
     }
     return this.db.transaction().setIsolationLevel("repeatable read").execute(async db => {
-      const identity = await this.identities.resolveAccountEndpoint(db, { school_id: schoolId, user_id: user.id, at: at.toISOString() });
+      const identity = await resolveWorkspaceReadActor(this.identities, db, { school_id: schoolId, user_id: user.id, at: at.toISOString() });
       if (!identity.acting) return [];
       const rows = (await sql<{ id: string; revision: number; policy_label: string; starts_on: string; ends_on: string;
         created_at: Date | string; submitted_at: Date | string; authority_receipt: unknown; coordination_receipt: unknown; route_revision: number | null }>`
@@ -174,7 +175,7 @@ export class StaffLeaveWorkProjection {
         const messageId = messages.length === 1 ? uuid(messages[0]) : null;
         // Names identify only the reviewer retained for this already-authorized
         // request. An inactive endpoint does not silently select its successor.
-        if (ownerId && !reviewers.has(ownerId)) reviewers.set(ownerId, await this.identities.resolveAccountEndpoint(db, { school_id: schoolId, user_id: ownerId, at: at.toISOString() }));
+        if (ownerId && !reviewers.has(ownerId)) reviewers.set(ownerId, await resolveWorkspaceReadActor(this.identities, db, { school_id: schoolId, user_id: ownerId, at: at.toISOString() }));
         const reviewer = ownerId ? reviewers.get(ownerId) : null;
         const routeValid = Boolean(ownerId && ownerPerson && messageId && row.route_revision === row.revision
           && retained.school_id === schoolId && retained.matter_code === "staff_leave_decision");

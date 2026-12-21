@@ -1,3 +1,4 @@
+import { resolveWorkspaceReadActor } from "../campus-model-core/workspace-read-authority.js";
 import { resolveActivityCampuses } from '../schedule-planning/activity-campus.js';
 import { Inject, Injectable } from "@nestjs/common";
 import { sql } from "kysely";
@@ -23,7 +24,7 @@ export class ActivityWorkspaceProjection {
     assignments: ResponsibilityAssignmentProjection[]; now: WorkspaceRecord[]; next: WorkspaceRecord[]; work: WorkspaceWorkRecord[]; completed?: WorkspaceRecord[];
   }> {
     const schoolId = snapshot.institution.id;
-    const actor = await this.db.transaction().execute((tx) => this.identities.resolveAccountEndpoint(tx, { school_id: schoolId, user_id: user.id, at: at.toISOString() }));
+    const actor = await this.db.transaction().execute((tx) => resolveWorkspaceReadActor(this.identities, tx, { school_id: schoolId, user_id: user.id, at: at.toISOString() }));
     if (!actor.acting) return { assignments: [], now: [], next: [], work: [] };
     const reviews = await this.attendance.pendingActivityReviews(user, schoolId);
     const recordings = await this.attendance.pendingActivityRecording(user, schoolId);

@@ -2451,8 +2451,8 @@ export class AccommodationService {
     return this.db
       .transaction()
       .execute(async (tx) => {
-        const actor = await this.access.campus(tx, user, school),
-          manager = await this.access.manages(tx, user, school),
+        const actor = await this.access.campus(tx, user, school, true),
+          manager = await this.access.manages(tx, user, school, true),
           own = await tx
             .selectFrom("accommodation_stays")
             .select("id")
@@ -2481,7 +2481,7 @@ export class AccommodationService {
    * No movement is inferred from the reservation times. */
   async workspaceSchedule(user: AuthUser, school: string, through: string, timeZone: string, campusId?: string) {
     try { return await this.db.transaction().execute(async tx => {
-      const actor = await this.access.campus(tx,user,school), manager = await this.access.manages(tx,user,school), at = executionNow();
+      const actor = await this.access.campus(tx,user,school, true), manager = await this.access.manages(tx,user,school, true), at = executionNow();
       const rows=(await sql<{ id:string;planned_starts_at:Date;planned_ends_at:Date;room_timezone:string|null;
         actual_move_in_at:Date|null;move_in_recorded_at:Date|null;room_label:string;resident_label:string;resident_person_id:string }>`
         SELECT stay.id,stay.planned_starts_at,stay.planned_ends_at,stay.room_timezone,stay.actual_move_in_at,
@@ -2514,8 +2514,8 @@ export class AccommodationService {
     return this.db
       .transaction()
       .execute(async (tx) => {
-        const actor = await this.access.campus(tx, user, school),
-          manager = await this.access.manages(tx, user, school);
+        const actor = await this.access.campus(tx, user, school, true),
+          manager = await this.access.manages(tx, user, school, true);
         const rows = (
           await sql<Stay>`SELECT stay.* FROM accommodation_stays stay WHERE stay.school_id=${school}::uuid AND stay.state IN('offered','accepted')
     AND (${actor.person_id}::uuid NOT IN(stay.resident_person_id,stay.coordinator_person_id,stay.recorder_person_id)

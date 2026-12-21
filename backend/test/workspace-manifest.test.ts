@@ -159,6 +159,19 @@ describe("workspace HTTP boundary", () => {
 });
 
 describe("responsibility-composed workspace manifest", () => {
+  it("keeps navigation work and area discovery complete while omitting the agenda read", async () => {
+    const fixture = service(base);
+    const view = { mode: "live" as const, institution_id: ids.school, namespace_id: `live:${ids.school}` as const };
+    const full = await fixture.instance.manifest(user, null, view);
+    fixture.repository.academicTimeline.mockClear();
+    const navigation = await fixture.instance.manifest(user, null, view, { includeAgenda: false });
+    expect(fixture.repository.academicTimeline).not.toHaveBeenCalled();
+    expect(navigation.today).toMatchObject({ agenda_included: false, now: [], next: [] });
+    expect(navigation.work).toEqual(full.work);
+    expect(navigation.areas).toEqual(full.areas);
+    expect(navigation.more).toEqual(full.more);
+  });
+
   it("exposes Departure coordination from current native authority without requiring an assignment", async () => {
     const departure = { discovery: vi.fn().mockResolvedValue({ can_manage:true }) };
     const member = { ...user, role:"staff" as const };

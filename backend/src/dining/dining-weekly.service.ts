@@ -1560,7 +1560,7 @@ export class DiningWeeklyService {
     owned = false,
     operatingTimeZone?: string,
   ) {
-    const actor = await d.access.campus(tx, user, school);
+    const actor = await d.access.campus(tx, user, school, owned);
     const zone = operatingTimeZone ?? (await tx.selectFrom("schools").select("timezone")
       .where("id", "=", school).executeTakeFirstOrThrow()).timezone;
     // Weekly dates belong to each plan's time zone. First resolve the requested

@@ -121,6 +121,6 @@ export class ResponsibilityProjectionService implements ResponsibilityProjection
         AND message.message_kind IN ('request','task','offer')
         AND message.state IN ('queued','delivered','acknowledged')
       ORDER BY COALESCE(message.response_due_at,message.expires_at) NULLS LAST,message.queued_at DESC,message.id`.execute(transaction)).rows;
-    return { ...realm, acting_agent_id: acting.agent_id, owner_agent_ids: owners, assignments, messages };
+    return { ...realm, acting_agent_id: acting.agent_id, acting_identity: acting, owner_agent_ids: owners, assignments, messages };
   }
 }

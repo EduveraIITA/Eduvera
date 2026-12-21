@@ -9,12 +9,13 @@ export class WorkspaceController {
 
   @Get()
   manifest(@Req() request: AuthenticatedRequest, @Query("projection_only") projectionOnly?: string,
-    @Query("campus_id") rawCampus?: string) {
+    @Query("campus_id") rawCampus?: string, @Query("view") rawView?: string) {
+    const view = z.enum(["agenda", "navigation"]).optional().parse(rawView);
     return this.workspace.manifest(
       request.authUser,
       request.executionEnvironment,
       request.executionEnvironmentView,
-      { navigationOnly: projectionOnly === "1", ...(rawCampus === undefined ? {} : { campusId: z.uuid().parse(rawCampus) }) },
+      { navigationOnly: projectionOnly === "1", ...(view === undefined ? {} : { includeAgenda: view === "agenda" }), ...(rawCampus === undefined ? {} : { campusId: z.uuid().parse(rawCampus) }) },
     );
   }
 }

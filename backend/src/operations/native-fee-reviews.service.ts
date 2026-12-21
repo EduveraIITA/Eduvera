@@ -277,7 +277,7 @@ export class NativeFeeReviewsService {
   async work(user: AuthUser, schoolId: string): Promise<{ needs_me: NativeFeeReviewWorkRecord[]; waiting: NativeFeeReviewWorkRecord[] }> {
     return this.db.transaction().setIsolationLevel("repeatable read").execute(async tx => {
       let campus;
-      try { campus = await this.access.campus(tx, user, schoolId); }
+      try { campus = await this.access.campus(tx, user, schoolId, true); }
       catch (error) { if (error instanceof ForbiddenException && error.message.includes("person/account link")) return { needs_me: [], waiting: [] }; throw error; }
       const sources = (await sql<NativeFeeRequest>`SELECT request.* FROM fee_native_review_requests request
         WHERE request.school_id=${schoolId}::uuid AND request.route_kind='named' AND (request.submitted_by=${user.id}::uuid OR request.reviewer_user_id=${user.id}::uuid)

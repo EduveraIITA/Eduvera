@@ -1,5 +1,6 @@
 import type { Transaction } from "kysely";
 import type { Database } from "../database/types.js";
+import type { ActingHumanAgentIdentity } from "./human-agent-identity.port.js";
 import type { ExecutionEnvironment } from "./execution-environment.contracts.js";
 
 export const RESPONSIBILITY_PROJECTION_PORT = Symbol("RESPONSIBILITY_PROJECTION_PORT");
@@ -23,6 +24,7 @@ export interface OwnedOperationalMessageRecord {
 export interface EffectiveAgentWorkProjection {
   realm_id: string; environment_namespace_id: string;
   acting_agent_id: string | null; owner_agent_ids: string[];
+  acting_identity?: ActingHumanAgentIdentity;
   assignments: EffectiveResponsibilityRecord[]; messages: OwnedOperationalMessageRecord[];
 }
 

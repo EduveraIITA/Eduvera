@@ -438,9 +438,9 @@ export class FacilitiesService {
    return {items:rows.slice(0,50),has_more:rows.length>50};
   });
  }
- async discovery(user:AuthUser,school:string){try{return await this.db.transaction().execute(async tx=>{const actor=await this.access.campus(tx,user,school),manager=await this.access.manages(tx,user,school);const own=await tx.selectFrom('facilities_repairs').select('id').where('school_id','=',school).where(sql<boolean>`facilities_person_can_read(${school}::uuid,id,${actor.person_id}::uuid,${executionNow()}::timestamptz)`).executeTakeFirst();return {can_manage:manager,can_report:!await facilitiesWorkOnly(tx,school,user.id),has_repairs:Boolean(own)};});}catch(error){if(error instanceof ForbiddenException)return {can_manage:false,can_report:false,has_repairs:false};throw error;}}
+ async discovery(user:AuthUser,school:string){try{return await this.db.transaction().execute(async tx=>{const actor=await this.access.campus(tx,user,school, true),manager=await this.access.manages(tx,user,school, true);const own=await tx.selectFrom('facilities_repairs').select('id').where('school_id','=',school).where(sql<boolean>`facilities_person_can_read(${school}::uuid,id,${actor.person_id}::uuid,${executionNow()}::timestamptz)`).executeTakeFirst();return {can_manage:manager,can_report:!await facilitiesWorkOnly(tx,school,user.id),has_repairs:Boolean(own)};});}catch(error){if(error instanceof ForbiddenException)return {can_manage:false,can_report:false,has_repairs:false};throw error;}}
  async work(user:AuthUser,school:string,scope:{campus_id?:string}={}):Promise<{needs_me:FacilitiesWorkRecord[];waiting:FacilitiesWorkRecord[]}>{try{return await this.db.transaction().execute(async tx=>{
-  const actor=await this.access.campus(tx,user,school),manager=await this.access.manages(tx,user,school),campusId=scope.campus_id?z.uuid().parse(scope.campus_id):null;
+  const actor=await this.access.campus(tx,user,school, true),manager=await this.access.manages(tx,user,school, true),campusId=scope.campus_id?z.uuid().parse(scope.campus_id):null;
   if(campusId){const campus=await tx.selectFrom('institution_campuses').select('id').where('school_id','=',school).where('id','=',campusId).where('status','=','active').executeTakeFirst();if(!campus)throw new NotFoundException('Choose a current campus in this institution.');}
   const rows=await tx.selectFrom('facilities_repairs').selectAll()
    .select((campusId ? repairCampus('facilities_repairs') : sql<null>`NULL`).as('repair_campus_id'))
@@ -466,7 +466,7 @@ export class FacilitiesService {
  async recentVerifiedWork(user: AuthUser, school: string, scope:{campus_id?:string}={}): Promise<FacilitiesVerifiedWorkRecord[]> {
   try {
    return await this.db.transaction().execute(async tx => {
-    const actor = await this.access.campus(tx, user, school), at = executionNow();
+    const actor = await this.access.campus(tx, user, school, true), at = executionNow();
     const { rows } = await sql<{ repair_id: string; receipt_id: string; verified_at: Date; first_name: string; last_name: string }>`
       SELECT repair.id AS repair_id,verified.id AS receipt_id,verified.recorded_at AS verified_at,verifier.first_name,verifier.last_name
       FROM facilities_repairs repair

@@ -82,6 +82,12 @@ a competing local agent policy or copy the blueprint into session-only instructi
   restriction for that exact change. Retain the existing application connection
   pool and concurrency bounds, database isolation, and Simulation limits.
   Further capacity or topology changes require separate approval.
+- Owner resilience approval, 21 December 2026: enable regional high availability
+  and point-in-time recovery on the existing shared production instance
+  `eduera-db`, verify controlled failover and configure customer operational
+  alerts. Retain separate application databases and the existing bounded pools.
+  Cross-region replicas or additional independent customer instances are outside
+  this approval.
 
 ## Development rules
 

@@ -1,3 +1,4 @@
+import { resolveWorkspaceReadActor } from "../campus-model-core/workspace-read-authority.js";
 import { sql, type Kysely, type Transaction } from "kysely";
 import { z } from "zod";
 import type { AuthUser } from "../common/request.js";
@@ -86,7 +87,7 @@ export function parseAssignmentContinuation(path: string) {
 async function identityFor(db: Db, identities: HumanAgentIdentityPort | undefined, user: AuthUser, schoolId: string) {
   const world = executionEnvironmentStorage.getStore();
   if (!identities || !user.is_active || user.active_school_id !== schoolId || world && world.institution_id !== schoolId) return null;
-  const identity = await identities.resolveAccountEndpoint(db as Transaction<Database>, { school_id: schoolId, user_id: user.id, at: executionNow().toISOString() });
+  const identity = await resolveWorkspaceReadActor(identities, db as Transaction<Database>, { school_id: schoolId, user_id: user.id, at: executionNow().toISOString() });
   return identity.acting ? identity : null;
 }
 async function canTeach(db: Db, user: AuthUser, schoolId: string, personId: string, source: Source) {

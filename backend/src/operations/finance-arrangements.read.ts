@@ -28,7 +28,7 @@ export class FinanceArrangementsReadService {
   async discovery(user: AuthUser, schoolId: string) {
     return this.db.transaction().setIsolationLevel("repeatable read").execute(async db => {
       let campus;
-      try { campus = await this.access.campus(db, user, schoolId); }
+      try { campus = await this.access.campus(db, user, schoolId, true); }
       catch (error) { if (error instanceof ForbiddenException && error.message.includes("person/account link")) return { can_record_charge: false, accounts: [] }; throw error; }
       const canRecord = Boolean(await this.access.manages(db, user, schoolId));
       const own = (await sql<{ id: string }>`SELECT invoice.id FROM fee_invoices invoice WHERE invoice.school_id=${schoolId}::uuid AND invoice.person_id=${campus.actor.person_id}::uuid
@@ -136,7 +136,7 @@ export class FinanceArrangementsReadService {
   async work(user: AuthUser, schoolId: string): Promise<{ needs_me: FinanceArrangementWorkRecord[]; waiting: FinanceArrangementWorkRecord[] }> {
     return this.db.transaction().setIsolationLevel("repeatable read").execute(async db => {
       let campus;
-      try { campus = await this.access.campus(db, user, schoolId); }
+      try { campus = await this.access.campus(db, user, schoolId, true); }
       catch (error) { if (error instanceof ForbiddenException && error.message.includes("person/account link")) return { needs_me: [], waiting: [] }; throw error; }
       const current = await this.owner(db, schoolId), manager = await this.access.manages(db, user, schoolId);
       const sources = (await sql<FinanceInstalmentRequest & { reference: string }>`SELECT request.*,invoice.reference FROM fee_instalment_requests request

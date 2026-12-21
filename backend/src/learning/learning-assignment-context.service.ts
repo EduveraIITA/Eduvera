@@ -14,7 +14,7 @@ export type AssignmentSource = Selectable<LearningAssignmentTable>;
 export class LearningAssignmentContextService {
   constructor(private readonly model: LearningAssignmentModelService) {}
 
-  async account(tx: Transaction<Database>, user: AuthUser) {
+  async account(tx: Transaction<Database>, user: AuthUser, projection = false) {
     if (!user.active_school_id || !user.is_active) throw new ForbiddenException("Choose an active campus account.");
     const school = await tx.selectFrom("schools").innerJoin("school_memberships as member", "member.school_id", "schools.id")
       .innerJoin("users as account", "account.id", "member.user_id").select(["schools.id", "schools.timezone"])
@@ -23,7 +23,7 @@ export class LearningAssignmentContextService {
     if (!school) throw new ForbiddenException("Your campus access is no longer active.");
     const selected = executionEnvironmentStorage.getStore();
     if (selected && selected.institution_id !== school.id) throw new ForbiddenException("The selected world does not match this campus.");
-    const actor = await this.model.acting(tx, user, school.id);
+    const actor = await this.model.acting(tx, user, school.id, projection);
     return { ...school, actor, today: new Intl.DateTimeFormat("en-CA", { timeZone: school.timezone }).format(executionNow()) };
   }
 

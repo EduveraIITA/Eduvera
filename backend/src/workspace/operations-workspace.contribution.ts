@@ -112,7 +112,7 @@ export class OperationsWorkspaceContribution {
 
     // Visit participants can have assigned-work-only accounts. Their owner
     // resolves the exact still-active link before contributing any schedule.
-    await read("Visits",()=>this.visits.workspaceSchedule(user,school,through,timeZone,campusId),items=>{
+    if (context.includeAgenda !== false) await read("Visits",()=>this.visits.workspaceSchedule(user,school,through,timeZone,campusId),items=>{
       for(const visit of items) {
         const zone=visit.schedule_timezone??timeZone;
         const starts_at=iso(visit.starts_at),ends_at=iso(visit.ends_at);
@@ -233,7 +233,7 @@ export class OperationsWorkspaceContribution {
         href:"/areas/care/concerns?section=team",action_label:"Open care team",source_label:"Student care",
         source:{domain:"restricted_care",kind:"care_recovery_queue",id:school,action:"review",revision:null},tone:"attention"});
     });
-    await read("Staff leave",()=>this.staff.workspaceSchedule(user,school,localDate,through,at),items=>{
+    if (context.includeAgenda !== false) await read("Staff leave",()=>this.staff.workspaceSchedule(user,school,localDate,through,at),items=>{
       for(const leave of items)schedule({
         id:`staff-leave:${leave.id}`,title:leave.policy_label,detail:[leave.portion==="full_day"?"Approved leave":leave.portion==="first_half"?"First half of day":"Second half of day",
           leave.starts_on===leave.ends_on?null:`Through ${new Intl.DateTimeFormat("en",{timeZone:"UTC",day:"numeric",month:"short"}).format(new Date(`${leave.ends_on}T00:00:00Z`))}`].filter(Boolean).join(" · "),

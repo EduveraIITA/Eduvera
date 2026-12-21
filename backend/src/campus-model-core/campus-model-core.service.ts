@@ -4605,7 +4605,11 @@ export class CampusModelCoreService implements CampusModelCorePort, ObservationI
   }
 
   async listOperatingDay(rawInput: CampusOperatingDayQuery) {
-    const input = z.object({
+    return (await this.listOperatingDays([rawInput]))[0]!;
+  }
+
+  async listOperatingDays(rawInputs: readonly CampusOperatingDayQuery[]): Promise<CampusOperatingDayOccurrence[][]> {
+    const schema = z.object({
       school_id: z.string().uuid(),
       date: z.string().date(),
       recorded_as_of: z.string().datetime({ offset: true }),
@@ -4616,10 +4620,21 @@ export class CampusModelCoreService implements CampusModelCorePort, ObservationI
           const duration = Date.parse(window.ends_at) - Date.parse(window.starts_at);
           return duration > 0 && duration <= 27 * 3_600_000;
         }, "Choose a single operating day.").optional(),
-    }).strict().parse(rawInput);
+    }).strict();
+    const inputs = z.array(schema).max(32).parse(rawInputs);
+    if (!inputs.length) return [];
+    const selected = inputs.map((input, query_index) => ({
+      query_index, school_id: input.school_id, date: input.date, recorded_as_of: input.recorded_as_of,
+      namespace_id: executionNamespaceForSchool(input.school_id, this.executionScope?.current()),
+      responsible_agent_id: input.responsible_agent_id ?? null, class_section_ids: input.class_section_ids ?? null,
+      overlap_start: input.overlap?.starts_at ?? null, overlap_end: input.overlap?.ends_at ?? null,
+    }));
     const clock = sql`COALESCE(period_entity.metadata->'operating_clock', period_entity.metadata->'operating_clocks'->occurrence.occurrence_date::text)`;
-    const environmentNamespaceId = executionNamespaceForSchool(input.school_id, this.executionScope?.current());
-    return (await sql<CampusOperatingDayOccurrence>`
+    const rows = (await sql<CampusOperatingDayOccurrence & { query_index: number }>`
+      SELECT source.query_index, projected.* FROM jsonb_to_recordset(${JSON.stringify(selected)}::jsonb)
+        AS source(query_index int, school_id uuid, date date, recorded_as_of timestamptz, namespace_id text,
+          responsible_agent_id uuid, class_section_ids text[], overlap_start timestamptz, overlap_end timestamptz)
+      CROSS JOIN LATERAL (
       SELECT occurrence.id::text,occurrence.logical_occurrence_key::text AS occurrence_id,
         occurrence.occurrence_date::text,occurrence.period_number,period_entity.domain_id AS period_domain_id,
         class_entity.id::text AS class_entity_id,class_entity.domain_id AS class_domain_id,
@@ -4653,22 +4668,27 @@ export class CampusModelCoreService implements CampusModelCorePort, ObservationI
         AND space_entity.environment_namespace_id=occurrence.environment_namespace_id
       LEFT JOIN campus_model_agents responsible ON responsible.id=occurrence.responsible_agent_id
         AND responsible.school_id=occurrence.school_id AND responsible.status='active'
-      WHERE occurrence.school_id=${input.school_id}::uuid
-        AND occurrence.environment_namespace_id=${environmentNamespaceId}
-        AND ${input.overlap
-          ? sql`tstzrange(occurrence.starts_at, occurrence.ends_at, '[)') &&
-            tstzrange(${input.overlap.starts_at}::timestamptz, ${input.overlap.ends_at}::timestamptz, '[)')`
-          : sql`occurrence.occurrence_date=${input.date}::date`}
+      WHERE occurrence.school_id=source.school_id
+        AND occurrence.environment_namespace_id=source.namespace_id
+        AND CASE WHEN source.overlap_start IS NOT NULL THEN
+          tstzrange(occurrence.starts_at, occurrence.ends_at, '[)') &&
+          tstzrange(source.overlap_start, source.overlap_end, '[)')
+          ELSE occurrence.occurrence_date=source.date END
         AND occurrence.state='expected'
         AND occurrence.claim_kind='exclusive'
-        AND occurrence.recorded_from<=${input.recorded_as_of}::timestamptz
-        AND (occurrence.recorded_until IS NULL OR occurrence.recorded_until>${input.recorded_as_of}::timestamptz)
-        AND (${input.responsible_agent_id ?? null}::uuid IS NULL
-          OR occurrence.responsible_agent_id=${input.responsible_agent_id ?? null}::uuid)
-        AND (${input.class_section_ids === undefined} OR class_entity.domain_id=ANY(${sql.val(input.class_section_ids ?? [])}::text[]))
+        AND occurrence.recorded_from<=source.recorded_as_of
+        AND (occurrence.recorded_until IS NULL OR occurrence.recorded_until>source.recorded_as_of)
+        AND (source.responsible_agent_id IS NULL
+          OR occurrence.responsible_agent_id=source.responsible_agent_id)
+        AND (source.class_section_ids IS NULL OR class_entity.domain_id=ANY(source.class_section_ids))
       ORDER BY occurrence.starts_at,occurrence.period_number,class_entity.label,occurrence.id
       LIMIT 500
+      ) projected
+      ORDER BY source.query_index,projected.starts_at,projected.period_number,projected.class_label,projected.id
     `.execute(this.db)).rows;
+    const result: CampusOperatingDayOccurrence[][] = inputs.map(() => []);
+    for (const { query_index, ...occurrence } of rows) result[query_index]!.push(occurrence);
+    return result;
   }
 
   private async recordCoordinationException(

@@ -1,3 +1,4 @@
+import { resolveWorkspaceReadActor, workspaceReadInstitutionPermission } from "../campus-model-core/workspace-read-authority.js";
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { sql, type Transaction } from 'kysely';
@@ -110,9 +111,9 @@ export class ResidentialOutingsService {
     if (!same_day) throw new BadRequestException('Keep the pickup window on one campus date. The return can be on another day.');
   }
 
-  private async coordinator(tx: Tx, user: AuthUser, school: string, lock = false) {
-    const access = await institutionSchoolPermission(tx, user, school, 'accommodation.manage', lock);
-    const endpoint = await this.identities.resolveAccountEndpoint(tx, { school_id: school, user_id: user.id, at: executionNow().toISOString() });
+  private async coordinator(tx: Tx, user: AuthUser, school: string, lock = false, projection = false) {
+    const access = await (projection ? workspaceReadInstitutionPermission : institutionSchoolPermission)(tx, user, school, 'accommodation.manage', lock);
+    const endpoint = await (projection ? resolveWorkspaceReadActor(this.identities, tx, { school_id: school, user_id: user.id, at: executionNow().toISOString() }) : this.identities.resolveAccountEndpoint(tx, { school_id: school, user_id: user.id, at: executionNow().toISOString() }));
     if (!endpoint.acting || !endpoint.person_id) throw new ForbiddenException('Current residential staff identity is required.');
     return { personId: endpoint.person_id, administrator: access.role === 'admin' };
   }
@@ -190,7 +191,7 @@ export class ResidentialOutingsService {
     try {
       this.scope(user, school);
       return await this.db.transaction().execute(async tx => {
-        const actor = await this.coordinator(tx,user,school).catch(error => {
+        const actor = await this.coordinator(tx,user,school,false,true).catch(error => {
           if (error instanceof ForbiddenException) return null;
           throw error;
         });

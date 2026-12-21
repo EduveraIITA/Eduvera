@@ -1,3 +1,4 @@
+import { workspaceReadSchoolAccess } from "../campus-model-core/workspace-read-authority.js";
 import { staffCoverageHref } from "../staff-operations/staff-coverage-link.js";
 import { RestrictedCareService, restrictedCareCaseHref } from "../restricted-care/restricted-care.service.js";
 import { eventAttendanceWindowJoin, eventEntryHours, eventStaffHours } from "../operating-rules/campus-event-attendance-window.js";
@@ -1023,7 +1024,7 @@ export class RequestsService {
     scope: Scope,
     portal: "teacher" | "principal",
   ): Promise<RequestInboxItem[]> {
-    const access = await effectiveSchoolAccess(this.db, user.id, scope.school_id, "sis.manage");
+    const access = await workspaceReadSchoolAccess(this.db, user.id, scope.school_id, "sis.manage");
     if (access.role !== "admin" && !access.sources.length) return [];
     const result = await sql<StaffActionRow>`
       SELECT import.id,concat('Finish ',import.filename)::text AS title,
@@ -1618,8 +1619,10 @@ export class RequestsService {
     const clock = requestsCategory(scope, "attendance") ? await this.schoolAttendanceClock(scope, now) : null;
     const role = portal === "principal" ? "admin" : "staff";
     const [classes, subjectAttendance, duties, reports, assignedSafeguardingReports, eventSessions] = await Promise.all([
-      clock ? this.projectionReads.run(() => attendanceWorkspace(this.db, scope.school_id, user.id, role, clock.date, clock.academic_mode === "daily_class")) : [],
-      clock ? this.projectionReads.run(() => this.subjectAttendanceCompletionItems(user, scope, portal, now)) : [],
+      clock && (clock.academic_mode === "daily_class" || portal === "principal")
+        ? this.projectionReads.run(() => attendanceWorkspace(this.db, scope.school_id, user.id, role, clock.date, clock.academic_mode === "daily_class")) : [],
+      clock?.academic_mode === "scheduled_session"
+        ? this.projectionReads.run(() => this.subjectAttendanceCompletionItems(user, scope, portal, now)) : [],
       readRequestedRows(scope, "event_duty", "events", () => this.projectionReads.run(() => sql<StaffActionRow>`
         SELECT event.id,event.title,
           concat(replace(staff.role,'_',' '),' duty',CASE WHEN event.venue<>'' THEN ' · '||event.venue ELSE '' END)::text AS detail,
@@ -1693,7 +1696,7 @@ export class RequestsService {
     user: AuthUser,
     scope: Scope,
   ): Promise<RequestInboxItem[]> {
-    const access = await effectiveSchoolAccess(
+    const access = await workspaceReadSchoolAccess(
       this.db,
       user.id,
       scope.school_id,

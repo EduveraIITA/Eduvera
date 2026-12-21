@@ -1,3 +1,4 @@
+import { resolveWorkspaceReadActor } from "../campus-model-core/workspace-read-authority.js";
 import { accountDisplayName } from '../common/person-display-name.js';
 import { BadRequestException, ConflictException, ForbiddenException, Inject, Injectable, NotFoundException, Optional } from "@nestjs/common";
 import { createHash, randomUUID } from "node:crypto";
@@ -127,7 +128,7 @@ export class ActivityAttendanceService {
   async readerContext(user: AuthUser, schoolId: string, transaction?: Tx) {
     const read = async (tx: Tx) => {
       const member = await this.member(tx, user, schoolId);
-      const identity = await this.identities.resolveAccountEndpoint(tx, { school_id: schoolId, user_id: user.id, at: executionNow().toISOString() });
+      const identity = await resolveWorkspaceReadActor(this.identities, tx, { school_id: schoolId, user_id: user.id, at: executionNow().toISOString() });
       if (!identity.acting) throw new ForbiddenException("Your account is not linked to an active campus person.");
       return { person_id: identity.person_id, administrator: member.administrator };
     };

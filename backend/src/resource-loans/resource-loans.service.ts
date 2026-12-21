@@ -436,7 +436,7 @@ export class ResourceLoansService {
   });
  }
  async discovery(user:AuthUser,schoolId:string) {
-  try {return await this.db.transaction().execute(async tx=>{const actor=await this.access.campus(tx,user,schoolId),manager=await this.access.manages(tx,user,schoolId);
+  try {return await this.db.transaction().execute(async tx=>{const actor=await this.access.campus(tx,user,schoolId, true),manager=await this.access.manages(tx,user,schoolId, true);
    const own=await tx.selectFrom('resource_loans').select('id').where('school_id','=',schoolId).where('borrower_person_id','=',actor.person_id).executeTakeFirst();return {can_manage:manager,can_issue:manager,borrower:Boolean(own),has_loans:Boolean(own)};});}
   catch(error){if(error instanceof ForbiddenException)return {can_manage:false,can_issue:false,borrower:false,has_loans:false};throw error;}
  }
@@ -445,7 +445,7 @@ export class ResourceLoansService {
   * authorized named custodian receive these personal projections. */
  async returnObligations(user:AuthUser,schoolId:string,scope:{campus_id?:string}={}) {
   try {return await this.db.transaction().execute(async tx=>{
-   const actor=await this.access.campus(tx,user,schoolId),manager=await this.access.manages(tx,user,schoolId);
+   const actor=await this.access.campus(tx,user,schoolId, true),manager=await this.access.manages(tx,user,schoolId, true);
    const rows=(await sql<{id:string;revision:number;item_name:string;asset_tag:string;due_at:Date;due_timezone:string|null;created_at:Date;borrower_person_id:string;custodian_person_id:string;borrower_name:string;outstanding_count:number}>`SELECT loan.id,loan.revision,loan.item_name,loan.asset_tag,loan.due_at,loan.due_timezone,loan.created_at,
        loan.borrower_person_id,loan.custodian_person_id,trim(concat_ws(' ',borrower.first_name,borrower.last_name)) borrower_name,
        state.outstanding_count
@@ -465,7 +465,7 @@ export class ResourceLoansService {
  }
  async work(user:AuthUser,schoolId:string,scope:{campus_id?:string}={}):Promise<{needs_me:ResourceLoanWorkRecord[];waiting:ResourceLoanWorkRecord[]}> {
   try {return await this.db.transaction().execute(async tx=>{
-   const actor=await this.access.campus(tx,user,schoolId),manager=await this.access.manages(tx,user,schoolId);
+   const actor=await this.access.campus(tx,user,schoolId, true),manager=await this.access.manages(tx,user,schoolId, true);
    const rows=await tx.selectFrom('resource_loan_questions as question').innerJoin('resource_loans as loan','loan.id','question.loan_id').innerJoin('school_people as custodian','custodian.id','loan.custodian_person_id')
     .select(['question.id','question.loan_id','question.revision','question.created_at','question.coordination_receipt','loan.item_name','loan.borrower_person_id','loan.custodian_person_id','custodian.first_name','custodian.last_name'])
     .where('question.school_id','=',schoolId).where('question.state','=','open').where(eb=>eb.or([eb('loan.borrower_person_id','=',actor.person_id),eb('loan.custodian_person_id','=',actor.person_id)])).where(scope.campus_id ? sql<boolean>`NOT EXISTS (
