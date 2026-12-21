@@ -14,6 +14,8 @@ import { AssistantOverlayOwnerContext } from './assistant-overlay-context';
 import { Alert } from './Alert';
 import { createCampusBrowserTraversal, waitForBrowserRollback } from '../lib/back-browser-traversal';
 import { createCampusBrowserMetadata, type CampusBrowserPresentation } from '../lib/back-presentation';
+import { useNotificationTrail } from './NotificationTrail';
+import { decorateAttentionNavigation } from '../lib/notification-trail';
 
 type Entry = { key: string; scope: string; href: string; title?: string; origin?: CampusRouteOrigin; originTitle?: string };
 type BackDeclaration = { id: string; key: string; scope: string; fallbackHref?: string; preferFallback?: boolean; title?: string; titleWhenReturningToFallback?: boolean; disabled?: boolean; onPress?: () => void; preservesDraft?: true; priority?: number };
@@ -495,8 +497,9 @@ export function BackNavigationProvider({ children }: React.PropsWithChildren) {
 }
 export function useCampusNavigation(currentHref?: string) {
   const context = useContext(Context), route = useRoute(), { scopeKey } = useSession(), focused = useIsFocused();
-  const latest = useRef({ context,currentHref,scopeKey,focused,key: route.key }); latest.current = { context,currentHref,scopeKey,focused,key: route.key };
-  const navigate = useCallback((href: string, completed = false) => { const value = latest.current; if (value.focused) value.context?.navigate(value.key,value.scopeKey,value.currentHref,href,completed); }, []);
+  const { targets } = useNotificationTrail();
+  const latest = useRef({ context,currentHref,scopeKey,focused,key: route.key,targets }); latest.current = { context,currentHref,scopeKey,focused,key: route.key,targets };
+  const navigate = useCallback((href: string, completed = false) => { const value = latest.current; if (value.focused) value.context?.navigate(value.key,value.scopeKey,value.currentHref,completed ? href : decorateAttentionNavigation(href,value.targets),completed); }, []);
   return { onNavigate: useCallback((href: string) => navigate(href),[navigate]), complete: useCallback((href: string) => navigate(href,true),[navigate]),
     selectTab: useCallback((root: string) => { const value = latest.current; if (value.focused) value.context?.selectTab(value.key,value.scopeKey,root); },[]),
     reselectTab: useCallback((root: string) => { const value = latest.current; if (value.focused) value.context?.reselectTab(value.key,value.scopeKey,root); },[]),

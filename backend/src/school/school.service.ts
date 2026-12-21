@@ -156,7 +156,7 @@ export function notificationSchoolContextQuery(notificationId: string | Expressi
         THEN notification.attention_school_id
       WHEN notification.dedupe_key ~* '^event:[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
         THEN (SELECT event.school_id FROM event_outbox event
-          WHERE event.id::text=substring(notification.dedupe_key FROM 7))
+          WHERE event.id=substring(notification.dedupe_key FROM 7)::uuid)
       WHEN notification.metadata->>'notice_recipient_id' ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$'
         THEN (SELECT recipient.school_id FROM school_notice_recipients recipient
           WHERE recipient.id=(notification.metadata->>'notice_recipient_id')::uuid)
@@ -478,6 +478,7 @@ const schoolClosureDeleteSchema = z.object({
 const notificationPageSchema = z.object({
   limit: z.coerce.number().int().min(1).max(100).default(50),
   cursor: z.string().trim().min(1).max(512).optional(),
+  trail: z.literal("1").optional(),
 });
 const actionLabels: Record<string, string> = {
   submitted: "Submitted", document_added: "Document added", clarification_requested: "Clarification requested",
@@ -1912,18 +1913,21 @@ export class SchoolService {
     return changeBellPreferences(this.db,user.id,input);
   }
 
-  async notifications(user: AuthUser, rawPage: { limit?: string | undefined; cursor?: string | undefined } = {}) {
+  async notifications(user: AuthUser, rawPage: { limit?: string | undefined; cursor?: string | undefined; trail?: string | undefined } = {}) {
     const page = notificationPageSchema.parse(rawPage);
+    const trailRequested = page.trail === "1";
+    const emptyTrail = { school_id: user.active_school_id ?? null, targets: [] };
     if (user.active_school_id && await assignedWorkOnly(this.db, user.active_school_id, user.id))
-      return { results: [], unread_count: 0, unread_update_count: 0, next_cursor: null };
+      return { results: [], unread_count: 0, unread_update_count: 0, next_cursor: null,
+        ...(trailRequested ? { unread_trail: emptyTrail } : {}) };
     const after = notificationCursor(page.cursor);
     // Unread authorization is needed for the exact count regardless of page.
     // Evaluate it once in this statement, then reuse those IDs in the page.
     // Read history still uses the same current predicate before its page limit.
     // One client/snapshot avoids parallel page/count fanout and duplicate checks.
-    const selected = (await sql<NotificationBellRow & { unread_count: string; unread_update_count: string }>`
+    const selected = (await sql<NotificationBellRow & { unread_count: string; unread_update_count: string; trail_targets?: Array<{ id: string; link: string; title: string; attention_eligible: boolean; student_id: string | null; count: number }> }>`
       WITH ${bellPreferencesFor(user.id)}, visible_unread AS MATERIALIZED (
-        SELECT id,attention_eligible FROM notifications
+        SELECT id,attention_eligible${trailRequested ? sql`,link,title,created_at,metadata->>'student_id' AS student_id` : sql``} FROM notifications
         WHERE recipient_id=${user.id}::uuid AND read_at IS NULL
           AND ${bellPreferenceAdmits}
           AND notification_is_currently_visible(id,${user.id}::uuid)
@@ -1939,8 +1943,25 @@ export class SchoolService {
         SELECT count(*)::text AS unread_count,
           count(*) FILTER (WHERE NOT attention_eligible)::text AS unread_update_count
         FROM visible_unread
-      ) SELECT visible_page.*,unread_total.unread_count,unread_total.unread_update_count
+      )${trailRequested ? sql`, trail_targets AS (
+        SELECT COALESCE(jsonb_agg(jsonb_build_object(
+          'id', target.id, 'link', target.link, 'title', target.title,
+          'attention_eligible', target.attention_eligible, 'student_id', target.student_id,
+          'count', target.target_count
+        ) ORDER BY target.created_at DESC, target.id DESC),'[]'::jsonb) AS targets
+        FROM (
+          SELECT DISTINCT ON (unread.link,unread.student_id,unread.attention_eligible)
+            unread.*,count(*) OVER (PARTITION BY unread.link,unread.student_id,unread.attention_eligible)::int AS target_count
+          FROM visible_unread unread
+          JOIN LATERAL (${notificationSchoolContextQuery(sql<string>`unread.id`)}) context ON
+            context.school_id=${user.active_school_id ?? null}::uuid
+          WHERE unread.link IS NOT NULL AND unread.link LIKE '/%'
+          ORDER BY unread.link,unread.student_id,unread.attention_eligible,unread.created_at DESC,unread.id DESC
+        ) target
+      )` : sql``} SELECT visible_page.*,unread_total.unread_count,unread_total.unread_update_count
+        ${trailRequested ? sql`,trail_targets.targets AS trail_targets` : sql``}
         FROM unread_total LEFT JOIN visible_page ON true
+        ${trailRequested ? sql`CROSS JOIN trail_targets` : sql``}
         ORDER BY visible_page.created_at DESC,visible_page.id DESC
     `.execute(this.db)).rows;
     const rows = selected.filter(row => row.id !== null).map(row => ({
@@ -1952,6 +1973,7 @@ export class SchoolService {
       results,
       unread_count: Number(selected[0]?.unread_count ?? 0),
       unread_update_count: Number(selected[0]?.unread_update_count ?? 0),
+      ...(trailRequested ? { unread_trail: { school_id: user.active_school_id ?? null, targets: selected[0]?.trail_targets ?? [] } } : {}),
       next_cursor: rows.length > page.limit && results.length
         ? encodeNotificationCursor(results[results.length - 1]!)
         : null,

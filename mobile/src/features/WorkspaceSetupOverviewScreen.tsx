@@ -18,11 +18,11 @@ export function WorkspaceSetupOverviewScreen({onNavigate}:DomainScreenProps){
     {session.environment.unavailable?<Empty title="This Simulation is unavailable" message="Recover the selected world or return to Live before opening campus setup."/>:query.isPending?<Loading label="Loading your setup responsibilities…"/>:query.isError||!overview?<Empty title="Campus setup access could not be confirmed" message={query.error?.message??'Your current responsibilities do not include campus configuration.'} onRetry={refresh}/>:<>
       {overview.foundation.length ? <Section title="Setup tools"><ListGroup inset>
         {overview.foundation.map(({ item, detail, icon }, index) => <Row key={item.key} variant="plain" separator={index > 0}
-          icon={icon} iconDestination={item.href} title={item.label} detail={detail} onPress={() => onNavigate(item.href)} />)}
+          icon={icon} iconDestination={item.href} title={item.label} detail={detail} attentionHref={item.href} onPress={() => onNavigate(item.href)} />)}
       </ListGroup></Section> : null}
       {overview.capabilities ? <Section title="Guided setup"><ListGroup inset>
-        <Row variant="plain" icon="settings" title="Review capabilities" detail="See what is ready and choose what to set up next" onPress={() => onNavigate(overview.capabilities!.href)} />
-        <Row variant="plain" separator icon="building" title="Build your whole campus" detail="Start with a layout and the places you use" onPress={() => onNavigate('/more/setup/whole-campus')} />
+        <Row variant="plain" icon="settings" title="Review capabilities" detail="See what is ready and choose what to set up next" attentionHref={overview.capabilities!.href} onPress={() => onNavigate(overview.capabilities!.href)} />
+        <Row variant="plain" separator icon="building" title="Build your whole campus" detail="Start with a layout and the places you use" attentionHref={'/more/setup/whole-campus'} onPress={() => onNavigate('/more/setup/whole-campus')} />
       </ListGroup></Section> : !overview.foundation.length ? <Empty title="No setup work is assigned" /> : null}
     </>}
   </Page>;

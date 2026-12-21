@@ -153,7 +153,7 @@ function AreaDestination({ href, onNavigate }: { href: string; onNavigate: (href
       <Notice message="Conversations become available when you have communication responsibilities and connected contacts." />
       {resolved.more.setup.some(item => item.href === '/more/setup/responsibilities') ? <Button title="Review communication responsibilities" kind="secondary" onPress={() => onNavigate('/more/setup/responsibilities')} /> : null}
     </> : null}
-    {surfaces.length ? <ListGroup inset>{surfaces.map((item, index) => <Row key={`${item.key}:${item.href}`} variant="plain" separator={index > 0} icon={iconForDestination(item.href, area?.icon ?? item.key)} iconDestination={item.href} title={item.label} detail={item.description} onPress={() => onNavigate(item.href)} />)}</ListGroup>
+    {surfaces.length ? <ListGroup inset>{surfaces.map((item, index) => <Row key={`${item.key}:${item.href}`} variant="plain" separator={index > 0} icon={iconForDestination(item.href, area?.icon ?? item.key)} iconDestination={item.href} title={item.label} detail={item.description} attentionHref={item.href} onPress={() => onNavigate(item.href)} />)}</ListGroup>
       : <Empty title={destination.state === 'landing' ? 'No available work' : 'This screen is not available yet'} message={destination.state === 'landing' ? 'There is no work available here through your current responsibilities.' : 'This destination has no current app screen.'} />}
   </Page>;
 }

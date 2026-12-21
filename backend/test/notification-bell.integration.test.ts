@@ -126,6 +126,28 @@ async function calendarNotification(user: AuthUser, schoolId: string, sourceId: 
 }
 
 describe.skipIf(!enabled)('Notification bell real PostgreSQL list/count parity', () => {
+  it('returns a complete scoped unread route trail independently of the bell page and removes opened records', async () => {
+    const f = await fixture();
+    const first = await notification(f.guardian, { title: 'Earlier campus update', metadata: { student_id: f.childId } });
+    const latest = await notification(f.guardian, { title: 'Newer campus update', metadata: { student_id: f.childId }, createdAt: '2026-10-31T10:00:03.000Z' });
+    await notification(f.guardian, { title: 'Account-only update' });
+    await notification(f.guardian, { title: 'Foreign source', metadata: { student_id: f.foreignChildId } });
+    await notification(f.guardian, { title: 'Read history', metadata: { student_id: f.childId }, read: true });
+    const calendar = await calendarNotification(f.guardian, f.schoolId, await calendarTopic(f.schoolId));
+    const actor = { ...f.guardian, active_school_id: f.schoolId };
+    const readers = new SchoolService(db, new SchoolEventService(db), {} as StaffCoverageReconciliationPort);
+    const projection = await readers.notifications(actor, { limit: '1', trail: '1' });
+    expect(projection.results).toHaveLength(1);
+    expect(projection.unread_count).toBe(4);
+    expect(projection.unread_trail).toEqual({ school_id: f.schoolId, targets: expect.arrayContaining([
+      expect.objectContaining({ id: latest.id, count: 2, student_id: f.childId }),
+      expect.objectContaining({ id: calendar.id, count: 1, attention_eligible: true }),
+    ]) });
+    expect(projection.unread_trail?.targets).toHaveLength(2);
+    await readers.markNotificationRead(actor, latest.id);
+    expect((await readers.notifications(actor, {limit:'1',trail:'1'})).unread_trail?.targets).toContainEqual(expect.objectContaining({ id: first.id, count: 1 }));
+    expect((await readers.notifications({ ...actor, active_school_id: f.otherSchoolId }, {limit:'1',trail:'1'})).unread_trail?.targets).toEqual([]);
+  });
   it('matches every keyset page with timestamp ties, interspersed invisible rows, read history and a global unread count after the final row', async () => {
     const f = await fixture(), visible: Array<{ id: string; created_at: Date; read_at: Date | null }> = [];
     for (let index = 0; index < 16; index++) {

@@ -26,6 +26,7 @@ import { ScreenBack } from '../ui/BackNavigation';
 import { workspaceWorkRecovery } from '../lib/workspace-work-recovery';
 import { attendanceWorkDestination } from '../lib/attendance-work-destination';
 import { Icon, iconForDestination } from '../ui/Icon';
+import { AttentionDot, useNotificationTrail } from '../ui/NotificationTrail';
 import { useTheme } from '../ui/theme';
 import { themeRadii } from '../ui/theme-tokens';
 import type { CampusSceneDirectory, CampusScenePublished } from '../../../packages/contracts/src/campus-scenes/contracts';
@@ -299,6 +300,7 @@ function Choice<T extends string>({ label, options, value, onChange }: { label: 
 
 function WorkRow({ item, onNavigate, timeZone, separator = false }: { item: WorkspaceWorkItem; onNavigate: Navigate; timeZone: string; separator?: boolean }) {
   const { colors } = useTheme();
+  const unread = useNotificationTrail().count([item.href]);
   const [wide, setWide] = useState(false);
   const kind = item.kind === 'request' ? 'Request' : item.kind === 'offer' ? 'Offer' : 'Task';
   const due = item.due_label ?? (item.due_at ? `Due ${workspaceDateLabel(item.due_at, { timeZone, time: true })}` : null);
@@ -307,7 +309,7 @@ function WorkRow({ item, onNavigate, timeZone, separator = false }: { item: Work
   const subject = item.subject_label && item.subject_label !== item.title && item.subject_label !== item.detail ? item.subject_label : null;
   const tone = item.urgency === 'overdue' || item.urgency === 'critical' ? colors.danger : item.urgency === 'due_soon' ? colors.warning : colors.muted;
   const action = <View style={styles.workAction}><Text style={[styles.actionText, { color: colors.link }]}>{item.action_label}</Text><Icon name="arrow" size={16} /></View>;
-  return <Pressable onLayout={event => setWide(event.nativeEvent.layout.width > 600)} accessibilityRole="button" accessibilityLabel={[kind, ...metadata, item.title, subject, item.detail, owner, item.source_label, item.action_label].filter(Boolean).join(', ')} onPress={() => onNavigate(item.href)} style={({ pressed }) => [styles.workRow, { borderTopWidth: separator ? StyleSheet.hairlineWidth : 0, borderColor: colors.border, opacity: pressed ? 0.7 : 1 }]}>
+  return <Pressable onLayout={event => setWide(event.nativeEvent.layout.width > 600)} accessibilityRole="button" accessibilityLabel={[kind, ...metadata, item.title, subject, item.detail, owner, item.source_label, item.action_label, unread ? 'New update' : null].filter(Boolean).join(', ')} onPress={() => onNavigate(item.href)} style={({ pressed }) => [styles.workRow, { borderTopWidth: separator ? StyleSheet.hairlineWidth : 0, borderColor: colors.border, opacity: pressed ? 0.7 : 1 }]}>
     <View style={[styles.workIcon, wide && styles.workIconWide]}><Icon name={iconForDestination(item.href, item.kind === 'request' ? 'request' : item.kind === 'offer' ? 'offer' : 'task')} destination={item.href} size={28} /></View>
     <View style={styles.workBody}>
       <Text style={[styles.rowTitle, { color: colors.ink }]}>{item.title}</Text>
@@ -318,7 +320,7 @@ function WorkRow({ item, onNavigate, timeZone, separator = false }: { item: Work
       {item.source_label ? <Text style={[styles.source, { color: colors.muted }]}>{workCategoryLabel(item)}</Text> : null}
       {!wide ? action : null}
     </View>
-    {wide ? <View style={styles.workDesktopAction}>{action}</View> : null}
+    <AttentionDot count={unread} />{wide ? <View style={styles.workDesktopAction}>{action}</View> : null}
   </Pressable>;
 }
 
@@ -421,13 +423,16 @@ function Work({ manifest, onNavigate, selectedWorkId }: { manifest: WorkspaceMan
   </>;
 }
 
-function DirectoryRow({ title, detail, icon, iconDestination, count, separator, onPress }: { title: string; detail?: string | null; icon: string; iconDestination?: string; count?: number; separator?: boolean; onPress: () => void }) {
+function DirectoryRow({ title, detail, icon, iconDestination, count, separator, onPress, attentionRoutes }: { title: string; detail?: string | null; icon: string; iconDestination?: string; count?: number; separator?: boolean; onPress: () => void; attentionRoutes?: readonly string[] }) {
   const { colors } = useTheme();
-  return <Pressable accessibilityRole="button" accessibilityLabel={[`Open ${title}`, detail, count ? `${countLabel(count, 'item')} ${count === 1 ? 'needs' : 'need'} attention` : null].filter(Boolean).join(', ')} onPress={onPress} style={({ pressed }) => [styles.directoryRow, { borderTopWidth: separator ? StyleSheet.hairlineWidth : 0, borderColor: colors.border, opacity: pressed ? .7 : 1 }]}><View style={styles.directoryIcon}><Icon name={icon} size={30} destination={iconDestination} /></View><View style={styles.directoryBody}><Text style={[styles.rowTitle, { color: colors.ink }]}>{title}</Text>{detail ? <Text style={[styles.body, { color: colors.muted }]}>{detail}</Text> : null}</View>{count ? <Text style={[styles.attentionCount, { color: colors.warning, backgroundColor: colors.warningSoft }]}>{count}</Text> : null}<Icon name="arrow" size={17} muted /></Pressable>;
+  const trail = useNotificationTrail();
+  const unread = trail.count(attentionRoutes ?? (iconDestination ? [iconDestination] : []));
+  return <Pressable accessibilityRole="button" accessibilityLabel={[`Open ${title}`, detail, count ? `${countLabel(count, 'item')} ${count === 1 ? 'needs' : 'need'} attention` : null, unread ? `${unread} unread updates` : null].filter(Boolean).join(', ')} onPress={onPress} style={({ pressed }) => [styles.directoryRow, { borderTopWidth: separator ? StyleSheet.hairlineWidth : 0, borderColor: colors.border, opacity: pressed ? .7 : 1 }]}><View style={styles.directoryIcon}><Icon name={icon} size={30} destination={iconDestination} /></View><View style={styles.directoryBody}><Text style={[styles.rowTitle, { color: colors.ink }]}>{title}</Text>{detail ? <Text style={[styles.body, { color: colors.muted }]}>{detail}</Text> : null}</View><AttentionDot count={unread} />{count ? <Text style={[styles.attentionCount, { color: colors.warning, backgroundColor: colors.warningSoft }]}>{count}</Text> : null}<Icon name="arrow" size={17} muted /></Pressable>;
 }
 
 function Areas({ manifest, onNavigate }: { manifest: WorkspaceManifest; onNavigate: Navigate }) {
   const { environment, memberships, onboarding, publicDemo } = useSession();
+  const trail = useNotificationTrail();
   const schoolId = manifest.context.institution_id;
   const hasStartingPoints = environment.mode === 'live' && !environment.unavailable && !publicDemo
     && (onboarding?.selected_goal_count ?? 0) > 0
@@ -436,12 +441,12 @@ function Areas({ manifest, onNavigate }: { manifest: WorkspaceManifest; onNaviga
     { staleTime: 0, refetchInterval: false });
   const { primary, more } = groupStartingAreas(manifest.areas, hasStartingPoints && !setup.isError ? setup.data : undefined, schoolId);
   const list = (areas: readonly WorkspaceArea[]) => <ListGroup inset>
-    {areas.map((area, index) => <DirectoryRow key={area.key} separator={index > 0} title={area.label} detail={area.description} count={area.attention_count} icon={iconForDestination(area.href, area.icon ?? area.key)} iconDestination={area.href} onPress={() => onNavigate(area.href)} />)}
+    {areas.map((area, index) => <DirectoryRow key={area.key} separator={index > 0} title={area.label} detail={area.description} count={area.attention_count} icon={iconForDestination(area.href, area.icon ?? area.key)} iconDestination={area.href} attentionRoutes={[area.href, ...area.surfaces.map(surface => surface.href)]} onPress={() => onNavigate(area.href)} />)}
   </ListGroup>;
   if (!manifest.areas.length) return <Empty title="No areas available" message="Campus areas appear when your access is set up." />;
   return <>
     {primary.length ? list(primary) : null}
-    {more.length ? <Disclosure title="More available areas">{list(more)}</Disclosure> : null}
+    {more.length ? <Disclosure title="More available areas" attentionCount={trail.count(more.flatMap(area => [area.href, ...area.surfaces.map(surface => surface.href)]))}>{list(more)}</Disclosure> : null}
   </>;
 }
 

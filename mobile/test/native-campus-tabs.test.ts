@@ -38,3 +38,10 @@ test('expanded phone chat hides the native dock and busy actions cannot toggle A
  const off=tree({assistant:false});assert.equal(off.triggers.find(item=>item.props.name==='(assistant)')!.props.hidden,true);
  assert.equal(off.triggers.filter(item=>item.props.name!=='(assistant)').length,4);
 });
+test('native tabs retain Work counts and only show unread dots on destinations with new updates',()=>{
+ const {triggers}=tree({attentionTabs:{'/areas':2,'/more':1}});
+ const badge=(name:string)=>(React.Children.toArray(triggers.find(item=>item.props.name===name)!.props.children) as React.ReactElement<any>[]).find(child=>child.type===NativeTabs.Trigger.Badge);
+ assert.equal(badge('work')?.props.children,'7');
+ assert.ok(badge('areas'));assert.ok(badge('more'));assert.equal(badge('today'),undefined);
+ assert.ok(!React.Children.toArray(tree({attentionTabs:{'/areas':0}}).triggers.find(item=>item.props.name==='areas')!.props.children).some(child=>(child as React.ReactElement<any>).type===NativeTabs.Trigger.Badge));
+});

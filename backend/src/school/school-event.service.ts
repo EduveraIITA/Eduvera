@@ -52,6 +52,7 @@ interface EventEnvelope {
   aggregate_type: string;
   aggregate_id: string;
   audience_user_ids: string[];
+  notification_user_ids?: string[];
   payload: unknown;
   created_at: Date | string;
 }
@@ -66,6 +67,7 @@ interface ReplayRow {
   aggregate_type: string | null;
   aggregate_id: string | null;
   audience_user_ids: string[] | null;
+  notification_user_ids: string[] | null;
   payload: unknown;
   created_at: Date | string | null;
 }
@@ -79,6 +81,7 @@ interface BrokerDrainRow {
   aggregate_type: string | null;
   aggregate_id: string | null;
   audience_user_ids: string[] | null;
+  notification_user_ids: string[] | null;
   payload: unknown;
   created_at: Date | string | null;
 }
@@ -1122,7 +1125,13 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
       ), replay_events AS MATERIALIZED (
         SELECT event.id, event.delivery_sequence AS sequence, event.school_id,
           event.event_type, event.aggregate_type, event.aggregate_id,
-          event.audience_user_ids, event.payload, event.created_at
+          event.audience_user_ids,
+          CASE WHEN ${client.userId}::uuid = ANY(event.notification_user_ids) OR EXISTS (
+            SELECT 1 FROM notifications notification
+            WHERE notification.recipient_id = ${client.userId}::uuid
+              AND notification.dedupe_key = 'event:' || event.id::text
+          ) THEN ARRAY[${client.userId}::uuid] ELSE ARRAY[]::uuid[] END AS notification_user_ids,
+          event.payload, event.created_at
         FROM event_outbox event CROSS JOIN bounds
         WHERE ${afterSequence} >= bounds.replay_floor::bigint
           AND ${afterSequence} <= bounds.published_max::bigint
@@ -1138,7 +1147,7 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
       )
       SELECT bounds.replay_floor, bounds.published_max,
         event.id, event.sequence, event.school_id, event.event_type,
-        event.aggregate_type, event.aggregate_id, event.audience_user_ids,
+        event.aggregate_type, event.aggregate_id, event.audience_user_ids, event.notification_user_ids,
         event.payload, event.created_at
       FROM bounds LEFT JOIN replay_events event ON true
       ORDER BY event.sequence NULLS LAST
@@ -1162,6 +1171,7 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
             aggregate_type: row.aggregate_type,
             aggregate_id: row.aggregate_id,
             audience_user_ids: row.audience_user_ids ?? [],
+            notification_user_ids: row.notification_user_ids ?? [],
             payload: row.payload,
             created_at: row.created_at,
           }]
@@ -1329,6 +1339,14 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
             event.event_type, event.aggregate_type, event.aggregate_id,
             event.payload, event.created_at,
             ARRAY(
+              SELECT recipient.user_id FROM unnest(event.audience_user_ids) recipient(user_id)
+              WHERE recipient.user_id = ANY(event.notification_user_ids) OR EXISTS (
+                SELECT 1 FROM notifications notification
+                WHERE notification.recipient_id = recipient.user_id
+                  AND notification.dedupe_key = 'event:' || event.id::text
+              )
+            ) AS notification_user_ids,
+            ARRAY(
               SELECT candidate.user_id
               FROM unnest(event.audience_user_ids) candidate(user_id)
               WHERE event_user_is_authorized(
@@ -1346,7 +1364,7 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
         )
         SELECT bounds.published_max, event.id, event.sequence, event.school_id,
           event.event_type, event.aggregate_type, event.aggregate_id,
-          event.audience_user_ids, event.payload, event.created_at
+          event.audience_user_ids, event.notification_user_ids, event.payload, event.created_at
         FROM bounds LEFT JOIN batch event ON true
         ORDER BY event.sequence NULLS LAST
       `.execute(this.db);
@@ -1365,6 +1383,7 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
               aggregate_type: row.aggregate_type,
               aggregate_id: row.aggregate_id,
               audience_user_ids: row.audience_user_ids ?? [],
+              notification_user_ids: row.notification_user_ids ?? [],
               payload: row.payload,
               created_at: row.created_at,
             }]
@@ -1842,6 +1861,7 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
       aggregate_id: event.aggregate_id,
       school_id: event.school_id,
       namespace_id: namespaceId,
+      ...(event.notification_user_ids?.includes(client.userId) ? { notification_changed: true } : {}),
       payload: parsePayload(event.payload),
       created_at: event.created_at instanceof Date ? event.created_at.toISOString() : event.created_at,
     }, sequence);

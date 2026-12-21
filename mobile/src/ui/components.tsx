@@ -14,6 +14,7 @@ import { NativeScreenInsetsProvider, useNativeScreenInsets } from './native-scre
 import { campusKeyboardOverlap } from '../lib/campus-workspace-layout';
 import { adjustedRevealOffset, revealIsVisible } from '../lib/scroll-reveal';
 import { usePageNavigationTitle } from './BackNavigation';
+import { AttentionDot, NotificationDestinationCue, useNotificationTrail } from './NotificationTrail';
 
 const PageScrollContext = createContext<() => void>(() => {});
 export function usePageScroll() { return useContext(PageScrollContext); }
@@ -88,7 +89,7 @@ export function Page({ title, navigationTitle = title, subtitle, header, childre
       scrollEventThrottle={scrollReveal ? 16 : undefined}
       contentContainerStyle={[styles.page, scrollClearance ? { paddingBottom: styles.page.paddingBottom + scrollClearance } : null, revealHeight > 0 && viewportHeight > 0 ? { minHeight: viewportHeight + revealHeight } : null]}>
       {scrollReveal && revealHeight > 0 ? <View style={{ height: revealHeight, marginHorizontal: -20, marginTop: -20, marginBottom: 20, overflow: 'hidden' }}>{scrollReveal.content}</View> : null}
-      <View style={[styles.content, { maxWidth }]}>{header !== undefined ? header : defaultTitle}{header === undefined && subtitle ? <Text style={[styles.subtitle, { color: colors.muted }]}>{subtitle}</Text> : null}{children}</View>
+      <View style={[styles.content, { maxWidth }]}>{header !== undefined ? header : defaultTitle}{header === undefined && subtitle ? <Text style={[styles.subtitle, { color: colors.muted }]}>{subtitle}</Text> : null}<NotificationDestinationCue />{children}</View>
     </ScrollView></ScrollContainer>}
   </PageBody></NativeScreenInsetsProvider></NativePageSafeArea></PageScrollContext.Provider>;
 }
@@ -162,12 +163,15 @@ export function ListGroup({ children, inset = false, borderless = false }: React
   const { colors } = useTheme();
   return <View style={[styles.listGroup, { backgroundColor: colors.row, borderColor: colors.border, borderWidth: borderless ? 0 : 1, paddingHorizontal: inset ? 16 : 0 }]}>{children}</View>;
 }
-export function Row({ title, detail, status, statusTone = 'link', icon, iconDestination, onPress, children, variant = 'filled', separator = false }: React.PropsWithChildren<{ title: string; detail?: string | null; status?: string | null; statusTone?: 'link' | 'muted' | 'positive' | 'warning' | 'danger'; icon?: string; iconDestination?: string; onPress?: () => void; variant?: 'filled' | 'plain'; separator?: boolean;  }>) {
+export function Row({ title, detail, status, statusTone = 'link', icon, iconDestination, attentionHref, attentionUnread = false, onPress, children, variant = 'filled', separator = false }: React.PropsWithChildren<{ title: string; detail?: string | null; status?: string | null; statusTone?: 'link' | 'muted' | 'positive' | 'warning' | 'danger'; icon?: string; iconDestination?: string; attentionHref?: string; attentionUnread?: boolean; onPress?: () => void; variant?: 'filled' | 'plain'; separator?: boolean;  }>) {
   const { colors } = useTheme();
+  const trail = useNotificationTrail();
+  const href = attentionHref ?? iconDestination;
+  const unread = Math.max(attentionUnread ? 1 : 0, onPress && href ? trail.count([href]) : 0);
   const plain = variant === 'plain';
-  const contents = <>{icon ? <View style={styles.rowIcon}><Icon name={icon} size={28} destination={iconDestination} /></View> : null}<View style={styles.rowContent}><Text style={[styles.rowTitle, { color: colors.ink }]}>{title}</Text>{detail ? <Text style={[styles.detail, { color: colors.muted }]}>{detail}</Text> : null}{status ? <Text style={[styles.status, { color: colors[statusTone] }]}>{status}</Text> : null}{children}</View>{onPress ? <Icon name="chevron" size={18} muted /> : null}</>;
+  const contents = <>{icon ? <View style={styles.rowIcon}><Icon name={icon} size={28} destination={iconDestination} /></View> : null}<View style={styles.rowContent}><Text style={[styles.rowTitle, { color: colors.ink }]}>{title}</Text>{detail ? <Text style={[styles.detail, { color: colors.muted }]}>{detail}</Text> : null}{status ? <Text style={[styles.status, { color: colors[statusTone] }]}>{status}</Text> : null}{children}</View><AttentionDot count={unread} />{onPress ? <Icon name="chevron" size={18} muted /> : null}</>;
   const rowStyle = [styles.row, plain && styles.plainRow, { backgroundColor: plain ? 'transparent' : colors.row, borderColor: colors.border, borderTopWidth: separator ? StyleSheet.hairlineWidth : 0 }];
-  return onPress ? <Pressable accessibilityRole="button" onPress={onPress} style={({ pressed }) => [...rowStyle, { opacity: pressed ? 0.7 : 1 }]}>{contents}</Pressable> : <View style={rowStyle}>{contents}</View>;
+  return onPress ? <Pressable accessibilityRole="button" accessibilityHint={unread ? `${unread} unread ${unread === 1 ? 'update' : 'updates'}` : undefined} onPress={onPress} style={({ pressed }) => [...rowStyle, { opacity: pressed ? 0.7 : 1 }]}>{contents}</Pressable> : <View style={rowStyle}>{contents}</View>;
 }
 export function Button({ title, onPress, kind = 'primary', busy, disabled, }: { title: string; onPress: () => void; kind?: 'primary' | 'secondary' | 'danger'; busy?: boolean; disabled?: boolean;   }) {
   const { colors } = useTheme();

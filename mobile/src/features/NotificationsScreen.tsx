@@ -9,6 +9,7 @@ import { Disclosure } from '../ui/DomainControls';
 import { useTheme } from '../ui/theme';
 import { parseNotificationPreferences, routineNotificationCategories, type RoutineNotificationCategory } from '../../../packages/contracts/src/notification-preferences';
 import { isInternalHref } from '../lib/api-policy';
+import { NOTIFICATION_CHROME_PATH } from '../lib/notification-trail';
 import { canRetainScopedRead } from '../lib/scoped-read-policy';
 import { Button, Empty, ListGroup, Loading, Notice, Page, Row } from '../ui/components';
 
@@ -73,7 +74,7 @@ function NotificationList({ onNavigate }: Props) {
   const readOnlyPreferences = confirmed?.editable === false;
   const refreshReadState = () => Promise.all([
     client.invalidateQueries({ queryKey: ['campus', scopeKey, 'notifications'] }),
-    client.invalidateQueries({ queryKey: ['campus', scopeKey, '/api/v1/notifications/?limit=1'] }),
+    client.invalidateQueries({ queryKey: ['campus', scopeKey, NOTIFICATION_CHROME_PATH] }),
   ]);
   async function savePreference(category: RoutineNotificationCategory, visible: boolean) {
     if (saving.current || marking.current || !confirmed || readOnlyPreferences || environment.unavailable) return;
@@ -98,7 +99,7 @@ function NotificationList({ onNavigate }: Props) {
       // Start from page one so filtered keyset pages and unread counts agree.
       await Promise.all([
         client.resetQueries({ queryKey: ['campus', scopeKey, 'notifications'], exact: true }),
-        client.invalidateQueries({ queryKey: ['campus', scopeKey, '/api/v1/notifications/?limit=1'] }),
+        client.invalidateQueries({ queryKey: ['campus', scopeKey, NOTIFICATION_CHROME_PATH] }),
       ]);
     } catch {
       try { context?.assertCurrent(); } catch { return; }
@@ -224,7 +225,7 @@ function NotificationList({ onNavigate }: Props) {
       : query.isPending ? <Loading /> : query.isError && !retained ? <Empty title="Notifications could not load" message={query.error.message} onRetry={() => void query.refetch()} />
         : !items.length ? <Empty title="You’re all caught up" message="New messages and updates about your campus work will appear here." />
           : <ListGroup inset>{items.map((item, index) => <Row key={item.id} variant="plain" separator={index > 0} title={item.title} detail={[item.body, when(item.created_at)].filter(Boolean).join('\n')}
-            status={item.read_at ? undefined : item.attention_eligible ? 'Needs attention' : 'Unread'} icon={item.kind === 'attendance' ? 'attendance' : item.kind === 'leave' ? 'calendar' : 'notifications'}
+            attentionUnread={!item.read_at} status={item.read_at ? undefined : item.attention_eligible ? 'Needs attention' : !isInternalHref(item.link) ? 'Unread' : undefined} icon={item.kind === 'attendance' ? 'attendance' : item.kind === 'leave' ? 'calendar' : 'notifications'}
             onPress={isInternalHref(item.link) ? () => open(item) : undefined} />)}</ListGroup>}
     {retained && query.hasNextPage ? <Button title={query.isFetchNextPageError ? 'Retry earlier updates' : 'Earlier updates'} kind="secondary" busy={query.isFetchingNextPage} onPress={() => { loadEarlier(); }} /> : null}
     {retained && query.isFetchNextPageError ? <Notice tone="danger" message="Earlier updates could not load. Your current list is still available." /> : null}

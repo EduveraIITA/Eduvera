@@ -2,6 +2,8 @@ import { Platform, Pressable, Text, useWindowDimensions, View } from 'react-nati
 import { Stack, useRootNavigationState } from 'expo-router';
 import { useSession } from '../auth/SessionProvider';
 import { useApi } from '../lib/query';
+import { NOTIFICATION_CHROME_PATH, type NotificationChromeResponse } from '../lib/notification-trail';
+import { canRetainScopedRead } from '../lib/scoped-read-policy';
 import { focusedCampusRoute, type CampusNavigationState } from '../lib/back-policy';
 import { useCampusNavigation, useHeaderBack } from './BackNavigation';
 import { useReducedMotion } from './Motion';
@@ -20,8 +22,8 @@ export function DomainStack({ brandLabel, campusUtilities = true }: { brandLabel
   const destination = back.label.replace(/^Back to\s+/i, '').replace(/^./, letter => letter.toLocaleUpperCase());
   const name = brandLabel ?? session.memberships.find(item => item.school_id === session.schoolId)?.school_name ?? 'Your campus';
   const crest = name.split(/\s+/).filter(Boolean).map(word => word[0]).join('').slice(0, 3).toUpperCase();
-  const notifications = useApi<{ unread_count: number }>(session.schoolId ? '/api/v1/notifications/?limit=1' : null);
-  const unread = notifications.data?.unread_count;
+  const notifications = useApi<NotificationChromeResponse>(session.schoolId ? NOTIFICATION_CHROME_PATH : null);
+  const unread = !session.environment.unavailable && canRetainScopedRead(notifications.data, notifications.error) ? notifications.data?.unread_count : 0;
   return <Stack screenOptions={({ route }) => {
     const active = route.key === focusedKey, customBack = active && back.visible && (Platform.OS !== 'ios' || back.custom || back.disabled);
     const backControl = <StackBackControl back={back} />;

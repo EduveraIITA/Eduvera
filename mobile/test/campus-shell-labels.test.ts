@@ -1,3 +1,4 @@
+import * as notificationTrail from '../src/lib/notification-trail';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -27,6 +28,7 @@ function shell(width: number,height: number,expanded = false,isPad = width > 700
   const active = options.assistantActive ?? expanded;
   const flatten = (value: unknown): Record<string,unknown> => Array.isArray(value) ? Object.assign({},...value.map(flatten)) : value && typeof value === 'object' ? value as Record<string,unknown> : {};
   const dependencies: Record<string,unknown> = {
+    '../lib/notification-trail':notificationTrail,'./NotificationTrail':{NotificationTrailProvider:Symbol('NotificationTrailProvider'),AttentionDot:()=>null},
     'react': { useMemo: (read: () => unknown) => read(),useState: (value: unknown) => { const index = states.length; const initial = index === 2 ? options.barHeight ?? value : index === 6 ? options.compactHeight ?? value : value; states.push(initial); return [initial,(next: unknown) => { states[index] = typeof next === 'function' ? next(states[index]) : next; }]; },useRef: (value: unknown) => ({ current: value }),useCallback: (fn:unknown) => fn,useEffect() {},useLayoutEffect() {} },'react/jsx-runtime': require('react/jsx-runtime'),
     'react-native': { View,Text,Pressable,ScrollView: Symbol('ScrollView'),Image: Symbol('Image'),Platform: { OS: 'ios',isPad },StyleSheet: { create: (value: unknown) => value,flatten,hairlineWidth: .5 },useWindowDimensions: () => ({ width,height }) },
     'expo-router': { Link: Symbol('Link'),Redirect: Symbol('Redirect'),Tabs,usePathname: () => options.href?.split('?')[0] ?? '/today',useUnstableGlobalHref: () => options.href ?? '/today',useGlobalSearchParams: () => ({}) },
@@ -82,7 +84,7 @@ test('the separate Assistant action toggles the same overlay, never app navigati
 });
 test('iOS names the Assistant tab for accessibility while keeping its visual label hidden', () => {
   const nativeTabs = readFileSync(path.join(root, 'src/ui/CampusTabs.ios.tsx'), 'utf8');
-  assert.match(nativeTabs, /<NativeTabs\.Trigger[^>]+accessibilityLabel=\{item\.label\}/);
+  assert.match(nativeTabs, /accessibilityLabel=\{props\.attentionTabs[^}]+: item\.label\}/);
   assert.match(nativeTabs, /<NativeTabs\.Trigger\.Label hidden=\{item\.name === '\(assistant\)'\}/);
 });
 test('compact Assistant keeps the app touchable and accessible; phone fullscreen hides native tabs',()=>{

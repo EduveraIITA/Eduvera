@@ -114,7 +114,7 @@ export function StaffCsvImportScreen({ href, schoolId, readPaused, occupiedCodes
     </Section> : receipt ? <Section title="Staff imported">
       <Notice tone="success" message={`${receipt.profiles.length} ${receipt.profiles.length === 1 ? 'Work Profile' : 'Work Profiles'} added to onboarding.`} />
       {receipt.profiles.slice((page - 1) * rowsPerPage, page * rowsPerPage).map(item =>
-        <Row key={item.profile_id} title={item.staff_code} detail={`CSV row ${item.row_number}`} onPress={() => onNavigate(`${directory}/${item.profile_id}`)} />)}
+        <Row key={item.profile_id} title={item.staff_code} detail={`CSV row ${item.row_number}`} attentionHref={`${directory}/${item.profile_id}`} onPress={() => onNavigate(`${directory}/${item.profile_id}`)} />)}
       <DomainPages page={page} hasMore={page * rowsPerPage < receipt.profiles.length} onChange={setPage} />
       <Button title="Back to staff directory" onPress={() => onNavigate(directory)} />
     </Section> : review ? <Section title="Review staff import">

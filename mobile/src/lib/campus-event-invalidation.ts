@@ -94,6 +94,7 @@ export function campusEventTargets(frame: CampusEventFrame, schoolId: string, na
   const family = frame.event.split('.', 1)[0]!;
   const refresh = [...explicit, ...(Object.hasOwn(familyDefaults, family) ? familyDefaults[family]! : [])];
   const targets = new Set<string>();
+  if (envelope.notification_changed === true) targets.add('notifications');
   for (const hint of refresh) {
     if (typeof hint === 'string' && Object.hasOwn(groups, hint)) for (const target of groups[hint]!) targets.add(target);
   }

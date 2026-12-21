@@ -31,6 +31,8 @@ import { Icon } from './Icon';
 import { AssistantMark } from './AssistantMark';
 import { Button, Empty, Loading, Page } from './components';
 import { useCampusNavigation, useHeaderBack } from './BackNavigation';
+import { NOTIFICATION_CHROME_PATH, notificationTrail, trailCount, type NotificationChromeResponse } from '../lib/notification-trail';
+import { NotificationTrailProvider, AttentionDot } from './NotificationTrail';
 
 /** Same current workspace and domain screens, with browser links and responsive chrome. */
 export function CampusShell() {
@@ -72,7 +74,9 @@ export function CampusShell() {
     event.preventDefault(); if (tabRoot) selectTab(tabRoot); else onNavigate(href);
   };
   const workspace = useApi<unknown>(session.schoolId ? '/api/v1/workspace' : null);
-  const notifications = useApi<{ unread_count: number }>('/api/v1/notifications/?limit=1');
+  const notifications = useApi<NotificationChromeResponse>(session.schoolId ? NOTIFICATION_CHROME_PATH : null);
+  const trail = useMemo(() => canRetainScopedRead(notifications.data, notifications.error) && !session.environment.unavailable
+    ? notificationTrail(notifications.data, session.schoolId) : [], [notifications.data, notifications.error, session.schoolId, session.environment.unavailable]);
   const preference = useApi<{ enabled: boolean }>(betaDestinationVisible('/areas/assistant') ? '/api/v1/auth/pro-features/' : null);
   const manifest = useMemo(() => {
     if (!workspace.data || !canRetainScopedRead(workspace.data, workspace.error) || !session.user || !session.schoolId) return null;
@@ -97,7 +101,12 @@ export function CampusShell() {
   const institution = manifest?.context.institution_label ?? session.memberships.find(item => item.school_id === session.schoolId)?.school_name ?? 'Your campus';
   const crest = institution.split(/\s+/).filter(Boolean).map(word => word[0]).join('').slice(0, 3).toUpperCase();
   const workCount = manifest?.work.counts?.needs_me ?? 0;
-  const unread = Number.isSafeInteger(notifications.data?.unread_count) ? notifications.data!.unread_count : 0;
+  const unread = !session.environment.unavailable && canRetainScopedRead(notifications.data, notifications.error) && Number.isSafeInteger(notifications.data?.unread_count) ? notifications.data!.unread_count : 0;
+  const directoryRoutes = [
+    ...(manifest?.areas.flatMap(area => [area.href, ...area.surfaces.map(surface => surface.href)]) ?? []),
+    ...(manifest?.more.groups?.length ? manifest.more.groups.flatMap(group => group.items.map(item => item.href)) : [...(manifest?.more.setup ?? []), ...(manifest?.more.other ?? [])].map(item => item.href)),
+  ];
+  const attentionTabs = Object.fromEntries(campusTabs.map(item => [item.href, trailCount(trail, [item.href])]));
   const assistant = betaDestinationVisible('/areas/assistant') && assistantPresentationPermitted(assistantEntryAvailable(session.environment,true,assistantPerspective(session.user,session.memberships,session.schoolId)),preference.data,preference.error instanceof ApiError ? preference.error.status : undefined);
   const destinations = campusTabs.filter(item => item.name !== '(assistant)' || desktop && assistant), physicalBottom = !(split && layout.axis === 'vertical');
   const dock = iosDockGeometry({ width: layout.app.width,height: dockHeight,bottom: safeInsets.bottom,left: safeInsets.left,right: safeInsets.right,count: destinations.length,physicalBottom,assistantBubble: !desktop && assistant,border: Platform.OS === 'web' ? 1 : 0 });
@@ -111,10 +120,10 @@ export function CampusShell() {
   const brand = <View accessibilityLabel={institution} style={styles.brand}><View style={[styles.crest, { backgroundColor: colors.action }]}><Text style={{ color: colors.onAction, fontSize: 11, fontWeight: '800' }}>{crest}</Text></View>{!detail || desktop || width >= 600 ? <Text numberOfLines={2} style={[styles.institution, { color: colors.ink }]}>{institution}</Text> : null}</View>;
   const nav = <View accessibilityRole="navigation" accessibilityLabel="Workspace" style={desktop ? styles.sideNavigation : [styles.bottomNavigation,{ maxWidth: undefined,paddingHorizontal: 0,gap: dock.gap }]}>{destinations.map(item => {
     const action = item.name === '(assistant)', selected = action ? assistantPresentation.active : root === item.href;
-    const button = <Pressable accessibilityLabel={item.label} accessibilityRole={action ? 'button' : 'tab'} accessibilityState={action ? { expanded: assistantPresentation.active } : { selected }} aria-current={!action && selected ? 'page' : undefined} onPress={action ? toggleAssistant : undefined} style={StyleSheet.flatten([desktop ? styles.sideItem : styles.tab,iosDock && !desktop ? { minHeight: dock.minimumTabHeight,minWidth: dock.minimumTargetWidth,paddingVertical: 4,borderRadius: dock.selectionRadius,borderCurve: 'continuous' } : undefined,{ backgroundColor: selected && (!iosDock || desktop) ? desktop ? session.environment.mode === 'simulation' ? colors.warningSoft : colors.sky : colors.row : 'transparent' }])}><View style={{ position: 'relative' }}>{item.icon ? <Icon name={item.icon} size={desktop ? 28 : 25} /> : <AssistantMark size={desktop ? 30 : 26} />}{item.href === '/work' && workCount > 0 ? <View style={[styles.badge,{ backgroundColor: colors.danger }]}><Text style={{ color: colors.onAction,fontSize: 10,fontWeight: '700' }}>{workCount > 99 ? '99+' : workCount}</Text></View> : null}</View><Text numberOfLines={desktop ? undefined : 1} adjustsFontSizeToFit={!desktop} minimumFontScale={.75} style={[desktop ? styles.sideLabel : styles.tabLabel,{ color: selected ? colors.link : colors.ink }]}>{item.label}</Text></Pressable>;
+    const button = <Pressable accessibilityLabel={attentionTabs[item.href] ? item.label + ', new updates' : item.label} accessibilityRole={action ? 'button' : 'tab'} accessibilityState={action ? { expanded: assistantPresentation.active } : { selected }} aria-current={!action && selected ? 'page' : undefined} onPress={action ? toggleAssistant : undefined} style={StyleSheet.flatten([desktop ? styles.sideItem : styles.tab,iosDock && !desktop ? { minHeight: dock.minimumTabHeight,minWidth: dock.minimumTargetWidth,paddingVertical: 4,borderRadius: dock.selectionRadius,borderCurve: 'continuous' } : undefined,{ backgroundColor: selected && (!iosDock || desktop) ? desktop ? session.environment.mode === 'simulation' ? colors.warningSoft : colors.sky : colors.row : 'transparent' }])}><View style={{ position: 'relative' }}>{item.icon ? <Icon name={item.icon} size={desktop ? 28 : 25} /> : <AssistantMark size={desktop ? 30 : 26} />}{item.href === '/work' && workCount > 0 ? <View style={[styles.badge,{ backgroundColor: colors.danger }]}><Text style={{ color: colors.onAction,fontSize: 10,fontWeight: '700' }}>{workCount > 99 ? '99+' : workCount}</Text></View> : attentionTabs[item.href] ? <View style={{ position: 'absolute', top: -2, right: -4 }}><AttentionDot count={attentionTabs[item.href]} /></View> : null}</View><Text numberOfLines={desktop ? undefined : 1} adjustsFontSizeToFit={!desktop} minimumFontScale={.75} style={[desktop ? styles.sideLabel : styles.tabLabel,{ color: selected ? colors.link : colors.ink }]}>{item.label}</Text></Pressable>;
     return action ? <View key={item.name} style={desktop ? undefined : { flex: 1 }}>{button}</View> : <Link key={item.name} href={tabHref(item.href) as Href} onPress={follow(tabHref(item.href),item.href)} asChild>{button}</Link>;
   })}</View>;
-  return <View style={{ flex: 1, minHeight: 0 }}>
+  return <NotificationTrailProvider targets={trail} currentHref={currentHref} directoryRoutes={directoryRoutes} scopeKey={session.scopeKey} onNavigate={onNavigate}><View style={{ flex: 1, minHeight: 0 }}>
     <View ref={shell} collapsable={false} {...(verifying && Platform.OS === 'web' ? { inert: true } : {})} pointerEvents={verifying ? 'none' : 'auto'} accessibilityElementsHidden={verifying} importantForAccessibility={verifying ? 'no-hide-descendants' : 'auto'} onLayout={({ nativeEvent: { layout } }) => { setShellFrame(previous => previous.width === layout.width && previous.height === layout.height ? previous : { ...previous,width: layout.width,height: layout.height }); measureShell(); }} style={[styles.frame, { backgroundColor: colors.canvas }]}>
       {sidebarVisible ? <SafeAreaView edges={['top','left','bottom']} style={styles.sidebarFrame}>
         <Glass style={[styles.sidebar, { borderColor: colors.border }]}>
@@ -140,7 +149,7 @@ export function CampusShell() {
           <View style={[styles.content, !iosDock && compactInset > 0 && { marginBottom: compactInset }]} onLayout={({ nativeEvent: { layout } }) => setPane(previous => previous.width === layout.width && previous.height === layout.height ? previous : { width: layout.width,height: layout.height })}>
             <View {...(assistantPresentation.active && fullscreen && Platform.OS === 'web' ? { inert: true } : {})} pointerEvents={assistantPresentation.active && fullscreen ? 'none' : 'auto'} accessibilityElementsHidden={assistantPresentation.active && fullscreen} importantForAccessibility={assistantPresentation.active && fullscreen ? 'no-hide-descendants' : 'auto'} style={{ flex: 1,minHeight: 0 }}>
               <OperatingPaneNavigationContext.Provider value={setPaneNavigationOwner}><OperatingPaneContext.Provider value={pane}><NativeTabInsetsContext.Provider value={!desktop && !hideWorkspaceNavigation}>
-                <NativeDockInsetsContext.Provider value={nativeDockInsets}><NativeDockMetricsContext.Provider value={reportNativeBar}><WorkspaceCampusProvider key={session.scopeKey} href={currentHref} campuses={manifest?.context.campuses ?? []} resourceManagement={Boolean(manifest?.areas.some(area => area.key === 'resources' && area.capabilities.includes('resources.manage')))}><CampusTabs key={session.scopeKey} hidden={hideWorkspaceNavigation} sidebar={desktop} blocked={verifying || tabSelectionBlocked} assistant={assistant} workCount={workCount} activeRoot={root} onTabPress={selectTab} onAssistantPress={toggleAssistant} /></WorkspaceCampusProvider></NativeDockMetricsContext.Provider></NativeDockInsetsContext.Provider>
+                <NativeDockInsetsContext.Provider value={nativeDockInsets}><NativeDockMetricsContext.Provider value={reportNativeBar}><WorkspaceCampusProvider key={session.scopeKey} href={currentHref} campuses={manifest?.context.campuses ?? []} resourceManagement={Boolean(manifest?.areas.some(area => area.key === 'resources' && area.capabilities.includes('resources.manage')))}><CampusTabs key={session.scopeKey} hidden={hideWorkspaceNavigation} sidebar={desktop} blocked={verifying || tabSelectionBlocked} assistant={assistant} workCount={workCount} attentionTabs={attentionTabs} activeRoot={root} onTabPress={selectTab} onAssistantPress={toggleAssistant} /></WorkspaceCampusProvider></NativeDockMetricsContext.Provider></NativeDockInsetsContext.Provider>
               </NativeTabInsetsContext.Provider></OperatingPaneContext.Provider></OperatingPaneNavigationContext.Provider>
             </View>
           </View>
@@ -151,7 +160,7 @@ export function CampusShell() {
       </View>
     </View>
     {verifying ? <View style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0, backgroundColor: colors.canvas }}><Page title={tabConfigurationBusy ? 'Updating Assistant navigation' : session.status === 'error' ? 'Reconnect to your campus' : 'Confirming your campus'}>{session.status === 'error' ? <><Empty title="Your session could not be confirmed" message={session.error ?? undefined} onRetry={() => { void session.refresh(); }} /><Button title="Sign out" kind="secondary" onPress={() => { void session.logout().catch(() => {}); }} /></> : <Loading />}</Page></View> : null}
-  </View>;
+  </View></NotificationTrailProvider>;
 }
 
 const styles = StyleSheet.create({

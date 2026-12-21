@@ -1,3 +1,4 @@
+import * as notificationTrail from '../src/lib/notification-trail';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -38,6 +39,7 @@ test('actual shared Back and Assistant source links preserve operating chronolog
   const navigation = { dispatch(action: { type: string; payload?: backPolicy.CampusNavigationState }) { dispatched.push(action); },setOptions() {} };
   const router = { push(href: string) { pushed.push(href); },replace(href: string) { pushed.push('replace:' + href); },setParams() {},back() { backs++; } };
   const dependencies: Record<string,unknown> = {
+    './NotificationTrail':{useNotificationTrail:()=>({targets:[]})},'../lib/notification-trail':notificationTrail,
     'react': React,'react/jsx-runtime': require('react/jsx-runtime'),
     'react-native': { Platform: { OS: 'ios' },Keyboard: { dismiss() {} },BackHandler: { addEventListener() { return { remove() {} }; } } },
     'expo-router': { useIsFocused: () => true,useNavigation: () => navigation,usePreventRemove: () => () => {},useRootNavigation: () => navigation,useRootNavigationState: () => tree,useRoute: () => useContext(routeContext),useRouter: () => router,useUnstableGlobalHref: () => backPolicy.campusHrefForRoute(tree,focused.key) },

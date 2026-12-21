@@ -58,7 +58,7 @@ function CampusPolicyWorkspace({ schoolId, href, onNavigate }: { schoolId: strin
           : <CampusAttendanceWindowFields key={href} schoolId={schoolId} campuses={editors} writer={writer} limited={query.isError} kind={rule.id} fixedCampusId={campusId} />
           : available.length ? <ListGroup inset>{available.map((option, index) =>
             <Row key={option.id} title={option.title} detail={option.detail} variant="plain" separator={index > 0}
-              onPress={() => onNavigate(campusPolicyHref({ rule: option.id, ...(campusId ? { campusId } : {}) }))} />
+              attentionHref={campusPolicyHref({ rule: option.id, ...(campusId ? { campusId } : {}) })} onPress={() => onNavigate(campusPolicyHref({ rule: option.id, ...(campusId ? { campusId } : {}) }))} />
           )}</ListGroup> : <Empty title="No campus rule appointments" />}
       </>}
   </Page>;

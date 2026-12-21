@@ -78,6 +78,20 @@ function streamClient(binding: ExecutionRealtimeBinding, frames: string[]) {
 }
 
 describe("execution-environment realtime isolation", () => {
+  it("marks notification refresh only for the subscribed notification recipient", () => {
+    const events = new SchoolEventService({} as DatabaseService), recipientFrames: string[] = [], observerFrames: string[] = [];
+    const recipient = streamClient(liveBinding("campus-a"), recipientFrames);
+    const observer = { ...streamClient(liveBinding("campus-a"), observerFrames), userId: "user-2" };
+    const event = { id: "event-a", sequence: 1, school_id: "campus-a", event_type: "resources.updated",
+      aggregate_type: "resource", aggregate_id: "resource-a", audience_user_ids: [recipient.userId, observer.userId],
+      notification_user_ids: [recipient.userId], payload: { refresh: ["resources"] }, created_at: instant };
+    (events as any).dispatchToClient(recipient, event, recipient.binding.namespace_id);
+    (events as any).dispatchToClient(observer, event, observer.binding.namespace_id);
+    expect(recipientFrames[0]).toContain('"notification_changed":true');
+    expect(observerFrames[0]).not.toContain('notification_changed');
+    expect(recipientFrames[0]).not.toContain('notification_user_ids');
+    expect(observerFrames[0]).not.toContain('notification_user_ids');
+  });
   it("defensively refuses a foreign campus, namespace or audience at the final replay delivery boundary", () => {
     const events = new SchoolEventService({} as DatabaseService), frames: string[] = [];
     const client = streamClient(liveBinding("campus-a"), frames);

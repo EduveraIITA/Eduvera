@@ -149,7 +149,7 @@ function ServiceView({ root, service, write, historyPage, servicePage, change, t
     </Section> : plans.error ? <Notice tone="warning" message="Weekly menus could not be included. Refresh before treating this service view as complete." /> : null}
     <Section title="Dated service records">
       {service.sessions?.length ? <ListGroup inset>{service.sessions.map((session, index) => <Row key={session.id} variant="plain" separator={index > 0}
-        title={session.label} detail={[domainDate(session.starts_at, session.timezone ?? undefined, locale), session.place?.label].filter(Boolean).join(' · ')} status={state(session.state)} icon="dining" onPress={() => onNavigate(toSession(session.id))} />)}</ListGroup>
+        title={session.label} detail={[domainDate(session.starts_at, session.timezone ?? undefined, locale), session.place?.label].filter(Boolean).join(' · ')} status={state(session.state)} icon="dining" attentionHref={toSession(session.id)} onPress={() => onNavigate(toSession(session.id))} />)}</ListGroup>
         : <DomainText>No dated records on this page.</DomainText>}
       <DomainPages page={servicePage} hasMore={Boolean(service.sessions_pagination?.has_more)} onChange={page => change({ service_page: String(page) })} />
     </Section>

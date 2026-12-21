@@ -6946,6 +6946,28 @@ The refreshed isolated preview uses conformance revision 495. Rendered native
 and Simulation, channel delivery preferences, and escalation rules remain
 outside this pass.
 
+### Notification trail
+
+The isolated coaching account initially had 21 unread notifications, five of
+which pointed to Messages. Following the tab and module markers opened the
+exact staff announcement. The bell fell to 20 and Messages to four. Reading
+the remaining Messages updates in a separate authenticated session changed
+the open browser to 19/three and then 16/zero without reloading. The Messages
+marker disappeared while its two outstanding actionable items and other
+areas' unread markers remained. Desktop and 393 × 852 mobile layouts were
+visually checked. [Mobile areas](../artifacts/implementation-completeness/notification-trail/mobile-areas.jpg),
+[live branch updates](../artifacts/implementation-completeness/notification-trail/mobile-messages-live.jpg),
+[cleared module](../artifacts/implementation-completeness/notification-trail/mobile-areas-cleared.jpg),
+[desktop](../artifacts/implementation-completeness/notification-trail/desktop-areas-cleared.jpg).
+
+Focused PostgreSQL bell parity and event-isolation suites passed 24 cases
+with one optional Simulation-only case skipped. The tests verify current
+source and institution scope, stable grouping, read acknowledgement, and
+recipient-only refresh signals on the existing event envelope. Both TypeScript checks,
+backend build, production web export and all 2,512 Expo tests passed. The
+separate real PostgreSQL commit/wake and selected-campus replay suites passed
+three cases with one optional case skipped. [Audit receipt](../artifacts/implementation-completeness/notification-trail/verification.json).
+
 ### Policy acknowledgements in Today and Work
 
 The previous compiled API exposed a required administrator acknowledgement

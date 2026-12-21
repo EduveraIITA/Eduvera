@@ -1,3 +1,4 @@
+import * as notificationTrail from '../src/lib/notification-trail';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -33,6 +34,7 @@ async function harness(run: (h: Harness) => Promise<void>, localCallback = true)
   let discarded = 0, disabled = 0, prevented = false, remove!: (event: Removal) => void;
   const pushes: string[] = [], prompts: Button[][] = [], dispatches: { type: string; payload?: backPolicy.CampusNavigationState }[] = [], navigation = { dispatch(action: { type: string; payload?: backPolicy.CampusNavigationState }) { dispatches.push(action); },setOptions() {} };
   const dependencies: Record<string,unknown> = {
+    './NotificationTrail':{useNotificationTrail:()=>({targets:[]})},'../lib/notification-trail':notificationTrail,
     react: React,'react/jsx-runtime': require('react/jsx-runtime'),'react-native': { Platform: { OS: 'ios' },Keyboard: { dismiss() {} },BackHandler: { addEventListener() { return { remove() {} }; } } },
     'expo-router': { useIsFocused: () => true,useNavigation: () => navigation,useRootNavigation: () => navigation,useRootNavigationState: () => tree,useRoute: () => useContext(routeContext),useRouter: () => ({ push(href: string) { pushes.push(href); },replace() {},setParams() {},back() {} }),useUnstableGlobalHref: () => '/areas/in-out/visits/new',usePreventRemove: (v: boolean, handler: (event: Removal) => void) => { prevented = v; remove = handler; return () => { disabled++; }; } },
     '../auth/SessionProvider': { useSession: () => session },'../lib/api': { captureApiContext: () => ({ assertCurrent() {} }) },'../lib/campus-tabs': tabs,'../lib/tab-configuration': configuration,'../lib/navigation': { canonicalNativeHref },'../lib/back-policy': backPolicy,'../lib/assistant-presentation-policy': assistantPolicy,'../lib/assistant-overlay': overlay,

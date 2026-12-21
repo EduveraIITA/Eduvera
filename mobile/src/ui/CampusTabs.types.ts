@@ -4,6 +4,7 @@ export interface CampusTabsProps {
   blocked: boolean;
   assistant: boolean;
   workCount: number;
+  attentionTabs?: Readonly<Record<string, number>>;
   activeRoot: string;
   onTabPress(root: string): void;
   onAssistantPress(): void;

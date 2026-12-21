@@ -547,11 +547,13 @@ accepted write followed by failed refresh is distinguished from an unknown write
 ### 7.1 Semantics
 
 - Notification count: currently visible unread bell entries. Bulk read applies to informational updates.
-- Navigation dot/count: unresolved actionable work within that destination.
+- Navigation dot: one or more currently visible unread updates under the destination. Follow the same dot through the directory and the exact owning record.
+- Action count: unresolved actionable work within that destination. The navigation dot clears when the last unread update is read, independently of the action count.
 - Status chip: state of the specific domain record.
 - Due/overdue label: time relationship, not a second status.
 
 Reading a notification does not resolve work. Completing work may produce an update.
+The trail is derived from the selected institution’s authorized unread bell destinations in one shared read. Committed source events and read receipts invalidate that read for the recipient. A filtered list still exposes its pending source links, and typed updates clear only after the owning screen verifies the exact source.
 
 Repair and Dining issue handoffs, accommodation acceptance and recorded moves,
 recorded equipment issue and return, borrowing due-date changes, and directly

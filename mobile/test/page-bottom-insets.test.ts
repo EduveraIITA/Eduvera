@@ -29,7 +29,7 @@ function components(overlap: number, measurements: unknown[] = [], navigationTit
   return load('../src/ui/components.tsx',{
     ...primitives(overlap,measurements),'expo-router/react-navigation':{HeaderShownContext:header},'react-native-safe-area-context':{},
     './theme':{useTheme:()=>({colors:{canvas:'#fff',row:'#eee',border:'#bbb'}})},'./Icon':{},'./ExecutionBanner':{ExecutionBanner:'banner'},'./theme-tokens':{themeRadii:{}},'./AssistantMark':{},
-    './native-screen-insets':{NativeScreenInsetsProvider:'insets',useNativeScreenInsets:()=>({bottom:0})},'../lib/campus-workspace-layout':{},'../lib/scroll-reveal':scrollReveal,'./BackNavigation':{usePageNavigationTitle(title: string){navigationTitles.push(title);}},
+    './native-screen-insets':{NativeScreenInsetsProvider:'insets',useNativeScreenInsets:()=>({bottom:0})},'../lib/campus-workspace-layout':{},'../lib/scroll-reveal':scrollReveal,'./NotificationTrail':{NotificationDestinationCue:()=>null,AttentionDot:()=>null,useNotificationTrail:()=>({count:()=>0})},'./BackNavigation':{usePageNavigationTitle(title: string){navigationTitles.push(title);}},
 
   });
 }

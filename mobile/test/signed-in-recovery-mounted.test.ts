@@ -1,3 +1,4 @@
+import * as notificationTrail from '../src/lib/notification-trail';
 import * as workspaceLabels from '../src/lib/workspace-labels';
 import * as workspaceDayPresentation from '../src/lib/workspace-day-presentation';
 import * as betaAvailability from '../src/lib/beta-availability';
@@ -65,7 +66,7 @@ test('a notification source opens despite a failed acknowledgement and retained 
   const action = { ...item, id: 'attention', title: 'Open task', link: '/work/staff-leave?request=current', attention_eligible: true };
   let error: unknown = { status: 503 };
   const visited: string[] = [], requested: string[] = [];
-  const Screen = load('NotificationsScreen', {
+  const Screen = load('NotificationsScreen', { '../lib/notification-trail':notificationTrail,
     '../auth/SessionProvider': { useSession: () => ({ scopeKey: 'actor-a:campus-a', status: 'authenticated', environment: { mode: 'live' } }) },
     '../lib/web-push-notifications': {supportsWebPush:()=>false,webPushEnabled:async()=>false},
     '../lib/api-policy': { isInternalHref: (href: string) => href.startsWith('/') },
@@ -101,7 +102,7 @@ test('notification switches use confirmed revisions and reconcile a lost respons
   let preferences = { revision: 0, editable: true, muted_categories: [] as string[] };
   const sent: { path: string; payload: unknown }[] = [];
   let reconciliations = 0;
-  const Screen = load('NotificationsScreen', {
+  const Screen = load('NotificationsScreen', { '../lib/notification-trail':notificationTrail,
     'react-native': { View: Box, Text, Switch: ({ accessibilityLabel, value, disabled, onValueChange }: Props) =>
       React.createElement('button', { role: 'switch', 'aria-label': accessibilityLabel, 'aria-checked': value,
         disabled, onClick: () => onValueChange(!value) }) },
@@ -149,7 +150,7 @@ test('Work retains matching cached content after a transport error, announces ea
     freshness: { state: 'current', as_of: '7:00 AM', source_revision: 'r1' }, work: { total: 2, items: [work('a', 'Alex'), work('b', 'Jordan')] } };
   let error: unknown = { status: 503 };
   let locale: string | null = null;
-  const Screen = load('WorkspaceScreen', { '../lib/beta-availability': betaAvailability, '../lib/workspace-labels': workspaceLabels, '../lib/use-institution-calendar-preferences': { useInstitutionCalendarPreferences: () => ({ locale, weekStart: null }) },
+  const Screen = load('WorkspaceScreen', { '../ui/NotificationTrail': { AttentionDot:()=>null, useNotificationTrail:()=>({count:()=>0}) }, '../lib/beta-availability': betaAvailability, '../lib/workspace-labels': workspaceLabels, '../lib/use-institution-calendar-preferences': { useInstitutionCalendarPreferences: () => ({ locale, weekStart: null }) },
     '../auth/SessionProvider': { useSession: () => ({ user: { id: 'guardian' }, schoolId: 'campus', scopeKey: 'family', environment: { mode: 'live' } }) },
     '../lib/query': { useApi: () => ({ data: manifest, error, isError: Boolean(error), isPending: false, refetch() {} }) },
     '../auth/auth-entry': authEntry, '../lib/workspace-work-recovery': recovery, '../lib/attendance-work-destination': attendance,

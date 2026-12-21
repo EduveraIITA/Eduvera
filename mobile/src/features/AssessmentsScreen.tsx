@@ -69,12 +69,12 @@ export function AssessmentsScreen(props: Props) {
   if (path === '/areas/assessments' && surfaces.some(item => item.key === 'manage')) {
     return <AssignedAssessments key={`${scopeKey}:landing`} {...props} href={`/areas/assessments/manage${q.size ? `?${q}` : ""}`} schoolId={schoolId} landingLinks={surfaces.filter(item => item.key !== 'manage')} />;
   }
-  if (path === '/areas/assessments') return <Page title="Assessments">{surfaces.length ? <ListGroup inset>{surfaces.map((surface, index) => <Row key={surface.key} variant="plain" separator={index > 0} title={surface.label} detail={surface.description} icon={iconForDestination(surface.href)} iconDestination={surface.href} onPress={() => props.onNavigate(academicOfferingHref(surface.href, props.href))} />)}</ListGroup> : <Empty title="No assessment work is currently available" />}</Page>;
+  if (path === '/areas/assessments') return <Page title="Assessments">{surfaces.length ? <ListGroup inset>{surfaces.map((surface, index) => <Row key={surface.key} variant="plain" separator={index > 0} title={surface.label} detail={surface.description} icon={iconForDestination(surface.href)} iconDestination={surface.href} attentionHref={academicOfferingHref(surface.href, props.href)} onPress={() => props.onNavigate(academicOfferingHref(surface.href, props.href))} />)}</ListGroup> : <Empty title="No assessment work is currently available" />}</Page>;
   if (path.endsWith('/results') || path === '/areas/results') {
     const resultHref = path === '/areas/results' ? `/areas/assessments/results${q.size ? `?${q}` : ''}` : props.href;
     const options = assessmentResultRelationships(manifest), relationship = resolveAssessmentResultRelationship(manifest, resultHref), explicit = q.has('scope') || q.has('student_id') || q.has('person_id');
     if (relationship) return <NativeFamilyResults locale={locale} timeZone={manifest.context.time_zone ?? undefined} key={`${scopeKey}:${reportRelationshipKey(relationship)}`} {...props} href={resultHref} schoolId={schoolId} {...(relationship.kind === 'mine' ? { personId: relationship.personId } : { studentId: relationship.studentId })} label={relationship.label} relationships={options.map(option => ({ value: reportRelationshipKey(option), label: option.label, href: option.href }))} />;
-    return <Page title="Results">{!explicit && options.length ? <Section title="Whose results?">{options.map(option => <Row key={reportRelationshipKey(option)} title={option.label} icon={iconForDestination(option.href)} iconDestination={option.href} onPress={() => props.onNavigate(academicOfferingHref(option.href, props.href))} />)}</Section> : <Empty title="This result account is unavailable" message="The exact selected learner is no longer in your current relationships." />}<ScreenBack title="Back to assessments" fallbackHref={'/areas/assessments'} /></Page>;
+    return <Page title="Results">{!explicit && options.length ? <Section title="Whose results?">{options.map(option => <Row key={reportRelationshipKey(option)} title={option.label} icon={iconForDestination(option.href)} iconDestination={option.href} attentionHref={academicOfferingHref(option.href, props.href)} onPress={() => props.onNavigate(academicOfferingHref(option.href, props.href))} />)}</Section> : <Empty title="This result account is unavailable" message="The exact selected learner is no longer in your current relationships." />}<ScreenBack title="Back to assessments" fallbackHref={'/areas/assessments'} /></Page>;
   }
   const surface = path.endsWith('/manage') ? 'manage' : path.endsWith('/assigned') ? 'assigned' : '';
   if (!surface || !surfaces.some(item => item.key === surface)) return <Page title="Assessments"><Empty title="This assessment workspace is unavailable" /><ScreenBack title="Back to assessments" fallbackHref={'/areas/assessments'} /></Page>;
@@ -203,7 +203,7 @@ function AssignedAssessments({ href, onNavigate, schoolId, landingLinks }: Props
     {!landingLinks ? <ScreenBack title="Back to assessments" fallbackHref={'/areas/assessments'} /> : null}
     {landingLinks?.length ? <ListGroup inset>{landingLinks.map(surface => <Row key={surface.key} variant="plain"
       title={surface.label} detail={surface.description ?? undefined} icon={iconForDestination(surface.href)}
-      onPress={() => onNavigate(surface.href)} />)}</ListGroup> : null}
+      attentionHref={surface.href} onPress={() => onNavigate(surface.href)} />)}</ListGroup> : null}
     {workspace.isPending ? <Loading /> : workspace.isError ? <Empty title="Assessments could not load" message={workspace.error.message} onRetry={() => void workspace.refetch()} /> : <>
       {workspace.data?.mode === 'admin' || workspace.data?.mode === 'staff' && workspace.data.can_plan_class_test ? <View style={{flexDirection: 'row',flexWrap: 'wrap',gap: 8}}><Button title={workspace.data.mode === 'admin' ? 'Plan assessment' : 'Plan class test'} onPress={() => onNavigate(hrefWith(href,{create: workspace.data?.mode === 'admin' ? 'assessment' : 'class-test'}))} />{workspace.data.mode === 'admin' ? <ControlButton title="Create assessment cycle" onPress={() => onNavigate(hrefWith(href,{create: 'cycle'}))} /> : null}</View> : null}
       {workspace.data?.mode === 'admin' && workspace.data.references?.terms?.length === 0 ? <Section title="Set up the academic calendar">
@@ -215,7 +215,7 @@ function AssignedAssessments({ href, onNavigate, schoolId, landingLinks }: Props
           onChange={value => onNavigate(hrefWith(href,{cycle_id:value,assessment_page:''}))} />
         {workspace.data.mode === 'admin' ? <Disclosure title="Manage assessment cycles">
           {workspace.data.cycles.map(cycle => <Row key={cycle.id} title={cycle.name} detail={`${cycle.term_name} · ${cycle.assessment_count} assessments`} status={nice(cycle.status)}
-            onPress={() => onNavigate(hrefWith(href,{cycle:cycle.id}))} />)}
+            attentionHref={hrefWith(href,{cycle:cycle.id})} onPress={() => onNavigate(hrefWith(href,{cycle:cycle.id}))} />)}
         </Disclosure> : null}
       </View> : null}
       {workspace.data?.assessments.length ? <>

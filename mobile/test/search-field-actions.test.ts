@@ -16,7 +16,7 @@ const dependencies: Record<string, any> = {
   'react-native-screens/experimental': {}, 'expo-router/react-navigation': {}, 'react-native-safe-area-context': {},
   './native-tab-insets-context': {}, './campus-tabs-options': {}, './theme': { useTheme: () => ({ colors: { row: '#eee', surface: '#fff', surfaceSoft: '#eee', border: '#777', ink: '#111', muted: '#555' } }) },
   './Icon': { Icon: () => null }, './ExecutionBanner': {}, './theme-tokens': { themeRadii: { radiusControl: 16 } }, './AssistantMark': { BrandLoadingIcon: () => null },
-  './native-screen-insets': {}, '../lib/campus-workspace-layout': {}, '../lib/scroll-reveal': scrollReveal, './BackNavigation': {},
+  './native-screen-insets': {}, '../lib/campus-workspace-layout': {}, '../lib/scroll-reveal': scrollReveal, './NotificationTrail':{NotificationDestinationCue:()=>null,AttentionDot:()=>null,useNotificationTrail:()=>({count:()=>0})},'./BackNavigation': {},
 
 };
 runInNewContext(compiled, { exports, require: (name: string) => { assert.ok(name in dependencies, name); return dependencies[name]; } });

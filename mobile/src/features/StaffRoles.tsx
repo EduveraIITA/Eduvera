@@ -75,7 +75,7 @@ function CareTeamRoleLink({ onNavigate }: { onNavigate(href: string): void }) {
     if (!concerns?.capabilities.includes('restricted_care.team.manage')) return null;
   } catch { return null; }
   return <Row title="Counsellor appointments" detail="Set up intake responsibilities and review protected case access in Student care."
-    onPress={() => onNavigate('/areas/care/concerns?section=team')} />;
+    attentionHref={'/areas/care/concerns?section=team'} onPress={() => onNavigate('/areas/care/concerns?section=team')} />;
 }
 function RoleEditor({ data, base, commands, role, copy, onClose }: { data: AdminStaffWorkspace; base: string; commands: Commands; role?: AccessRole; copy?: AccessRole; onClose(): void }) {
   const options = data.role_options!, presets = options.operational_presets ?? [], [basis] = useState(role);

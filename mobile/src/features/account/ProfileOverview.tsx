@@ -29,18 +29,18 @@ export function ProfileOverview({ href, onNavigate }: Props) {
     </View>
     {session.publicDemo ? <Notice message="This public demo is read-only. Your own account has personal profile and security controls." /> : needsName || needsEmail || session.setupRequired ? <Section title="Finish setting up"><ListGroup inset>
       {needsName ? <Row variant="plain" title="Add your name" icon="profile" onPress={() => go('details')} /> : null}
-      {needsEmail ? <Row variant="plain" separator={!!needsName} title="Confirm your email" icon="verification" onPress={() => onNavigate(security)} /> : null}
-      {session.setupRequired ? <Row variant="plain" separator={!!needsName || needsEmail} title="Set up your campus" detail="Choose the first work you want to run." icon="building" onPress={() => onNavigate('/onboarding/start')} /> : null}
+      {needsEmail ? <Row variant="plain" separator={!!needsName} title="Confirm your email" icon="verification" attentionHref={security} onPress={() => onNavigate(security)} /> : null}
+      {session.setupRequired ? <Row variant="plain" separator={!!needsName || needsEmail} title="Set up your campus" detail="Choose the first work you want to run." icon="building" attentionHref={'/onboarding/start'} onPress={() => onNavigate('/onboarding/start')} /> : null}
     </ListGroup></Section> : null}
     <Section title="Your account"><ListGroup inset>
       <Row variant="plain" title="Personal details" detail="Name, photo and contact details" icon="profile" onPress={() => go('details')} />
-      <Row variant="plain" separator title="Sign-in & security" detail={user?.email_verified ? 'Email verified' : 'Email verification needed'} icon="security" onPress={() => onNavigate(security)} />
-      {session.environment.mode === 'live' && !session.environment.unavailable && !session.publicDemo ? <Row variant="plain" separator title="Send app feedback" icon="app-feedback" onPress={() => onNavigate('/more/app-feedback')} /> : null}
+      <Row variant="plain" separator title="Sign-in & security" detail={user?.email_verified ? 'Email verified' : 'Email verification needed'} icon="security" attentionHref={security} onPress={() => onNavigate(security)} />
+      {session.environment.mode === 'live' && !session.environment.unavailable && !session.publicDemo ? <Row variant="plain" separator title="Send app feedback" icon="app-feedback" attentionHref={'/more/app-feedback'} onPress={() => onNavigate('/more/app-feedback')} /> : null}
     </ListGroup></Section>
     <Section title="Preferences"><ListGroup inset>
       <Row variant="plain" title="Appearance" detail={preference === 'system' ? 'Follow device settings' : preference === 'dark' ? 'Dark' : 'Light'} icon="settings" onPress={() => go('appearance')} />
     </ListGroup></Section>
-    <Section title="Workspaces"><ListGroup inset><Row variant="plain" title={current?.school_name ?? (workspaces ? 'Your workspaces' : 'No workspace selected')} detail={workspaces > 1 ? `${workspaces} workspaces · Switch workspace` : current ? 'Current workspace' : 'View available memberships'} icon="building" onPress={() => go('campuses')} />{current ? <Row variant="plain" separator title="Available areas" detail="Your current responsibilities and relationships" icon="areas" onPress={() => onNavigate('/areas')} /> : null}</ListGroup></Section>
+    <Section title="Workspaces"><ListGroup inset><Row variant="plain" title={current?.school_name ?? (workspaces ? 'Your workspaces' : 'No workspace selected')} detail={workspaces > 1 ? `${workspaces} workspaces · Switch workspace` : current ? 'Current workspace' : 'View available memberships'} icon="building" onPress={() => go('campuses')} />{current ? <Row variant="plain" separator title="Available areas" detail="Your current responsibilities and relationships" icon="areas" attentionHref={'/areas'} onPress={() => onNavigate('/areas')} /> : null}</ListGroup></Section>
     <DemoProfileSwitcher />
   </>;
 }

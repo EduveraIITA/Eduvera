@@ -20,7 +20,7 @@ export function CampusAssetDetails({asset,isLamp,onNavigate,timezone='UTC',showR
   showReportAction?:boolean; pinnedRepairId?:string; readState?:CampusLayerReadState;
 }) {
   return <Section title="Equipment status">{asset?<>
-    {asset.repairs.filter(row=>row.id!==pinnedRepairId&&campusSourceHref(row.target_path)).map(row=><Row variant="plain" separator key={row.id} title={row.action_label} status={row.state.replaceAll('_',' ')} onPress={()=>onNavigate(row.target_path)}/>)}
+    {asset.repairs.filter(row=>row.id!==pinnedRepairId&&campusSourceHref(row.target_path)).map(row=><Row variant="plain" separator key={row.id} title={row.action_label} status={row.state.replaceAll('_',' ')} attentionHref={row.target_path} onPress={()=>onNavigate(row.target_path)}/>)}
     {showReportAction&&asset.reportable?<Button title="Report problem" kind="secondary" onPress={()=>onNavigate(facilitiesReportHref({holdingId:asset.holding_id,spaceId:asset.space_id}))}/>:null}
     <Facts items={[{label:'Availability',value:{available:'Available',unavailable:'Unavailable',retired:'Retired',unknown:'Not confirmed'}[asset.native_state]},{label:'Reported status',value:campusAssetLabel(asset)}]}/>
     {asset.signal.open_reports?<DomainText>{asset.signal.open_reports} open {asset.signal.open_reports===1?'report':'reports'}</DomainText>:null}

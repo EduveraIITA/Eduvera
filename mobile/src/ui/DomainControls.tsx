@@ -89,12 +89,12 @@ export function ChoiceMenu({ label, placeholder = label, value, options, onChang
 }
 
 export function InfoDisclosure({ title, children }: PropsWithChildren<{ title: string }>) { return <Disclosure title={title} informative>{children}</Disclosure>; }
-export function Disclosure({ title, children, defaultOpen = false, informative = false, expanded, onExpandedChange }: PropsWithChildren<{
-  title: string; defaultOpen?: boolean; informative?: boolean; expanded?: boolean; onExpandedChange?(open: boolean): void;
+export function Disclosure({ title, children, defaultOpen = false, informative = false, expanded, onExpandedChange, attentionCount = 0 }: PropsWithChildren<{
+  title: string; defaultOpen?: boolean; informative?: boolean; expanded?: boolean; onExpandedChange?(open: boolean): void; attentionCount?: number;
 }>) {
   const { colors } = useTheme(), [ownOpen, setOpen] = useState(defaultOpen), animate = useDisclosureMotion();
   const open = expanded ?? ownOpen;
-  return <View style={{ gap: open ? 8 : 0 }}><Pressable accessibilityRole="button" aria-expanded={open} accessibilityState={{ expanded: open }} onPress={() => { animate(); if (expanded === undefined) setOpen(!open); onExpandedChange?.(!open); }} style={styles.disclosure}><Text style={[styles.controlText, { color: colors.muted, flexShrink: 1 }]}>{title}</Text>{informative ? <InfoIcon size={18} color={colors.muted} /> : <View style={{ transform: [{ rotate: open ? '-90deg' : '90deg' }] }}><Icon name="chevron" size={16} muted /></View>}</Pressable><DisclosureBody open={open}>{children}</DisclosureBody></View>;
+  return <View style={{ gap: open ? 8 : 0 }}><Pressable accessibilityRole="button" accessibilityHint={attentionCount > 0 ? attentionCount + " unread updates" : undefined} aria-expanded={open} accessibilityState={{ expanded: open }} onPress={() => { animate(); if (expanded === undefined) setOpen(!open); onExpandedChange?.(!open); }} style={styles.disclosure}><Text style={[styles.controlText, { color: colors.muted, flexShrink: 1 }]}>{title}</Text>{attentionCount > 0 ? <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={{ backgroundColor: colors.danger, width: 9, height: 9, borderRadius: 5 }} /> : null}{informative ? <InfoIcon size={18} color={colors.muted} /> : <View style={{ transform: [{ rotate: open ? '-90deg' : '90deg' }] }}><Icon name="chevron" size={16} muted /></View>}</Pressable><DisclosureBody open={open}>{children}</DisclosureBody></View>;
 }
 
 export function Facts({ items, variant = 'filled' }: { items: readonly { label: string; value: ReactNode }[]; variant?: 'filled' | 'plain' }) {

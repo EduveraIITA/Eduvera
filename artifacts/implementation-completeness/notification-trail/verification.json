@@ -1,0 +1,47 @@
+{
+  "environment": "isolated synthetic coaching database; local Expo web and backend",
+  "desktop_viewport": [
+    1280,
+    720
+  ],
+  "mobile_viewport": [
+    393,
+    852
+  ],
+  "observations": [
+    {
+      "action": "initial",
+      "bell": 21,
+      "messages": 5
+    },
+    {
+      "action": "open exact announcement from Messages trail",
+      "bell": 20,
+      "messages": 4
+    },
+    {
+      "action": "read one update in separate authenticated session",
+      "bell": 19,
+      "messages": 3,
+      "open_browser_updated_without_reload": true
+    },
+    {
+      "action": "read remaining three Messages updates in separate session",
+      "bell": 16,
+      "messages": 0,
+      "open_browser_updated_without_reload": true,
+      "messages_action_count": 2,
+      "other_module_dots_visible": true
+    }
+  ],
+  "tests": {
+    "mobile_passed": 2512,
+    "backend_focused_passed": 27,
+    "optional_skipped": 2,
+    "backend_types": "passed",
+    "mobile_types": "passed",
+    "backend_build": "passed",
+    "web_export": "passed"
+  },
+  "physical_device": "not exercised in this change"
+}

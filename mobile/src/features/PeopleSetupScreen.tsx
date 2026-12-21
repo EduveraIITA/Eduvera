@@ -16,7 +16,7 @@ export function PeopleSetupScreen({ onNavigate }: { href: string; onNavigate(hre
       : rows.length ? <>
         <Section title="Manage people">
           <ListGroup inset>{rows.map((row, index) => <Row key={row.key} variant="plain" separator={index > 0}
-            title={row.label} detail={row.detail} icon={row.icon} iconDestination={row.href} onPress={() => onNavigate(row.href)} />)}</ListGroup>
+            title={row.label} detail={row.detail} icon={row.icon} iconDestination={row.href} attentionHref={row.href} onPress={() => onNavigate(row.href)} />)}</ListGroup>
         </Section>
         <InfoDisclosure title="How campus access works"><DomainText>Keep one record per person. Add responsibilities and app access separately. A title or reporting line alone does not grant access.</DomainText></InfoDisclosure>
       </> : <Empty title="No People setup tools are assigned" />}

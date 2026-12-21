@@ -40,7 +40,7 @@ function RecordsWorkspace({href,onNavigate,schoolId}:{href:string;onNavigate:(hr
          return <Row key={student.id} variant="plain" separator={index > 0} title={student.name}
            detail={[`${student.admission_number} · ${placement}`, guardians].filter(Boolean).join('\n')}
            status={student.has_account ? 'App account' : 'No app account'} statusTone="muted"
-           onPress={() => onNavigate(`/areas/people/records?student=${student.id}`)} />;
+           attentionHref={`/areas/people/records?student=${student.id}`} onPress={() => onNavigate(`/areas/people/records?student=${student.id}`)} />;
        })}</ListGroup> : <Empty title={search || initial ? 'No matching learners' : 'No enrolled learners yet'} />}
      {cursor || nextCursor ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
        {cursor ? <ControlButton title="First records" onPress={() => onNavigate(hrefWith({ cursor: '' }))} /> : null}

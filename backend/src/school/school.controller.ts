@@ -151,8 +151,8 @@ export class SchoolController {
   }
 
   @Get("notifications/")
-  async notifications(@Req() request: AuthenticatedRequest, @Query("limit") limit?: string, @Query("cursor") cursor?: string) {
-    return this.school.notifications(request.authUser, { limit, cursor });
+  async notifications(@Req() request: AuthenticatedRequest, @Query("limit") limit?: string, @Query("cursor") cursor?: string, @Query("trail") trail?: string) {
+    return this.school.notifications(request.authUser, { limit, cursor, trail });
   }
 
   @Post("notifications/channels/push/status/")
