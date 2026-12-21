@@ -19,6 +19,7 @@ export const blockApiRequests = client.blockApiRequests;
 export const bindApiSession = client.bindApiSession;
 export const captureApiContext = client.captureApiContext;
 export const apiFetch = client.apiFetch;
+export const readCampusEvents = client.readCampusEvents;
 export const readCampusImage = client.readCampusImage;
 export const readGateIdentityImage = client.readGateIdentityImage;
 export const revokeCurrentNativeSession = client.revokeCurrentNativeSession;

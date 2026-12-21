@@ -1,4 +1,5 @@
 import { Module } from "@nestjs/common";
+import { WorkspaceRepairReadModel } from "./workspace-repair-read-model.js";
 import { CAMPUS_MODEL_CORE_PORT } from "./campus-model-core.port.js";
 import { COORDINATION_RUNTIME_PORT } from "./coordination-runtime.port.js";
 import { OBSERVATION_INGRESS_PORT } from "./observation-ingress.port.js";
@@ -31,6 +32,7 @@ import { PEOPLE_RELATIONSHIP_PROJECTION_PORT } from './people-relationship-proje
     CampusModelCoreService,
     ExecutionProvisioningService,
     ResponsibilityProjectionService,
+    WorkspaceRepairReadModel,
     CoordinationConfigurationService,
     { provide: PEOPLE_RELATIONSHIP_PROJECTION_PORT, useExisting: CampusModelCoreService },
     { provide: COORDINATION_CONFIGURATION_PORT, useExisting: CoordinationConfigurationService },
@@ -58,6 +60,7 @@ import { PEOPLE_RELATIONSHIP_PROJECTION_PORT } from './people-relationship-proje
     { provide: DOMAIN_EVENT_JOURNAL_PORT, useExisting: CampusModelCoreService },
   ],
   exports: [
+    WorkspaceRepairReadModel,
     CAMPUS_MODEL_CORE_PORT,
     PEOPLE_RELATIONSHIP_PROJECTION_PORT,
     OBSERVATION_INGRESS_PORT,

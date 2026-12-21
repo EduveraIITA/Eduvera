@@ -475,6 +475,12 @@ export interface CampusModelAuthorityReceiptTable {
   valid_until: NullableTimestamp; correlation_id: string; causation_id: string | null;
   idempotency_key: string; request_hash: string; created_at: Timestamp;
 }
+export interface CampusModelWorkspaceRepairFactTable {
+  school_id: string; realm_id: string; environment_namespace_id: string; repair_id: string;
+  source_revision: number; source_event_id: string | null; title: string; state: FacilitiesRepairTable["state"]; urgent: boolean;
+  reporter_person_id: string; recorder_person_id: string; coordinator_person_id: string; handler_person_id: string; verifier_person_id: string;
+  external_assignment_id: string | null; coordination_receipt: Json; created_at: Timestamp; updated_at: Timestamp;
+}
 export interface CampusModelEnvironmentProjectionCheckpointTable {
   realm_id: string; environment_namespace_id: string; consumer: string;
   last_delivery_sequence: Generated<number>; last_event_id: string | null;
@@ -1273,6 +1279,7 @@ export interface Database extends LearningAssignmentTables, TeachingSessionTable
   campus_model_authority_snapshot_grants: CampusModelAuthoritySnapshotGrantTable;
   campus_model_authority_receipts: CampusModelAuthorityReceiptTable;
   campus_model_environment_projection_checkpoints: CampusModelEnvironmentProjectionCheckpointTable;
+  campus_model_workspace_repair_facts: CampusModelWorkspaceRepairFactTable;
   model_snapshot_adapter_definitions: ModelSnapshotAdapterDefinitionTable;
   realm_snapshot_adapter_activations: RealmSnapshotAdapterActivationTable;
   campus_model_snapshot_provisions: CampusModelSnapshotProvisionTable;

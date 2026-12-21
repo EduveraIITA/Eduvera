@@ -1,0 +1,129 @@
+import { useEffect } from 'react';
+import { AppState, Platform } from 'react-native';
+import { useQueryClient } from '@tanstack/react-query';
+import { useSession } from '../auth/SessionProvider';
+import { blockApiRequests, captureApiContext, readCampusEvents } from './api';
+import type { CampusApiContext } from './api-client';
+import { campusEventMatchesQuery, campusEventTargets, campusLiveRelay, type CampusLiveRelay } from './campus-event-invalidation';
+import type { CampusEventFrame } from './campus-event-stream';
+
+/** Foreground subscriber at the application boundary. Browser tabs in one
+ * session share one connection. Keep legacy read refresh intervals until the
+ * event-maintained read model parity gates pass. */
+export function CampusLiveUpdates() {
+  const client = useQueryClient();
+  const { status, scopeKey, schoolId, environment, refresh } = useSession();
+  const namespaceId = environment.namespace_id ?? (schoolId && environment.mode === 'live' ? `live:${schoolId}` : null);
+  useEffect(() => {
+    if (status !== 'authenticated' || !schoolId || !namespaceId || environment.unavailable) return;
+    let scope: CampusApiContext;
+    try { scope = captureApiContext(); } catch { return; }
+    let stopped = false, suspended = false, replaced = false;
+    let stream: AbortController | undefined, retryTimer: ReturnType<typeof setTimeout> | undefined;
+    let batchTimer: ReturnType<typeof setTimeout> | undefined;
+    let cursor: string | undefined, failures = 0;
+    let leadership: AbortController | undefined, releaseLeadership: (() => void) | undefined;
+    const pending = new Set<string>();
+    let reconcile = false;
+    const browser = Platform.OS === 'web' && typeof document !== 'undefined';
+    const shared = browser && typeof BroadcastChannel !== 'undefined' && typeof navigator !== 'undefined' && !!navigator.locks;
+    const channelName = `thatcampus.live.v1.${scopeKey}`;
+    const channel = shared ? new BroadcastChannel(channelName) : undefined;
+    let isLeader = !shared;
+    const foreground = () => browser ? document.visibilityState === 'visible' : AppState.currentState === 'active';
+    const current = () => { if (stopped || suspended) return false; try { scope.assertCurrent(); return true; } catch { return false; } };
+    function queue(targets: readonly string[] | null) {
+      if (!current()) return;
+      if (targets === null) reconcile = true; else targets.forEach(target => pending.add(target));
+      if (batchTimer) return;
+      batchTimer = setTimeout(() => {
+        batchTimer = undefined;
+        if (!current()) return;
+        const selected = new Set(pending), all = reconcile;
+        pending.clear(); reconcile = false;
+        void client.invalidateQueries({ queryKey: ['campus', scopeKey],
+          ...(all ? {} : { predicate: query => campusEventMatchesQuery(query.queryKey, scopeKey, schoolId!, selected) }),
+          refetchType: 'active' }, { cancelRefetch: true });
+      }, 100);
+    }
+    function publish(message: CampusLiveRelay) { if (isLeader) channel?.postMessage(message); }
+    function authorityChanged(share: boolean) {
+      if (!current()) return;
+      if (share) publish({ kind: 'authority' });
+      stream?.abort(); blockApiRequests(); client.removeQueries({ queryKey: ['campus', scopeKey] }); void refresh();
+    }
+    function receive(frame: CampusEventFrame) {
+      if (!current()) return;
+      if (frame.event === 'stream.ready') {
+        const ready = frame.data as { namespace_id?: unknown } | null;
+        if (!ready || ready.namespace_id !== namespaceId) { authorityChanged(true); return; }
+        failures = 0;
+        return;
+      }
+      if (frame.event === 'stream.replaced') { replaced = true; stream?.abort(); return; }
+      if (frame.event === 'sync.required') {
+        if (!frame.cursor) { stream?.abort(); return; }
+        cursor = frame.cursor; publish({ kind: 'sync' }); queue(null); return;
+      }
+      const targets = campusEventTargets(frame, schoolId!, namespaceId!);
+      if (!targets) return;
+      cursor = frame.cursor;
+      if (frame.event === 'staff.access.updated') { authorityChanged(true); return; }
+      if (targets.length) { publish({ kind: 'changes', targets }); queue(targets); }
+    }
+    if (channel) channel.onmessage = message => {
+      if (isLeader || !current()) return;
+      const value = campusLiveRelay(message.data);
+      if (value?.kind === 'authority') authorityChanged(false);
+      else if (value?.kind === 'sync') queue(null);
+      else if (value?.kind === 'changes') queue(value.targets);
+    };
+    function start() {
+      if (stopped || suspended || replaced || stream || !foreground() || !isLeader) return;
+      if (!current()) return;
+      const active = new AbortController(); stream = active;
+      void readCampusEvents(cursor, active.signal, receive).catch(() => {}).finally(() => {
+        if (stream !== active) return;
+        stream = undefined;
+        if (!current() || replaced || !foreground()) return;
+        failures++;
+        const delay = Math.min(30_000, 1_000 * 2 ** Math.min(failures, 5)) + Math.random() * 500;
+        retryTimer = setTimeout(() => { retryTimer = undefined; start(); }, delay);
+      });
+    }
+    function acquire() {
+      if (!shared) { start(); return; }
+      if (leadership || isLeader || !current()) return;
+      const request = new AbortController(); leadership = request;
+      void navigator.locks.request(channelName, { mode: 'exclusive', signal: request.signal }, async () => {
+        if (!current() || !foreground() || request.signal.aborted) return;
+        isLeader = true; cursor = undefined; start();
+        await new Promise<void>(resolve => { releaseLeadership = resolve; });
+        isLeader = false; releaseLeadership = undefined;
+      }).catch(() => {}).finally(() => { if (leadership === request) leadership = undefined; });
+    }
+    function suspend() {
+      suspended = true;
+      if (retryTimer) clearTimeout(retryTimer);
+      if (batchTimer) clearTimeout(batchTimer);
+      retryTimer = batchTimer = undefined;
+      // A processed event's cursor must never outrun an unapplied invalidation.
+      if (pending.size || reconcile) { cursor = undefined; pending.clear(); reconcile = false; }
+      const active = stream; stream = undefined; active?.abort();
+      const lock = leadership; leadership = undefined; lock?.abort(); releaseLeadership?.();
+      isLeader = !shared;
+    }
+    function visibility() {
+      if (!foreground()) suspend();
+      else { suspended = false; replaced = false; acquire(); }
+    }
+    const appState = AppState.addEventListener('change', visibility);
+    if (browser) document.addEventListener('visibilitychange', visibility);
+    visibility();
+    return () => {
+      stopped = true; suspend(); appState.remove(); channel?.close();
+      if (browser) document.removeEventListener('visibilitychange', visibility);
+    };
+  }, [client, status, scopeKey, schoolId, namespaceId, environment.unavailable, refresh]);
+  return null;
+}

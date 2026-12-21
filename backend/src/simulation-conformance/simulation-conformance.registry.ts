@@ -5,7 +5,7 @@ import type { EXECUTION_EFFECT_KINDS } from "../campus-model-core/execution-effe
  * rewrite a stale lock unless this number is increased first, so accepting
  * platform drift always leaves a reviewed Simulation change in the diff.
  */
-export const SIMULATION_CONFORMANCE_REVISION = 747 as const;
+export const SIMULATION_CONFORMANCE_REVISION = 749 as const;
 
 export const SIMULATION_DATA_PLANE_CAPABILITIES = Object.freeze([
   "snapshot",
@@ -325,7 +325,7 @@ export const SIMULATION_CONFORMANCE_EVIDENCE = Object.freeze([
   {
     id: "world:facilities-repairs", kind: "real_postgres", test_file: "backend/test/facilities-worlds.integration.test.ts",
     module_classes: ["FacilitiesModule"], capabilities: ["snapshot", "queries", "commands", "events"],
-    proves: "The same Facilities service operates a captured repair in one real COW branch through photo evidence, exact replay, accepted responsibility, a parts delay, claimed completion, failed verification/reopen and checked closure. A neutral Member handles an exact assigned repair without gaining global settings authority. The reporter's photo supersedes rather than accepts the handler's pending offer; closure retires scoped reply grants. Captured Live bytes remain omitted, new branch bytes use durable run-local artifacts, and lost bindings fail closed with byte-preserving recovery. A scheduled endpoint end becomes unavailable at the selected virtual clock in both native SQL and Work. Registered urgent repair work records one eligible branch-only bell reminder at the configured virtual minute despite repeated ticks. Live and a sibling retain their original repair, evidence, rule and endpoint with no follow-up ledger rows. This is owning-service/artifact/time isolation, not physical repair witnessing or complete hostel/accommodation workflow evidence.",
+    proves: "The same Facilities service operates a captured repair in one real COW branch through photo evidence, exact replay, accepted responsibility, a parts delay, claimed completion, failed verification/reopen and checked closure. A neutral Member handles an exact assigned repair without gaining global settings authority. The reporter's photo supersedes rather than accepts the handler's pending offer; closure retires scoped reply grants. Captured Live bytes remain omitted, new branch bytes use durable run-local artifacts, and lost bindings fail closed with byte-preserving recovery. The accepted repair revisions update one Core shared work fact in the selected namespace, and current owner checks and exact message trace remain required when reading Work. A scheduled endpoint end becomes unavailable at the selected virtual clock in both native SQL and Work. Registered urgent repair work records one eligible branch-only bell reminder at the configured virtual minute despite repeated ticks. Live and a sibling retain their original repair, evidence, rule and endpoint with no follow-up ledger rows. This is owning-service/artifact/time isolation, not physical repair witnessing or complete hostel/accommodation workflow evidence.",
   },
   {
     id: "runtime:facilities-realtime", kind: "runtime_boundary", test_file: "backend/test/facilities-realtime.test.ts",
@@ -1039,6 +1039,12 @@ void _effectKindsMatch;
 
 export const SIMULATION_FRONTEND_ENVIRONMENT_FILES = Object.freeze([
   "mobile/app/_layout.tsx",
+  "mobile/src/lib/campus-event-stream.ts",
+  "mobile/src/lib/campus-event-invalidation.ts",
+  "mobile/src/lib/campus-live-updates.tsx",
+  "mobile/src/lib/api-client.ts",
+  "mobile/src/lib/api.ts",
+  "mobile/src/lib/api.web.ts",
   "mobile/src/features/AccountScreen.tsx",
   "mobile/src/features/AssistantScreen.tsx",
   "mobile/src/features/assistant/AssistantConversationUI.tsx",

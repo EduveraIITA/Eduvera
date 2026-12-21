@@ -16,6 +16,7 @@ export const bindApiSession = client.bindApiSession;
 export const bindCookieSession = client.bindCookieSession;
 export const captureApiContext = client.captureApiContext;
 export const apiFetch = client.apiFetch;
+export const readCampusEvents = client.readCampusEvents;
 export const readCampusImage = client.readCampusImage;
 export const readGateIdentityImage = client.readGateIdentityImage;
 export const readCurrentSession = <T,>() => apiFetch<T>('/api/v1/auth/session/');

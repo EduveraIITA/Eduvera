@@ -1,0 +1,486 @@
+{
+  "scope": "literal refresh target inventory from backend source, dynamic producer/audience coverage requires separate workflow acceptance",
+  "producers": {
+    "backend/src/assessments/assessment-invigilation-offer-bridge.service.ts": [
+      "assessments",
+      "attention",
+      "principal.home",
+      "requests",
+      "teacher.home"
+    ],
+    "backend/src/assessments/assessments.service.ts": [
+      "assessments",
+      "workspace"
+    ],
+    "backend/src/assessments/exam-operations.service.ts": [
+      "activities",
+      "assessments",
+      "attendance",
+      "attention",
+      "calendar",
+      "campus-view",
+      "notifications",
+      "principal.home",
+      "requests",
+      "teacher.home",
+      "today",
+      "workspace"
+    ],
+    "backend/src/assessments/invigilation-invitation-policy.service.ts": [
+      "assessments",
+      "operating-rules",
+      "principal.get-started"
+    ],
+    "backend/src/attendance/activity-attendance.service.ts": [
+      "activities",
+      "attendance",
+      "today",
+      "workspace"
+    ],
+    "backend/src/attendance/participation-self-check-in.ts": [
+      "activities",
+      "attendance",
+      "today",
+      "workspace"
+    ],
+    "backend/src/campus-dates/campus-dates.model.ts": [
+      "calendar"
+    ],
+    "backend/src/campus-events/campus-event-finance.service.ts": [
+      "attention",
+      "campus-events",
+      "notifications",
+      "parent.home",
+      "principal.home",
+      "student.home",
+      "teacher.home"
+    ],
+    "backend/src/campus-events/campus-events.service.ts": [
+      "activities",
+      "attendance",
+      "attention",
+      "campus-events",
+      "notifications",
+      "parent.home",
+      "principal.home",
+      "student.home",
+      "teacher.home",
+      "today",
+      "workspace"
+    ],
+    "backend/src/campus-scenes/campus-scenes.model.ts": [
+      "campus-scenes"
+    ],
+    "backend/src/chat/chat-model-bridge.service.ts": [
+      "attention",
+      "messages",
+      "notifications"
+    ],
+    "backend/src/chat/chat.service.ts": [
+      "attention",
+      "messages",
+      "notifications"
+    ],
+    "backend/src/coordination/coordination.service.ts": [
+      "coordination",
+      "notifications",
+      "parent.home",
+      "principal.home",
+      "teacher.home"
+    ],
+    "backend/src/departure-coordination/departure-coordination.service.ts": [
+      "attention",
+      "departure",
+      "notifications",
+      "parent.home",
+      "principal.home",
+      "teacher.home"
+    ],
+    "backend/src/departure-coordination/residential-outing-return-notices.service.ts": [
+      "attention"
+    ],
+    "backend/src/departure-coordination/transport-route.service.ts": [
+      "departure",
+      "workspace"
+    ],
+    "backend/src/dining/dining.model.ts": [
+      "attention",
+      "dining",
+      "workspace"
+    ],
+    "backend/src/facilities/accommodation/accommodation.model.ts": [
+      "accommodation",
+      "attention",
+      "workspace"
+    ],
+    "backend/src/facilities/facilities-urgent-follow-up.service.ts": [
+      "attention"
+    ],
+    "backend/src/facilities/facilities.model.ts": [
+      "attention",
+      "campus-assets",
+      "facilities",
+      "workspace"
+    ],
+    "backend/src/gate/gate.service.ts": [
+      "attention",
+      "departure",
+      "gate",
+      "notifications"
+    ],
+    "backend/src/gate/visit-arrangements.service.ts": [
+      "gate-visits"
+    ],
+    "backend/src/gate/visit-sharing.model.ts": [
+      "attention",
+      "gate-visits",
+      "workspace"
+    ],
+    "backend/src/governance/fee-authority.service.ts": [
+      "attention",
+      "fees"
+    ],
+    "backend/src/governance/governance.service.ts": [
+      "attention",
+      "governance",
+      "notifications",
+      "policies",
+      "principal.home",
+      "requests",
+      "workspace"
+    ],
+    "backend/src/institution-activation/progressive-setup.service.ts": [
+      "principal.administration",
+      "principal.attendance",
+      "principal.get-started",
+      "teacher.attendance"
+    ],
+    "backend/src/institution-onboarding/institution-onboarding.service.ts": [
+      "institution-profile"
+    ],
+    "backend/src/institution-setup/institution-setup.service.ts": [
+      "principal.administration"
+    ],
+    "backend/src/learning/learning-assignment-model.service.ts": [
+      "learning-assignments",
+      "requests",
+      "today",
+      "workspace"
+    ],
+    "backend/src/learning/learning-elective-model.service.ts": [
+      "fees",
+      "learning-assignments",
+      "workspace"
+    ],
+    "backend/src/notices/notices.service.ts": [
+      "attention",
+      "notices",
+      "notifications",
+      "parent.home",
+      "principal.home",
+      "requests",
+      "teacher.home",
+      "workspace"
+    ],
+    "backend/src/operations/fee-charge-batch.service.ts": [
+      "attention",
+      "fees",
+      "workspace"
+    ],
+    "backend/src/operations/fee-corrections.service.ts": [
+      "attention",
+      "fees",
+      "workspace"
+    ],
+    "backend/src/operations/fee-ledger.service.ts": [
+      "attention",
+      "fees",
+      "workspace"
+    ],
+    "backend/src/operations/fee-review.service.ts": [
+      "attention",
+      "fees",
+      "notifications",
+      "parent.home",
+      "principal.home",
+      "student.home"
+    ],
+    "backend/src/operations/finance-arrangements.bridge.ts": [
+      "attention",
+      "fees",
+      "workspace"
+    ],
+    "backend/src/operations/native-fee-reviews.model.ts": [
+      "attention",
+      "fees",
+      "workspace"
+    ],
+    "backend/src/operations/operations.service.ts": [
+      "fees",
+      "parent.home",
+      "parent.timetable",
+      "people",
+      "principal.administration",
+      "principal.home",
+      "principal.timetable",
+      "staff.access",
+      "student.home",
+      "student.timetable",
+      "teacher.home"
+    ],
+    "backend/src/operations/person-account-invitations.service.ts": [
+      "activities.catalogue",
+      "people.participants"
+    ],
+    "backend/src/operations/razorpay.service.ts": [
+      "fees",
+      "parent.home",
+      "principal.home"
+    ],
+    "backend/src/organization/organization.service.ts": [
+      "organization"
+    ],
+    "backend/src/people/guardian-authority.service.ts": [
+      "attention",
+      "notifications",
+      "parent.home",
+      "parent.leave",
+      "people",
+      "student.leave"
+    ],
+    "backend/src/people/import-writer.ts": [
+      "parent.home",
+      "people",
+      "people.participants",
+      "principal.attendance",
+      "principal.home",
+      "teacher.attendance",
+      "teacher.home"
+    ],
+    "backend/src/people/participation-people.service.ts": [
+      "activities.catalogue",
+      "people.participants"
+    ],
+    "backend/src/people/people-import.service.ts": [
+      "people"
+    ],
+    "backend/src/people/people.service.ts": [
+      "departure",
+      "parent.home",
+      "people",
+      "people.participants",
+      "principal.attendance",
+      "principal.home",
+      "teacher.attendance",
+      "teacher.home",
+      "transport"
+    ],
+    "backend/src/people/person-attachment.ts": [
+      "people.participants"
+    ],
+    "backend/src/resource-loans/resource-loan-due-notices.service.ts": [
+      "attention"
+    ],
+    "backend/src/resource-loans/resource-loans.model.ts": [
+      "attention",
+      "resources",
+      "workspace"
+    ],
+    "backend/src/restricted-care/restricted-care.service.ts": [
+      "attention",
+      "notifications",
+      "safeguarding"
+    ],
+    "backend/src/schedule-planning/activity-planning.service.ts": [
+      "activities",
+      "attendance",
+      "principal.timetable",
+      "today",
+      "workspace"
+    ],
+    "backend/src/schedule-planning/schedule-planning.service.ts": [
+      "principal.timetable"
+    ],
+    "backend/src/school/campus-teaching-closures.ts": [
+      "calendar",
+      "day-plans",
+      "notifications",
+      "parent.timetable",
+      "principal.timetable",
+      "student.timetable",
+      "teacher.home"
+    ],
+    "backend/src/school/class-practice.service.ts": [
+      "parent.diary",
+      "parent.home",
+      "student.diary",
+      "student.home",
+      "teacher.class_practice"
+    ],
+    "backend/src/school/school-event.service.ts": [
+      "attendance-continuity",
+      "attendance-model",
+      "attention",
+      "calendar",
+      "campus-view",
+      "day-plans",
+      "notifications",
+      "parent.attendance",
+      "parent.home",
+      "parent.timetable",
+      "principal.attendance",
+      "principal.attendance-history",
+      "principal.home",
+      "principal.timetable",
+      "student.attendance",
+      "student.eligibility",
+      "student.home",
+      "student.timetable",
+      "teacher.attendance",
+      "teacher.home"
+    ],
+    "backend/src/school/school.service.ts": [
+      "attention",
+      "calendar",
+      "day-plans",
+      "notifications",
+      "parent.diary",
+      "parent.home",
+      "parent.timetable",
+      "principal.home",
+      "principal.timetable",
+      "student.diary",
+      "student.home",
+      "student.timetable",
+      "teacher.home",
+      "workspace"
+    ],
+    "backend/src/staff-operations/staff-cover-offer-policy.service.ts": [
+      "attention",
+      "notifications",
+      "operating-rules",
+      "requests",
+      "staff-operations"
+    ],
+    "backend/src/staff-operations/staff-coverage-offer-bridge.service.ts": [
+      "attention",
+      "principal.home",
+      "requests",
+      "staff-operations",
+      "teacher.home"
+    ],
+    "backend/src/staff-operations/staff-coverage-reconciliation.service.ts": [
+      "attention",
+      "calendar",
+      "campus-view",
+      "parent.home",
+      "parent.timetable",
+      "principal.home",
+      "principal.timetable",
+      "requests",
+      "staff-operations",
+      "student.home",
+      "student.timetable",
+      "teacher.attendance",
+      "teacher.home"
+    ],
+    "backend/src/staff-operations/staff-operations.service.ts": [
+      "attention",
+      "campus-view",
+      "institution-activation",
+      "notifications",
+      "people.participants",
+      "principal.home",
+      "principal.staff",
+      "principal.timetable",
+      "requests",
+      "staff-operations",
+      "staff.access",
+      "staff.profiles",
+      "teacher.attendance",
+      "teacher.home",
+      "teacher.leave",
+      "workspace"
+    ],
+    "backend/src/teacher-feedback/teacher-feedback.service.ts": [
+      "attention",
+      "parent.home",
+      "principal.home",
+      "requests",
+      "student.home",
+      "teacher-feedback"
+    ],
+    "backend/src/teaching-sessions/teaching-session-model.service.ts": [
+      "teaching-sessions",
+      "workspace"
+    ]
+  },
+  "targets": [
+    "accommodation",
+    "activities",
+    "activities.catalogue",
+    "assessments",
+    "attendance",
+    "attendance-continuity",
+    "attendance-model",
+    "attention",
+    "calendar",
+    "campus-assets",
+    "campus-events",
+    "campus-scenes",
+    "campus-view",
+    "coordination",
+    "day-plans",
+    "departure",
+    "dining",
+    "facilities",
+    "fees",
+    "gate",
+    "gate-visits",
+    "governance",
+    "institution-activation",
+    "institution-profile",
+    "learning-assignments",
+    "messages",
+    "notices",
+    "notifications",
+    "operating-rules",
+    "organization",
+    "parent.attendance",
+    "parent.diary",
+    "parent.home",
+    "parent.leave",
+    "parent.timetable",
+    "people",
+    "people.participants",
+    "policies",
+    "principal.administration",
+    "principal.attendance",
+    "principal.attendance-history",
+    "principal.get-started",
+    "principal.home",
+    "principal.staff",
+    "principal.timetable",
+    "requests",
+    "resources",
+    "safeguarding",
+    "staff-operations",
+    "staff.access",
+    "staff.profiles",
+    "student.attendance",
+    "student.diary",
+    "student.eligibility",
+    "student.home",
+    "student.leave",
+    "student.timetable",
+    "teacher-feedback",
+    "teacher.attendance",
+    "teacher.class_practice",
+    "teacher.home",
+    "teacher.leave",
+    "teaching-sessions",
+    "today",
+    "transport",
+    "workspace"
+  ]
+}

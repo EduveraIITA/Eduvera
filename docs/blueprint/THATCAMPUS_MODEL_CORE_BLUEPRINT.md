@@ -1428,6 +1428,150 @@ projection-rebuild drills are release evidence, not assumptions.
 Extraction criteria include measured throughput, independent availability, data
 residency or team ownership—not architectural fashion.
 
+### 24.1 Cloud read and real-time architecture decision
+
+Decision, 21 December 2026. DT Core owns the cloud application's event, read-model
+and authorization contracts. Existing domain owners retain their transactional
+records and action invariants. Adopt command/query separation (CQRS) with
+incrementally maintained PostgreSQL projections in the existing ThatCampus database.
+The full Workspace request currently composes multiple domain owners on demand
+(179.5 SQL calls on the customer acceptance fixture; navigation 154.5). The
+existing event outbox, committed delivery cursor, PostgreSQL LISTEN/NOTIFY wake-up,
+checkpoint port, and server SSE implementation already provide the foundation.
+The universal client still performs a default 60-second focused read poll.
+
+**Write and projection contract.** Each accepted domain command atomically commits
+its owning state, accepted event and existing transactional outbox reference. A
+bounded Core-owned consumer applies affected projection changes and advances the
+checkpoint in one transaction. Event identity, aggregate/source revision and
+namespace are part of the idempotency boundary; replay, duplicates, delayed or
+out-of-order events must converge. Projection rows are shared by authorized
+resource, relationship, responsibility, campus and effective time where possible;
+avoid generating a complete dashboard for every account on every event. Store
+source references, semantic type, due/start/end times, scope and version necessary
+to serve indexed reads. Domain owners supply projection contracts and retain
+command authority. Persist only the minimum disclosure allowed by the source.
+
+The read endpoint performs a current account, institution, world, effective
+relationship and permission check, retrieves bounded indexed projection data and
+returns the response with a version, checkpoint/cursor and freshness information.
+Current source access revocation fences delivery and reads, including when a
+projection is delayed. An authorization event invalidates affected client data
+immediately; no private data is streamed to a now-ineligible account. No event
+may authorize a command. An event signals a change rather than proof of attendance,
+physical movement, or a completed action. Current domain state remains canonical.
+The previous request-time composition is a bounded migration/verification oracle
+until a projection passes parity and recovery gates; it is then removed from the
+normal read route rather than retained as an automatic expensive fallback.
+
+**Temporal and recovery contract.** Time-dependent state has explicit effective
+intervals and next transition time. The Core clock and due transitions maintain
+visibility at term, session, deadline and campus-day boundaries even with no user
+write. Client timers can update purely presentational countdowns. Projection rebuilds
+are tenant/world scoped, resumed from durable checkpoints, versioned and verified
+before swap. The outbox and replay retention preserve required lineage and gaps
+must never be silently skipped. A late or failed projection is marked stale or
+unavailable with last verified time; consequential actions check the owning service
+and retain the existing unconfirmed-write recovery. No full read reconstruction
+on every delivery, and no polling to hide projection lag.
+
+**Delivery contract.** Use one authenticated, account/world-bound server-sent event
+stream per foreground client session. The transport delivers compact, server-authorized
+projection change references and their committed cursor only after the relevant
+projection version is readable. Debounce/coalesce repeated changes to the same
+resource or screen; load only the affected visible query and mark hidden queries
+stale with no immediate background fetch. A command receipt can update the proven
+local result promptly; server projection confirmation reconciles it. The initial
+snapshot plus its cursor and resumable stream close the subscription-start race.
+Reconnect with bounded backoff/jitter and last accepted cursor, replay visible changes,
+and perform scoped snapshot reconciliation only when retention gaps, version or
+authority changes require it. Heartbeats are transport-only and must not create
+per-client database reads. A change to account, campus, world or session retires
+old subscriptions and caches. Raw journal events and access credentials are never
+sent to other clients or embedded in event delivery URLs.
+
+**Cloud deployment decision.** Keep Google Cloud Run, Cloud SQL regional HA/PITR,
+and current managed telemetry as the cloud foundation. Separate the short HTTP API,
+projection consumer and streaming transport as execution roles of the same reviewed
+DT Core release; use independent bounded concurrency/pools for those roles when
+required. Before enabling general streaming, prove the existing short-request
+concurrency and pool can support it; the current API cap (16 requests per instance)
+means long-lived streams need independently budgeted capacity. A small stream-only
+Cloud Run service may then be deployed from the same image, with one broker listener
+per instance rather than one DB connection per client. Cloud Run streams have a
+finite request timeout and clients must reconnect. Use managed Pub/Sub when durable
+cross-execution-role or external subscription delivery, independent scaling, or
+measured backpressure warrants it. Its transport wake-up is never the authoritative
+journal; duplicate deliveries are handled through the existing Core idempotency and
+checkpoint. PostgreSQL LISTEN/NOTIFY plus durable replay is the initial in-database
+fanout; use scheduled/durable leases as recovery for missed wake-ups. An independently
+scaled cloud role has an explicit DB connection budget and monitored backlog, and
+must remain recoverable when Cloud Run scales down. Right-size or raise tiers and
+capacity based on observed demand and cloud cost, retaining the approved HA and
+alerting. Avoid additional storage engines, self-hosted brokers/clusters and
+permanent workers unless workload evidence justifies them. Keep the full application
+available in the cloud without dependence on a developer machine.
+
+**Architecture alternatives and decision rationale.** The application has many
+cross-domain relationships, sensitive person-level visibility, transactional commands,
+and relatively sparse changes during a signed-in session. Keep the relational owner
+model and shared incremental projections in one managed PostgreSQL database for the
+current workload. A simple projection that can be maintained as a bounded indexed
+write belongs in the owner's accepted-event transaction. Expensive or cross-owner
+aggregation belongs in a bounded, durable, idempotent consumer. Both use the same
+Core event identity, scope and version. A raw change-data-capture stream cannot by
+itself represent semantic permissions, accepted decisions or time transitions.
+Full event sourcing or separate databases per domain would require a different
+consistency and operational model; revisit only with demonstrated resource or
+ownership bottlenecks. Managed Firestore listeners provide excellent realtime and
+offline primitives but add a second disclosure and persistence model, document-read
+fanout and reconnect costs in this system. Keep them outside the initial topology.
+Use PostgreSQL durable replay with notification as a wake-up; managed Pub/Sub is a
+natural expansion for independently scheduled workers and external integrations.
+Neither a transient database notification nor transport delivery is a projection
+checkpoint. The existing HTTP API plus SSE fits one-way update hints; WebSockets
+become relevant if a future feature actually requires persistent bidirectional
+communication. Compare stream hours with conditional watermark checks on sparse
+sessions and use the latter as bounded recovery, not repeated full reads.
+
+**Capacity reasoning.** At the measured 179.5 SQL executions per Workspace read,
+100 clients polling once per minute for eight hours generate an illustrative
+8,616,000 SQL executions for this endpoint alone. At a target 15 SQL per indexed
+read, 100 initial reads plus 20 relevant changes per client would generate 31,500
+SQL executions for those reads. This is scenario arithmetic, excluding write,
+authorization revalidation, replay, reconnect and other feature traffic. Benchmark
+these separately. Total connection demand is the sum of each execution role's
+maximum instance count times pool limit, plus dedicated listeners and reserved
+maintenance/failover capacity. Streaming instances remain billable while connections
+are open; target high measured safe connection concurrency, no per-device database
+connection, scale-down when no clients are visible and batched revalidation. Price
+Cloud Run instance hours, database HA and storage, any broker throughput, egress and
+notifications separately. Compare actual cost per active user-hour and per accepted
+change before expanding the topology or introducing additional managed stores.
+
+**Acceptance budgets (targets, not measured results).** Routine projected Workspace
+reads including auth aim for 5–15 SQL executions, with complex cases separately
+measured. Healthy foreground clients generate zero scheduled full Workspace polls;
+changes arriving in the correct foreground test context target p95 <= 5 seconds from
+commit to visible result. The p95 API target for routine projected reads is <= 1
+second at configured realistic mixed concurrent load. Measure query counts, p95/p99
+latency, query load per active user/event, CPU/memory/connection headroom, delivery lag,
+backlog, replay gaps, duplicate effects, reconnect churn and cloud cost. Verify
+no missing/duplicate visible Work/Today entries, exact domain parity, time boundary
+updates, cross-role and tenant isolation, revocation while streaming, offline/online
+recovery, concurrent commands plus real-time clients, failover and low-cost idle
+operation before removing the migration path or expanding capacity.
+
+Research supporting the decision: [CQRS and shared read/write database](https://learn.microsoft.com/en-us/azure/architecture/patterns/cqrs),
+[transactional outbox](https://docs.aws.amazon.com/prescriptive-guidance/latest/cloud-design-patterns/transactional-outbox.html),
+[PostgreSQL 17 LISTEN and startup ordering](https://www.postgresql.org/docs/17/sql-listen.html),
+[SSE cursor and reconnect standard](https://html.spec.whatwg.org/multipage/server-sent-events.html),
+[Cloud Run stream duration](https://docs.cloud.google.com/run/docs/configuring/request-timeout),
+[Cloud Run streaming concurrency and billing](https://docs.cloud.google.com/run/docs/triggering/websockets),
+[Pub/Sub at-least-once delivery](https://docs.cloud.google.com/pubsub/docs/subscription-overview),
+[Firestore listener billing](https://firebase.google.com/docs/firestore/pricing), and
+[Google Cloud resource optimization](https://docs.cloud.google.com/architecture/framework/cost-optimization/optimize-resource-usage).
+
 ## 25. Test strategy
 
 ### 25.1 Contract tests

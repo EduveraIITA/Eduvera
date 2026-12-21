@@ -179,6 +179,9 @@ describe.skipIf(!enabled || !target)("Facilities repairs in actual COW worlds", 
         repair = await world.facilities.act(f.borrower, f.schoolId, repairId, { command_id: randomUUID(), expected_revision: 9,
           action: "verify", note: "Resident checked: no more dripping." });
         expect(repair).toMatchObject({ id: repairId, state: "closed", revision: 10 });
+        expect(await world.database.selectFrom('campus_model_workspace_repair_facts').select(['environment_namespace_id','source_revision','state']).where('repair_id','=',repairId).executeTakeFirst()).toEqual({environment_namespace_id:world.namespace,source_revision:10,state:'closed'});
+        expect(await db.selectFrom('campus_model_workspace_repair_facts').select(['environment_namespace_id','source_revision','state']).where('repair_id','=',repairId).executeTakeFirst()).toEqual({environment_namespace_id:`live:${f.schoolId}`,source_revision:2,state:'reported'});
+
         expect(await world.facilities.recentVerifiedWork(f.borrower, f.schoolId, { campus_id: holding.campus_id }))
           .toEqual([expect.objectContaining({ repair_id: repairId })]);
         expect((await sql<{ count: number }>`SELECT count(*)::int AS count FROM campus_model_agent_authorities
@@ -272,6 +275,7 @@ describe.skipIf(!enabled || !target)("Facilities repairs in actual COW worlds", 
       };
       await f.run(() => unchanged(f.facilities));
       await sibling.run(() => unchanged(sibling.facilities));
+      expect(await sibling.run(() => sibling.database.selectFrom('campus_model_workspace_repair_facts').select(['environment_namespace_id','source_revision','state']).where('repair_id','=',repairId).executeTakeFirst())).toEqual({environment_namespace_id:sibling.namespace,source_revision:2,state:'reported'});
       expect(await f.run(() => f.facilities.settings(f.user, f.schoolId))).toMatchObject({ revision: 1, handler_person_id: f.custodianPersonId });
       expect(await f.run(() => f.facilities.photo(f.borrower, f.schoolId, repairId, livePhotoId)).then(file => content(file.stream))).toEqual(liveBytes);
       expect((await sibling.resources.list(1, 10)).counts.artifacts).toBe(0);

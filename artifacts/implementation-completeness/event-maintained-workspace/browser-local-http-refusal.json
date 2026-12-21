@@ -1,0 +1,18 @@
+{
+  "origin": "http://127.0.0.1:8182",
+  "roles": [
+    "director",
+    "teacher"
+  ],
+  "status": "failed",
+  "screenshots": [],
+  "reads": [],
+  "errors": [
+    "Use an HTTPS server address. Local HTTP is available in development."
+  ],
+  "failure": "locator.waitFor: Timeout 40000ms exceeded.\nCall log:\n\u001b[2m  - waiting for getByText(/Campus at a glance|Coming up|Your day|Today.s schedule/).first() to be visible\u001b[22m\n",
+  "logout": {
+    "director": 204,
+    "teacher": 204
+  }
+}

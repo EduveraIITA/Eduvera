@@ -1,3 +1,4 @@
+import { campusEventCursor, consumeCampusEventStream, type CampusEventFrame } from './campus-event-stream';
 import { ASSISTANT_INPUT_REQUEST_HEADER, ASSISTANT_INPUT_REQUEST_VERSION } from '../../../packages/contracts/src/assistant-input-request';
 import { ASSISTANT_NAVIGATION_HEADER, ASSISTANT_NAVIGATION_VERSION } from '../../../packages/contracts/src/assistant-navigation';
 import { campusRequestTimeoutMs, isExecutionRequest, isInternalHref, normalizeApiOrigin, safeDownloadFilename } from './api-policy';
@@ -197,6 +198,51 @@ export function createCampusApiClient(options: CampusApiOptions) {
       throw error;
     } finally { clearTimeout(timeout); controller.abort(); requests.delete(controller); init.signal?.removeEventListener('abort', abort); }
   }
+  /** A single authenticated event transport. It uses the same origin, world,
+   * session epoch and abort registry as ordinary requests, without exposing
+   * credentials or letting callers supply a stream URL. */
+  async function readCampusEvents(cursor: string | undefined, signal: AbortSignal, onFrame: (frame: CampusEventFrame) => void): Promise<void> {
+    if (cursor !== undefined && !campusEventCursor(cursor)) throw new Error('The campus live update cursor is invalid.');
+    const path = '/api/v1/events/stream/', scope = pathScope(path), controller = new AbortController();
+    if (options.cookieSession ? !cookieAuthenticated : !token) throw new Error('Confirm your campus session before listening for updates.');
+    const headers = new Headers({ Accept: 'text/event-stream' });
+    if (token) headers.set('Authorization', `Bearer ${token}`);
+    if (namespace) headers.set('X-ThatCampus-Execution-Environment', namespace);
+    if (cursor) headers.set('Last-Event-ID', cursor);
+    const abort = () => controller.abort();
+    if (signal.aborted) abort(); else signal.addEventListener('abort', abort, { once: true });
+    requests.set(controller, true);
+    let deadline = setTimeout(abort, timeoutMs);
+    const activity = () => { clearTimeout(deadline); deadline = setTimeout(abort, 45_000); };
+    const assertCurrent = () => {
+      scope.assertCurrent();
+      if (controller.signal.aborted) throw new Error('The campus live connection was interrupted.');
+    };
+    try {
+      assertCurrent();
+      const response = await fetcher(`${scope.server}${path}`, { method: 'GET', headers,
+        credentials: options.cookieSession ? 'same-origin' : 'omit', redirect: 'error', cache: 'no-store', signal: controller.signal });
+      assertCurrent();
+      if (response.redirected || (response.url && new URL(response.url).origin !== scope.server)) throw new ApiError('The campus live connection was redirected.', response.status);
+      if (!response.ok) {
+        const body = await jsonBody(response, assertCurrent, true);
+        const rejected = new ApiError(errorText(body) ?? `The live connection failed (${response.status}).`, response.status, body);
+        if (response.status === 401) onExpired();
+        if (response.status === 409 && (body as { error?: { code?: string } } | null)?.error?.code === 'execution_environment_changed') { blockApiRequests(); onEnvironmentChanged(); }
+        throw rejected;
+      }
+      if (mimeOf(response) !== 'text/event-stream' || !response.body) throw new ApiError('The server did not return a campus event stream.', response.status);
+      activity();
+      await consumeCampusEventStream(response.body, assertCurrent, frame => {
+        assertCurrent();
+        if (frame.event === 'session.expired') { blockApiRequests(); onExpired(); return; }
+        if (frame.event === 'environment.changed') { blockApiRequests(); onEnvironmentChanged(); return; }
+        onFrame(frame);
+      }, activity);
+    } finally {
+      clearTimeout(deadline); controller.abort(); requests.delete(controller); signal.removeEventListener('abort', abort);
+    }
+  }
   async function apiFetch<T>(path: string, init: RequestInit = {}): Promise<T> { return (await request<T>(path, init, false)).value; }
   async function readCampusImage(path: string, signal?: AbortSignal) {
     if (!/^\/api\/v1\/schools\/[^/]+\/campus-scenes\/[0-9a-f-]{36}\/images\/[0-9a-f-]{36}\/$/i.test(path)) throw new Error('Choose a private image from the current campus layout.');
@@ -241,5 +287,5 @@ export function createCampusApiClient(options: CampusApiOptions) {
       .then(response => { if (!response.ok || response.redirected || (response.url && new URL(response.url).origin !== server)) throw new Error('Remote sign-out could not be confirmed. The device is signed out.'); })
       .finally(() => clearTimeout(timeout));
   }
-  return { getApiOrigin: () => origin, setApiOrigin, setApiCallbacks, blockApiRequests, bindApiSession, bindCookieSession, captureApiContext, apiFetch, readCampusImage, readGateIdentityImage, downloadCampusFile, revokeCurrentNativeSession };
+  return { getApiOrigin: () => origin, setApiOrigin, setApiCallbacks, blockApiRequests, bindApiSession, bindCookieSession, captureApiContext, apiFetch, readCampusEvents, readCampusImage, readGateIdentityImage, downloadCampusFile, revokeCurrentNativeSession };
 }

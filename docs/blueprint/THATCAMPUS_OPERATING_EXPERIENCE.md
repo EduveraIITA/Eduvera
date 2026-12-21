@@ -785,6 +785,30 @@ Example:
 - A badge may disappear when its underlying work resolves, but the current screen
   retains a brief resolved state rather than vanishing abruptly.
 
+The foreground application uses the authorized event subscription in the
+[Core cloud read and real-time contract](THATCAMPUS_MODEL_CORE_BLUEPRINT.md#241-cloud-read-and-real-time-architecture-decision).
+The device performs an initial scoped snapshot and listens for changes. A relevant
+change quietly reconciles the affected visible view and its badge; inactive views
+are marked stale and reconcile upon access. Healthy subscriptions suppress routine
+full-screen refresh/polling. Pull-to-refresh or a visible retry revalidates the
+current view on demand; app foreground/reconnect, lost replay coverage and changed
+scope also reconcile automatically. Existing campus overview reveal retains its
+own interaction and must not clash with pull-to-refresh. Updates never reset a
+selected filter, typed draft, scroll position, selected map item or date. If the
+edited source changes, preserve the draft and surface the latest revision for safe
+review; a revoked scope clears private content immediately.
+
+A backgrounded native app stops maintaining a continuous stream. Use platform push
+(APNs/FCM through the existing notification-owned delivery boundary) for eligible
+user-facing attention, and optional privacy-safe sync hints, coalesced by need.
+The device replays or reconciles on resume because mobile background delivery can
+be delayed, throttled or absent. Stream loss shows status only when material; use
+bounded reconnect recovery and, where live transport is unavailable for a while,
+limited visible-view freshness checks with backoff. Manual refresh remains available.
+Foreground change signals do not generate user-visible alerts unless the owning
+attention rules require them. See [Apple background update limits](https://developer.apple.com/documentation/usernotifications/pushing-background-updates-to-your-app)
+and [FCM message delivery](https://firebase.google.com/docs/cloud-messaging/customize-messages/set-message-type).
+
 ### 11.2 Optimistic interaction
 
 Optimistic UI is allowed only for reversible local presentation or low-risk drafts.

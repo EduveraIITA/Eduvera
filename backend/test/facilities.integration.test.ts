@@ -65,6 +65,13 @@ describe.skipIf(!enabled)('Facilities native DT repairs',()=>{
    const incoming=await f.facilities.work(f.user,f.schoolId),waiting=await f.facilities.work(f.borrower,f.schoolId);
    expect(incoming.needs_me).toMatchObject([{repair_id:repair.id,action:'accept',href:`/areas/facilities?repair_id=${repair.id}`,due_at:null}]);
    expect(waiting.waiting[0]?.message_id).toBe(incoming.needs_me[0]?.message_id);
+   const fact=await db.selectFrom('campus_model_workspace_repair_facts').selectAll().where('school_id','=',f.schoolId).where('repair_id','=',repair.id).executeTakeFirstOrThrow();
+   expect(fact).toMatchObject({source_revision:1,state:'reported',title:'Fictional water leak by window',environment_namespace_id:`live:${f.schoolId}`,handler_person_id:f.custodianPersonId});
+   expect(await db.selectFrom('campus_model_events').select(['source_record_id','source_revision','source_domain']).where('id','=',fact.source_event_id!).executeTakeFirst()).toEqual({source_record_id:repair.id,source_revision:1,source_domain:'facilities'});
+   await db.transaction().execute(tx=>f.facilities.model.workspaceReadModel.applyAcceptedRepair(tx,{schoolId:f.schoolId,repairId:repair.id,revision:1,eventId:fact.source_event_id!}));
+   expect(await db.selectFrom('campus_model_workspace_repair_facts').select('repair_id').where('repair_id','=',repair.id).execute()).toHaveLength(1);
+   await expect(db.transaction().execute(tx=>f.facilities.model.workspaceReadModel.applyAcceptedRepair(tx,{schoolId:f.schoolId,repairId:repair.id,revision:2,eventId:fact.source_event_id!}))).rejects.toThrow(/exact work projection/);
+
    const native=await db.selectFrom('facilities_repair_receipts').selectAll().where('repair_id','=',repair.id).executeTakeFirstOrThrow();
    expect(await db.selectFrom('campus_model_commands').select(['state','command_type','expected_revision']).where('id','=',native.command_id).executeTakeFirstOrThrow()).toEqual({state:'accepted',command_type:'facilities.reported',expected_revision:0});
   });

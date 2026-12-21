@@ -299,6 +299,11 @@ test('active literal journal callers require exact browser admission; new omissi
   // Separate platform adapters own these exact non-journal keys. None may enter
   // encrypted domain storage as an accidental credential/preference fallback.
   assert.deepEqual([...literals.get('gate.language.v1')!], ['lib/gate-operator-policy.ts']); literals.delete('gate.language.v1');
+  // The real-time peer channel and Web Lock are transient coordination only.
+  assert.deepEqual([...literals.get('live.v1')!], ['lib/campus-live-updates.tsx']); literals.delete('live.v1');
+  const liveSource = readFileSync(resolve(root, 'lib/campus-live-updates.tsx'), 'utf8');
+  assert.match(liveSource, /BroadcastChannel/); assert.match(liveSource, /navigator\.locks/);
+  assert.doesNotMatch(liveSource, /localStorage|sessionStorage|indexedDB|SecureStore|device-storage/);
   assert.deepEqual([...staticKeys].map(([key, files]) => [key, [...files]]).sort(), [
     ['thatcampus.appearance', ['ui/theme-storage.ts']],
     ['thatcampus.attendance.database-key', ['lib/attendance-draft.ts']],
@@ -313,6 +318,7 @@ test('active literal journal callers require exact browser admission; new omissi
   const store = createBrowserDeviceStorage({ indexedDB: () => new IDBFactory(), crypto: () => crypto });
   for (const key of staticKeys.keys()) await assert.rejects(store.getItemAsync(key), /only scope-bound/);
   await assert.rejects(store.getItemAsync(`thatcampus.gate.language.v1.${hash('preference')}`), /only scope-bound/);
+  await assert.rejects(store.getItemAsync(`thatcampus.live.v1.${hash('scope')}`), /only scope-bound/);
   for (const [family, files] of literals) {
     const key = `thatcampus.${family}.${hash('inventory-scope')}`;
     assert.equal(await store.getItemAsync(key), null, `${family} from ${[...files].join(', ')} needs an explicit payload/recovery review and exact admission.`);

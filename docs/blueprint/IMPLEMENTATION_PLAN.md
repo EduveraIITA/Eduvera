@@ -6,6 +6,30 @@ or a claim that the full product blueprint is complete. Requirements live in the
 live in [Verification](../VERIFICATION.md). The original chronological record is
 recoverable through its [archive manifest](../VERIFICATION.md#documentation-recovery).
 
+## Next architectural delivery — event-maintained cloud projections
+
+The 21 December decision is recorded in the [Core read and real-time contract](THATCAMPUS_MODEL_CORE_BLUEPRINT.md#241-cloud-read-and-real-time-architecture-decision)
+and [foreground interaction contract](THATCAMPUS_OPERATING_EXPERIENCE.md#111-calm-real-time-updates).
+Current production is healthy and HA was proven; [baseline and failover receipts](../artifacts/implementation-completeness/workspace-reliability-ha/README.md)
+show remaining request-time composition and polling. The first repair projection and
+foreground SSE transport have passed isolated PostgreSQL and browser acceptance.
+The remaining sources, snapshot/cursor atomicity, polling reduction, cloud capacity
+and release acceptance are open.
+
+1. Inventory all source events, projections, time dependencies and visibility boundaries;
+   retain baseline SQL, rendering, cloud usage and exact role/source parity fixtures.
+2. Implement incremental persisted Core read models, checkpoint/rebuild and safe
+   migration of Today, Work, Areas, badges, and other high-read views by measured need.
+3. Connect the existing authorized SSE server to the universal Expo clients, define
+   coherent snapshot/cursor handoff, narrow cache invalidation, and manual/foreground
+   reconciliation. Cut healthy polling by screen after parity, revoke and gap tests.
+4. Validate cloud roles and concurrency, event delivery, cost per active user and
+   recoverability on cloud infrastructure. Use independently bounded stream capacity
+   and managed delivery where warranted. Preserve HA, monitoring and aggregate pool
+   budgets; review actual cloud sizing against measured workload.
+5. Run mixed read/write and stream tests, offline/reconnect, controlled failover,
+   projection rebuild, privacy/revocation and browser/native acceptance before rollout.
+
 ## Personal campus briefing and operational work
 
 The [19 December operating-experience decision](THATCAMPUS_OPERATING_EXPERIENCE.md#5-today)

@@ -1,0 +1,44 @@
+{
+  "origin": "https://127.0.0.1:8443",
+  "roles": [
+    "director",
+    "teacher"
+  ],
+  "status": "passed",
+  "screenshots": [
+    "campus-date-live-update.png",
+    "campus-date-cancelled.png"
+  ],
+  "reads": [
+    {
+      "path": "/api/v1/events/stream/",
+      "status": 200,
+      "time": 1797854274362
+    },
+    {
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "time": 1797854274499
+    },
+    {
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "time": 1797854276973
+    },
+    {
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "time": 1797854277368
+    }
+  ],
+  "errors": [],
+  "webLocks": true,
+  "streamReady": true,
+  "publishToVisibleMs": 934,
+  "updatedWorkspaceReads": 1,
+  "cancelToVisibleMs": 333,
+  "logout": {
+    "director": 204,
+    "teacher": 204
+  }
+}

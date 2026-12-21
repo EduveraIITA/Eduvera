@@ -1,0 +1,103 @@
+{
+  "revision": "thatcampus-dt-r-dbac2cbaa7a7-50781992036-1",
+  "source": "prior verified production load test",
+  "roleReads": [
+    {
+      "role": "director",
+      "path": "/api/v1/workspace",
+      "queries": 181.0,
+      "latencyMs": 2262
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/workspace?view=navigation",
+      "queries": 156.0,
+      "latencyMs": 1150
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/auth/me/",
+      "queries": 15.0,
+      "latencyMs": 390
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/auth/pro-features/",
+      "queries": 3.0,
+      "latencyMs": 122
+    },
+    {
+      "role": "director",
+      "path": "/api/v1/notifications/?limit=1",
+      "queries": 5.0,
+      "latencyMs": 589
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/workspace",
+      "queries": 178.0,
+      "latencyMs": 1251
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/workspace?view=navigation",
+      "queries": 153.0,
+      "latencyMs": 1309
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/auth/me/",
+      "queries": 10.0,
+      "latencyMs": 231
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/auth/pro-features/",
+      "queries": 3.0,
+      "latencyMs": 130
+    },
+    {
+      "role": "faculty",
+      "path": "/api/v1/notifications/?limit=1",
+      "queries": 5.0,
+      "latencyMs": 835
+    }
+  ],
+  "loadPhases": [
+    {
+      "concurrency": 4,
+      "requests": 48,
+      "p95Ms": 2845,
+      "maxMs": 3186,
+      "failures": 0
+    },
+    {
+      "concurrency": 8,
+      "requests": 48,
+      "p95Ms": 2975,
+      "maxMs": 3353,
+      "failures": 0
+    },
+    {
+      "concurrency": 12,
+      "requests": 48,
+      "p95Ms": 3158,
+      "maxMs": 3702,
+      "failures": 0
+    },
+    {
+      "concurrency": 16,
+      "requests": 48,
+      "p95Ms": 3487,
+      "maxMs": 3861,
+      "failures": 0
+    }
+  ],
+  "cloudConfig": {
+    "database": "regional PostgreSQL 17",
+    "tier": "db-custom-1-3840",
+    "apiMaxInstances": 1,
+    "containerConcurrency": 16,
+    "apiPoolMax": 4
+  }
+}

@@ -12,6 +12,7 @@ import { AssistantPresentationProvider } from '../src/ui/AssistantPresentation';
 import { BackNavigationProvider } from '../src/ui/BackNavigation';
 import { sessionPresentationIdentity } from '../src/auth/session-presentation';
 import { AttendanceOfflineSync } from '../src/features/AttendanceOfflineSync';
+import { CampusLiveUpdates } from '../src/lib/campus-live-updates';
 
 const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
 function AppearanceBoundary() {
@@ -25,7 +26,7 @@ function AppearanceBoundary() {
   useEffect(() => { if (Platform.OS === 'android') { try { void require('expo-system-ui').setBackgroundColorAsync(colors.canvas).catch(() => {}); } catch { /* The React Native page background remains the fallback. */ } } }, [colors.canvas]);
   useEffect(() => { if (__DEV__) { try { require('expo-dev-client').setToolsButtonVisible(false); } catch { /* The development overlay is optional. */ } } }, []);
   useEffect(() => { focusManager.setFocused(AppState.currentState === 'active'); const listener = AppState.addEventListener('change', state => focusManager.setFocused(state === 'active')); return () => { listener.remove(); focusManager.setFocused(undefined); }; }, []);
-  return <NavigationThemeProvider value={navigationTheme}><StatusBar style={dark ? 'light' : 'dark'} /><AttendanceOfflineSync /><Stack screenOptions={{ headerShown: false }} /><AlertHost /></NavigationThemeProvider>;
+  return <NavigationThemeProvider value={navigationTheme}><StatusBar style={dark ? 'light' : 'dark'} /><AttendanceOfflineSync /><CampusLiveUpdates /><Stack screenOptions={{ headerShown: false }} /><AlertHost /></NavigationThemeProvider>;
 }
 function ThemedApp() { const session = useSession(); const presentationKey = JSON.stringify([session.scopeKey, sessionPresentationIdentity(session)]); return <ThemeProvider simulation={session.environment.mode === 'simulation'}><MotionProvider><AssistantPresentationProvider key={presentationKey}><BackNavigationProvider><AppearanceBoundary /></BackNavigationProvider></AssistantPresentationProvider></MotionProvider></ThemeProvider>; }
 export default function RootLayout() { return <SafeAreaProvider><QueryClientProvider client={client}><SessionProvider><ThemedApp /></SessionProvider></QueryClientProvider></SafeAreaProvider>; }

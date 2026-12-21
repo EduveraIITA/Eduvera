@@ -1,3 +1,4 @@
+import { WorkspaceRepairReadModel } from '../campus-model-core/workspace-repair-read-model.js';
 import { ConflictException,Inject,Injectable } from '@nestjs/common';
 import { createHash } from 'node:crypto';
 import { sql,type Transaction,type Selectable } from 'kysely';
@@ -22,7 +23,7 @@ export class FacilitiesModel {
   @Inject(DOMAIN_COMMAND_RECEIPT_READ_PORT) private readonly receipts:DomainCommandReceiptReadPort,
   @Inject(DOMAIN_EVENT_JOURNAL_PORT) private readonly journal:DomainEventJournalPort,
   @Inject(COORDINATION_CONFIGURATION_PORT) private readonly configuration:CoordinationConfigurationPort,
-  @Inject(COORDINATION_RUNTIME_PORT) readonly coordination:CoordinationRuntimePort) {}
+  @Inject(COORDINATION_RUNTIME_PORT) readonly coordination:CoordinationRuntimePort, readonly workspaceReadModel: WorkspaceRepairReadModel) {}
  private key(user:string,command:string){return `facilities:${user}:${command}`;}
  retained(tx:Tx,user:AuthUser,schoolId:string,commandId:string){return this.receipts.readDomainCommandReceipt(tx,{school_id:schoolId,actor_user_id:user.id,source_domain:'facilities',handler_key:'facilities.commands',handler_version:1,idempotency_key:this.key(user.id,commandId)});}
  async prepare(tx:Tx,user:AuthUser,actor:ActingHumanAgentIdentity,target:{id:string;school_id:string;revision:number;rule_id?:string;coordination_receipt?:unknown},
@@ -120,6 +121,7 @@ export class FacilitiesModel {
   }
   const retained:FacilitiesCoordinationReceipt={event_id:eventId,source_revision:repair.revision,event_type:event.event_type,message_id:messageId,recipient_user_id:messageId?recipient!.user_id:null,capability:repair.state==='awaiting_verification'?'facilities.verify':'facilities.handle',route_unavailable:repair.state!=='closed'&&!recipient};
   await tx.updateTable('facilities_repairs').set({coordination_receipt:retained}).where('school_id','=',repair.school_id).where('id','=',repair.id).execute();
+  await this.workspaceReadModel.applyAcceptedRepair(tx,{schoolId:repair.school_id,repairId:repair.id,revision:repair.revision,eventId});
   await this.complete(tx,repair.school_id,prepared,repair.revision,outbox.id,repair.id,{action:receipt.action,external_access_id:repair.external_assignment_id});
   const refresh = await tx.insertInto('event_outbox').values({school_id:repair.school_id,event_type:'facilities.updated',aggregate_type:'facility_repair',aggregate_id:repair.id,audience_user_ids:[...new Set(audience)],payload:{...payload,refresh:['facilities','workspace','attention']},idempotency_key:`facilities:${prepared.command_id}:refresh`,created_at:executionNow(),notification_user_ids:[],notification_payload:null}).returning('id').executeTakeFirstOrThrow();
   if (recipient && messageId && recipient.user_id !== user.id &&
