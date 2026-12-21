@@ -77,6 +77,10 @@ export class DatabaseService extends Kysely<Database> implements OnApplicationSh
   async ping(): Promise<void> {
     await this.pool.query("SELECT 1");
   }
+  runWithRequestQueryMetrics<T>(method: string, routeTemplate: string | undefined, callback: () => T): T {
+    return this.queries.runForRequest(method, routeTemplate, callback);
+  }
+
   poolSnapshot(): DatabasePoolSnapshot { return this.poolTelemetry.snapshot(); }
   prometheusMetrics():string{return this.queries.prometheus()+this.poolTelemetry.prometheus();}
 }

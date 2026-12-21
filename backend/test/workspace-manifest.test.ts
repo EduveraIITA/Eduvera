@@ -271,9 +271,10 @@ describe("responsibility-composed workspace manifest", () => {
     const later = { ...template, id: "later", due_at: "2026-10-25T08:00:00Z" };
     const waiting = { ...template, id: "waiting", direction: "waiting" };
     const completion = { id: "closed", title: "Acknowledged", status_label: "Acknowledged" };
-    const communityContribution = { load: vi.fn().mockResolvedValue({ work: [due, later, waiting], now: [], next: [], completed: [completion] }) };
+    const communityContribution = { load: vi.fn().mockResolvedValue({ work: [due, later, waiting], now: [], next: [], completed: [completion], coveredLegacyKinds: ["notice_response", "notice_exception"] }) };
     const operationsContribution = { load: vi.fn().mockRejectedValue(new Error("source unavailable")) };
-    const current = service(base, { communityContribution, operationsContribution });
+    const requests = { workspaceItems: vi.fn().mockResolvedValue([]) };
+    const current = service(base, { requests, communityContribution, operationsContribution });
     const result = await current.instance.manifest(user, null, { mode: "live", institution_id: ids.school, namespace_id: `live:${ids.school}` });
     expect(result.work.counts).toEqual({ needs_me: 2, waiting: 1 });
     expect(result.today.priority_ids).toEqual(["due"]);
@@ -281,6 +282,9 @@ describe("responsibility-composed workspace manifest", () => {
     expect(result.work.completed).toEqual([completion]);
     expect(result.work.coverage).toBe("partial");
     expect(result.today.limitations).toContain("Campus operations could not be refreshed.");
+    expect(requests.workspaceItems).toHaveBeenCalledWith(expect.objectContaining({ id: ids.user }), expect.objectContaining({
+      coveredKinds: new Set(["notice_response", "notice_exception"]),
+    }));
   });
 
   it("discovers exact Dining work without turning source-backed Waiting into attention or setup authority", async () => {

@@ -76,6 +76,12 @@ a competing local agent policy or copy the blueprint into session-only instructi
   limits. Give each sales database a segregated role and use synthetic records,
   never a customer-data clone. The first coaching fixture and checks live in
   `docs/VERIFICATION.md#sales-demonstration-fixture-aaroh-learning-centre`.
+- Owner capacity approval, 21 December 2026: resize the existing shared
+  production Cloud SQL instance `eduera-db` to `db-custom-1-3840`
+  (one dedicated vCPU, 3.75 GiB RAM). This supersedes the previous resize
+  restriction for that exact change. Retain the existing application connection
+  pool and concurrency bounds, database isolation, and Simulation limits.
+  Further capacity or topology changes require separate approval.
 
 ## Development rules
 

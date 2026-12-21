@@ -83,6 +83,9 @@ export interface WorkspaceDomainContribution {
   /** Discovery from an owning domain read; never a new permission. */
   readonly surfaces?: readonly { readonly area: string; readonly capability: string; readonly scopes: readonly WorkspaceScope[];
     readonly surface: { readonly key: string; readonly label: string; readonly description: string; readonly href: string } }[];
+  /** Kinds already projected by their owning service in this request. Omit
+   * unavailable work so the transitional reader can provide its fallback. */
+  readonly coveredLegacyKinds?: readonly string[];
   /** A domain may explicitly declare bounded or temporarily unavailable reads. */
   readonly limitations?: readonly string[];
 }
