@@ -5,19 +5,10 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-export const TARGET = Object.freeze({
-  repository: 'EduveraIITA/Eduvera', repositoryId: '1361145323', ownerId: '328263463',
-  ref: 'refs/heads/codex/campus-digital-twin', project: 'eduera-511111', region: 'asia-south1',
-  workflowRef: 'EduveraIITA/Eduvera/.github/workflows/digital-twin-deploy.yml@refs/heads/codex/campus-digital-twin',
-  service: 'thatcampus-dt', job: 'thatcampus-dt-migrate',
-  image: 'asia-south1-docker.pkg.dev/eduera-511111/thatcampus-dt/app',
-  origin: 'https://app2.thatcampus.com', cookie: 'thatcampus_dt_session',
-  sqlInstance: 'eduera-511111:asia-south1:eduera-db',
-  wifProvider: 'projects/367469594690/locations/global/workloadIdentityPools/github-dt/providers/github',
-  filesBucket: 'eduera-511111-thatcampus-dt-files', filesMount: '/app/storage/leave-documents',
-  sourceStaging: 'gs://eduera-511111-thatcampus-dt-build/sources',
-  candidateTag: 'dt-candidate',
-});
+import { TARGET } from './target.mjs';
+import { inspectSplitTopology, inspectManagedWake, verifySplitRuntime } from './runtime-topology.mjs';
+export { TARGET } from './target.mjs';
+
 const account = role => `dt-${role}@${TARGET.project}.iam.gserviceaccount.com`;
 const pushSecrets = Object.freeze({
   WEB_PUSH_PUBLIC_KEY:'thatcampus-dt-web-push-public-key',
@@ -291,7 +282,6 @@ export async function release(env, { execute = defaultExecute, fetcher = fetch, 
  * topology. A rollout does not provision a service, change its capacity, or
  * change IAM/edge configuration. Roles share the same immutable build. */
 async function releaseSplit(env, binding, { execute, fetcher, wasm, buildFile, onPhase, authorizationHeaders }) {
-  const { inspectSplitTopology, inspectManagedWake, verifySplitRuntime } = await import('./runtime-topology.mjs');
   const roleNames = { api: TARGET.service, stream: 'thatcampus-dt-stream', worker: 'thatcampus-dt-worker', outbox: 'thatcampus-dt-outbox' };
   const command = args => execute([...args, '--project', TARGET.project, '--region', TARGET.region, '--format=json']);
   if (!buildFile || !wasm || typeof authorizationHeaders !== 'function') throw new Error('Split release requires reviewed build artifacts and private-role smoke authentication.');

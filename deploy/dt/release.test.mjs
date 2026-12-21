@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
-import { readFile, access, mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { readFile, access, mkdtemp, writeFile, rm, mkdir } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { runInNewContext } from 'node:vm';
@@ -413,4 +415,27 @@ test('split release reuses the immutable build and migrates once before warming 
   const drift = await run({ wrongTraffic: true });
   await assert.rejects(drift.result, /different release|serving revision/);
   assert.equal(drift.trace.includes('promote:api'), false);
+});
+
+test('split CLI reaches the isolated preflight and retains a bounded failure receipt', async () => {
+  const directory = await mkdtemp(join(tmpdir(), 'dt-split-cli-test-'));
+  try {
+    const bin = join(directory, 'bin'), skia = join(directory, 'mobile', 'public', 'skia');
+    await mkdir(bin, { recursive: true });
+    await mkdir(skia, { recursive: true });
+    await writeFile(join(skia, wasm.path.split('/').at(-1)), wasmBytes);
+    await writeFile(join(bin, 'gcloud'), '#!/bin/sh\nexit 17\n', { mode: 0o700 });
+    const result = spawnSync(process.execPath, [fileURLToPath(new URL('./release.mjs', import.meta.url))], {
+      cwd: directory, encoding: 'utf8', timeout: 10_000,
+      env: { ...env, DT_RELEASE_RUNTIME_TOPOLOGY: 'split', DT_SPLIT_CONNECTION_BUDGET: '24', PATH: bin },
+    });
+    assert.equal(result.status, 1, result.stderr);
+    assert.match(result.stdout, /Digital Twin release: split-preflight/);
+    const receipt = JSON.parse(await readFile(join(directory, 'artifacts', 'dt-deploy', 'release.json'), 'utf8'));
+    assert.equal(receipt.phase, 'split-preflight');
+    assert.match(receipt.message, /Cloud operation failed: run services describe/);
+    assert.equal(receipt.databaseRollbackAttempted, false);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });

@@ -1,0 +1,42 @@
+{
+  "source": "Google Cloud Console Billing Reports, project Eduera (eduera-511111)",
+  "period": "1\u201321 December 2026",
+  "currency": "INR",
+  "net_cost": 0,
+  "savings": 8340.4,
+  "forecast_month_end_net_cost": 0,
+  "forecast_savings": 11822.04,
+  "remaining_trial_balance": "unavailable: account management explicitly grants limited project billing access, no billing-account permissions",
+  "services": [
+    {
+      "name": "Cloud Run",
+      "usage_cost": 6840.76,
+      "net_cost": 0
+    },
+    {
+      "name": "Cloud SQL",
+      "usage_cost": 1239.45,
+      "net_cost": 0
+    },
+    {
+      "name": "Vertex AI",
+      "usage_cost": 138.87,
+      "net_cost": 0
+    },
+    {
+      "name": "Secret Manager",
+      "usage_cost": 62.61,
+      "net_cost": 0
+    },
+    {
+      "name": "Artifact Registry",
+      "usage_cost": 56.98,
+      "net_cost": 0
+    },
+    {
+      "name": "Cloud Storage",
+      "usage_cost": 1.73,
+      "net_cost": 0
+    }
+  ]
+}

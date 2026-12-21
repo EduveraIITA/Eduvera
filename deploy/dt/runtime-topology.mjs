@@ -1,4 +1,4 @@
-import { TARGET } from './release.mjs';
+import { TARGET } from './target.mjs';
 
 /** A deployment preflight for the independent roles of the same DT release.
  * This module inspects a provisioned topology, and never creates resources or
