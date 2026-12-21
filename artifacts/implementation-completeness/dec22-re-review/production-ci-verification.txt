@@ -1,0 +1,20 @@
+2026-12-21T22:06:26.1659520Z Deployment lint gate accepted 34 unchanged existing errors. Ordinary npm --prefix backend run lint remains nonzero; this is not clean-lint acceptance.
+2026-12-21T22:07:42.7082764Z  Test Files  98 passed (98)
+2026-12-21T22:07:42.7085521Z       Tests  636 passed (636)
+2026-12-21T22:07:54.1288266Z  Test Files  5 passed (5)
+2026-12-21T22:07:54.1289403Z       Tests  43 passed (43)
+2026-12-21T22:08:19.6100876Z  Test Files  5 passed (5)
+2026-12-21T22:08:19.6101985Z       Tests  46 passed (46)
+2026-12-21T22:08:27.5688906Z  Test Files  1 passed (1)
+2026-12-21T22:08:27.5689742Z       Tests  3 passed (3)
+2026-12-21T22:08:55.8564854Z  Test Files  3 passed (3)
+2026-12-21T22:08:55.8566085Z       Tests  28 passed (28)
+2026-12-21T22:19:47.8201638Z  Test Files  72 passed (72)
+2026-12-21T22:19:47.8202786Z       Tests  398 passed (398)
+2026-12-21T22:19:47.9626024Z {"postgresTests":398,"passed":398,"skipped":0,"todo":0}
+2026-12-21T22:21:34.7552030Z ℹ tests 2512
+2026-12-21T22:21:34.7552460Z ℹ pass 2512
+2026-12-21T22:21:34.7552659Z ℹ fail 0
+2026-12-21T22:21:37.5902236Z ℹ tests 53
+2026-12-21T22:21:37.5902606Z ℹ pass 53
+2026-12-21T22:21:37.5902796Z ℹ fail 0

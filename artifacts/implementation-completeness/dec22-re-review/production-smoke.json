@@ -1,0 +1,65 @@
+[
+  {
+    "path": "/releasez",
+    "status": 200,
+    "content_type": "application/json; charset=utf-8",
+    "body": "{\"release_sha\":\"c396c2f5756012b8d8a935dc11c7035a7d689b25\",\"environment\":\"production\"}",
+    "branded_404": null
+  },
+  {
+    "path": "/readyz",
+    "status": 200,
+    "content_type": "application/json; charset=utf-8",
+    "body": "{\"status\":\"ready\",\"database\":\"ok\",\"events\":\"external\",\"runtime_role\":\"api\"}",
+    "branded_404": null
+  },
+  {
+    "path": "/",
+    "status": 200,
+    "content_type": "text/html; charset=utf-8",
+    "body": null,
+    "branded_404": null
+  },
+  {
+    "path": "/nonexistent-404-route",
+    "status": 404,
+    "content_type": "text/html; charset=utf-8",
+    "body": null,
+    "branded_404": true
+  },
+  {
+    "path": "/api/v1/nonexistent-404-route",
+    "status": 404,
+    "content_type": "application/json; charset=utf-8",
+    "body": "{\"error\":{\"status\":404,\"code\":\"not_found\",\"detail\":\"Cannot GET /api/v1/nonexistent-404-route\",\"request_id\":\"d264b509-1535-4225-9be9-1a4db9244b92\"}}",
+    "branded_404": null
+  },
+  {
+    "path": "/api/v1/workspace",
+    "status": 401,
+    "content_type": "application/json; charset=utf-8",
+    "body": "{\"error\":{\"status\":401,\"code\":\"request_error\",\"detail\":\"Authentication credentials were not provided or have expired.\",\"request_id\":\"2e5bf215-d5ef-4ce8-aa0c-e9ef927acfbf\"}}",
+    "branded_404": null
+  },
+  {
+    "path": "/api/v1/auth/me/",
+    "status": 401,
+    "content_type": "application/json; charset=utf-8",
+    "body": "{\"error\":{\"status\":401,\"code\":\"request_error\",\"detail\":\"Authentication credentials were not provided or have expired.\",\"request_id\":\"13e4c9d4-981d-47b4-9248-b176c7824ebe\"}}",
+    "branded_404": null
+  },
+  {
+    "path": "/api/v1/auth/pro-features/",
+    "status": 401,
+    "content_type": "application/json; charset=utf-8",
+    "body": "{\"error\":{\"status\":401,\"code\":\"request_error\",\"detail\":\"Authentication credentials were not provided or have expired.\",\"request_id\":\"fea6da95-9989-4ec3-8e35-c320ef519384\"}}",
+    "branded_404": null
+  },
+  {
+    "path": "/api/v1/notifications/?limit=1",
+    "status": 401,
+    "content_type": "application/json; charset=utf-8",
+    "body": "{\"error\":{\"status\":401,\"code\":\"request_error\",\"detail\":\"Authentication credentials were not provided or have expired.\",\"request_id\":\"cf482b9a-7dca-41e4-9bd9-607d7d4c27b0\"}}",
+    "branded_404": null
+  }
+]

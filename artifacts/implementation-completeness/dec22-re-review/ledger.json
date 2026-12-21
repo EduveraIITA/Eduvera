@@ -242,7 +242,29 @@
     "secondary": "56 passed with local seed-dependent legacy events suite unavailable, plus 29 passed on secondary rerun; corrected canonical label expectations",
     "production_role_check": "rls-non-owner-check.txt",
     "migration": "419, 420, 421 applied to isolated DB",
-    "release": "pending",
+    "release": {
+      "status": "deployed_verified",
+      "sha": "c396c2f5756012b8d8a935dc11c7035a7d689b25",
+      "workflow": "https://github.com/EduveraIITA/Eduvera/actions/runs/50909830897",
+      "public_origin": "https://app2.thatcampus.com",
+      "migration_execution": "thatcampus-dt-migrate-bp75d",
+      "all_runtime_roles_ready": true,
+      "ci": {
+        "backend_fast": 636,
+        "focused_backend": 120,
+        "isolated_postgres": 398,
+        "mobile": 2512,
+        "release_guard": 53,
+        "skipped_postgres": 0
+      },
+      "proof": [
+        "release.json",
+        "production-smoke.json",
+        "production-ci-verification.txt",
+        "production-migration.txt"
+      ],
+      "scope": "Production checks covered release readiness, anonymous protection and branded 404, while business mutations and downloads ran on isolated synthetic data."
+    },
     "visual": "records-desktop.jpg, records-mobile.jpg, records-mobile-bottom.jpg, calendar-week-desktop.jpg, calendar-week-timed-slots.jpg, assistant-paused-mobile.jpg, dining-draft-saved.jpg, resource-exact-equipment-mobile.jpg",
     "attendance": "21 passed, 2 optional simulation-target cases skipped; dec22-attendance-complete-integration.txt and dec22-academic-early-parity-final.txt",
     "chat": "Fresh database migrated all 421 migrations; 14 passed, one optional simulation-target case skipped, then 12 chat tests passed with the explicit named-grade regression.",

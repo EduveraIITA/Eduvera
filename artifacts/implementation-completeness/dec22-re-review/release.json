@@ -1,0 +1,82 @@
+{
+  "status": "passed",
+  "sha": "c396c2f5756012b8d8a935dc11c7035a7d689b25",
+  "topology": "split",
+  "revisions": {
+    "api": "thatcampus-dt-r-c396c2f57560-50909830897-1",
+    "stream": "thatcampus-dt-stream-r-c396c2f57560-50909830897-1",
+    "worker": "thatcampus-dt-worker-r-c396c2f57560-50909830897-1",
+    "outbox": "thatcampus-dt-outbox-r-c396c2f57560-50909830897-1"
+  },
+  "image": "asia-south1-docker.pkg.dev/eduera-511111/thatcampus-dt/app@sha256:fc7eb4c2b862cdce05425655fb4527228093d453cb0b6ea67c69fca164b84d3b",
+  "buildId": "a5735f34-1432-4353-b5f1-1a5eb1dd4b03",
+  "candidateOrigins": {
+    "api": "https://dt-candidate---thatcampus-dt-g4mo4unk4a-el.a.run.app",
+    "stream": "https://dt-candidate---thatcampus-dt-stream-g4mo4unk4a-el.a.run.app",
+    "worker": "https://dt-candidate---thatcampus-dt-worker-g4mo4unk4a-el.a.run.app",
+    "outbox": "https://dt-candidate---thatcampus-dt-outbox-g4mo4unk4a-el.a.run.app"
+  },
+  "publicOrigin": "https://app2.thatcampus.com",
+  "migrationExecution": "thatcampus-dt-migrate-bp75d",
+  "before": {
+    "release": true,
+    "ready": true,
+    "expo": true,
+    "deepLink": true,
+    "scripts": 3,
+    "wasm": true,
+    "anonymousRefusal": true,
+    "nativeValidation": true
+  },
+  "after": {
+    "api": {
+      "ready": true,
+      "releaseSha": "c396c2f5756012b8d8a935dc11c7035a7d689b25"
+    },
+    "stream": {
+      "ready": true,
+      "releaseSha": "c396c2f5756012b8d8a935dc11c7035a7d689b25"
+    },
+    "worker": {
+      "ready": true,
+      "releaseSha": "c396c2f5756012b8d8a935dc11c7035a7d689b25"
+    },
+    "outbox": {
+      "ready": true,
+      "releaseSha": "c396c2f5756012b8d8a935dc11c7035a7d689b25"
+    }
+  },
+  "publicSmoke": {
+    "release": true,
+    "ready": true,
+    "expo": true,
+    "deepLink": true,
+    "scripts": 3,
+    "wasm": true,
+    "anonymousRefusal": true,
+    "nativeValidation": true
+  },
+  "roleSmoke": {
+    "api": {
+      "ready": true,
+      "releaseSha": "c396c2f5756012b8d8a935dc11c7035a7d689b25"
+    },
+    "stream": {
+      "ready": true,
+      "releaseSha": "c396c2f5756012b8d8a935dc11c7035a7d689b25"
+    },
+    "worker": {
+      "ready": true,
+      "releaseSha": "c396c2f5756012b8d8a935dc11c7035a7d689b25"
+    },
+    "outbox": {
+      "ready": true,
+      "releaseSha": "c396c2f5756012b8d8a935dc11c7035a7d689b25"
+    }
+  },
+  "managedWake": {
+    "subscription": "projects/eduera-511111/subscriptions/thatcampus-dt-outbox-push",
+    "scheduler": "projects/eduera-511111/locations/asia-south1/jobs/thatcampus-dt-outbox-reconcile",
+    "intervalSeconds": 60
+  }
+}

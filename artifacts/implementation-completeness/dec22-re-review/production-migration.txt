@@ -1,0 +1,4 @@
+Cloud Run execution thatcampus-dt-migrate-bp75d, live production logs:
+Applied 419_workspace_runtime_row_policies.sql
+Applied 420_guardian_descriptive_affiliation.sql
+Applied 421_normalize_class_display_labels.sql
