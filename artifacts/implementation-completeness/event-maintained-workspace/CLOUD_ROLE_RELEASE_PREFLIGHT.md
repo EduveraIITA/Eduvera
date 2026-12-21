@@ -1,0 +1,11 @@
+# Independent role release preflight
+
+21 December 2026
+
+The current production revision remains healthy on one combined Cloud Run service, with 16 requests per instance, 1 vCPU, 2 GiB, one minimum and maximum instance, and the shared regional HA Cloud SQL instance at `db-custom-1-3840`.
+
+The tested release uses the existing DT Core image with independent application, streaming, owner worker and request-woken outbox roles. The preflight verifier in `deploy/dt/runtime-topology.mjs` checks the proposed role shape after provisioning. It checks the immutable image, pinned shared session/database secrets, runtime identity, exact SQL binding, bounded pools, instance and concurrency limits, edge origins, authenticated private-role readiness, release SHA and public route isolation.
+
+The proposed base connection envelope has 4 application pool connections, 2 streaming pool connections plus one broker, 2 owner-worker pool connections and 2 outbox pool connections. Steady state totals 11. Full candidate/previous revision overlap totals 22. The approved DT-specific budget must account separately for other database consumers, Simulation allocations, migration connections and temporary scale overshoot. Stream request capacity reserves four slots beyond the maximum active SSE sessions. Actual production acceptance must measure cloud connections during candidate checks and promotion. Cloud Run identifies tagged revisions and deployment overlap as cases in which service-level scaling limits alone do not bound simultaneous instances. [Cloud Run maximum instances](https://docs.cloud.google.com/run/docs/configuring/max-instances) and [maximum instance limits](https://docs.cloud.google.com/run/docs/configuring/max-instances-limits).
+
+All 50 deployment and public edge tests passed, including the new role configuration, overlap budget and role smoke checks. The tests use configuration fixtures. The verifier is read-only and remains usable once the approved topology is provisioned. The Cloud Scheduler API is disabled in the current project, the independent services do not exist, and the current production branch has not been promoted. Exact role configuration and the connection allowance remain subject to the owner's existing separate topology approval.
