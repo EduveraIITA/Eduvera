@@ -57,7 +57,10 @@ export async function registerSubmission(db: Kysely<Database>, scope: Institutio
       SELECT ${from}::date+offset_day AS date FROM generate_series(0,${to}::date-${from}::date) offset_day
     ), expected AS MATERIALIZED (
       SELECT DISTINCT roster.id,dates.date
-      FROM dates CROSS JOIN LATERAL effective_school_schedule(${school}::uuid,dates.date) slot
+      -- Register expectation depends only on the published class occurrence, not
+      -- on the effective replacement teacher. The planned owner already applies
+      -- date overrides, institutional and campus closures, and cancellations.
+      FROM dates CROSS JOIN LATERAL planned_school_schedule_v2(${school}::uuid,dates.date) slot
       JOIN roster ON roster.id=slot.class_section_id AND roster.first_enrollment<=dates.date
       WHERE slot.term_id=${term}::uuid AND NOT slot.cancelled AND slot.slot_type IN ('class','activity')
         AND slot.weekday=EXTRACT(ISODOW FROM dates.date)::int

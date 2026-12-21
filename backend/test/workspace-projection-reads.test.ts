@@ -1,6 +1,7 @@
 import "reflect-metadata";
 import { setImmediate } from "node:timers/promises";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import * as appConfig from "../src/config.js";
 import type { AuthUser } from "../src/common/request.js";
 import type { FacilitiesWorkRecord } from "../src/facilities/facilities.contracts.js";
 import {
@@ -132,7 +133,7 @@ describe("workspace projection read admission", () => {
     expect(scope.current()).toBeUndefined();
   });
 
-  it("actually shares admission between WorkspaceService manifests without mixing their native results", async () => {
+  it.each([[4,2],[10,3]])("shares admission for a %i-client pool with %i projection slots without mixing native results", async (poolSize, expectedPeak) => {
     const school = "00000000-0000-4000-8000-000000000001";
     const instant = new Date("2026-10-26T12:00:00.000Z");
     const snapshot: WorkspaceRepositorySnapshot = {
@@ -190,6 +191,8 @@ describe("workspace projection read admission", () => {
       discovery: (user: AuthUser) => project("dining-discovery", user, { can_manage: false, has_services: false, has_published_sessions: false }),
       ownedAvailability: () => Promise.resolve({ items: [], warnings: [] }),
     };
+    const settings = appConfig.config();
+    const configured = vi.spyOn(appConfig,"config").mockReturnValue({ ...settings, DATABASE_POOL_MAX: poolSize });
     const service = new WorkspaceService(
       { academicTimeline: () => Promise.resolve({ retainedDay: [], legacyDay: [], limitations: [] }), load: () => Promise.resolve(snapshot) } as never, clock as never,
       undefined, undefined, undefined, undefined, learning as never, finance as never, undefined,
@@ -199,6 +202,7 @@ describe("workspace projection read admission", () => {
       id, first_name, last_name: "Fixture", username: first_name.toLowerCase(), email: `${first_name.toLowerCase()}@example.test`,
       role: "member", is_active: true, active_school_id: school,
     });
+    configured.mockRestore();
     const firstPerson = person("00000000-0000-4000-8000-000000000004", "First");
     const secondPerson = person("00000000-0000-4000-8000-000000000005", "Second");
     const view = { mode: "live", institution_id: school, namespace_id: `live:${school}` } as const;
@@ -208,12 +212,12 @@ describe("workspace projection read admission", () => {
       await setImmediate();
       // A limit instantiated separately by each manifest would start six;
       // an unbounded Promise.all would eagerly start all 26 native reads.
-      expect(started).toHaveLength(3);
-      expect(active).toBe(3);
+      expect(started).toHaveLength(expectedPeak);
+      expect(active).toBe(expectedPeak);
     } finally { gate.release(); }
 
     const [firstResult, secondResult] = await Promise.all([first, second]);
-    expect(peak).toBe(3);
+    expect(peak).toBe(expectedPeak);
     expect(active).toBe(0);
     expect(started.filter((entry) => entry.user === firstPerson.id)).toHaveLength(13);
     expect(started.filter((entry) => entry.user === secondPerson.id)).toHaveLength(13);
