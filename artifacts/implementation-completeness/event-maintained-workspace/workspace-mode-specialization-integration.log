@@ -1,0 +1,17 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/today-campus-customer.ruefVQ/backend
+
+ ✓ test/workspace-operational-discovery.integration.test.ts (3 tests) 2805ms
+   ✓ Core batched operational discovery > declares an accepted future account-end transition only for the affected current actor  1279ms
+   ✓ Core batched operational discovery > matches four independent owning-domain projections for the actual director and neutral member  1225ms
+stdout | test/academic-workspace.integration.test.ts > Academic personal schedule and institution oversight > retains all eight civil days without repeating a weekly identifier and gives a director a scoped aggregate only
+Academic timeline: 18 dated periods over eight civil days in 47ms.
+
+ ✓ test/academic-workspace.integration.test.ts (3 tests) 1523ms
+   ✓ Academic personal schedule and institution oversight > uses the exact upcoming session close and escalation thresholds before Work is due  744ms
+   ✓ Academic personal schedule and institution oversight > retains all eight civil days without repeating a weekly identifier and gives a director a scoped aggregate only  542ms
+
+ Test Files  2 passed (2)
+      Tests  6 passed (6)
+   Start at  20:28:23
+   Duration  6.13s (transform 678ms, setup 0ms, collect 1.52s, tests 4.33s, environment 0ms, prepare 89ms)

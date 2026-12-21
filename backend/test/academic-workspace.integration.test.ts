@@ -1,4 +1,4 @@
-import { nextAttendanceTransition, workspaceAttendanceFacts } from "../src/attendance/workspace-attendance-projection.js";
+import { nextAttendanceTransition, workspaceAttendanceFacts, type WorkspaceAttendanceClock } from "../src/attendance/workspace-attendance-projection.js";
 import { Kysely, PostgresDialect, sql } from "kysely";
 import { Pool, types } from "pg";
 import { afterAll, describe, expect, it } from "vitest";
@@ -8,6 +8,7 @@ import { CampusModelCoreService } from "../src/campus-model-core/campus-model-co
 import { ResponsibilityProjectionService } from "../src/campus-model-core/responsibility-projection.service.js";
 import { createLiveExecutionEnvironment } from "../src/campus-model-core/execution-environment.runtime.js";
 import { executionEnvironmentStorage } from "../src/campus-model-core/execution-time.runtime.js";
+import { runWorkspaceReadAuthority } from "../src/campus-model-core/workspace-read-authority.js";
 import { WorkspaceRepository } from "../src/workspace/workspace.repository.js";
 import { AcademicWorkspaceContribution } from "../src/workspace/academic-workspace.contribution.js";
 import { createTimetableCampusReadersFixture } from "./timetable-campus-readers.test-support.js";
@@ -35,8 +36,8 @@ describe.runIf(enabled)("Academic personal schedule and institution oversight", 
     const at=new Date(`${f.date}T08:00:00Z`), due=`${f.date}T10:15:00.000Z`, escalates=`${f.date}T11:15:00.000Z`;
     const environment=createLiveExecutionEnvironment({institution_id:f.schoolId,clock:{now:()=>at,nowIso:()=>at.toISOString()}});
     await executionEnvironmentStorage.run(environment,async()=>{
-      const read=async(userId:string,teacher:boolean,principal:boolean)=>(await workspaceAttendanceFacts(
-        f.schoolId,userId,at,f.date,teacher,principal,f.north.id).execute(db)).rows[0]!;
+      const read=async(userId:string,teacher:boolean,principal:boolean,mode?:WorkspaceAttendanceClock["academic_mode"])=>(await workspaceAttendanceFacts(
+        f.schoolId,userId,at,f.date,teacher,principal,f.north.id,mode).execute(db)).rows[0]!;
       const teacher=await read(f.teacher.id,true,false), principal=await read(f.owner.id,false,true);
       expect(teacher.subjectCandidates).toHaveLength(1);
       expect(teacher.subjectCandidates[0]).toMatchObject({id:f.first,teacher_eligible:true,principal_eligible:false});
@@ -44,6 +45,21 @@ describe.runIf(enabled)("Academic personal schedule and institution oversight", 
       expect(nextAttendanceTransition(principal,at,f.north.id)).toBe(escalates);
       expect(nextAttendanceTransition(await read(f.otherTeacher.id,true,false),at,f.north.id)).toBeNull();
       expect(nextAttendanceTransition(teacher,new Date(due),f.north.id)).toBeNull();
+      expect(await read(f.teacher.id,true,false,"scheduled_session")).toEqual(teacher);
+      expect(await read(f.owner.id,false,true,"scheduled_session")).toEqual(principal);
+      const repository=new WorkspaceRepository(db,new ResponsibilityProjectionService(f.core),f.core);
+      const snapshot=await repository.load({user_id:f.teacher.id,school_id:f.schoolId,at,execution_environment:environment});
+      expect(snapshot.attendance_academic_mode).toBe("scheduled_session");
+      expect(snapshot.read_authority).toBeTruthy();
+      const staleSnapshot={...snapshot,attendance_academic_mode:"daily_class" as const};
+      const recovered=await runWorkspaceReadAuthority(snapshot.read_authority,()=>Promise.resolve(repository.operationalDiscovery(f.teacher,staleSnapshot,at,null,f.north.id)));
+      expect(recovered?.attendanceFacts).toEqual(teacher);
+      expect(recovered?.nextTransition).toBe(due);
+      for(const mode of ["daily_class","none"] as const) {
+        await db.updateTable("institution_operating_rules").set({attendance_academic_mode:mode}).where("school_id","=",f.schoolId).execute();
+        expect(await read(f.teacher.id,true,false,mode)).toEqual(await read(f.teacher.id,true,false));
+        expect(await read(f.owner.id,true,true,mode)).toEqual(await read(f.owner.id,true,true));
+      }
     });
   },60000);
 

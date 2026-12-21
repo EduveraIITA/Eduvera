@@ -1,4 +1,4 @@
-import { nextAttendanceTransition, workspaceAttendanceFacts, type WorkspaceAttendanceFacts } from "../attendance/workspace-attendance-projection.js";
+import { nextAttendanceTransition, workspaceAttendanceFacts, type WorkspaceAttendanceFacts, type WorkspaceAttendanceClock } from "../attendance/workspace-attendance-projection.js";
 import { workspaceRepairWorkFacts, type WorkspaceRepairWorkFacts } from "./workspace-repair-read-model.js";
 import { workspaceResourceReturnFacts, type WorkspaceLoanFactRead } from "./workspace-resource-loan-read-model.js";
 import { assessmentWorkspaceDiscovery, type AssessmentWorkspaceDiscovery } from "../assessments/assessment-workspace-discovery.js";
@@ -77,7 +77,7 @@ export interface WorkspaceContributionPresence {
 }
 
 export async function operationalDiscovery(db: Kysely<Database> | Transaction<Database>,
-  user: AuthUser, authority: WorkspaceReadAuthority, at: Date, community:WorkspaceCommunityProjectionInput|null=null, campusId?:string, attendance:{date:string;teacher:boolean;principal:boolean}|null=null) {
+  user: AuthUser, authority: WorkspaceReadAuthority, at: Date, community:WorkspaceCommunityProjectionInput|null=null, campusId?:string, attendance:{date:string;teacher:boolean;principal:boolean;mode?:WorkspaceAttendanceClock["academic_mode"]}|null=null) {
   const schoolId=authority.actor.school_id, personId=authority.actor.person_id;
   if (!user.is_active || user.active_school_id!==schoolId || user.id!==authority.actor.user_id)
     throw new Error("The operational discovery authority does not match the selected account.");
@@ -87,7 +87,7 @@ export async function operationalDiscovery(db: Kysely<Database> | Transaction<Da
   const row=(await sql<{
     assessment:AssessmentWorkspaceDiscovery; assignments:AssignmentReadinessFacts; staff:StaffLeaveDiscoveryFacts; attendance_facts:WorkspaceAttendanceFacts|null; contribution_sources:WorkspaceContributionPresence; repair_facts:WorkspaceRepairWorkFacts; resource_return_facts:WorkspaceLoanFactRead[]; has_loans:boolean; has_repairs:boolean; work_only:boolean; has_stays:boolean; has_services:boolean; has_published_sessions:boolean; fee_authority_possible:boolean; work_sources:WorkspaceWorkSourcePresence; legacy_sources:Record<string,boolean>; finance:FinanceDiscoveryFacts; visits:VisitSharingDiscovery; care:RestrictedCareDiscoveryFacts; departure_manager:boolean; next_transition:Date|null; community:WorkspaceCommunityProjection|null;
   }>`SELECT
-    ${attendance?sql`(SELECT to_jsonb(facts) FROM (${workspaceAttendanceFacts(schoolId,user.id,at,attendance.date,attendance.teacher,attendance.principal,campusId)}) facts)`:sql`NULL::jsonb`} AS attendance_facts,
+    ${attendance?sql`(SELECT to_jsonb(facts) FROM (${workspaceAttendanceFacts(schoolId,user.id,at,attendance.date,attendance.teacher,attendance.principal,campusId,attendance.mode)}) facts)`:sql`NULL::jsonb`} AS attendance_facts,
     (SELECT to_jsonb(facts) FROM (${workspaceRepairWorkFacts({schoolId,personId,manager:manages("facilities.manage"),campusId:campusId??null,at},authority.namespace)}) facts) AS repair_facts,
     CASE WHEN ${limited} THEN '[]'::jsonb ELSE (SELECT COALESCE(jsonb_agg(facts ORDER BY due_at,id),'[]'::jsonb) FROM (${workspaceResourceReturnFacts({schoolId,personId,manager:manages("resources.manage"),campusId},authority.namespace)}) facts) END AS resource_return_facts,
     (SELECT to_jsonb(assessment) FROM (${assessmentWorkspaceDiscovery(schoolId,user.id,personId,access.role==="admin" || access.sources.some(source=>source.permission==="assessments.mark"),at)}) assessment) AS assessment,
@@ -207,6 +207,12 @@ export async function operationalDiscovery(db: Kysely<Database> | Transaction<Da
       'homework_completion', EXISTS(SELECT 1 FROM diary_items item WHERE item.school_id=${schoolId}::uuid AND item.item_type='homework'),
       'family_event', EXISTS(SELECT 1 FROM campus_event_participants participant WHERE participant.school_id=${schoolId}::uuid)
     ) AS legacy_sources`.execute(db)).rows[0]!;
+  // If the operating rule changed after the initial snapshot, rerun only
+  // the affected owner relation with the live mode selected by the database.
+  if(attendance?.mode && row.attendance_facts && row.attendance_facts.clock.academic_mode!==attendance.mode) {
+    row.attendance_facts=(await workspaceAttendanceFacts(schoolId,user.id,at,attendance.date,
+      attendance.teacher,attendance.principal,campusId).execute(db)).rows[0]!;
+  }
   const resourcesManager=!row.work_only && manages("resources.manage"), accommodationManager=!row.work_only && manages("accommodation.manage");
   return {
     attendanceFacts:row.attendance_facts ?? undefined,

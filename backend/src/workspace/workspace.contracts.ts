@@ -232,6 +232,7 @@ export interface LegacyAcademicOccurrence {
 export interface WorkspaceRepositorySnapshot {
   readonly read_cursor?: string;
   readonly institution: { id: string; name: string; code?: string; timezone: string };
+  readonly attendance_academic_mode?: "daily_class" | "scheduled_session" | "none";
   readonly membership_roles: readonly InstitutionMembershipRole[];
   readonly access_scope?: 'campus' | 'assigned_work';
   readonly campuses?: ReadonlyArray<{ id: string; name: string }>;

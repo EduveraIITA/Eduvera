@@ -79,7 +79,7 @@ export class WorkspaceRepository {
     const staff = snapshot.access_scope!=="assigned_work" && snapshot.membership_roles.some(role=>role==="admin"||role==="staff");
     const oversight = staff && snapshot.membership_roles.includes("admin") &&
       institutionOperationalCategories({school_id:snapshot.institution.id,assignments:snapshot.assignments}).has("attendance");
-    const attendance = staff ? {date:institutionLocalDate(snapshot.institution.timezone,at),teacher:true,principal:oversight} : null;
+    const attendance = staff ? {date:institutionLocalDate(snapshot.institution.timezone,at),teacher:true,principal:oversight,...(snapshot.attendance_academic_mode?{mode:snapshot.attendance_academic_mode}:{})} : null;
     return operationalDiscovery(this.db,user,snapshot.read_authority,at,community,campusId,attendance);
   }
 
@@ -233,8 +233,10 @@ export class WorkspaceRepository {
     return this.db.transaction().setIsolationLevel("repeatable read").execute(async (transaction) => {
       const row = (await sql<{
         id: string; name: string; code: string; timezone: string; delivery_sequence: string;
+        attendance_academic_mode: NonNullable<WorkspaceRepositorySnapshot["attendance_academic_mode"]>;
         access: WorkspaceMembershipAccess; campuses: Array<{id:string;name:string}>;
       }>`SELECT school.id::text,school.name,school.code,school.timezone,
+        COALESCE((SELECT attendance_academic_mode FROM institution_operating_rules WHERE school_id=school.id),'scheduled_session') AS attendance_academic_mode,
         (SELECT last_sequence::text FROM event_delivery_cursor WHERE singleton) AS delivery_sequence,
         (SELECT to_jsonb(access) FROM (${workspaceMembershipAccess(input.user_id,input.school_id,input.at)}) access) AS access,
         COALESCE((SELECT jsonb_agg(jsonb_build_object('id',campus.id,'name',campus.name) ORDER BY campus.is_primary DESC,campus.name,campus.id)
@@ -268,6 +270,7 @@ export class WorkspaceRepository {
         ? executionRealtimeCursor(executionRealtimeBinding(input.execution_environment), sequence) : undefined;
       return {
         institution,
+        attendance_academic_mode:row.attendance_academic_mode,
         ...(readCursor ? { read_cursor: readCursor } : {}),
         campuses,
         membership_roles: memberships.map((item) => item.role),

@@ -79,26 +79,28 @@ export interface WorkspaceAttendanceFacts {
   subjectCandidates: SubjectAttendanceCandidate[];
 }
 
-export function workspaceAttendanceFacts(schoolId:string,userId:string,at:Date,date:string,teacher:boolean,principal:boolean,campusId?:string) {
+/** Specialize the expensive attendance relations to the observed institution
+ * mode. The actual mode is returned with the facts so a concurrent policy
+ * change can be reconciled against the current owner relation. */
+export function workspaceAttendanceFacts(schoolId:string,userId:string,at:Date,date:string,teacher:boolean,principal:boolean,campusId?:string,mode?:WorkspaceAttendanceClock["academic_mode"]) {
+  const empty=sql`'[]'::jsonb`;
+  const classes=(role:"staff"|"admin",daily:boolean)=>sql`(SELECT COALESCE(jsonb_agg(item ORDER BY starts_at NULLS LAST,grade,section),'[]'::jsonb)
+    FROM (${attendanceWorkspaceRows(schoolId,userId,role,date,daily,at)}) item)`;
+  const teacherClasses=teacher&&(!mode||mode==="daily_class")
+    ? sql`CASE WHEN (SELECT academic_mode FROM clock)='daily_class' THEN ${classes("staff",true)} ELSE ${empty} END` : empty;
+  const principalClasses=!principal ? empty : mode
+    ? sql`CASE WHEN (SELECT academic_mode FROM clock)=${mode} THEN ${classes("admin",mode==="daily_class")} ELSE ${empty} END`
+    : sql`CASE WHEN (SELECT academic_mode FROM clock)='daily_class' THEN ${classes("admin",true)} ELSE ${classes("admin",false)} END`;
+  const subjectCandidates=(teacher||principal)&&(!mode||mode==="scheduled_session")
+    ? sql`CASE WHEN (SELECT academic_mode FROM clock)='scheduled_session' THEN
+      (SELECT COALESCE(jsonb_agg(item ORDER BY source_ends_at,grade,section,period_number),'[]'::jsonb)
+        FROM (${subjectAttendanceCandidates(schoolId,userId,at,teacher,principal,campusId)}) item)
+      ELSE ${empty} END` : empty;
   return sql<WorkspaceAttendanceFacts>`WITH clock AS (
     SELECT ${date}::text AS date,COALESCE(rule.attendance_academic_mode,'scheduled_session') AS academic_mode
     FROM schools school LEFT JOIN institution_operating_rules rule ON rule.school_id=school.id WHERE school.id=${schoolId}::uuid
   ) SELECT (SELECT to_jsonb(clock) FROM clock) AS clock,
-    CASE WHEN ${teacher} AND (SELECT academic_mode FROM clock)='daily_class' THEN
-      (SELECT COALESCE(jsonb_agg(item ORDER BY starts_at NULLS LAST,grade,section),'[]'::jsonb)
-        FROM (${attendanceWorkspaceRows(schoolId,userId,"staff",date,true,at)}) item) ELSE '[]'::jsonb END AS "teacherClasses",
-    CASE WHEN ${principal} THEN
-      CASE WHEN (SELECT academic_mode FROM clock)='daily_class' THEN
-        (SELECT COALESCE(jsonb_agg(item ORDER BY starts_at NULLS LAST,grade,section),'[]'::jsonb)
-          FROM (${attendanceWorkspaceRows(schoolId,userId,"admin",date,true,at)}) item)
-      ELSE
-        (SELECT COALESCE(jsonb_agg(item ORDER BY starts_at NULLS LAST,grade,section),'[]'::jsonb)
-          FROM (${attendanceWorkspaceRows(schoolId,userId,"admin",date,false,at)}) item)
-      END ELSE '[]'::jsonb END AS "principalClasses",
-    CASE WHEN (${teacher} OR ${principal}) AND (SELECT academic_mode FROM clock)='scheduled_session' THEN
-      (SELECT COALESCE(jsonb_agg(item ORDER BY source_ends_at,grade,section,period_number),'[]'::jsonb)
-        FROM (${subjectAttendanceCandidates(schoolId,userId,at,teacher,principal,campusId)}) item)
-      ELSE '[]'::jsonb END AS "subjectCandidates"`;
+    ${teacherClasses} AS "teacherClasses",${principalClasses} AS "principalClasses",${subjectCandidates} AS "subjectCandidates"`;
 }
 
 export function hydrateAttendanceClasses(rows: readonly AttendanceClassWorkspace[]) {
