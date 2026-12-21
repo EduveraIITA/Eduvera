@@ -1,0 +1,44 @@
+{
+  "status": "passed",
+  "sessions": 24,
+  "streamConnections": 24,
+  "loads": [
+    {
+      "concurrency": 4,
+      "activeStreams": 24,
+      "count": 48,
+      "p50Ms": 214,
+      "p95Ms": 343,
+      "maxMs": 389,
+      "failures": 0,
+      "sqlPerRequest": 24.166666666666668
+    },
+    {
+      "concurrency": 8,
+      "activeStreams": 24,
+      "count": 48,
+      "p50Ms": 424,
+      "p95Ms": 650,
+      "maxMs": 775,
+      "failures": 0,
+      "sqlPerRequest": 24.166666666666668
+    },
+    {
+      "concurrency": 16,
+      "activeStreams": 24,
+      "count": 48,
+      "p50Ms": 758,
+      "p95Ms": 1324,
+      "maxMs": 1355,
+      "failures": 0,
+      "sqlPerRequest": 24.166666666666668
+    }
+  ],
+  "delivery": {
+    "count": 24,
+    "p50Ms": 110,
+    "p95Ms": 111,
+    "maxMs": 111
+  },
+  "errors": []
+}

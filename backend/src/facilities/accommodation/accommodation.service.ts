@@ -1,6 +1,6 @@
-import { currentPersonRecipients } from "../../campus-model-core/human-agent-account-projections.js";
+import { workspaceReadIdentity } from "../../campus-model-core/workspace-read-authority.js";
+import { assertAccommodationFacts, type WorkspaceAccommodationFact } from "../../campus-model-core/workspace-accommodation-read-model.js";
 import { accommodationStayPresence } from "../../campus-model-core/workspace-operational-discovery.js";
-import { includeCampusLocation } from '../../common/campus-location-filter.js';
 import { placeDisplayCode, campusPlaceCaption, campusPlaceTrail } from '../../common/campus-place-trail.js';
 import {
   ConflictException,
@@ -1875,6 +1875,7 @@ export class AccommodationService {
           fail(
             "This arrangement has ended. Its retained record remains available.",
           );
+        const formerAudience = input.action === "reassign" ? await this.audience(tx, stay) : [];
         const previous =
             stay.coordination_receipt as AccommodationCoordinationReceipt,
           patch: Partial<Stay> = {
@@ -2221,6 +2222,7 @@ export class AccommodationService {
           await this.next(tx, stay),
           await this.audience(tx, stay),
           previous,
+          formerAudience,
         );
         if (accepted)
           await retainOperatingDestination(
@@ -2468,167 +2470,56 @@ export class AccommodationService {
         throw error;
       });
   }
+  private async workspaceFacts(user:AuthUser,school:string,timeZone:string,campusId?:string,preloaded?:readonly WorkspaceAccommodationFact[]) {
+    if(preloaded && user.is_active && user.active_school_id===school && workspaceReadIdentity(user.id,school))return preloaded;
+    return this.db.transaction().execute(async tx=>{
+      const actor=await this.access.campus(tx,user,school,true),manager=await this.access.manages(tx,user,school,true);
+      return this.model.workspaceFacts.readCurrent(tx,{schoolId:school,userId:user.id,personId:actor.person_id,manager,campusId,timeZone,at:executionNow()});
+    });
+  }
+
   /** Planned move windows for the resident and their current coordinating team.
    * No movement is inferred from the reservation times. */
-  async workspaceSchedule(user: AuthUser, school: string, through: string, timeZone: string, campusId?: string) {
-    try { return await this.db.transaction().execute(async tx => {
-      const actor = await this.access.campus(tx,user,school, true), manager = await this.access.manages(tx,user,school, true), at = executionNow();
-      const rows=(await sql<{ id:string;planned_starts_at:Date;planned_ends_at:Date;room_timezone:string|null;
-        actual_move_in_at:Date|null;move_in_recorded_at:Date|null;room_label:string;resident_label:string;resident_person_id:string }>`
-        SELECT stay.id,stay.planned_starts_at,stay.planned_ends_at,stay.room_timezone,stay.actual_move_in_at,
-          space.name room_label,trim(concat_ws(' ',resident.first_name,resident.last_name)) resident_label,stay.resident_person_id,
-          (SELECT receipt.recorded_at FROM accommodation_receipts receipt
-            WHERE receipt.school_id=stay.school_id AND receipt.stay_id=stay.id AND receipt.action='moved_in'
-              AND receipt.actor_user_id=${user.id}::uuid AND receipt.actual_move_in_at=stay.actual_move_in_at
-            ORDER BY receipt.revision DESC LIMIT 1) move_in_recorded_at
-        FROM accommodation_stays stay JOIN accommodation_rooms room ON room.school_id=stay.school_id AND room.id=stay.room_id
-          JOIN campus_spaces space ON space.school_id=room.school_id AND space.id=room.space_id
-          JOIN school_people resident ON resident.school_id=stay.school_id AND resident.id=stay.resident_person_id
-        WHERE stay.school_id=${school}::uuid AND stay.state='accepted' AND stay.actual_move_out_at IS NULL
-          AND (stay.resident_person_id=${actor.person_id}::uuid OR (${manager} AND ${actor.person_id}::uuid IN(stay.coordinator_person_id,stay.recorder_person_id)))
-          AND ${includeCampusLocation(campusId,sql.ref('stay.school_id'),sql.ref('room.space_id'))}
-          AND (stay.planned_starts_at AT TIME ZONE ${timeZone})::date<=${through}::date
-          AND stay.planned_ends_at>${at} ORDER BY stay.planned_starts_at,stay.id`.execute(tx)).rows;
-      return rows.map(row=>({id:row.id,planned_starts_at:iso(row.planned_starts_at)!,planned_ends_at:iso(row.planned_ends_at)!,
-        room_timezone:row.room_timezone,actual_move_in_at:iso(row.actual_move_in_at),move_in_recorded_at:iso(row.move_in_recorded_at),room_label:row.room_label,
-        resident_label:row.resident_person_id===actor.person_id?null:row.resident_label,href:accommodationHref(row.id)}));
-    }); } catch (error) { if (error instanceof ForbiddenException) return []; throw error; }
+  async workspaceSchedule(user: AuthUser, school: string, through: string, timeZone: string, campusId?: string,preloaded?:readonly WorkspaceAccommodationFact[]) {
+    try {
+      const rows=assertAccommodationFacts(await this.workspaceFacts(user,school,timeZone,campusId,preloaded),true);
+      return rows.filter(row=>row.planned_start_date<=through).sort((a,b)=>new Date(a.planned_starts_at).getTime()-new Date(b.planned_starts_at).getTime()||a.id.localeCompare(b.id)).map(row=>({
+        id:row.id,planned_starts_at:iso(row.planned_starts_at)!,planned_ends_at:iso(row.planned_ends_at)!,room_timezone:row.room_timezone,
+        actual_move_in_at:iso(row.actual_move_in_at),move_in_recorded_at:iso(row.move_in_recorded_at),room_label:row.room_label!,
+        resident_label:row.viewer_is_resident?null:row.resident_label?.trim()??null,href:accommodationHref(row.id),
+      }));
+    } catch(error) { if(error instanceof ForbiddenException)return [];throw error; }
   }
-  async work(
-    user: AuthUser,
-    school: string,
-    scope: { campus_id?: string } = {},
-  ): Promise<{
-    needs_me: AccommodationWorkRecord[];
-    waiting: AccommodationWorkRecord[];
+
+  async work(user:AuthUser,school:string,scope:{campus_id?:string}={},preloaded?:readonly WorkspaceAccommodationFact[]):Promise<{
+    needs_me:AccommodationWorkRecord[];waiting:AccommodationWorkRecord[];
   }> {
-    return this.db
-      .transaction()
-      .execute(async (tx) => {
-        const actor = await this.access.campus(tx, user, school, true),
-          manager = await this.access.manages(tx, user, school, true);
-        const rows = (
-          await sql<Stay>`SELECT stay.* FROM accommodation_stays stay WHERE stay.school_id=${school}::uuid AND stay.state IN('offered','accepted')
-    AND (${actor.person_id}::uuid NOT IN(stay.resident_person_id,stay.coordinator_person_id,stay.recorder_person_id)
-      OR ${includeCampusLocation(scope.campus_id,sql.ref('stay.school_id'),sql`(SELECT room.space_id FROM accommodation_rooms room WHERE room.school_id=stay.school_id AND room.id=stay.room_id)`)})
-    AND(${actor.person_id}::uuid IN(stay.resident_person_id,stay.coordinator_person_id,stay.recorder_person_id)
-      OR ${manager} AND(NOT accommodation_person_available(${school}::uuid,stay.coordinator_person_id) OR NOT accommodation_person_available(${school}::uuid,stay.recorder_person_id))) ORDER BY stay.updated_at,stay.id`.execute(
-            tx,
-          )
-        ).rows;
-        const at=executionNow(),people=[...new Set(rows.flatMap(stay=>this.participants(stay)))];
-        const recipients=await currentPersonRecipients(tx,school,people,at);
-        const endpointCache: EndpointCache=new Map(people.map(person=>[`${school}:${person}`,Promise.resolve(recipients.get(person)??null)]));
-        const candidates=await Promise.all(rows.map(async stay=>{
-          const next=await this.next(tx,stay,endpointCache),orphan=await this.unavailable(tx,stay,endpointCache);
-          const receipt=stay.coordination_receipt as AccommodationCoordinationReceipt;
-          return {stay,next,orphan,receipt};
-        }));
-        const references=candidates.flatMap(candidate=>{
-          const {stay,next,receipt}=candidate;
-          return next&&receipt.message_id&&!receipt.route_unavailable&&receipt.recipient_user_id===next.user_id
-            ? [{candidate,query:{school_id:school,source_domain:"accommodation",source_record_id:stay.id,event_type:receipt.event_type,source_revision:receipt.source_revision,message_id:receipt.message_id}}] : [];
-        });
-        const readyRoutes=new Set<Stay>();
-        for(let start=0;start<references.length;start+=1000){
-          const batch=references.slice(start,start+1000),traces=await this.model.coordination.findExactTraces(tx,batch.map(reference=>reference.query));
-          for(const [index,trace] of traces.entries())if(trace?.message_open===true)readyRoutes.add(batch[index]!.candidate.stay);
-        }
-        const summaries=new Map((await this.summaries(tx,rows.filter(stay=>this.participants(stay).includes(actor.person_id)))).map(stay=>[stay.id,stay]));
-        const needs_me: AccommodationWorkRecord[] = [],
-          waiting: AccommodationWorkRecord[] = [];
-        for (const {stay,next,orphan,receipt} of candidates) {
-          const participant=this.participants(stay).includes(actor.person_id),ready=readyRoutes.has(stay),
-            person=next?recipients.get(next.person_id):null,response=stay.state==="offered"||Boolean(stay.proposed_ends_at);
-          // A standing handoff permits a voluntary move, but is not itself
-          // unfinished work throughout an ordinary stay or before arrival.
-          // Recheck this from the selected world's clock on every projection;
-          // reading Work never changes the native arrangement or its DT trace.
-          // An unrelated manager's actual orphan-recovery item stays visible.
-          if (
-            !response &&
-            (participant || !orphan) &&
-            ready &&
-            !stay.actual_move_out_at &&
-            (stay.actual_move_in_at
-              ? stay.planned_ends_at > at
-              : stay.planned_starts_at > at)
-          )
-            continue;
-          const summary = summaries.get(stay.id);
-          const settled =
-            participant && stay.actual_move_out_at
-              ? (await this.accessSummary(tx, user, stay)).access_settled
-              : false;
-          const record: AccommodationWorkRecord = {
-            id: `accommodation-stay:${stay.id}`,
-            stay_id: stay.id,
-            revision: stay.revision,
-            title: participant
-              ? (summary?.resident.label ?? "Resident")
-              : "Accommodation responsibility needs review",
-            ...(participant && summary
-              ? {
-                  detail: [summary.room.label, summary.place?.label]
-                    .filter(Boolean)
-                    .join(" · "),
-                }
-              : {}),
-            state: ready
-              ? "review_needed"
-              : next
-                ? "route_unavailable"
-                : "needs_reassignment",
-            href: accommodationHref(stay.id),
-            created_at: iso(stay.updated_at)!,
-            due_at: null,
-            message_id: receipt.message_id ?? null,
-            owner: {
-              user_id: next?.user_id ?? null,
-              label: person?.label ?? "Responsible person unavailable",
-            },
-            action: !ready
-              ? "recover"
-              : response
-                ? "respond"
-                : stay.actual_move_out_at
-                  ? settled
-                    ? "coordinate"
-                    : "return_access"
-                  : stay.planned_ends_at <= at
-                    ? "review_end"
-                    : "move_in",
-          };
-          if (manager && orphan && !participant) {
-            needs_me.push({
-              ...record,
-              title: "Accommodation responsibility needs review",
-              state: "needs_reassignment",
-              action: "recover",
-              message_id: null,
-              owner: { user_id: user.id, label: "Accommodation manager" },
-            });
-            continue;
-          }
-          if (
-            next?.user_id === user.id ||
-            (!ready &&
-              (actor.person_id === stay.coordinator_person_id ||
-                (manager && orphan)))
-          )
-            needs_me.push(record);
-          else if (participant)
-            waiting.push({
-              ...record,
-              state: ready ? "waiting_for_review" : record.state,
-            });
-        }
-        return { needs_me, waiting };
-      })
-      .catch((error) => {
-        if (error instanceof ForbiddenException)
-          return { needs_me: [], waiting: [] };
-        throw error;
-      });
+    const needs_me:AccommodationWorkRecord[]=[],waiting:AccommodationWorkRecord[]=[];
+    try {
+      const rows=assertAccommodationFacts(await this.workspaceFacts(user,school,"UTC",scope.campus_id,preloaded));
+      if(!rows.length)return {needs_me,waiting};
+      const at=executionNow().getTime();
+      for(const row of rows) {
+        const response=row.state==="offered"||Boolean(row.proposed_ends_at),ready=row.route_ready;
+        const starts=new Date(row.planned_starts_at).getTime(),ends=new Date(row.planned_ends_at).getTime();
+        if(!response&&(row.participant||!row.orphan)&&ready&&!row.actual_move_out_at
+          &&(row.actual_move_in_at?ends>at:starts>at))continue;
+        const record:AccommodationWorkRecord={id:`accommodation-stay:${row.id}`,stay_id:row.id,revision:row.fact_revision!,
+          title:row.participant?row.resident_label??"Resident":"Accommodation responsibility needs review",
+          ...(row.participant?{detail:[row.room_label,row.place_label].filter(Boolean).join(" · ")}:{}),
+          state:ready?"review_needed":row.next_user_id?"route_unavailable":"needs_reassignment",
+          href:accommodationHref(row.id),created_at:iso(row.updated_at)!,due_at:null,message_id:row.coordination_receipt.message_id??null,
+          owner:{user_id:row.next_user_id,label:row.next_label??"Responsible person unavailable"},
+          action:!ready?"recover":response?"respond":row.actual_move_out_at?row.access_settled?"coordinate":"return_access":ends<=at?"review_end":"move_in",
+        };
+        // Every nonparticipant candidate was explicitly admitted by the current
+        // management and orphan predicate; never expose its private labels.
+        if(row.orphan&&!row.participant){needs_me.push({...record,title:"Accommodation responsibility needs review",state:"needs_reassignment",action:"recover",message_id:null,
+          owner:{user_id:user.id,label:"Accommodation manager"}});continue;}
+        if(row.next_user_id===user.id||(!ready&&(row.viewer_is_coordinator||row.orphan&&row.manager)))needs_me.push(record);
+        else if(row.participant)waiting.push({...record,state:ready?"waiting_for_review":record.state});
+      }
+      return {needs_me,waiting};
+    }catch(error){if(error instanceof ForbiddenException)return {needs_me:[],waiting:[]};throw error;}
   }
 }

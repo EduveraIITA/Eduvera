@@ -1,3 +1,4 @@
+import type { WorkspaceAccommodationFact } from "../campus-model-core/workspace-accommodation-read-model.js";
 import type { WorkspaceLoanFactRead } from "../campus-model-core/workspace-resource-loan-read-model.js";
 import type { WorkspaceContributionPresence } from "../campus-model-core/workspace-operational-discovery.js";
 import type { WorkspaceCommunityProjection } from "../campus-model-core/workspace-community-projection.js";
@@ -81,6 +82,7 @@ export interface WorkspaceContributionContext {
   readonly communityProjection?: Promise<WorkspaceCommunityProjection|null>;
   readonly contributionPresence?: Promise<WorkspaceContributionPresence | null>;
   readonly resourceReturnFacts?: Promise<readonly WorkspaceLoanFactRead[] | undefined>;
+  readonly accommodationFacts?:Promise<readonly WorkspaceAccommodationFact[]|undefined>;
   readonly careRecoveryCount?:Promise<number|undefined>;
 }
 

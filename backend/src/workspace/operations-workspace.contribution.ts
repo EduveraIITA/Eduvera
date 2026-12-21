@@ -126,7 +126,7 @@ export class OperationsWorkspaceContribution {
     if (presence?.resourceReturns !== false) await read("Resource returns",async()=>this.resources.returnObligations(user,school,campusId?{campus_id:campusId}:{},await context.resourceReturnFacts),items=>{
       work.push(...items.map(loan=>resourceReturnWork(loan,context)));
     });
-    if (presence?.accommodationAgenda !== false) await read("Accommodation",()=>this.accommodation.workspaceSchedule(user,school,through,timeZone,campusId),items=>{
+    if (presence?.accommodationAgenda !== false) await read("Accommodation",async()=>{const facts=await context.accommodationFacts;return facts?this.accommodation.workspaceSchedule(user,school,through,timeZone,campusId,facts):this.accommodation.workspaceSchedule(user,school,through,timeZone,campusId)},items=>{
       for(const stay of items) {
         const zone=stay.room_timezone??timeZone,detail=stay.resident_label?`${stay.resident_label} · ${stay.room_label}`:stay.room_label;
         if(stay.move_in_recorded_at)completed.push({id:`stay:${stay.id}:move-in-completed`,title:"Move-in recorded",detail,

@@ -1,0 +1,231 @@
+{
+  "status": "passed",
+  "updates": [
+    {
+      "role": "resident",
+      "label": "offer",
+      "ms": 578,
+      "reads": 1,
+      "action": "respond",
+      "direction": "needs_me"
+    },
+    {
+      "role": "owner",
+      "label": "offer",
+      "ms": 681,
+      "reads": 1,
+      "action": "await_respond",
+      "direction": "waiting"
+    },
+    {
+      "role": "owner",
+      "label": "accept",
+      "ms": 461,
+      "reads": 1,
+      "action": "move_in",
+      "direction": "needs_me"
+    },
+    {
+      "role": "resident",
+      "label": "accept",
+      "ms": 461,
+      "reads": 1,
+      "action": "await_move_in",
+      "direction": "waiting"
+    },
+    {
+      "role": "replacement",
+      "label": "handover",
+      "ms": 403,
+      "reads": 1,
+      "action": "move_in",
+      "direction": "needs_me"
+    },
+    {
+      "role": "owner",
+      "label": "handover",
+      "ms": 505,
+      "reads": 1,
+      "action": null,
+      "direction": null
+    },
+    {
+      "role": "replacement",
+      "label": "move-in",
+      "ms": 413,
+      "reads": 1,
+      "action": null,
+      "direction": null
+    },
+    {
+      "role": "resident",
+      "label": "move-in",
+      "ms": 413,
+      "reads": 1,
+      "action": null,
+      "direction": null
+    },
+    {
+      "role": "replacement",
+      "label": "move-out",
+      "ms": 415,
+      "reads": 1,
+      "action": "coordinate",
+      "direction": "needs_me"
+    },
+    {
+      "role": "resident",
+      "label": "move-out",
+      "ms": 416,
+      "reads": 1,
+      "action": "await_coordinate",
+      "direction": "waiting"
+    },
+    {
+      "role": "replacement",
+      "label": "close",
+      "ms": 397,
+      "reads": 1,
+      "action": null,
+      "direction": null
+    },
+    {
+      "role": "resident",
+      "label": "close",
+      "ms": 397,
+      "reads": 1,
+      "action": null,
+      "direction": null
+    }
+  ],
+  "reads": [
+    {
+      "role": "replacement",
+      "path": "/api/v1/events/stream/",
+      "status": 200,
+      "at": 1797869899807
+    },
+    {
+      "role": "resident",
+      "path": "/api/v1/events/stream/",
+      "status": 200,
+      "at": 1797869899875
+    },
+    {
+      "role": "other",
+      "path": "/api/v1/events/stream/",
+      "status": 200,
+      "at": 1797869899885
+    },
+    {
+      "role": "owner",
+      "path": "/api/v1/events/stream/",
+      "status": 200,
+      "at": 1797869899948
+    },
+    {
+      "role": "resident",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797869900388
+    },
+    {
+      "role": "replacement",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797869900389
+    },
+    {
+      "role": "other",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797869900398
+    },
+    {
+      "role": "owner",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797869900426
+    },
+    {
+      "role": "resident",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797869901346
+    },
+    {
+      "role": "owner",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797869901375
+    },
+    {
+      "role": "resident",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797869901900
+    },
+    {
+      "role": "owner",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797869901901
+    },
+    {
+      "role": "resident",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797869902300
+    },
+    {
+      "role": "replacement",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797869902302
+    },
+    {
+      "role": "owner",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797869902383
+    },
+    {
+      "role": "replacement",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797869902806
+    },
+    {
+      "role": "resident",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797869902807
+    },
+    {
+      "role": "replacement",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797869903221
+    },
+    {
+      "role": "resident",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797869903222
+    },
+    {
+      "role": "replacement",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797869903614
+    },
+    {
+      "role": "resident",
+      "path": "/api/v1/workspace",
+      "status": 200,
+      "at": 1797869903615
+    }
+  ],
+  "errors": [],
+  "exactAudience": true
+}

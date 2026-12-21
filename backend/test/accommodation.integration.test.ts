@@ -1,3 +1,6 @@
+import { WorkspaceRepository } from "../src/workspace/workspace.repository.js";
+import { ResponsibilityProjectionService } from "../src/campus-model-core/responsibility-projection.service.js";
+import { runWorkspaceReadAuthority } from "../src/campus-model-core/workspace-read-authority.js";
 import { randomUUID } from "node:crypto";
 import { Kysely, PostgresDialect, sql } from "kysely";
 import { Pool } from "pg";
@@ -157,6 +160,30 @@ describe.skipIf(!enabled)("Accommodation native DT and capacity", () => {
       expect(await f.accommodation.workspaceSchedule(f.borrower,f.schoolId,until,"UTC",f.campusId)).toMatchObject([{id:stay.id,resident_label:null,actual_move_in_at:null}]);
       expect(await f.accommodation.workspaceSchedule(f.user,f.schoolId,until,"UTC",f.campusId)).toMatchObject([{id:stay.id,resident_label:expect.any(String)}]);
       expect(await f.accommodation.workspaceSchedule(f.user,f.schoolId,until,"UTC",randomUUID())).toEqual([]);
+      const projection=f.accommodationModel.workspaceFacts,repository=new WorkspaceRepository(db,new ResponsibilityProjectionService(f.core),f.core);
+      const now=new Date(f.now),env=executionEnvironmentStorage.getStore()!;
+      for(const user of [f.user,f.borrower]) {
+        const directWork=await f.accommodation.work(user,f.schoolId,{campus_id:f.campusId});
+        const directAgenda=await f.accommodation.workspaceSchedule(user,f.schoolId,until,"UTC",f.campusId);
+        const snapshot=await repository.load({user_id:user.id,school_id:f.schoolId,at:now,execution_environment:env});
+        expect(snapshot.read_authority).toBeTruthy();
+        await runWorkspaceReadAuthority(snapshot.read_authority,async()=>{
+          const facts=await repository.operationalDiscovery(user,snapshot,now,{localDate:now.toISOString().slice(0,10),through:until,timeZone:"UTC",includeAgenda:true},f.campusId);
+          expect(facts?.accommodationFacts).toHaveLength(1);
+          expect(await f.accommodation.work(user,f.schoolId,{campus_id:f.campusId},facts?.accommodationFacts)).toEqual(directWork);
+          expect(await f.accommodation.workspaceSchedule(user,f.schoolId,until,"UTC",f.campusId,facts?.accommodationFacts)).toEqual(directAgenda);
+        });
+      }
+      const [acceptedFact]=await projection.scan(db,f.schoolId,null,100);
+      expect(acceptedFact).toMatchObject({id:stay.id,revision:2,matches:true,recoverable:true});
+      const source=await db.selectFrom("campus_model_workspace_accommodation_facts").selectAll().where("stay_id","=",stay.id).executeTakeFirstOrThrow();
+      expect(source).not.toHaveProperty("instructions");expect(source).not.toHaveProperty("destination_note");
+      await db.deleteFrom("campus_model_workspace_accommodation_facts").where("school_id","=",f.schoolId).where("stay_id","=",stay.id).execute();
+      await expect(f.accommodation.work(f.user,f.schoolId)).rejects.toThrow("current source projection");
+      await expect(f.accommodation.workspaceSchedule(f.borrower,f.schoolId,until,"UTC",f.campusId)).rejects.toThrow("current source projection");
+      expect(await projection.scan(db,f.schoolId,null,100)).toMatchObject([{id:stay.id,matches:false,recoverable:true}]);
+      expect(await db.transaction().execute(tx=>projection.rebuild(tx,f.schoolId,stay.id))).toMatchObject({source_id:stay.id,source_revision:2,source_event_id:source.source_event_id});
+      expect(await projection.scan(db,f.schoolId,null,100)).toMatchObject([{id:stay.id,matches:true,recoverable:true}]);
 
       expect(
         await action(f, stay.id, 2, "move_in", { observed_at: f.now }),
@@ -851,6 +878,39 @@ describe.skipIf(!enabled)("Accommodation native DT and capacity", () => {
           reason: "Cannot shrink an offered room.",
         }),
       ).rejects.toThrow("Settle current offers");
+    });
+  }, 60_000);
+  it("refreshes a still-active former responsible person only for the accepted handover", async () => {
+    const f = await createAccommodationFixture(db);
+    await f.run(async () => {
+      const registered = await room(f);
+      const created = await f.accommodation.offer(f.user, f.schoolId, offer(f, registered.id));
+      expect((await f.accommodation.work(f.user, f.schoolId)).waiting).toMatchObject([{ stay_id: created.id }]);
+      const handover = await action(f, created.id, 1, "reassign", {
+        coordinator_person_id: f.borrowerPersonId, recorder_person_id: f.borrowerPersonId,
+        note: "The resident now coordinates and records this arrangement.",
+      });
+      expect(handover).toMatchObject({ id: created.id, revision: 2, access_transferred: true });
+      const events = await db.selectFrom("event_outbox").select(["payload", "audience_user_ids"])
+        .where("school_id", "=", f.schoolId).where("aggregate_id", "=", created.id)
+        .where("event_type", "=", "accommodation.updated").execute();
+      const offered = events.find(event => (event.payload as { revision: number }).revision === 1)!;
+      const reassigned = events.find(event => (event.payload as { revision: number }).revision === 2)!;
+      expect(reassigned.audience_user_ids).toEqual(expect.arrayContaining([f.user.id, f.borrower.id]));
+      const allowed = async (payload: unknown, user: string) => (await sql<{ allowed: boolean }>`SELECT
+        event_user_is_authorized(${f.schoolId}::uuid,'accommodation.updated',${JSON.stringify(payload)}::jsonb,${user}::uuid) AS allowed`.execute(db)).rows[0]!.allowed;
+      expect(await allowed(reassigned.payload, f.user.id)).toBe(true);
+      expect(await allowed(offered.payload, f.user.id)).toBe(false);
+      expect(await allowed({...reassigned.payload as object, source_command_id: randomUUID()}, f.user.id)).toBe(false);
+      expect((await f.accommodation.work(f.user, f.schoolId)).waiting).toEqual([]);
+      await expect(f.accommodation.detail(f.user, f.schoolId, created.id)).rejects.toThrow("private");
+      await f.accommodation.act(f.borrower, f.schoolId, created.id, { ...command(2), action: "accept" });
+      const after = await db.selectFrom("event_outbox").select(["payload", "audience_user_ids"])
+        .where("school_id", "=", f.schoolId).where("aggregate_id", "=", created.id)
+        .where("event_type", "=", "accommodation.updated").execute();
+      const accepted = after.find(event => (event.payload as { revision: number }).revision === 3)!;
+      expect(accepted.audience_user_ids).not.toContain(f.user.id);
+      expect(await allowed(accepted.payload, f.user.id)).toBe(false);
     });
   }, 60_000);
   it("keeps unrelated managers out of private stays while exposing minimal explicit orphan recovery", async () => {

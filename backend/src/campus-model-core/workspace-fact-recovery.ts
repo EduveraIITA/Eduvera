@@ -1,3 +1,4 @@
+import { WorkspaceAccommodationReadModel } from "./workspace-accommodation-read-model.js";
 import { ConflictException, Injectable } from '@nestjs/common';
 import { sql } from 'kysely';
 import { z } from 'zod';
@@ -15,7 +16,7 @@ export interface WorkspaceFactRecoveryRow {
   recoverable: boolean;
 }
 
-export type WorkspaceFactSource = 'repairs' | 'resource_returns' | 'dining_sessions' | 'dining_issues';
+export type WorkspaceFactSource = 'repairs' | 'resource_returns' | 'dining_sessions' | 'dining_issues' | 'accommodation_stays';
 
 /** Bounded verification and recovery over shared source facts. No public
  * endpoint, cached persona or replacement domain record is introduced. */
@@ -23,13 +24,14 @@ export type WorkspaceFactSource = 'repairs' | 'resource_returns' | 'dining_sessi
 export class WorkspaceFactRecovery {
   constructor(private readonly db: DatabaseService, private readonly scope: ExecutionDataPlaneScope,
     private readonly repairs: WorkspaceRepairReadModel, private readonly loans: WorkspaceResourceLoanReadModel,
-    private readonly dining: WorkspaceDiningReadModel) {}
+    private readonly dining: WorkspaceDiningReadModel,private readonly accommodation: WorkspaceAccommodationReadModel) {}
 
   async scan(schoolId: string, source: WorkspaceFactSource, afterId: string | null = null, pageSize = 100) {
     z.string().uuid().parse(schoolId);
     if (afterId) z.string().uuid().parse(afterId);
     z.number().int().min(1).max(250).parse(pageSize);
     const namespace = executionNamespaceForSchool(schoolId, this.scope.current());
+    if(source==='accommodation_stays')return this.accommodation.scan(this.db,schoolId,afterId,pageSize);
     if (source === 'repairs') {
       return (await sql<WorkspaceFactRecoveryRow>`
         SELECT repair.id,repair.revision,
@@ -78,6 +80,7 @@ export class WorkspaceFactRecovery {
   }
 
   async rebuild(schoolId: string, source: WorkspaceFactSource, id: string) {
+    if(source==='accommodation_stays')return this.db.transaction().execute(tx=>this.accommodation.rebuild(tx,schoolId,id));
     if (source === 'dining_sessions' || source === 'dining_issues')
       return this.db.transaction().execute(tx => this.dining.rebuild(tx, schoolId, source === 'dining_sessions' ? 'session' : 'issue', id));
     if (source !== 'repairs' && source !== 'resource_returns') throw new ConflictException('Choose a known Workspace fact source.');

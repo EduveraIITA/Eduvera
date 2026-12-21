@@ -1362,6 +1362,7 @@ export class WorkspaceService {
       user, snapshot, at, localDate, timeZone: operatingTimeZone, includeAgenda,
       contributionPresence: operationPresence.then(presence => presence?.contributionSources ?? null),
       resourceReturnFacts: operationPresence.then(presence => presence?.resourceReturnFacts),
+      accommodationFacts:operationPresence.then(presence=>presence?.accommodationFacts),
       careRecoveryCount:operationPresence.then(presence=>presence?.careRecoveryCount),
       ...(!limited&&this.communityContribution?{communityProjection:operationPresence.then(presence=>presence?.community??null)}:{}),
       ...(campusId ? { campusId } : {}), ...(options.navigationOnly === undefined ? {} : { navigationOnly: options.navigationOnly }),
@@ -1412,7 +1413,11 @@ export class WorkspaceService {
       readWork("nativeReviews", { needs_me: [], waiting: [] }, () => !limited && this.nativeFeeReviews ? this.nativeFeeReviews.work(user, schoolId) : { needs_me: [], waiting: [] }),
       readWork("resources", { needs_me: [], waiting: [] }, () => !limited && this.resources ? this.resources.work(user, schoolId, campusScope) : { needs_me: [], waiting: [] }),
       readWork("facilities", { needs_me: [], waiting: [] }, async () => this.facilities ? this.facilities.work(user, schoolId, campusScope, (await operationPresence)?.repairFacts) : { needs_me: [], waiting: [] }),
-      readWork("accommodation", { needs_me: [], waiting: [] }, () => !limited && this.accommodation ? this.accommodation.work(user, schoolId, campusScope) : { needs_me: [], waiting: [] }),
+      readWork("accommodation", { needs_me: [], waiting: [] }, async () => {
+        if(limited||!this.accommodation)return {needs_me:[],waiting:[]};
+        const facts=(await operationPresence)?.accommodationFacts;
+        return facts ? this.accommodation.work(user,schoolId,campusScope,facts) : this.accommodation.work(user,schoolId,campusScope);
+      }),
       readWork("dining", { needs_me: [], waiting: [] }, () => !limited && this.dining ? this.dining.work(user, schoolId, campusScope) : { needs_me: [], waiting: [] }),
       readWork("visits", { needs_me: [], waiting: [] }, () => this.visits ? this.visits.work(user, schoolId, campusScope) : { needs_me: [], waiting: [] }),
       readWork("gate", { needs_me: [], waiting: [] }, () => this.gate ? this.gate.approvalWork(user, schoolId) : { needs_me: [], waiting: [] }),

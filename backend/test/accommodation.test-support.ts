@@ -1,3 +1,4 @@
+import { WorkspaceAccommodationReadModel } from "../src/campus-model-core/workspace-accommodation-read-model.js";
 import { CampusModelCoreService } from "../src/campus-model-core/campus-model-core.service.js";
 import { CoordinationConfigurationService } from "../src/campus-model-core/coordination-configuration.service.js";
 import { ExecutionDataPlaneScope } from "../src/database/execution-data-plane.js";
@@ -19,6 +20,7 @@ export function accommodationServices(db: DatabaseService) {
       core,
       new CoordinationConfigurationService(core),
       core,
+      new WorkspaceAccommodationReadModel(new ExecutionDataPlaneScope()),
     ),
     accommodation = new AccommodationService(
       db,

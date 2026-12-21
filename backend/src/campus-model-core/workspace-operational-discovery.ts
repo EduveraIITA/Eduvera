@@ -1,3 +1,4 @@
+import { workspaceAccommodationFacts,type WorkspaceAccommodationFact } from "./workspace-accommodation-read-model.js";
 import { workspaceEventFacts,nextEventTransition,type WorkspaceEventFacts } from "../campus-events/workspace-event-projection.js";
 import { nextAttendanceTransition, workspaceAttendanceFacts, type WorkspaceAttendanceFacts, type WorkspaceAttendanceClock } from "../attendance/workspace-attendance-projection.js";
 import { workspaceRepairWorkFacts,workspaceRecentVerifiedRepairs,type WorkspaceRecentVerifiedRepair,type WorkspaceRepairWorkFacts } from "./workspace-repair-read-model.js";
@@ -86,13 +87,15 @@ export async function operationalDiscovery(db: Kysely<Database> | Transaction<Da
   const limited=authority.membershipKeys.every(key=>key.endsWith(":assigned_work"));
   const manages=(permission:string)=> access.role==="admin" || access.sources.some(source=>source.permission===permission && source.scope_kind==="institution");
   const row=(await sql<{
-    assessment:AssessmentWorkspaceDiscovery; assignments:AssignmentReadinessFacts; staff:StaffLeaveDiscoveryFacts; attendance_facts:WorkspaceAttendanceFacts|null; event_facts:WorkspaceEventFacts|null; contribution_sources:WorkspaceContributionPresence; repair_facts:WorkspaceRepairWorkFacts; recent_repair_facts:WorkspaceRecentVerifiedRepair[]; resource_return_facts:WorkspaceLoanFactRead[]; has_loans:boolean; has_repairs:boolean; work_only:boolean; has_stays:boolean; has_services:boolean; has_published_sessions:boolean; fee_authority_possible:boolean; work_sources:WorkspaceWorkSourcePresence; legacy_sources:Record<string,boolean>; finance:FinanceDiscoveryFacts; visits:VisitSharingDiscovery; care:RestrictedCareWorkspaceFacts; departure_manager:boolean; next_transition:Date|null; community:WorkspaceCommunityProjection|null;
+    assessment:AssessmentWorkspaceDiscovery; assignments:AssignmentReadinessFacts; staff:StaffLeaveDiscoveryFacts; attendance_facts:WorkspaceAttendanceFacts|null; event_facts:WorkspaceEventFacts|null; contribution_sources:Omit<WorkspaceContributionPresence,"accommodationAgenda">; repair_facts:WorkspaceRepairWorkFacts; recent_repair_facts:WorkspaceRecentVerifiedRepair[]; resource_return_facts:WorkspaceLoanFactRead[]; accommodation_facts:WorkspaceAccommodationFact[]; has_loans:boolean; has_repairs:boolean; work_only:boolean; has_stays:boolean; has_services:boolean; has_published_sessions:boolean; fee_authority_possible:boolean; work_sources:Omit<WorkspaceWorkSourcePresence,"accommodation">; legacy_sources:Record<string,boolean>; finance:FinanceDiscoveryFacts; visits:VisitSharingDiscovery; care:RestrictedCareWorkspaceFacts; departure_manager:boolean; next_transition:Date|null; community:WorkspaceCommunityProjection|null;
   }>`SELECT
     ${attendance?sql`(SELECT to_jsonb(facts) FROM (${workspaceAttendanceFacts(schoolId,user.id,at,attendance.date,attendance.teacher,attendance.principal,campusId,attendance.mode)}) facts)`:sql`NULL::jsonb`} AS attendance_facts,
     ${events ? workspaceEventFacts(schoolId,user.id,at,events.teacher,events.principal,campusId) : sql`NULL::jsonb`} AS event_facts,
     (SELECT to_jsonb(facts) FROM (${workspaceRepairWorkFacts({schoolId,personId,manager:manages("facilities.manage"),campusId:campusId??null,at},authority.namespace)}) facts) AS repair_facts,
     (SELECT COALESCE(jsonb_agg(facts ORDER BY verified_at DESC,repair_id),'[]'::jsonb) FROM (${workspaceRecentVerifiedRepairs(schoolId,personId,campusId??null,at)}) facts) AS recent_repair_facts,
     CASE WHEN ${limited} THEN '[]'::jsonb ELSE (SELECT COALESCE(jsonb_agg(facts ORDER BY due_at,id),'[]'::jsonb) FROM (${workspaceResourceReturnFacts({schoolId,personId,manager:manages("resources.manage"),campusId},authority.namespace)}) facts) END AS resource_return_facts,
+    CASE WHEN ${limited} THEN '[]'::jsonb ELSE (SELECT COALESCE(jsonb_agg(facts ORDER BY updated_at,id),'[]'::jsonb)
+      FROM (${workspaceAccommodationFacts({schoolId,userId:user.id,personId,manager:manages("accommodation.manage"),campusId,timeZone:community?.timeZone??"UTC",at},authority.namespace)}) facts) END AS accommodation_facts,
     (SELECT to_jsonb(assessment) FROM (${assessmentWorkspaceDiscovery(schoolId,user.id,personId,access.role==="admin" || access.sources.some(source=>source.permission==="assessments.mark"),at)}) assessment) AS assessment,
     (SELECT to_jsonb(assignments) FROM (${assignmentReadinessFacts(schoolId,user.id,personId,at)}) assignments) AS assignments,
     (SELECT to_jsonb(staff) FROM (${staffLeaveDiscoveryFacts(schoolId,user.id,personId)}) staff) AS staff,
@@ -120,9 +123,6 @@ export async function operationalDiscovery(db: Kysely<Database> | Transaction<Da
         ON fact.school_id=loan.school_id AND fact.environment_namespace_id=${authority.namespace} AND fact.loan_id=loan.id
         WHERE loan.school_id=${schoolId}::uuid AND ${personId}::uuid IN(loan.borrower_person_id,loan.custodian_person_id)
           AND (fact.source_revision IS DISTINCT FROM loan.revision OR fact.outstanding_count>0)),
-      'accommodationAgenda', EXISTS(SELECT 1 FROM accommodation_stays stay WHERE stay.school_id=${schoolId}::uuid
-        AND stay.state='accepted' AND stay.actual_move_out_at IS NULL AND stay.planned_ends_at>${at}
-        AND ${personId}::uuid IN(stay.resident_person_id,stay.coordinator_person_id,stay.recorder_person_id)),
       'residentialOutings', EXISTS(SELECT 1 FROM residential_outings outing WHERE outing.school_id=${schoolId}::uuid AND outing.state IN('submitted','approved','away')),
       'departureMovement', EXISTS(SELECT 1 FROM transport_trips trip WHERE trip.school_id=${schoolId}::uuid AND trip.state IN('planned','boarding','in_progress'))
         OR EXISTS(SELECT 1 FROM departure_plans plan WHERE plan.school_id=${schoolId}::uuid AND plan.is_current AND plan.state IN('planned','change_pending','ready','exception'))
@@ -163,7 +163,6 @@ export async function operationalDiscovery(db: Kysely<Database> | Transaction<Da
        'facilities', EXISTS(SELECT 1 FROM facilities_repairs repair WHERE repair.school_id=${schoolId}::uuid AND repair.state<>'closed'
         AND (facilities_person_can_read(repair.school_id,repair.id,${personId}::uuid,${at}::timestamptz)
           OR ${manages("facilities.manage")} AND NOT facilities_repair_coordination_available(repair.school_id,repair.id))),
-      'accommodation', EXISTS(SELECT 1 FROM accommodation_stays stay WHERE stay.school_id=${schoolId}::uuid AND stay.state IN('offered','accepted')),
       'dining', EXISTS(SELECT 1 FROM dining_sessions session WHERE session.school_id=${schoolId}::uuid AND session.state NOT IN('ended','cancelled'))
         OR EXISTS(SELECT 1 FROM dining_issues issue WHERE issue.school_id=${schoolId}::uuid AND issue.state<>'resolved'),
       'visits', EXISTS(SELECT 1 FROM gate_visit_questions question WHERE question.school_id=${schoolId}::uuid AND question.state='waiting_for_review'),
@@ -219,12 +218,13 @@ export async function operationalDiscovery(db: Kysely<Database> | Transaction<Da
     repairFacts:row.repair_facts,
     recentRepairFacts:row.recent_repair_facts,
     resourceReturnFacts:row.resource_return_facts,
-    contributionSources:{...row.contribution_sources,careRecovery:row.care.recoveryCount>0},
+    accommodationFacts:row.accommodation_facts,
+    contributionSources:{...row.contribution_sources,careRecovery:row.care.recoveryCount>0,accommodationAgenda:row.accommodation_facts.some(fact=>fact.agenda_eligible)},
     careRecoveryCount:row.care.recoveryCount,careOwnerWork:row.care.ownerWork,
     assessment:row.assessment,
     assignments:row.assignments,
     staff:row.staff,
-    workSources:{...row.work_sources,recentRepairs:row.recent_repair_facts.length>0},
+    workSources:{...row.work_sources,recentRepairs:row.recent_repair_facts.length>0,accommodation:row.accommodation_facts.length>0},
     legacySources:{...row.legacy_sources,restricted_care_case:row.care.ownerWork.length>0},
     nextTransition: [row.next_transition ? new Date(row.next_transition).toISOString() : null,
       row.attendance_facts ? nextAttendanceTransition(row.attendance_facts,at,campusId) : null,

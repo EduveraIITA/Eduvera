@@ -1,3 +1,4 @@
+import { WorkspaceAccommodationReadModel } from "../src/campus-model-core/workspace-accommodation-read-model.js";
 import { WorkspaceDiningReadModel } from "../src/campus-model-core/workspace-dining-read-model.js";
 import * as accountProjections from "../src/campus-model-core/human-agent-account-projections.js";
 import { WorkspaceFactRecovery } from "../src/campus-model-core/workspace-fact-recovery.js";
@@ -35,7 +36,7 @@ const act=(f:Fixture,id:string,revision:number,action:string,extra:Record<string
 describe.skipIf(!enabled)('Facilities native DT repairs',()=>{
  it('recovers a missing or corrupt repair fact without editing the owning state',async()=>{
   const f=await createFacilitiesFixture(db), scope=new ExecutionDataPlaneScope(), model=new WorkspaceRepairReadModel(scope);
-  const recovery=new WorkspaceFactRecovery(db,scope,model,new WorkspaceResourceLoanReadModel(scope),new WorkspaceDiningReadModel(scope));
+  const recovery=new WorkspaceFactRecovery(db,scope,model,new WorkspaceResourceLoanReadModel(scope),new WorkspaceDiningReadModel(scope),new WorkspaceAccommodationReadModel(scope));
   await f.run(async()=>{
    await setup(f);
    const repair=await f.facilities.report(f.borrower,f.schoolId,report(f));

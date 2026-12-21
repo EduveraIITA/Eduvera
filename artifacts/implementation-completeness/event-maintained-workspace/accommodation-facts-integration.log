@@ -1,0 +1,39 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/today-campus-customer.ruefVQ/backend
+
+ ✓ test/accommodation-worlds.integration.test.ts (2 tests) 21254ms
+   ✓ Accommodation in actual selected COW worlds > keeps offers, accepted plans, reported occupancy and actual key custody separate in one branch  16973ms
+   ✓ Accommodation in actual selected COW worlds > uses native direct allocation and reasoned end changes in one branch without resident-consent or Live effects  4281ms
+ ✓ test/accommodation.integration.test.ts (13 tests) 10140ms
+   ✓ Accommodation native DT and capacity > retains typed setup, exact offers, resident agreement, actual move and closure as separate native commands  1360ms
+   ✓ Accommodation native DT and capacity > keeps future arrival quiet and reviews an ended stay without inferring a physical departure or deadline  674ms
+   ✓ Accommodation native DT and capacity > does not invent another move-in when only the coordinator becomes unavailable during an ordinary stay  631ms
+   ✓ Accommodation native DT and capacity > calculates peak concurrency over half-open boundaries, and locks room and person against concurrent conflicting offers  918ms
+   ✓ Accommodation native DT and capacity > records assisted provenance and leaves declined extension agreement unchanged  669ms
+   ✓ Accommodation native DT and capacity > never frees actual occupancy when the planned end passes, including unnamed shared capacity  620ms
+   ✓ Accommodation native DT and capacity > projects named-bed status from current claims, actual moves and required access without exposing residents  890ms
+   ✓ Accommodation native DT and capacity > keeps temporary-key custody separate, blocks empty linkage closure and required-access capacity release until actual return  1334ms
+   ✓ Accommodation native DT and capacity > keeps setup rights separate from exact delegated movement, uses source revisions, and rejects unrelated private access  647ms
+   ✓ Accommodation native DT and capacity > requires immutable native evidence and rejects direct historical rewrites  323ms
+   ✓ Accommodation native DT and capacity > retracts a mistaken departure with signed evidence, refuses an overlapping later actual resident, and safely retracts an unused arrival  1230ms
+   ✓ Accommodation native DT and capacity > keeps canonical hostel ancestors and named furniture stable, with explicit type defaults and source-bound movement options  375ms
+   ✓ Accommodation native DT and capacity > keeps unrelated managers out of private stays while exposing minimal explicit orphan recovery  463ms
+ ✓ test/accommodation-space-use.integration.test.ts (2 tests) 946ms
+   ✓ dedicated accommodation and owning campus space commitments > checks beyond a materialized month and retains cancelled activity history without blocking residential conversion  644ms
+   ✓ dedicated accommodation and owning campus space commitments > allows an unfinished activity draft but refuses publishing it into a dedicated residential room  302ms
+ ✓ test/accommodation-http.integration.test.ts (2 tests) 6710ms
+   ✓ Accommodation through the ordinary compiled authenticated application > builds canonical hostel/room context, respects resident consent and settles real temporary-key custody independently  4002ms
+   ✓ Accommodation through the ordinary compiled authenticated application > assigns a room directly without a resident-decision task, and clears movement work after actual check-in  1540ms
+ ✓ test/accommodation-allocation.integration.test.ts (4 tests) 2882ms
+   ✓ Explicit coordinator room allocation > atomically transfers an observed resident using existing move and allocation receipts  1351ms
+   ✓ Explicit coordinator room allocation > blocks a maintenance interval, rejects conflicting allocation, and restores new availability  448ms
+   ✓ Explicit coordinator room allocation > confirms an allocation without a resident decision or physical claim, then keeps a current occupied stay quiet  705ms
+   ✓ Explicit coordinator room allocation > keeps omitted-basis legacy offer hashes and resident-response requirements intact  376ms
+ ✓ test/workspace-operational-discovery.integration.test.ts (3 tests) 2064ms
+   ✓ Core batched operational discovery > declares an accepted future account-end transition only for the affected current actor  561ms
+   ✓ Core batched operational discovery > matches four independent owning-domain projections for the actual director and neutral member  1271ms
+
+ Test Files  6 passed (6)
+      Tests  26 passed (26)
+   Start at  21:36:44
+   Duration  47.03s (transform 709ms, setup 0ms, collect 2.30s, tests 44.00s, environment 0ms, prepare 167ms)

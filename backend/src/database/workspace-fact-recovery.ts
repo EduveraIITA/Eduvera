@@ -1,3 +1,4 @@
+import { WorkspaceAccommodationReadModel } from "../campus-model-core/workspace-accommodation-read-model.js";
 import { parseArgs } from "node:util";
 import { z } from "zod";
 import { WorkspaceFactRecovery, type WorkspaceFactSource } from "../campus-model-core/workspace-fact-recovery.js";
@@ -14,10 +15,10 @@ const { values } = parseArgs({ options: {
 } });
 if (!process.env.DATABASE_URL) throw new Error("Set DATABASE_URL explicitly to the authorized Live database.");
 const school = z.string().uuid().parse(values.school);
-const selection = z.enum(["all", "repairs", "resource_returns", "dining_sessions", "dining_issues"]).parse(values.source);
-const sources: WorkspaceFactSource[] = selection === "all" ? ["repairs", "resource_returns", "dining_sessions", "dining_issues"] : [selection];
+const selection = z.enum(["all", "repairs", "resource_returns", "dining_sessions", "dining_issues", "accommodation_stays"]).parse(values.source);
+const sources: WorkspaceFactSource[] = selection === "all" ? ["repairs", "resource_returns", "dining_sessions", "dining_issues", "accommodation_stays"] : [selection];
 const scope = new ExecutionDataPlaneScope(), db = new DatabaseService(scope);
-const recovery = new WorkspaceFactRecovery(db, scope, new WorkspaceRepairReadModel(scope), new WorkspaceResourceLoanReadModel(scope), new WorkspaceDiningReadModel(scope));
+const recovery = new WorkspaceFactRecovery(db, scope, new WorkspaceRepairReadModel(scope), new WorkspaceResourceLoanReadModel(scope), new WorkspaceDiningReadModel(scope),new WorkspaceAccommodationReadModel(scope));
 try {
   await db.onModuleInit();
   // An explicit institution must exist. Never scan another tenant on an empty ID.

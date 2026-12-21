@@ -1,0 +1,10 @@
+
+ RUN  v3.2.7 /private/tmp/thatcampus-event-checkout.moEUrx/backend
+
+ ✓ test/accommodation-live-fixture.temp.test.ts (1 test) 610ms
+   ✓ create isolated live test participants  609ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  21:48:02
+   Duration  1.61s (transform 390ms, setup 0ms, collect 885ms, tests 610ms, environment 0ms, prepare 38ms)

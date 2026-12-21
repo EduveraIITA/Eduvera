@@ -1,3 +1,4 @@
+import { WorkspaceAccommodationReadModel } from "../../campus-model-core/workspace-accommodation-read-model.js";
 import { ConflictException, Inject, Injectable } from "@nestjs/common";
 import { createHash } from "node:crypto";
 import type { Selectable, Transaction } from "kysely";
@@ -60,6 +61,7 @@ export class AccommodationModel {
     private readonly configuration: CoordinationConfigurationPort,
     @Inject(COORDINATION_RUNTIME_PORT)
     readonly coordination: CoordinationRuntimePort,
+    readonly workspaceFacts: WorkspaceAccommodationReadModel,
   ) {}
   private key(user: string, id: string) {
     return `accommodation:${user}:${id}`;
@@ -479,6 +481,7 @@ export class AccommodationModel {
     recipient: { person_id: string; user_id: string } | null,
     audience: string[],
     previous?: AccommodationCoordinationReceipt,
+    formerAudience: string[] = [],
   ) {
     const at = stay.updated_at.toISOString(),
       eventType = `accommodation.stay.${receipt.action}`,
@@ -652,6 +655,7 @@ export class AccommodationModel {
       .where("school_id", "=", stay.school_id)
       .where("id", "=", stay.id)
       .execute();
+    await this.workspaceFacts.applyAcceptedStay(tx,{schoolId:stay.school_id,stayId:stay.id,revision:stay.revision,eventId});
     await this.complete(
       tx,
       stay.school_id,
@@ -666,7 +670,7 @@ export class AccommodationModel {
       stay.id,
       stay.revision,
       command.command_id,
-      audience,
+      [...audience, ...formerAudience],
     );
     const updateTitle = receipt.action === "moved_in" ? "Accommodation move-in recorded"
       : receipt.action === "moved_out" ? "Accommodation move-out recorded"

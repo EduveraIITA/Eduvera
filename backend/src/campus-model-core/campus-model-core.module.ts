@@ -1,3 +1,4 @@
+import { WorkspaceAccommodationReadModel } from "./workspace-accommodation-read-model.js";
 import { Module } from "@nestjs/common";
 import { WorkspaceFactRecovery } from "./workspace-fact-recovery.js";
 import { WorkspaceResourceLoanReadModel } from "./workspace-resource-loan-read-model.js";
@@ -37,6 +38,7 @@ import { PEOPLE_RELATIONSHIP_PROJECTION_PORT } from './people-relationship-proje
     ResponsibilityProjectionService,
     WorkspaceRepairReadModel,
     WorkspaceDiningReadModel,
+    WorkspaceAccommodationReadModel,
     WorkspaceResourceLoanReadModel,
     WorkspaceFactRecovery,
     CoordinationConfigurationService,
@@ -68,6 +70,7 @@ import { PEOPLE_RELATIONSHIP_PROJECTION_PORT } from './people-relationship-proje
   exports: [
     WorkspaceRepairReadModel,
     WorkspaceDiningReadModel,
+    WorkspaceAccommodationReadModel,
     WorkspaceResourceLoanReadModel,
     WorkspaceFactRecovery,
     CAMPUS_MODEL_CORE_PORT,

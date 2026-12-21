@@ -1,0 +1,114 @@
+
+> thatcampus-node-backend@1.0.0 test:fast
+> vitest run --mode fast
+
+
+ RUN  v3.2.7 /private/tmp/thatcampus-event-checkout.moEUrx/backend
+
+ ✓ test/campus-model-core-persistence-boundary.test.ts (2 tests) 137ms
+ ✓ test/payment-receipt.test.ts (3 tests) 59ms
+ ✓ test/visit-onboarding-identity.test.ts (19 tests) 135ms
+ ✓ test/database-unavailable-response.test.ts (4 tests) 167ms
+[Nest] 21257  - 12/21/2026, 9:48:12 PM    WARN [CampusSceneImportProvider] Campus map providers unavailable; returning the selected boundary only.
+[Nest] 21257  - 12/21/2026, 9:48:12 PM    WARN [CampusSceneImportProvider] Campus map providers unavailable; returning the selected boundary only.
+ ✓ test/campus-scene-import.provider.test.ts (18 tests) 25ms
+ ✓ test/agent-contracts.test.ts (48 tests) 65ms
+ ✓ test/workspace-manifest.test.ts (56 tests) 40ms
+ ✓ test/database-query-metrics.test.ts (3 tests) 35ms
+ ✓ test/campus-scenes.contracts.test.ts (22 tests) 25ms
+ ✓ test/elective-work-source.test.ts (13 tests) 14ms
+ ✓ test/import-csv.test.ts (7 tests) 10ms
+ ✓ test/progressive-setup.contracts.test.ts (6 tests) 11ms
+ ✓ test/activity-attendance-queue.test.ts (4 tests) 8ms
+ ✓ test/operational-browse-sources.test.ts (3 tests) 8ms
+[Nest] 21277  - 12/21/2026, 9:48:13 PM    WARN [InvitationEmail] Invitation email failed (authentication). Use the private code or create a replacement invitation.
+[Nest] 21277  - 12/21/2026, 9:48:13 PM    WARN [InvitationEmail] Invitation email failed (provider). Use the private code or create a replacement invitation.
+[Nest] 21277  - 12/21/2026, 9:48:13 PM    WARN [InvitationEmail] Invitation email failed (provider). Use the private code or create a replacement invitation.
+[Nest] 21277  - 12/21/2026, 9:48:13 PM    WARN [InvitationEmail] Invitation email failed (recipient). Use the private code or create a replacement invitation.
+ ✓ test/invitation-email.test.ts (14 tests) 6ms
+ ✓ test/activity-attendance.test.ts (7 tests) 8ms
+ ✓ test/unified-activity-planning.test.ts (6 tests) 8ms
+ ✓ test/canonical-departure-links.test.ts (10 tests) 6ms
+ ✓ test/identity-consumer-boundary.test.ts (13 tests) 8ms
+ ✓ test/http-api.test-support.test.ts (4 tests) 7ms
+ ✓ test/attendance-model-convergence.test.ts (5 tests) 7ms
+ ✓ test/calendar-ical.test.ts (2 tests) 6ms
+ ✓ test/current-account-endpoint-projection.test.ts (8 tests) 7ms
+ ✓ test/attendance-runtime-ownership.test.ts (4 tests) 6ms
+ ✓ test/learning-offering-contracts.test.ts (6 tests) 6ms
+ ✓ test/razorpay-config.test.ts (5 tests) 5ms
+ ✓ test/agent-campus-trial-limits.test.ts (3 tests) 5ms
+ ✓ test/finance-arrangements.test.ts (3 tests) 5ms
+ ✓ test/test-projects.test.ts (2 tests) 4ms
+ ✓ test/database-pool-telemetry.test.ts (9 tests) 4ms
+ ✓ test/people-import-scope.test.ts (5 tests) 5ms
+ ✓ test/activity-attendance-history.test.ts (10 tests) 4ms
+ ✓ test/agent-charts.test.ts (3 tests) 4ms
+ ✓ test/learning-assignment-context-discovery.test.ts (3 tests) 4ms
+ ✓ test/account-email-readiness.test.ts (7 tests) 4ms
+ ✓ test/campus-scenes.model.test.ts (4 tests) 4ms
+ ✓ test/auth-mfa-reset.test.ts (4 tests) 4ms
+ ✓ test/native-fee-reviews.test.ts (3 tests) 4ms
+ ✓ test/directory-import.test.ts (5 tests) 4ms
+ ✓ test/account-mail-queue.test.ts (3 tests) 4ms
+ ✓ test/chat-message-cursor.test.ts (14 tests) 3ms
+ ✓ test/operating-day.test.ts (3 tests) 4ms
+ ✓ test/chat-directory-cursor.test.ts (11 tests) 3ms
+ ✓ test/public-live-account-control.test.ts (8 tests) 4ms
+ ✓ test/scoped-role-policy.test.ts (14 tests) 4ms
+ ✓ test/authority-local-date.test.ts (4 tests) 3ms
+ ✓ test/typed-notification-producer-links.test.ts (5 tests) 3ms
+ ✓ test/simulation-sql.test.ts (8 tests) 3ms
+ ✓ test/fee-authority.test.ts (2 tests) 3ms
+ ✓ test/execution-clock.test.ts (5 tests) 3ms
+ ✓ test/workspace-read-authority.test.ts (3 tests) 3ms
+ ✓ test/simulation-behaviour-policy.test.ts (4 tests) 3ms
+ ✓ test/operating-resume.test.ts (8 tests) 3ms
+ ✓ test/assessment-result-input.test.ts (17 tests) 3ms
+ ✓ test/participant-name-check.test.ts (2 tests) 3ms
+ ✓ test/fees-first-readiness.test.ts (15 tests) 3ms
+ ✓ test/gate-rules.test.ts (5 tests) 2ms
+ ✓ test/test-database.test.ts (13 tests) 2ms
+ ✓ test/campus-scenes-realtime.test.ts (1 test) 3ms
+ ✓ test/attendance-continuity.migration.test.ts (2 tests) 2ms
+ ✓ test/campus-event-finance-ledger.migration.test.ts (2 tests) 2ms
+ ✓ test/journey-rules.test.ts (14 tests) 3ms
+ ✓ test/departure-coordination.migration.test.ts (3 tests) 2ms
+ ✓ test/analytics-metrics.test.ts (5 tests) 2ms
+ ✓ test/transport-duty-planning.migration.test.ts (3 tests) 2ms
+ ✓ test/simulation-control-plane.migration.test.ts (7 tests) 2ms
+ ✓ test/assessment-report-events.test.ts (4 tests) 2ms
+ ✓ test/agent-ui.test.ts (2 tests) 2ms
+ ✓ test/progressive-goal-destination.test.ts (17 tests) 2ms
+ ✓ test/responsibility-workspace.migration.test.ts (6 tests) 2ms
+ ✓ test/calendar-attention-revision.migration.test.ts (3 tests) 2ms
+ ✓ test/invitation-code.test.ts (2 tests) 1ms
+ ✓ test/simulation-draft-change-description.test.ts (4 tests) 2ms
+ ✓ test/learning-assignment-headers.test.ts (2 tests) 1ms
+ ✓ test/canonical-message-links.test.ts (5 tests) 1ms
+ ✓ test/canonical-responsibility-workspace-links.test.ts (4 tests) 1ms
+ ✓ test/assignments-goal-catalogue.test.ts (1 test) 1ms
+ ✓ test/notice-current-scope-authorization.migration.test.ts (3 tests) 1ms
+ ✓ test/canonical-assessment-event-links.test.ts (3 tests) 1ms
+ ✓ test/chat-current-scope-authorization.migration.test.ts (5 tests) 3ms
+ ✓ test/assessment-report-realtime.migration.test.ts (3 tests) 1ms
+ ✓ test/database-schema-catalogue-audit.test.ts (3 tests) 2ms
+ ✓ test/simulation-metrics.test.ts (2 tests) 4ms
+ ✓ test/campus-scenario-rate-limit.test.ts (1 test) 1ms
+ ✓ test/work-profile-access.migration.test.ts (4 tests) 3ms
+ ✓ test/campus-model-temporal-runtime.migration.test.ts (3 tests) 1ms
+ ✓ test/canonical-calendar-links.test.ts (2 tests) 1ms
+ ✓ test/campus-model-gate-observations.migration.test.ts (3 tests) 1ms
+ ✓ test/feedback-governance-realtime.migration.test.ts (3 tests) 1ms
+ ✓ test/timetable-curriculum-ownership.migration.test.ts (2 tests) 1ms
+ ✓ test/activation-operations-convergence.test.ts (2 tests) 3ms
+ ✓ test/campus-event-finance-realtime.migration.test.ts (2 tests) 2ms
+ ✓ test/work-types-direct-access.migration.test.ts (2 tests) 1ms
+ ✓ test/role-duty-planning.migration.test.ts (2 tests) 1ms
+ ✓ test/work-type-origin-integrity.migration.test.ts (2 tests) 1ms
+ ✓ test/chat-attention.migration.test.ts (2 tests) 1ms
+
+ Test Files  96 passed (96)
+      Tests  633 passed (633)
+   Start at  21:48:11
+   Duration  9.08s (transform 1.32s, setup 0ms, collect 7.48s, tests 999ms, environment 6ms, prepare 2.21s)

@@ -488,6 +488,13 @@ export interface CampusModelWorkspaceDiningFactTable {
   coordinator_person_id: string; primary_person_id: string; reporter_person_id: string | null;
   coordination_receipt: Json; created_at: Timestamp;
 }
+export interface CampusModelWorkspaceAccommodationFactTable {
+  school_id:string;realm_id:string;environment_namespace_id:string;stay_id:string;source_revision:number;source_event_id:string|null;
+  state:AccommodationStayTable["state"];resident_person_id:string;coordinator_person_id:string;recorder_person_id:string;
+  room_id:string;place_id:string|null;access_mode:AccommodationStayTable["access_mode"];room_timezone:string|null;
+  planned_starts_at:Timestamp;planned_ends_at:Timestamp;proposed_ends_at:NullableTimestamp;actual_move_in_at:NullableTimestamp;actual_move_out_at:NullableTimestamp;
+  updated_at:Timestamp;coordination_receipt:Json;
+}
 export interface CampusModelWorkspaceResourceLoanFactTable {
   school_id: string; realm_id: string; environment_namespace_id: string; loan_id: string;
   source_revision: number; source_event_id: string | null; title: string; asset_tag: string;
@@ -1296,6 +1303,7 @@ export interface Database extends LearningAssignmentTables, TeachingSessionTable
   campus_model_environment_projection_checkpoints: CampusModelEnvironmentProjectionCheckpointTable;
   campus_model_workspace_repair_facts: CampusModelWorkspaceRepairFactTable;
   campus_model_workspace_dining_facts: CampusModelWorkspaceDiningFactTable;
+  campus_model_workspace_accommodation_facts: CampusModelWorkspaceAccommodationFactTable;
   campus_model_workspace_resource_loan_facts: CampusModelWorkspaceResourceLoanFactTable;
   model_snapshot_adapter_definitions: ModelSnapshotAdapterDefinitionTable;
   realm_snapshot_adapter_activations: RealmSnapshotAdapterActivationTable;
