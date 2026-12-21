@@ -1,0 +1,18 @@
+verify	Disposable database and relevant backend behavior	2026-12-21T19:14:16.1885064Z [2m Test Files [22m [1m[32m98 passed[39m[22m[90m (98)[39m
+verify	Disposable database and relevant backend behavior	2026-12-21T19:14:16.1887563Z [2m      Tests [22m [1m[32m635 passed[39m[22m[90m (635)[39m
+verify	Disposable database and relevant backend behavior	2026-12-21T19:14:24.7189972Z [2m Test Files [22m [1m[32m5 passed[39m[22m[90m (5)[39m
+verify	Disposable database and relevant backend behavior	2026-12-21T19:14:24.7198353Z [2m      Tests [22m [1m[32m43 passed[39m[22m[90m (43)[39m
+verify	Focused accepted event and Workspace read-model verification	2026-12-21T19:14:46.2391098Z [2m Test Files [22m [1m[32m4 passed[39m[22m[90m (4)[39m
+verify	Focused accepted event and Workspace read-model verification	2026-12-21T19:14:46.2392043Z [2m      Tests [22m [1m[32m44 passed[39m[22m[90m (44)[39m
+verify	Focused accepted event and Workspace read-model verification	2026-12-21T19:14:53.5107331Z [2m Test Files [22m [1m[32m1 passed[39m[22m[90m (1)[39m
+verify	Focused accepted event and Workspace read-model verification	2026-12-21T19:14:53.5108100Z [2m      Tests [22m [1m[32m3 passed[39m[22m[90m (3)[39m
+verify	Native identity, role revocation and real isolated-world regressions	2026-12-21T19:15:18.5652301Z [36;1m  console.log(JSON.stringify({ postgresTests: summary.numTotalTests, passed: summary.numPassedTests, skipped: summary.numPendingTests, todo: summary.numTodoTests }));[0m
+verify	Native identity, role revocation and real isolated-world regressions	2026-12-21T19:24:14.0293810Z [2m Test Files [22m [1m[32m72 passed[39m[22m[90m (72)[39m
+verify	Native identity, role revocation and real isolated-world regressions	2026-12-21T19:24:14.0294731Z [2m      Tests [22m [1m[32m396 passed[39m[22m[90m (396)[39m
+verify	Native identity, role revocation and real isolated-world regressions	2026-12-21T19:24:14.1293279Z {"postgresTests":396,"passed":396,"skipped":0,"todo":0}
+verify	Universal application and release guard tests	2026-12-21T19:25:42.1841657Z ℹ tests 2507
+verify	Universal application and release guard tests	2026-12-21T19:25:42.1842074Z ℹ pass 2507
+verify	Universal application and release guard tests	2026-12-21T19:25:42.1842475Z ℹ fail 0
+verify	Universal application and release guard tests	2026-12-21T19:25:44.5738219Z ℹ tests 53
+verify	Universal application and release guard tests	2026-12-21T19:25:44.5738647Z ℹ pass 53
+verify	Universal application and release guard tests	2026-12-21T19:25:44.5738849Z ℹ fail 0
