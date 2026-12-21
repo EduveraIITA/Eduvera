@@ -1,0 +1,11 @@
+   ✓ one person-based participation lifecycle with real PostgreSQL and DT evidence > retains an original pending QR report and reviews it without inventing its missing signer  609ms
+   ✓ one person-based participation lifecycle with real PostgreSQL and DT evidence > imports historical identity, unknown observation time and receipts without manufacturing observations  364ms
+   ✓ one person-based participation lifecycle with real PostgreSQL and DT evidence > presents only exact legacy daily labels using the current scoped class formatter  460ms
+   ✓ one person-based participation lifecycle with real PostgreSQL and DT evidence > submits a fresh academic class through the same accepted writer and legacy UI contract  699ms
+   ✓ one person-based participation lifecycle with real PostgreSQL and DT evidence > converges scheduled lesson submission, corrections and final review onto the same kernel  863ms
+   ✓ one person-based participation lifecycle with real PostgreSQL and DT evidence > records no-account mixed people, requires complete submission, corrects with history and retains exact idempotency  374ms
+
+ Test Files  1 passed (1)
+      Tests  21 passed | 2 skipped (23)
+   Start at  03:12:07
+   Duration  9.27s (transform 807ms, setup 0ms, collect 1.33s, tests 7.83s, environment 0ms, prepare 24ms)

@@ -70,7 +70,8 @@
       "evidence": [
         "Class summary and individual percentages with daily/session scope, exact CSV/PDF export and daily paper register; scheduled academic attendance already opens on selected day; event/exam physical observations retain start windows.",
         "Real PostgreSQL regression: same-day teaching activity supports early draft marks, rejects early submission, opens submit at start, and preserves non-teaching safety windows.",
-        "Scheduled-session summary returns 100% for both saved learners, and generic owner register supports exact PDF/CSV exports and class-based aggregation."
+        "Scheduled-session summary returns 100% for both saved learners, and generic owner register supports exact PDF/CSV exports and class-based aggregation.",
+        "Live demo revealed retained scheduled-session queue was incorrectly read-only before the lesson. Fixed common kernel parity; early academic queue and same-date submission integration pass, final review allowed after start."
       ]
     },
     {
@@ -241,6 +242,6 @@
     "migration": "419, 420, 421 applied to isolated DB",
     "release": "pending",
     "visual": "records-desktop.jpg, records-mobile.jpg, records-mobile-bottom.jpg, calendar-week-desktop.jpg, calendar-week-timed-slots.jpg, assistant-paused-mobile.jpg, dining-draft-saved.jpg, resource-exact-equipment-mobile.jpg",
-    "attendance": "21 passed, 2 optional simulation-target cases skipped; dec22-attendance-complete-integration.txt"
+    "attendance": "21 passed, 2 optional simulation-target cases skipped; dec22-attendance-complete-integration.txt and dec22-academic-early-parity-final.txt"
   }
 }

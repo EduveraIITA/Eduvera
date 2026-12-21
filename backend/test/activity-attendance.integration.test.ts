@@ -877,9 +877,12 @@ describe.skipIf(!enabled)("one person-based participation lifecycle with real Po
   },60000);
 
   it("converges scheduled lesson submission, corrections and final review onto the same kernel",async() => {
-    const {schoolId,user,run,sessionId,initial}=await academicLessonFixture();
+    const {schoolId,user,run,sessionId,initial,setNow,today}=await academicLessonFixture();
+    setNow(`${today}T03:00:00Z`);
     await run(async()=>{
       expect(initial.availability.can_mark).toBe(true);
+      const early=await workspace.list(user,schoolId,{date:today});
+      expect(early.registers.find(row=>row.source_kind==='scheduled_session')?.can_record).toBe(true);
       const saveRequest=request(user),input={expected_revision:0,records:initial.roster.map((person:{id:string})=>({student_id:person.id,status:'present'}))};
       const submitted=await sessions.save(user,sessionId,input,saveRequest);
       expect(submitted.register).toMatchObject({state:'submitted',revision:1,id:sessionId});
@@ -892,6 +895,7 @@ describe.skipIf(!enabled)("one person-based participation lifecycle with real Po
       expect(report.summary).toMatchObject({total:2,present:2,percentage:100});
       expect(report.learners).toHaveLength(2);
       expect(report.learners.every(person=>person.percentage===100)).toBe(true);
+      setNow(`${today}T04:00:00Z`);
       await sessions.setLock(user,sessionId,true,{},request(user));
       expect((await service.detail(user,schoolId,source.register_id)).register.state).toBe('locked');
       await sessions.setLock(user,sessionId,false,{reason:'Review the lesson source'},request(user));

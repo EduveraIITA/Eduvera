@@ -455,7 +455,7 @@ export class ActivityAttendanceService {
   private openReason(register: RegisterRow, access: Access): string | null {
     if (register.occurrence_state !== "expected") return "This activity was cancelled. Its attendance history is retained.";
     if (register.state === "locked") return "This register is final. An appointed reviewer must reopen it to make a correction.";
-    if (executionNow().getTime() < new Date(access.owning?.record_not_before ?? register.starts_at).getTime() && !(register.source === "activity" && !access.owning && register.state === "draft" && teachingDraftOpen(register,executionNow()))) return "Attendance opens when this activity starts.";
+    if (executionNow().getTime() < new Date(access.owning?.record_not_before ?? register.starts_at).getTime() && !(["activity","academic"].includes(register.source) && !access.owning && (register.source === "academic" || register.state === "draft") && teachingDraftOpen(register,executionNow()))) return "Attendance opens when this activity starts.";
     if (access.owning) return "Use the owning activity's attendance action so its safety and eligibility checks remain intact.";
     if (!access.can_record) return "You can view this register, but recording is assigned to another person.";
     return null;
@@ -502,7 +502,7 @@ export class ActivityAttendanceService {
         ...(access.owning ? { source: access.owning.source } : {}) },
       roster, counts,
       capabilities: { can_record: canRecord, can_submit: canRecord && counts.participants > 0 && !(register.source === "activity" && executionNow().getTime()<new Date(register.starts_at).getTime()),
-        can_finalize: access.can_review && register.state === "submitted" && register.occurrence_state === "expected" && pendingEvidence.length === 0,
+        can_finalize: access.can_review && register.state === "submitted" && register.occurrence_state === "expected" && pendingEvidence.length === 0 && executionNow().getTime() >= new Date(access.owning?.record_not_before ?? register.starts_at).getTime(),
         can_reopen: access.can_review && register.state === "locked", can_review: access.can_review, can_review_evidence: (access.can_review_evidence ?? access.can_review) && register.state !== "locked" },
       allowed_statuses: access.owning?.allowed_statuses ?? this.allowedStatuses(register),
       availability_reason: availabilityReason, pending_evidence: pendingEvidence,
@@ -669,7 +669,7 @@ export class ActivityAttendanceService {
       if (operation !== "reopen" && register.state === "locked") throw new ForbiddenException("This register is final. Ask its reviewer to reopen it.");
       if (operation !== "reopen" && register.occurrence_state !== "expected") throw new ConflictException("The activity was cancelled; its existing evidence is retained.");
       if (!["reopen", "evidence_review"].includes(operation) && !approvedLeave && !rosterChange && executionNow().getTime() < new Date(access.owning?.record_not_before ?? register.starts_at).getTime()
-        && !(operation === "marks" && register.source === "activity" && !access.owning && register.state === "draft" && teachingDraftOpen(register,executionNow()))) throw new BadRequestException(operation === "submit" && register.source === "activity" && register.purpose === "teaching" ? "Submit attendance when this class starts." : "Attendance opens when this activity starts.");
+        && !((operation === "marks" || operation === "submit" && register.source === "academic") && ["activity","academic"].includes(register.source) && !access.owning && (register.source === "academic" || register.state === "draft") && teachingDraftOpen(register,executionNow()))) throw new BadRequestException(operation === "submit" && register.source === "activity" && register.purpose === "teaching" ? "Submit attendance when this class starts." : "Attendance opens when this activity starts.");
       await this.assertRoster(tx, register);
       const now = executionNow(), revision = register.revision + 1;
       const prepared = await this.commands.prepareDomainCommand(tx, {
