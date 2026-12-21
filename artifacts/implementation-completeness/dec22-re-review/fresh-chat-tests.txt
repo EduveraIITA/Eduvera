@@ -1,0 +1,10 @@
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/today-campus-customer.ruefVQ/backend
+
+ ✓ test/chat-class-source.integration.test.ts (13 tests | 1 skipped) 914ms
+ ✓ test/notices-audience-label.integration.test.ts (1 test) 136ms
+ ✓ test/responsibility-class-label.integration.test.ts (1 test) 32ms
+
+ Test Files  3 passed (3)
+      Tests  14 passed | 1 skipped (15)
+   Start at  03:31:54
+   Duration  3.47s (transform 703ms, setup 0ms, collect 1.96s, tests 1.08s, environment 0ms, prepare 135ms)

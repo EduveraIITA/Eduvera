@@ -71,7 +71,8 @@
         "Class summary and individual percentages with daily/session scope, exact CSV/PDF export and daily paper register; scheduled academic attendance already opens on selected day; event/exam physical observations retain start windows.",
         "Real PostgreSQL regression: same-day teaching activity supports early draft marks, rejects early submission, opens submit at start, and preserves non-teaching safety windows.",
         "Scheduled-session summary returns 100% for both saved learners, and generic owner register supports exact PDF/CSV exports and class-based aggregation.",
-        "Live demo revealed retained scheduled-session queue was incorrectly read-only before the lesson. Fixed common kernel parity; early academic queue and same-date submission integration pass, final review allowed after start."
+        "Live demo revealed retained scheduled-session queue was incorrectly read-only before the lesson. Fixed common kernel parity; early academic queue and same-date submission integration pass, final review allowed after start.",
+        "Final live browser: early Chemistry register opened, one mark saved, 100% of one recorded, downloaded CSV with one present and 23 unmarked, PDF verified two pages (synthetic demo)."
       ]
     },
     {
@@ -205,7 +206,8 @@
       "finding": "Grade, class, dining copy and timezone",
       "status": "verified",
       "evidence": [
-        "Classification labels normalized in canonical SQL and chat titles; timezone alias normalized on visible fields; Dining duplicate mode label removed; label and attendance tests pass."
+        "Classification labels normalized in canonical SQL and chat titles; timezone alias normalized on visible fields; Dining duplicate mode label removed; label and attendance tests pass.",
+        "Fresh migration and real chat revocation/search tests verify numeric Grade 7 \u00b7 A remains searchable while Grade 10 B avoids redundant prefix."
       ]
     },
     {
@@ -242,6 +244,8 @@
     "migration": "419, 420, 421 applied to isolated DB",
     "release": "pending",
     "visual": "records-desktop.jpg, records-mobile.jpg, records-mobile-bottom.jpg, calendar-week-desktop.jpg, calendar-week-timed-slots.jpg, assistant-paused-mobile.jpg, dining-draft-saved.jpg, resource-exact-equipment-mobile.jpg",
-    "attendance": "21 passed, 2 optional simulation-target cases skipped; dec22-attendance-complete-integration.txt and dec22-academic-early-parity-final.txt"
+    "attendance": "21 passed, 2 optional simulation-target cases skipped; dec22-attendance-complete-integration.txt and dec22-academic-early-parity-final.txt",
+    "chat": "Fresh database migrated all 421 migrations; 14 passed, one optional simulation-target case skipped, then 12 chat tests passed with the explicit named-grade regression.",
+    "prior_ci": "Run 50906040186: 396/398 owned PostgreSQL cases passed; two numeric Grade query regressions diagnosed and repaired while preserving existing search."
   }
 }

@@ -1,0 +1,9 @@
+ ✓ test/role-duty-planning.migration.test.ts (2 tests) 1ms
+ ✓ test/campus-model-temporal-runtime.migration.test.ts (3 tests) 1ms
+ ✓ test/timetable-curriculum-ownership.migration.test.ts (2 tests) 2ms
+ ✓ test/feedback-governance-realtime.migration.test.ts (3 tests) 1ms
+
+ Test Files  98 passed (98)
+      Tests  636 passed (636)
+   Start at  03:10:25
+   Duration  38.31s (transform 8.39s, setup 0ms, collect 49.15s, tests 7.81s, environment 11ms, prepare 5.13s)

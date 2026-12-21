@@ -1,0 +1,9 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/today-campus-customer.ruefVQ/backend
+
+ ✓ test/chat-class-source.integration.test.ts (13 tests | 1 skipped) 920ms
+
+ Test Files  1 passed (1)
+      Tests  12 passed | 1 skipped (13)
+   Start at  03:32:08
+   Duration  1.62s (transform 343ms, setup 0ms, collect 584ms, tests 920ms, environment 0ms, prepare 21ms)

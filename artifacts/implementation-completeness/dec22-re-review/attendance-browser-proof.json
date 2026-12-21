@@ -1,0 +1,17 @@
+{
+  "local_demo": "Aaroh Learning Centre (synthetic isolated DB)",
+  "scheduled_lesson": "Chemistry on 22 Dec 2026 at 10:00\u201310:55",
+  "result": "Saved one early draft mark before start; summary 100% of one counted; no submission",
+  "csv": {
+    "rows_excluding_header": 24,
+    "present": 1,
+    "unrecorded": 23,
+    "download_sha256": "0a273050365337cec6f806ffbb715dbcf730aa389de2fe73e80926782ea29e5f",
+    "repository_line_endings": "LF (downloaded CRLF)"
+  },
+  "pdf": {
+    "bytes": 14430,
+    "header_valid": true,
+    "sha256": "be36f3ac481acd4fefb958dc9bb1f04fe68f697978185523aedf00bbbf3b941f"
+  }
+}

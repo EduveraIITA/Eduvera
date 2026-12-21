@@ -73,6 +73,10 @@ suite('source-owned class chat access', () => {
   it('creates source-derived class groups without a directory visit or invented human actor', async () => {
     const f = await fixture();
     expect(f.groupA.created_by).toBeNull(); expect(f.groupB.created_by).toBeNull();
+    const namedClass=await database.insertInto('class_sections').values({school_id:f.schoolId,academic_year:'2026-27',grade:'Grade 10',section:'B'}).returning('id').executeTakeFirstOrThrow();
+    const namedTitle=(await database.selectFrom('chat_conversations').select('title').where('school_id','=',f.schoolId).where('class_section_id','=',namedClass.id).executeTakeFirstOrThrow()).title;
+    expect(namedTitle).toBe('Grade 10 B');
+    expect((await database.selectFrom('chat_conversations').select('title').where('id','=',f.groupA.id).executeTakeFirstOrThrow()).title).toBe('Grade 7 · A');
     expect(await allowed(database, f)).toEqual({ allowed: true, realtime: true });
     expect((await f.service.conversations(f.learner)).results.map(row => row.id)).toEqual([f.groupA.id]);
     await expect(sql`INSERT INTO chat_conversations(school_id,kind,title,created_by) VALUES(${f.schoolId}::uuid,'direct','Not a source group',NULL)`.execute(database)).rejects.toThrow('chat_conversation_creator_source');
