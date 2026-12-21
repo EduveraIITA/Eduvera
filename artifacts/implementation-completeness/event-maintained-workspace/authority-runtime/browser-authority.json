@@ -1,0 +1,19 @@
+{
+  "status": "passed",
+  "streams": [
+    {
+      "page": "leader",
+      "status": 200
+    }
+  ],
+  "revocation": [
+    {
+      "page": "leader",
+      "elapsedMs": 7339
+    },
+    {
+      "page": "peer",
+      "elapsedMs": 7345
+    }
+  ]
+}

@@ -91,10 +91,10 @@ test('rebind aborts active stream and prevents delivery of an old campus frame',
 test('server expiry/environment control uses the current session callback and blocks later frames', async () => {
   for (const eventName of ['session.expired', 'environment.changed']) {
     const client = clientFixture(async () => new Response(`event: ${eventName}\ndata: {}\n\n${frame}`, { headers: { 'content-type': 'text/event-stream' } }));
-    let expired = 0, changed = 0, delivered = 0;
+    let expired = 0, changed = 0, delivered = 0, peerInvalidated = 0;
     client.setApiCallbacks(() => expired++, () => changed++);
-    await assert.rejects(client.readCampusEvents(undefined, new AbortController().signal, () => delivered++));
-    assert.deepEqual([expired, changed, delivered], eventName === 'session.expired' ? [1, 0, 0] : [0, 1, 0]);
+    await assert.rejects(client.readCampusEvents(undefined, new AbortController().signal, () => delivered++, () => peerInvalidated++));
+    assert.deepEqual([expired, changed, delivered, peerInvalidated], eventName === 'session.expired' ? [1, 0, 0, 1] : [0, 1, 0, 1]);
   }
 });
 

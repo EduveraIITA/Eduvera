@@ -201,7 +201,7 @@ export function createCampusApiClient(options: CampusApiOptions) {
   /** A single authenticated event transport. It uses the same origin, world,
    * session epoch and abort registry as ordinary requests, without exposing
    * credentials or letting callers supply a stream URL. */
-  async function readCampusEvents(cursor: string | undefined, signal: AbortSignal, onFrame: (frame: CampusEventFrame) => void): Promise<void> {
+  async function readCampusEvents(cursor: string | undefined, signal: AbortSignal, onFrame: (frame: CampusEventFrame) => void, onAuthorityInvalidation?: () => void): Promise<void> {
     if (cursor !== undefined && !campusEventCursor(cursor)) throw new Error('The campus live update cursor is invalid.');
     const path = '/api/v1/events/stream/', scope = pathScope(path), controller = new AbortController();
     if (options.cookieSession ? !cookieAuthenticated : !token) throw new Error('Confirm your campus session before listening for updates.');
@@ -227,16 +227,16 @@ export function createCampusApiClient(options: CampusApiOptions) {
       if (!response.ok) {
         const body = await jsonBody(response, assertCurrent, true);
         const rejected = new ApiError(errorText(body) ?? `The live connection failed (${response.status}).`, response.status, body);
-        if (response.status === 401) onExpired();
-        if (response.status === 409 && (body as { error?: { code?: string } } | null)?.error?.code === 'execution_environment_changed') { blockApiRequests(); onEnvironmentChanged(); }
+        if (response.status === 401) { onAuthorityInvalidation?.(); blockApiRequests(); onExpired(); }
+        if (response.status === 409 && (body as { error?: { code?: string } } | null)?.error?.code === 'execution_environment_changed') { onAuthorityInvalidation?.(); blockApiRequests(); onEnvironmentChanged(); }
         throw rejected;
       }
       if (mimeOf(response) !== 'text/event-stream' || !response.body) throw new ApiError('The server did not return a campus event stream.', response.status);
       activity();
       await consumeCampusEventStream(response.body, assertCurrent, frame => {
         assertCurrent();
-        if (frame.event === 'session.expired') { blockApiRequests(); onExpired(); return; }
-        if (frame.event === 'environment.changed') { blockApiRequests(); onEnvironmentChanged(); return; }
+        if (frame.event === 'session.expired') { onAuthorityInvalidation?.(); blockApiRequests(); onExpired(); return; }
+        if (frame.event === 'environment.changed') { onAuthorityInvalidation?.(); blockApiRequests(); onEnvironmentChanged(); return; }
         onFrame(frame);
       }, activity);
     } finally {

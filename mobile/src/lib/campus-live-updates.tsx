@@ -103,7 +103,7 @@ export function CampusLiveUpdates() {
       if (stopped || suspended || replaced || stream || !foreground() || !isLeader) return;
       if (!current()) return;
       const active = new AbortController(); stream = active;
-      void readCampusEvents(cursor, active.signal, receive).catch(() => {}).finally(() => {
+      void readCampusEvents(cursor, active.signal, receive, () => publish({ kind: 'authority' })).catch(() => {}).finally(() => {
         if (stream !== active) return;
         stream = undefined;
         if (!current() || replaced || !foreground()) return;
