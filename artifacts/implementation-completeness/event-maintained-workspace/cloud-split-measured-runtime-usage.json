@@ -1,0 +1,55 @@
+{
+  "period_start": "2026-12-21T18:26:00Z",
+  "period_end": "2026-12-21T18:44:58.326058+00:00",
+  "scope": "Post-cutover four customer roles, observed Cloud Monitoring usage",
+  "measurements": [
+    {
+      "service": "thatcampus-dt",
+      "metric": "run.googleapis.com/container/billable_instance_time",
+      "points": 19,
+      "total": 27.364
+    },
+    {
+      "service": "thatcampus-dt",
+      "metric": "run.googleapis.com/request_count",
+      "points": 19,
+      "total": 172.0
+    },
+    {
+      "service": "thatcampus-dt-worker",
+      "metric": "run.googleapis.com/container/billable_instance_time",
+      "points": 19,
+      "total": 1140.871
+    },
+    {
+      "service": "thatcampus-dt-worker",
+      "metric": "run.googleapis.com/request_count",
+      "points": 19,
+      "total": 4.0
+    },
+    {
+      "service": "thatcampus-dt-stream",
+      "metric": "run.googleapis.com/container/billable_instance_time",
+      "points": 19,
+      "total": 45.0
+    },
+    {
+      "service": "thatcampus-dt-stream",
+      "metric": "run.googleapis.com/request_count",
+      "points": 19,
+      "total": 11.0
+    },
+    {
+      "service": "thatcampus-dt-outbox",
+      "metric": "run.googleapis.com/container/billable_instance_time",
+      "points": 19,
+      "total": 4.2
+    },
+    {
+      "service": "thatcampus-dt-outbox",
+      "metric": "run.googleapis.com/request_count",
+      "points": 19,
+      "total": 23.0
+    }
+  ]
+}
