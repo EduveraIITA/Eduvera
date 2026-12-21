@@ -1,0 +1,45 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/today-campus-customer.ruefVQ/backend
+
+ ✓ test/operational-realm-provisioning.integration.test.ts (2 tests) 1009ms
+   ✓ operational realm provisioning invariant > removes an empty institution with its owned realm and namespace  873ms
+ ✓ test/dining-worlds.integration.test.ts (3 tests) 14581ms
+   ✓ Dining through actual isolated COW worlds > shows a cross-zone service in the owning actor's selected world only  4266ms
+   ✓ Dining through actual isolated COW worlds > reuses an open-ended weekly plan while isolating one-date exceptions and non-reserving context  4518ms
+   ✓ Dining through actual isolated COW worlds > preserves one campus structure while agents publish, report, correct and hand off service work only in their branch  5796ms
+ ✓ test/workspace-campus-http.integration.test.ts (6 tests) 8404ms
+   ✓ Campus filtering through authenticated Today and Work > filters authorized schedules and repair work while retaining unlocated reports  2128ms
+   ✓ Campus filtering through authenticated Today and Work > projects the selected campus day and keeps each activity on its published clock  803ms
+   ✓ Campus filtering through authenticated Today and Work > prepares an unplaced class on the selected campus day and projects the accepted clock  643ms
+   ✓ Campus filtering through authenticated Today and Work > filters assignment submissions and reviews by the current class placement without changing exact access  1571ms
+   ✓ Campus filtering through authenticated Today and Work > anchors a repair to its reported room when linked equipment moves to a sibling campus  1043ms
+   ✓ Campus filtering through authenticated Today and Work > keeps unlocated attendance work and filters positioned reviews without changing exact source access  1385ms
+ ✓ test/workspace-operational-discovery.integration.test.ts (3 tests) 1552ms
+   ✓ Core batched operational discovery > declares an accepted future account-end transition only for the affected current actor  477ms
+   ✓ Core batched operational discovery > matches four independent owning-domain projections for the actual director and neutral member  862ms
+ ✓ test/workspace-manifest.test.ts (56 tests) 40ms
+ ✓ test/campus-model-human-agent-identity.test.ts (16 tests) 6ms
+ ✓ test/workspace-read-authority.test.ts (3 tests) 3ms
+ ❯ test/roles.integration.test.ts (6 tests | 1 failed) 2038ms
+   ✓ work-profile calculated access against disposable PostgreSQL > keeps work-profile administration with institution administrators 22ms
+   ✓ work-profile calculated access against disposable PostgreSQL > creates eligibility profiles without accepting raw permissions 10ms
+   ✓ work-profile calculated access against disposable PostgreSQL > requires both profile eligibility and an active assignment 55ms
+   ✓ work-profile calculated access against disposable PostgreSQL > keeps one role per staff member and protects active responsibilities 37ms
+   × work-profile calculated access against disposable PostgreSQL > adds explainable dated exceptions and revokes them immediately 15ms
+     → expected [] to include 'fees.manage'
+   ✓ work-profile calculated access against disposable PostgreSQL > protects administrators and uses optimistic assignment checks 4ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  test/roles.integration.test.ts > work-profile calculated access against disposable PostgreSQL > adds explainable dated exceptions and revokes them immediately
+AssertionError: expected [] to include 'fees.manage'
+ ❯ test/roles.integration.test.ts:70:96
+
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 7 passed (8)
+      Tests  1 failed | 94 passed (95)
+   Start at  19:58:53
+   Duration  30.72s (transform 901ms, setup 0ms, collect 2.17s, tests 27.63s, environment 0ms, prepare 244ms)

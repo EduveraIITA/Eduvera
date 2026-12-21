@@ -1,0 +1,9 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/today-campus-customer.ruefVQ/backend
+
+ ✓ test/roles.integration.test.ts (6 tests) 2318ms
+
+ Test Files  1 passed (1)
+      Tests  6 passed (6)
+   Start at  19:59:59
+   Duration  2.52s (transform 23ms, setup 0ms, collect 47ms, tests 2.32s, environment 0ms, prepare 76ms)

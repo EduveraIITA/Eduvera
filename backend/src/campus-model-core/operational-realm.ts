@@ -54,13 +54,17 @@ export async function resolveOperationalRealmScope(
   schoolId: string,
   environment: ExecutionEnvironment | undefined,
 ): Promise<OperationalRealmScope> {
-  const realm = (await sql<RealmRow>`SELECT id AS realm_id,legacy_school_id
-    FROM operational_realms
-    WHERE legacy_school_id=${schoolId}::uuid AND status IN ('setup','active')
-    FOR SHARE`.execute(transaction)).rows[0];
+  const namespaceId = executionNamespaceForSchool(schoolId, environment);
+  const realm = (await sql<RealmRow & { namespace_found: boolean }>`
+    SELECT realm.id AS realm_id,realm.legacy_school_id,EXISTS(
+      SELECT 1 FROM execution_environment_namespaces namespace
+      WHERE namespace.namespace_id=${namespaceId} AND namespace.realm_id=realm.id AND namespace.status='active'
+    ) AS namespace_found
+    FROM operational_realms realm
+    WHERE realm.legacy_school_id=${schoolId}::uuid AND realm.status IN ('setup','active')
+    FOR SHARE OF realm`.execute(transaction)).rows[0];
   if (!realm) throw new ConflictException("The institution is not connected to an operational realm.");
 
-  const namespaceId = executionNamespaceForSchool(schoolId, environment);
   if (environment?.kind === "simulation") {
     await sql`INSERT INTO execution_environment_namespaces(
         namespace_id,realm_id,environment_kind,source_namespace_id,status,expires_at
@@ -69,11 +73,13 @@ export async function resolveOperationalRealmScope(
         'active',${environment.expires_at}::timestamptz
       ) ON CONFLICT(namespace_id) DO NOTHING`.execute(transaction);
   }
-  const namespace = (await sql<{ found: boolean }>`SELECT EXISTS(
-      SELECT 1 FROM execution_environment_namespaces
-      WHERE namespace_id=${namespaceId} AND realm_id=${realm.realm_id}::uuid AND status='active'
-    ) AS found`.execute(transaction)).rows[0];
-  if (!namespace?.found) {
+  const found = environment?.kind === "simulation"
+    ? (await sql<{ found: boolean }>`SELECT EXISTS(
+        SELECT 1 FROM execution_environment_namespaces WHERE namespace_id=${namespaceId}
+          AND realm_id=${realm.realm_id}::uuid AND status='active'
+      ) AS found`.execute(transaction)).rows[0]?.found
+    : realm.namespace_found;
+  if (!found) {
     throw new ConflictException("The execution namespace is unavailable for this operational realm.");
   }
   return operationalRealmScopeSchema.parse({

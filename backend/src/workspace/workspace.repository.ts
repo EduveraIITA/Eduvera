@@ -17,11 +17,10 @@ import {
   type ResponsibilityProjectionPort,
 } from "../campus-model-core/responsibility-projection.port.js";
 import { workspaceReadSchoolAccess } from "../campus-model-core/workspace-read-authority.js";
-import { effectiveSchoolAccess } from "../roles/authorization.js";
-import { campusFilterOptions } from "../common/campus-filter.js";
+import { workspaceMembershipAccess, workspaceMembershipSources, type WorkspaceMembershipAccess } from "../roles/authorization.js";
 import { resolveActivityCampuses } from "../schedule-planning/activity-campus.js";
 import { DatabaseService } from "../database/database.service.js";
-import type { AuthUser, InstitutionMembershipRole } from "../common/request.js";
+import type { AuthUser } from "../common/request.js";
 import type { Database } from "../database/types.js";
 import type {
   LegacyAcademicOccurrence,
@@ -226,29 +225,32 @@ export class WorkspaceRepository {
 
   private loadSnapshot(input: Parameters<WorkspaceRepository["load"]>[0]): Promise<WorkspaceRepositorySnapshot> {
     return this.db.transaction().setIsolationLevel("repeatable read").execute(async (transaction) => {
-      const row = (await sql<{ id: string; name: string; code: string; timezone: string; delivery_sequence: string }>`SELECT id::text,name,code,timezone,
-        (SELECT last_sequence::text FROM event_delivery_cursor WHERE singleton) AS delivery_sequence
-        FROM schools WHERE id=${input.school_id}::uuid`.execute(transaction)).rows[0];
+      const row = (await sql<{
+        id: string; name: string; code: string; timezone: string; delivery_sequence: string;
+        access: WorkspaceMembershipAccess; campuses: Array<{id:string;name:string}>;
+      }>`SELECT school.id::text,school.name,school.code,school.timezone,
+        (SELECT last_sequence::text FROM event_delivery_cursor WHERE singleton) AS delivery_sequence,
+        (SELECT to_jsonb(access) FROM (${workspaceMembershipAccess(input.user_id,input.school_id,input.at)}) access) AS access,
+        COALESCE((SELECT jsonb_agg(jsonb_build_object('id',campus.id,'name',campus.name) ORDER BY campus.is_primary DESC,campus.name,campus.id)
+          FROM institution_campuses campus WHERE campus.school_id=school.id AND campus.status='active'
+            AND EXISTS(SELECT 1 FROM school_memberships member WHERE member.school_id=school.id
+              AND member.user_id=${input.user_id}::uuid AND member.is_active AND member.access_scope<>'assigned_work')),'[]'::jsonb) AS campuses
+        FROM schools school WHERE school.id=${input.school_id}::uuid`.execute(transaction)).rows[0];
       const institution = row && { id: row.id, name: row.name, code: row.code, timezone: row.timezone };
       if (!institution) throw new NotFoundException("The selected institution is unavailable.");
-
-      const memberships = (await sql<{ role: InstitutionMembershipRole; access_scope: 'campus' | 'assigned_work' }>`SELECT role,access_scope
-        FROM school_memberships
-        WHERE school_id=${input.school_id}::uuid AND user_id=${input.user_id}::uuid AND is_active
-        ORDER BY role`.execute(transaction)).rows;
+      const memberships = row.access.memberships;
       if (!memberships.length) throw new ForbiddenException("You no longer have an active relationship with this institution.");
       const limited = memberships.every(item => item.access_scope === 'assigned_work');
-      const campuses = await campusFilterOptions(transaction, input.school_id, undefined, !limited);
-
+      const campuses = limited ? [] : row.campuses;
       const model = await this.projection.loadEffectiveAgentWork(transaction, input);
-      const access = this.identities && model.acting_identity && input.execution_environment?.kind === "live"
-        ? await effectiveSchoolAccess(transaction, input.user_id, input.school_id)
+      const readAuthority = this.identities && model.acting_identity && input.execution_environment?.kind === "live" && row.access.role
+        ? Object.freeze({
+            actor: Object.freeze({ ...model.acting_identity, effective_from: iso(model.acting_identity.effective_from),
+              effective_until: model.acting_identity.effective_until ? iso(model.acting_identity.effective_until) : null }), namespace: model.environment_namespace_id,
+            at: input.at.toISOString(), role: row.access.role, membershipKeys: Object.freeze(memberships.map(item => `${item.role}:${item.access_scope}`).sort()),
+            sources: Object.freeze(workspaceMembershipSources(input.school_id,row.access).map(source => Object.freeze({ ...source }))),
+          })
         : undefined;
-      const readAuthority = access && model.acting_identity ? Object.freeze({
-        actor: Object.freeze({ ...model.acting_identity, effective_from: iso(model.acting_identity.effective_from),
-          effective_until: model.acting_identity.effective_until ? iso(model.acting_identity.effective_until) : null }), namespace: model.environment_namespace_id,
-        at: input.at.toISOString(), role: access.role, membershipKeys: Object.freeze(memberships.map(item => `${item.role}:${item.access_scope}`).sort()), sources: Object.freeze(access.sources.map(source => Object.freeze({ ...source }))),
-      }) : undefined;
       const messages = limited ? [] : await this.messages(transaction, input, model.messages);
       const relationships = limited ? [] : await this.relationships(transaction, input);
 
@@ -293,11 +295,9 @@ export class WorkspaceRepository {
       if (!identity.acting || identity.agent_id !== authority.actor.agent_id || identity.person_id !== authority.actor.person_id
         || identity.endpoint_id !== authority.actor.endpoint_id)
         throw new ForbiddenException("Your campus access changed while loading. Open the workspace again.");
-      const access = await effectiveSchoolAccess(tx, user, school);
-      const memberships = (await sql<{ role: string; access_scope: string }>`SELECT role,access_scope FROM school_memberships
-        WHERE school_id=${school}::uuid AND user_id=${user}::uuid AND is_active`.execute(tx)).rows;
-      if (access.role !== authority.role || JSON.stringify(access.sources) !== JSON.stringify(authority.sources)
-        || JSON.stringify(memberships.map(item => `${item.role}:${item.access_scope}`).sort()) !== JSON.stringify(authority.membershipKeys))
+      const access = (await workspaceMembershipAccess(user,school,current.clock.now()).execute(tx)).rows[0]!;
+      if (access.role !== authority.role || JSON.stringify(workspaceMembershipSources(school,access)) !== JSON.stringify(authority.sources)
+        || JSON.stringify(access.memberships.map(item => `${item.role}:${item.access_scope}`).sort()) !== JSON.stringify(authority.membershipKeys))
         throw new ForbiddenException("Your campus access changed while loading. Open the workspace again.");
     }));
   }

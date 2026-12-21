@@ -1,7 +1,7 @@
 import { ForbiddenException } from "@nestjs/common";
 import { sql, type Kysely, type RawBuilder, type Transaction } from "kysely";
 import { z } from "zod";
-import type { AuthUser } from "../common/request.js";
+import type { AuthUser, InstitutionMembershipRole } from "../common/request.js";
 import type { Database } from "../database/types.js";
 import { PERMISSIONS } from "./permissions.js";
 import { executionNow } from "../campus-model-core/execution-time.runtime.js";
@@ -25,44 +25,20 @@ async function activeMembership(db: Db, userId: string, schoolId: string, lock =
     JOIN users account ON account.id=membership.user_id
     WHERE membership.school_id=${schoolId}::uuid AND membership.user_id=${userId}::uuid
       AND membership.is_active AND account.is_active
-    ORDER BY (membership.role='admin') DESC,(membership.role='staff') DESC
+    ORDER BY (membership.role='admin') DESC,(membership.role='staff') DESC,membership.role
     LIMIT 1 ${lock ? sql`FOR SHARE OF membership,account` : sql``}`.execute(db)).rows[0]?.role;
 }
 
-export async function effectiveSchoolAccess(
-  db: Db,
-  userId: string,
-  schoolId: string,
-  permission?: string,
-  lock = false,
-): Promise<{ role: string; sources: AccessSource[] }> {
-  z.uuid().parse(userId);
-  z.uuid().parse(schoolId);
-  if (permission && !PERMISSIONS.some((item) => item.code === permission)) {
-    throw new ForbiddenException(`Unknown school permission ${permission}.`);
-  }
-  const role = await activeMembership(db, userId, schoolId, lock);
-  if (!role) throw new ForbiddenException("An active membership in this institution is required.");
-  if (role === "admin") {
-    const requested = permission ? PERMISSIONS.filter((item) => item.code === permission) : PERMISSIONS;
-    return {
-      role,
-      sources: requested.map((item) => ({
-        permission: item.code,
-        source_type: "administrator" as const,
-        source_id: schoolId,
-        source_name: "Administrator authority",
-        scope_label: "Institution",
-        scope_kind: "institution" as const,
-        starts_on: "",
-        ends_on: null,
-      })),
-    };
-  }
-  if (role !== "staff") return { role, sources: [] };
-
-  const sources = await sql<AccessSource>`WITH campus AS (
-      SELECT (${executionNow()}::timestamptz AT TIME ZONE timezone)::date AS today FROM schools WHERE id=${schoolId}::uuid
+function administratorSources(schoolId: string, permission?: string): AccessSource[] {
+  const requested = permission ? PERMISSIONS.filter(item => item.code === permission) : PERMISSIONS;
+  return requested.map(item => ({
+    permission: item.code, source_type: "administrator", source_id: schoolId, source_name: "Administrator authority",
+    scope_label: "Institution", scope_kind: "institution", starts_on: "", ends_on: null,
+  }));
+}
+function staffAccessSources(userId: string, schoolId: string, at: Date, permission?: string) {
+  return sql<AccessSource>`WITH campus AS (
+      SELECT (${at}::timestamptz AT TIME ZONE timezone)::date AS today FROM schools WHERE id=${schoolId}::uuid
     ), access_sources AS (
       SELECT capability.permission,binding.source_kind AS source_type,binding.source_id,
         binding.role_name AS source_name,binding.scope_label,
@@ -122,7 +98,58 @@ export async function effectiveSchoolAccess(
       starts_on::text,ends_on::text
     FROM access_sources
     WHERE (${permission ?? null}::text IS NULL OR permission=${permission ?? null})
-    ORDER BY permission,source_type,source_name,source_id`.execute(db);
+    ORDER BY permission,source_type,source_name,source_id`;
+}
+
+export interface WorkspaceMembershipAccess {
+  role: string | null;
+  memberships: Array<{ role: InstitutionMembershipRole; access_scope: "campus" | "assigned_work" }>;
+  sources: AccessSource[];
+}
+
+/** Current membership and native source authority for a read-only Workspace.
+ * The same staff permission query is used by the regular authorization path;
+ * command-side locking and authorization retain their existing contract. */
+export function workspaceMembershipAccess(userId: string, schoolId: string, at: Date) {
+  return sql<WorkspaceMembershipAccess>`WITH members AS MATERIALIZED (
+    SELECT membership.role,membership.access_scope FROM school_memberships membership
+    JOIN users account ON account.id=membership.user_id AND account.is_active
+    WHERE membership.school_id=${schoolId}::uuid AND membership.user_id=${userId}::uuid AND membership.is_active
+  ), primary_membership AS (
+    SELECT role FROM members ORDER BY (role='admin') DESC,(role='staff') DESC,role LIMIT 1
+  )
+  SELECT (SELECT role FROM primary_membership) AS role,
+    COALESCE((SELECT jsonb_agg(members ORDER BY role) FROM members),'[]'::jsonb) AS memberships,
+    CASE WHEN (SELECT role FROM primary_membership)='staff' THEN
+      COALESCE((SELECT jsonb_agg(source ORDER BY permission,source_type,source_name,source_id)
+        FROM (${staffAccessSources(userId,schoolId,at)}) source),'[]'::jsonb)
+      ELSE '[]'::jsonb END AS sources`;
+}
+
+export function workspaceMembershipSources(schoolId: string, access: WorkspaceMembershipAccess): AccessSource[] {
+  return access.role === "admin" ? administratorSources(schoolId) : access.sources;
+}
+
+export async function effectiveSchoolAccess(
+  db: Db,
+  userId: string,
+  schoolId: string,
+  permission?: string,
+  lock = false,
+): Promise<{ role: string; sources: AccessSource[] }> {
+  z.uuid().parse(userId);
+  z.uuid().parse(schoolId);
+  if (permission && !PERMISSIONS.some((item) => item.code === permission)) {
+    throw new ForbiddenException(`Unknown school permission ${permission}.`);
+  }
+  const role = await activeMembership(db, userId, schoolId, lock);
+  if (!role) throw new ForbiddenException("An active membership in this institution is required.");
+  if (role === "admin") {
+    return { role, sources: administratorSources(schoolId, permission) };
+  }
+  if (role !== "staff") return { role, sources: [] };
+
+  const sources = await staffAccessSources(userId, schoolId, executionNow(), permission).execute(db);
   return { role, sources: sources.rows };
 }
 

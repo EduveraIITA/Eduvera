@@ -17,6 +17,7 @@ import { RequestsService } from './dist/requests/requests.service.js';
 import { WorkspaceRepository } from './dist/workspace/workspace.repository.js';
 import { liveSessionExecutionEnvironment } from './dist/auth/session-execution-environment.js';
 import { executionEnvironmentStorage } from './dist/campus-model-core/execution-time.runtime.js';
+import { effectiveSchoolAccess } from './dist/roles/authorization.js';
 import { runWorkspaceReadAuthority } from './dist/campus-model-core/workspace-read-authority.js';
 
 if (!process.env.DATABASE_URL?.includes('thatcampus_event_projection_test_')) throw new Error('Use the explicitly isolated synthetic fixture.');
@@ -33,6 +34,9 @@ try {
     await executionEnvironmentStorage.run(environment,async()=>{
       const snapshot=await repository.load({user_id:user.id,school_id:school.id,at,execution_environment:environment});
       assert.ok(snapshot.read_authority);
+      const access=await effectiveSchoolAccess(db,user.id,school.id);
+      assert.equal(snapshot.read_authority.role,access.role);
+      assert.deepEqual(snapshot.read_authority.sources,access.sources);
       await runWorkspaceReadAuthority(snapshot.read_authority,async()=>{
         const discovery=await repository.operationalDiscovery(actor,snapshot,at);
         assert.ok(discovery?.legacySources);

@@ -63,9 +63,12 @@ suite("work-profile calculated access against disposable PostgreSQL",()=>{
   });
 
   it("adds explainable dated exceptions and revokes them immediately",async()=>{
-    const added=await request("admin",path(`members/${staff}/exceptions/`),{permission:"fees.manage",reason:"Temporary month-end reconciliation cover",scope_kind:"institution",valid_from:"2026-10-06",valid_until:"2026-11-05"});
+    const dates=(await pool.query(`SELECT (day-15)::text AS first_start,(day+15)::text AS first_end,
+      (day-5)::text AS overlap_start,(day+20)::text AS overlap_end
+      FROM (SELECT (now() AT TIME ZONE timezone)::date AS day FROM schools WHERE id=$1) clock`,[school])).rows[0];
+    const added=await request("admin",path(`members/${staff}/exceptions/`),{permission:"fees.manage",reason:"Temporary month-end reconciliation cover",scope_kind:"institution",valid_from:dates.first_start,valid_until:dates.first_end});
     expect(added.status).toBe(201);
-    const duplicate=await request("admin",path(`members/${staff}/exceptions/`),{permission:"fees.manage",reason:"A second request for the same reconciliation period",scope_kind:"institution",valid_from:"2026-10-20",valid_until:"2026-11-20"});
+    const duplicate=await request("admin",path(`members/${staff}/exceptions/`),{permission:"fees.manage",reason:"A second request for the same reconciliation period",scope_kind:"institution",valid_from:dates.overlap_start,valid_until:dates.overlap_end});
     expect(duplicate.status).toBe(409);
     let effective=await request("staff",path("effective/"));expect(effective.data.permissions).toContain("fees.manage");
     const detail=await request("admin",path(`members/${staff}/access/`));const exceptionRow=detail.data.exceptions.find((item:{id:string})=>item.id===added.data.id);expect(exceptionRow.reason).toContain("month-end");
