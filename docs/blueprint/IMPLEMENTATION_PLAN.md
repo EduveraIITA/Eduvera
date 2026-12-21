@@ -17,8 +17,11 @@ PostgreSQL and browser acceptance includes cross-tab leader handoff. Remaining
 owners, complete snapshot parity, polling reduction, cloud capacity and release
 acceptance are open. Set-wise assignment handoffs, separate runtime roles and
 source-immutable outbox delivery and four-owner batch discovery are also implemented. Local mixed testing with
-24 live streams produced 138.33 SQL calls per Workspace request and p95 1483 ms
-at concurrency 16. The target remains 5–15 SQL and p95 <= 1 s. See the retained
+24 live streams initially produced 138.33 SQL calls per Workspace request.
+Batched Work source discovery and bounded academic occurrence reads reduced that to 111.83 SQL
+with p95 1593 ms at concurrency 16, and cursor replay after stream interruption passed.
+Transport movement source batching and scoped permission consolidation are implemented;
+follow-up workload measurement remains open. The target remains 5–15 SQL and p95 <= 1 s. See the retained
 [event-maintained Workspace evidence](../../artifacts/implementation-completeness/event-maintained-workspace/README.md).
 
 1. Inventory all source events, projections, time dependencies and visibility boundaries;

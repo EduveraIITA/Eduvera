@@ -31,6 +31,20 @@ export function workOnlyMembership(schoolId: string, userId: string) {
 /** Read the domain presence facts in one round trip, with the exact authority
  * captured for this Workspace and fenced again before its response is sent.
  * A presence bit never authorizes an action on an underlying source record. */
+export interface WorkspaceWorkSourcePresence {
+  assignments: boolean;
+  arrangements: boolean;
+  nativeReviews: boolean;
+  resources: boolean;
+  facilities: boolean;
+  accommodation: boolean;
+  dining: boolean;
+  visits: boolean;
+  gate: boolean;
+  recentRepairs: boolean;
+  staffLeave: boolean;
+}
+
 export async function operationalDiscovery(db: Kysely<Database> | Transaction<Database>,
   user: AuthUser, authority: WorkspaceReadAuthority, at: Date) {
   const schoolId=authority.actor.school_id, personId=authority.actor.person_id;
@@ -39,15 +53,46 @@ export async function operationalDiscovery(db: Kysely<Database> | Transaction<Da
   const access=await workspaceReadSchoolAccess(db,user.id,schoolId);
   const manages=(permission:string)=> access.role==="admin" || access.sources.some(source=>source.permission===permission && source.scope_kind==="institution");
   const row=(await sql<{
-    has_loans:boolean; has_repairs:boolean; work_only:boolean; has_stays:boolean; has_services:boolean; has_published_sessions:boolean;
+    has_loans:boolean; has_repairs:boolean; work_only:boolean; has_stays:boolean; has_services:boolean; has_published_sessions:boolean; work_sources:WorkspaceWorkSourcePresence;
   }>`SELECT ${resourceLoanPresence(schoolId,personId)} AS has_loans,
     ${facilityRepairPresence(schoolId,personId,at)} AS has_repairs,
     ${workOnlyMembership(schoolId,user.id)} AS work_only,
     ${accommodationStayPresence(schoolId,personId)} AS has_stays,
     ${diningServicePresence(schoolId)} AS has_services,
-    ${diningSessionPresence(schoolId,personId)} AS has_published_sessions`.execute(db)).rows[0]!;
+    ${diningSessionPresence(schoolId,personId)} AS has_published_sessions,
+    jsonb_build_object(
+      'assignments', EXISTS(SELECT 1 FROM learning_assignments assignment
+        JOIN learning_assignment_audience audience ON audience.school_id=assignment.school_id AND audience.assignment_id=assignment.id
+        LEFT JOIN students student ON student.school_id=audience.school_id AND student.id=audience.student_id
+        WHERE assignment.school_id=${schoolId}::uuid AND assignment.state='published'
+          AND (audience.person_id=${personId}::uuid OR student.user_id=${user.id}::uuid OR assignment.reviewer_id=${user.id}::uuid)),
+      'arrangements', EXISTS(SELECT 1 FROM fee_instalment_requests request
+        WHERE request.school_id=${schoolId}::uuid AND ${user.id}::uuid IN(request.submitted_by,request.reviewer_user_id)
+          AND NOT EXISTS(SELECT 1 FROM fee_instalment_decisions decision WHERE decision.school_id=request.school_id AND decision.request_id=request.id)
+          AND NOT EXISTS(SELECT 1 FROM fee_instalment_withdrawals withdrawal WHERE withdrawal.school_id=request.school_id AND withdrawal.request_id=request.id)),
+      'nativeReviews', EXISTS(SELECT 1 FROM fee_native_review_requests request
+        WHERE request.school_id=${schoolId}::uuid AND request.route_kind='named' AND ${user.id}::uuid IN(request.submitted_by,request.reviewer_user_id)
+          AND NOT EXISTS(SELECT 1 FROM fee_native_review_decisions decision WHERE decision.school_id=request.school_id AND decision.review_id=request.id)
+          AND NOT EXISTS(SELECT 1 FROM fee_native_review_withdrawals withdrawal WHERE withdrawal.school_id=request.school_id AND withdrawal.review_id=request.id)),
+      'resources', EXISTS(SELECT 1 FROM resource_loan_questions question
+        JOIN resource_loans loan ON loan.school_id=question.school_id AND loan.id=question.loan_id
+        WHERE question.school_id=${schoolId}::uuid AND question.state='open'
+          AND ${personId}::uuid IN(loan.borrower_person_id,loan.custodian_person_id)),
+      'facilities', EXISTS(SELECT 1 FROM facilities_repairs repair WHERE repair.school_id=${schoolId}::uuid AND repair.state<>'closed'),
+      'accommodation', EXISTS(SELECT 1 FROM accommodation_stays stay WHERE stay.school_id=${schoolId}::uuid AND stay.state IN('offered','accepted')),
+      'dining', EXISTS(SELECT 1 FROM dining_sessions session WHERE session.school_id=${schoolId}::uuid AND session.state NOT IN('ended','cancelled'))
+        OR EXISTS(SELECT 1 FROM dining_issues issue WHERE issue.school_id=${schoolId}::uuid AND issue.state<>'resolved'),
+      'visits', EXISTS(SELECT 1 FROM gate_visit_questions question WHERE question.school_id=${schoolId}::uuid AND question.state='waiting_for_review'),
+      'gate', EXISTS(SELECT 1 FROM gate_visitors visitor WHERE visitor.school_id=${schoolId}::uuid AND visitor.state='pending'
+        AND visitor.expires_at>${at} AND ${user.id}::uuid IN(visitor.host_user_id,visitor.recorded_by)),
+      'recentRepairs', EXISTS(SELECT 1 FROM facilities_repair_receipts receipt WHERE receipt.school_id=${schoolId}::uuid AND receipt.action='verified'
+        AND receipt.state='closed' AND receipt.recorded_at<=${at} AND receipt.recorded_at>${at}::timestamptz-interval '7 days'),
+      'staffLeave', EXISTS(SELECT 1 FROM staff_leave_requests request JOIN staff_profiles profile ON profile.school_id=request.school_id AND profile.id=request.staff_profile_id
+        WHERE request.school_id=${schoolId}::uuid AND profile.user_id=${user.id}::uuid AND request.status='submitted')
+    ) AS work_sources`.execute(db)).rows[0]!;
   const resourcesManager=!row.work_only && manages("resources.manage"), accommodationManager=!row.work_only && manages("accommodation.manage");
   return {
+    workSources:row.work_sources,
     resources: {can_manage:resourcesManager,can_issue:resourcesManager,borrower:!row.work_only && row.has_loans,has_loans:!row.work_only && row.has_loans},
     facilities: {can_manage:manages("facilities.manage"),can_report:!row.work_only,has_repairs:row.has_repairs},
     accommodation: {can_manage:accommodationManager,can_offer:accommodationManager,has_stays:!row.work_only && row.has_stays},

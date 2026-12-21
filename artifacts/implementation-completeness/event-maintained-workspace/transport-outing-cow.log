@@ -1,0 +1,17 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/today-campus-customer.ruefVQ/backend
+
+ ✓ test/residential-outings.integration.test.ts (8 tests) 10450ms
+   ✓ Residential outings > requires an occupied stay, reviewed authority and an exact decision while retaining occupancy  892ms
+   ✓ Residential outings > includes only the exact family and decision-owner outing, then exposes native pickup preparation  859ms
+   ✓ Residential outings > rechecks collection authority at approval and allows the exact guardian to withdraw  406ms
+   ✓ Residential outings > links an already verified matching plan only by its reviewed identity and rejects a different plan  577ms
+   ✓ Residential outings > corrects a mistaken outing pickup and requires a separate fresh gate departure  842ms
+   ✓ Residential outings > links the exact approved outing to one pickup and one physical return, with overdue visible only while away  841ms
+   ✓ Residential outings > withdraws the family credential from an outing plan cancelled before gate dispatch  470ms
+   ✓ Residential outings > sends two exact, deduplicated overdue notices only in the selected branch  5562ms
+
+ Test Files  1 passed (1)
+      Tests  8 passed (8)
+   Start at  18:28:07
+   Duration  11.86s (transform 806ms, setup 0ms, collect 1.29s, tests 10.45s, environment 0ms, prepare 27ms)

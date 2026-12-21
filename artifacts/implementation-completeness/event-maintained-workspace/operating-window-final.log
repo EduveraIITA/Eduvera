@@ -1,0 +1,39 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/today-campus-customer.ruefVQ/backend
+
+ ✓ test/visit-guest-view.integration.test.ts (11 tests) 7918ms
+   ✓ Exact private visitor self-service through the owning Gate services > contributes only the exact shared agenda until access is revoked  589ms
+   ✓ Exact private visitor self-service through the owning Gate services > minimizes a whole-campus destination without substituting a room or leaking general campus access  382ms
+   ✓ Exact private visitor self-service through the owning Gate services > joins one canonical organiser through independent recipient proof and continues only the shared visit  895ms
+   ✓ Exact private visitor self-service through the owning Gate services > shares a minimized current view before arrival, through rescheduling and cancellation, without silently extending access  629ms
+   ✓ Exact private visitor self-service through the owning Gate services > invalidates a replaced party permanently instead of resurrecting access when an old name is restored  509ms
+   ✓ Exact private visitor self-service through the owning Gate services > keeps one private question thread and one real request, finishes it on reply and reopens it for a follow-up  819ms
+   ✓ Exact private visitor self-service through the owning Gate services > rechecks current access before retries and atomically orders a question against revocation  605ms
+   ✓ Exact private visitor self-service through the owning Gate services > requires explicit orphan takeover before a different coordinator can read or answer the private thread  783ms
+   ✓ Exact private visitor self-service through the owning Gate services > rolls native sharing, private questions and all DT handoff evidence back together before a safe exact retry  505ms
+   ✓ Exact private visitor self-service through the owning Gate services > refuses owning source records when a faulty adapter omits the actual Request, recipient response or supersession  1053ms
+   ✓ Exact private visitor self-service through the owning Gate services > rejects stale or foreign sharing references and native edits without the owning command evidence  1147ms
+ ✓ test/workspace-campus-http.integration.test.ts (6 tests) 7134ms
+   ✓ Campus filtering through authenticated Today and Work > filters authorized schedules and repair work while retaining unlocated reports  1767ms
+   ✓ Campus filtering through authenticated Today and Work > projects the selected campus day and keeps each activity on its published clock  664ms
+   ✓ Campus filtering through authenticated Today and Work > prepares an unplaced class on the selected campus day and projects the accepted clock  467ms
+   ✓ Campus filtering through authenticated Today and Work > filters assignment submissions and reviews by the current class placement without changing exact access  1024ms
+   ✓ Campus filtering through authenticated Today and Work > anchors a repair to its reported room when linked equipment moves to a sibling campus  839ms
+   ✓ Campus filtering through authenticated Today and Work > keeps unlocated attendance work and filters positioned reviews without changing exact source access  1055ms
+ ✓ test/visit-guest-view-worlds.integration.test.ts (1 test) 4189ms
+   ✓ Private visitor self-service in actual selected COW worlds > changes the same visit and private thread in one branch while keeping Live, a sibling and real identity effects unchanged  4188ms
+ ✓ test/workspace-operational-discovery.integration.test.ts (1 test) 879ms
+   ✓ Core batched operational discovery > matches four independent owning-domain projections for the actual director and neutral member  878ms
+stdout | test/academic-workspace.integration.test.ts > Academic personal schedule and institution oversight > retains all eight civil days without repeating a weekly identifier and gives a director a scoped aggregate only
+Academic timeline: 18 dated periods over eight civil days in 25ms.
+
+ ✓ test/academic-workspace.integration.test.ts (2 tests) 842ms
+   ✓ Academic personal schedule and institution oversight > restarts a failed workspace snapshot on the real PostgreSQL deadlock SQLSTATE  337ms
+   ✓ Academic personal schedule and institution oversight > retains all eight civil days without repeating a weekly identifier and gives a director a scoped aggregate only  505ms
+ ✓ test/campus-model-temporal-batch.test.ts (8 tests) 6ms
+ ✓ test/campus-model-temporal-lineage.test.ts (6 tests) 2ms
+
+ Test Files  7 passed (7)
+      Tests  35 passed (35)
+   Start at  18:23:45
+   Duration  24.10s (transform 1.08s, setup 0ms, collect 2.38s, tests 20.97s, environment 0ms, prepare 209ms)

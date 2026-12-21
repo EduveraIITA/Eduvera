@@ -1,0 +1,19 @@
+{
+  "status": "passed",
+  "tests": {
+    "ownerCommitStatus": 201,
+    "noPrematureStreamDelivery": true,
+    "apiAvailableWithStreamDown": true,
+    "publishedWhileStreamUnavailable": true,
+    "streamRestartToVisibleMs": 14401,
+    "streamConnections": [
+      {
+        "cursor": false
+      },
+      {
+        "cursor": true
+      }
+    ]
+  },
+  "streamRestarted": true
+}

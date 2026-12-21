@@ -1,5 +1,5 @@
 import { ForbiddenException } from "@nestjs/common";
-import { sql, type Kysely, type Transaction } from "kysely";
+import { sql, type Kysely, type RawBuilder, type Transaction } from "kysely";
 import { z } from "zod";
 import type { AuthUser } from "../common/request.js";
 import type { Database } from "../database/types.js";
@@ -128,24 +128,30 @@ export async function effectiveSchoolAccess(
 
 /** Check the action on the SAME binding as the resource. Never combine the
  * permission from class A with a read-only relationship to class B. */
+export function scopedSchoolPermissionPredicate(userId: string, schoolId: string, permission: string, context: string,
+  resourceId: RawBuilder<unknown>, at: Date, subjectId?: string | null) {
+  return sql<boolean>`EXISTS(
+    SELECT 1 FROM school_memberships membership JOIN users account ON account.id=membership.user_id AND account.is_active
+    WHERE membership.school_id=${schoolId}::uuid AND membership.user_id=${userId}::uuid AND membership.is_active
+      AND (membership.role='admin' OR membership.role='staff' AND EXISTS(
+        SELECT 1 FROM staff_role_bindings binding JOIN schools campus ON campus.id=binding.school_id
+        WHERE binding.school_id=membership.school_id AND binding.user_id=membership.user_id
+          AND binding.context_kind=${context} AND binding.scope_id=${resourceId}
+          AND binding.status='active' AND binding.role_active
+          AND binding.starts_on<=(${at}::timestamptz AT TIME ZONE campus.timezone)::date
+          AND (binding.ends_on IS NULL OR binding.ends_on>=(${at}::timestamptz AT TIME ZONE campus.timezone)::date)
+          AND ${permission}=ANY(binding.permissions)
+          AND (${subjectId ?? null}::uuid IS NULL OR binding.subject_id IS NULL OR binding.subject_id=${subjectId ?? null}::uuid)
+      ))
+  )`;
+}
+
 export async function hasScopedSchoolPermission(
   db: Db, userId: string, schoolId: string, permission: string,
   context: string, resourceId: string, subjectId?: string | null,
 ) {
-  const member = await activeMembership(db, userId, schoolId);
-  if (member === "admin") return true;
-  if (member !== "staff") return false;
-  const at = executionNow();
-  return Boolean((await sql<{ allowed: boolean }>`SELECT EXISTS(
-    SELECT 1 FROM staff_role_bindings binding JOIN schools campus ON campus.id=binding.school_id
-    WHERE binding.school_id=${schoolId}::uuid AND binding.user_id=${userId}::uuid
-      AND binding.context_kind=${context} AND binding.scope_id=${resourceId}::uuid
-      AND binding.status='active' AND binding.role_active
-      AND binding.starts_on<=(${at}::timestamptz AT TIME ZONE campus.timezone)::date
-      AND (binding.ends_on IS NULL OR binding.ends_on>=(${at}::timestamptz AT TIME ZONE campus.timezone)::date)
-      AND ${permission}=ANY(binding.permissions)
-      AND (${subjectId ?? null}::uuid IS NULL OR binding.subject_id IS NULL OR binding.subject_id=${subjectId ?? null}::uuid)
-  ) AS allowed`.execute(db)).rows[0]?.allowed);
+  const allowed = scopedSchoolPermissionPredicate(userId,schoolId,permission,context,sql`${resourceId}::uuid`,executionNow(),subjectId);
+  return Boolean((await sql<{ allowed: boolean }>`SELECT ${allowed} AS allowed`.execute(db)).rows[0]?.allowed);
 }
 
 export async function schoolPermissionForUser(

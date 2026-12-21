@@ -1,0 +1,27 @@
+
+ RUN  v3.2.7 /Volumes/MacSSD/Projects/ThatCampus/digital-twin/.runtime/today-campus-customer.ruefVQ/backend
+
+ ✓ test/workspace-campus-http.integration.test.ts (6 tests) 13161ms
+   ✓ Campus filtering through authenticated Today and Work > filters authorized schedules and repair work while retaining unlocated reports  3317ms
+   ✓ Campus filtering through authenticated Today and Work > projects the selected campus day and keeps each activity on its published clock  1332ms
+   ✓ Campus filtering through authenticated Today and Work > prepares an unplaced class on the selected campus day and projects the accepted clock  1010ms
+   ✓ Campus filtering through authenticated Today and Work > filters assignment submissions and reviews by the current class placement without changing exact access  2011ms
+   ✓ Campus filtering through authenticated Today and Work > anchors a repair to its reported room when linked equipment moves to a sibling campus  1652ms
+   ✓ Campus filtering through authenticated Today and Work > keeps unlocated attendance work and filters positioned reviews without changing exact source access  1844ms
+ ✓ test/residential-outings.integration.test.ts (8 tests | 1 skipped) 4733ms
+   ✓ Residential outings > requires an occupied stay, reviewed authority and an exact decision while retaining occupancy  1040ms
+   ✓ Residential outings > includes only the exact family and decision-owner outing, then exposes native pickup preparation  569ms
+   ✓ Residential outings > rechecks collection authority at approval and allows the exact guardian to withdraw  467ms
+   ✓ Residential outings > links an already verified matching plan only by its reviewed identity and rejects a different plan  558ms
+   ✓ Residential outings > corrects a mistaken outing pickup and requires a separate fresh gate departure  855ms
+   ✓ Residential outings > links the exact approved outing to one pickup and one physical return, with overdue visible only while away  768ms
+   ✓ Residential outings > withdraws the family credential from an outing plan cancelled before gate dispatch  473ms
+ ✓ test/transport-lifecycle.integration.test.ts (27 tests) 5812ms
+   ✓ transport lifecycle and privacy > projects only exact assigned transport duties and dependent journey rosters  506ms
+   ✓ transport lifecycle and privacy > operates a 40-rider to_institution bus across eight geotagged stops  1346ms
+   ✓ transport lifecycle and privacy > operates a 40-rider from_institution bus across eight geotagged stops  1173ms
+
+ Test Files  3 passed (3)
+      Tests  40 passed | 1 skipped (41)
+   Start at  18:27:02
+   Duration  45.94s (transform 2.04s, setup 0ms, collect 20.24s, tests 23.71s, environment 0ms, prepare 1.34s)

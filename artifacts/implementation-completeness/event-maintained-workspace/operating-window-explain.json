@@ -1,0 +1,180 @@
+{
+  "windowCount": 8,
+  "planningMs": 8.869,
+  "executionMs": 7.863,
+  "estimatedCost": 167.54,
+  "nodes": [
+    {
+      "type": "Nested Loop",
+      "rows": 5,
+      "loops": 1,
+      "ms": 7.635
+    },
+    {
+      "type": "Values Scan",
+      "rows": 8,
+      "loops": 1,
+      "ms": 0.012
+    },
+    {
+      "type": "Hash Join",
+      "rows": 5,
+      "loops": 1,
+      "ms": 2.437
+    },
+    {
+      "type": "Seq Scan",
+      "relation": "campus_model_schedule_occurrences",
+      "rows": 1292,
+      "loops": 1,
+      "ms": 0.849
+    },
+    {
+      "type": "Hash",
+      "rows": 8,
+      "loops": 1,
+      "ms": 0.029
+    },
+    {
+      "type": "CTE Scan",
+      "rows": 8,
+      "loops": 1,
+      "ms": 0.024
+    },
+    {
+      "type": "WindowAgg",
+      "rows": 5,
+      "loops": 1,
+      "ms": 5.257
+    },
+    {
+      "type": "Sort",
+      "rows": 5,
+      "loops": 1,
+      "ms": 5.227
+    },
+    {
+      "type": "Nested Loop",
+      "rows": 5,
+      "loops": 1,
+      "ms": 5.182
+    },
+    {
+      "type": "Nested Loop",
+      "rows": 5,
+      "loops": 1,
+      "ms": 3.598
+    },
+    {
+      "type": "Nested Loop",
+      "rows": 5,
+      "loops": 1,
+      "ms": 2.873
+    },
+    {
+      "type": "CTE Scan",
+      "rows": 5,
+      "loops": 1,
+      "ms": 2.444
+    },
+    {
+      "type": "Index Scan",
+      "relation": "campus_model_events",
+      "rows": 1,
+      "loops": 5,
+      "ms": 0.083
+    },
+    {
+      "type": "Index Scan",
+      "relation": "campus_model_entities",
+      "rows": 288,
+      "loops": 5,
+      "ms": 0.101
+    },
+    {
+      "type": "Index Scan",
+      "relation": "campus_model_entities",
+      "rows": 825,
+      "loops": 5,
+      "ms": 0.177
+    },
+    {
+      "type": "Nested Loop",
+      "rows": 5,
+      "loops": 1,
+      "ms": 7.53
+    },
+    {
+      "type": "Nested Loop",
+      "rows": 5,
+      "loops": 1,
+      "ms": 6.784
+    },
+    {
+      "type": "Nested Loop",
+      "rows": 5,
+      "loops": 1,
+      "ms": 6.001
+    },
+    {
+      "type": "CTE Scan",
+      "rows": 5,
+      "loops": 1,
+      "ms": 5.267
+    },
+    {
+      "type": "Index Scan",
+      "relation": "campus_model_entities",
+      "rows": 1,
+      "loops": 5,
+      "ms": 0.145
+    },
+    {
+      "type": "Index Scan",
+      "relation": "campus_model_entities",
+      "rows": 1,
+      "loops": 5,
+      "ms": 0.155
+    },
+    {
+      "type": "Index Scan",
+      "relation": "campus_model_entities",
+      "rows": 1,
+      "loops": 5,
+      "ms": 0.148
+    },
+    {
+      "type": "Index Scan",
+      "relation": "campus_model_agents",
+      "rows": 1,
+      "loops": 5,
+      "ms": 0.003
+    },
+    {
+      "type": "Seq Scan",
+      "relation": "campus_spaces",
+      "rows": 0,
+      "loops": 0,
+      "ms": 0
+    },
+    {
+      "type": "Limit",
+      "rows": 0,
+      "loops": 0,
+      "ms": 0
+    },
+    {
+      "type": "Sort",
+      "rows": 0,
+      "loops": 0,
+      "ms": 0
+    },
+    {
+      "type": "Index Scan",
+      "relation": "class_campus_placements",
+      "rows": 0,
+      "loops": 0,
+      "ms": 0
+    }
+  ]
+}

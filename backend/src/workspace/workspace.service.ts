@@ -1,3 +1,4 @@
+import type { WorkspaceWorkSourcePresence } from "../campus-model-core/workspace-operational-discovery.js";
 import { runWorkspaceReadAuthority } from "../campus-model-core/workspace-read-authority.js";
 import { executionEnvironmentStorage } from "../campus-model-core/execution-time.runtime.js";
 import { staffCoverageHref } from "../staff-operations/staff-coverage-link.js";
@@ -1221,8 +1222,13 @@ export class WorkspaceService {
     @Optional() private readonly communityContribution?: CommunityWorkspaceContribution,
   ) {}
 
+  private operationPresence(user: AuthUser, snapshot: WorkspaceRepositorySnapshot, at: Date) {
+    return snapshot.read_authority
+      ? this.projectionReads.run(() => this.repository.operationalDiscovery(user,snapshot,at)) : Promise.resolve(null);
+  }
+
   /** Reuse the domain owners' current capability projections without loading operational queues. */
-  private async workspaceDiscovery(user: AuthUser, snapshot: WorkspaceRepositorySnapshot, at: Date): Promise<{ discovery: WorkspaceAreaDiscovery; nativeSources: string[] }> {
+  private async workspaceDiscovery(user: AuthUser, snapshot: WorkspaceRepositorySnapshot, at: Date, operationPresence: ReturnType<WorkspaceService["operationPresence"]>): Promise<{ discovery: WorkspaceAreaDiscovery; nativeSources: string[] }> {
     const schoolId = snapshot.institution.id, limited = snapshot.access_scope === 'assigned_work';
     let hasExistingFinanceAuthority = false;
     const nativeSources: string[] = [];
@@ -1236,8 +1242,6 @@ export class WorkspaceService {
         if (!(error instanceof ForbiddenException)) throw error;
       }
     }
-    const operationPresence = snapshot.read_authority
-      ? this.projectionReads.run(() => this.repository.operationalDiscovery(user,snapshot,at)) : Promise.resolve(null);
     const [assignmentReadiness, financeDiscovery, resourcesDiscovery, facilitiesDiscovery, accommodationDiscovery,
       diningDiscovery, visitsDiscovery, careDiscovery, assessmentDiscovery, staffDiscovery, departureDiscovery] = await Promise.all([
       this.projectionReads.run(() => !limited && this.learning ? this.learning.readiness(user) : null),
@@ -1332,7 +1336,15 @@ export class WorkspaceService {
       ? await this.activities.load(user, sourceSnapshot, at, localDate, options.navigationOnly, campusId)
       : { assignments: [], now: [], next: [], work: [], completed: [] };
     const snapshot = { ...sourceSnapshot, assignments: [...sourceSnapshot.assignments, ...activity.assignments] };
-    const discoveryRead = this.workspaceDiscovery(user, sourceSnapshot, at);
+    const operationPresence = this.operationPresence(user, sourceSnapshot, at);
+    const discoveryRead = this.workspaceDiscovery(user, sourceSnapshot, at, operationPresence);
+    // A false flag is a negative source-existence proof, never a grant of
+    // access. Positive flags retain the exact owning service checks. Legacy
+    // and other execution worlds retain their previous independent reads.
+    const readWork = async <T>(source: keyof WorkspaceWorkSourcePresence, empty: T, operation: () => Promise<T> | T): Promise<T> => {
+      const presence = await operationPresence;
+      return presence?.workSources[source] === false ? empty : this.projectionReads.run(operation);
+    };
     const contributionContext: WorkspaceContributionContext = {
       user, snapshot, at, localDate, timeZone: operatingTimeZone, includeAgenda,
       ...(campusId ? { campusId } : {}), ...(options.navigationOnly === undefined ? {} : { navigationOnly: options.navigationOnly }),
@@ -1378,16 +1390,16 @@ export class WorkspaceService {
     });
     const [{ discovery, nativeSources }, assignments, arrangements, nativeReviews, resourcesWork, repairWork, staysWork, diningItems, visitQuestions, gateApprovals, recentRepairs] = await Promise.all([
       discoveryRead,
-      this.projectionReads.run(() => !limited && this.learning ? this.learning.projectWork(user, campusId ? { campusId, localDate } : undefined) : []),
-      this.projectionReads.run(() => !limited && this.financeArrangements ? this.financeArrangements.work(user, schoolId) : { needs_me: [], waiting: [] }),
-      this.projectionReads.run(() => !limited && this.nativeFeeReviews ? this.nativeFeeReviews.work(user, schoolId) : { needs_me: [], waiting: [] }),
-      this.projectionReads.run(() => !limited && this.resources ? this.resources.work(user, schoolId, campusScope) : { needs_me: [], waiting: [] }),
-      this.projectionReads.run(() => this.facilities ? this.facilities.work(user, schoolId, campusScope) : { needs_me: [], waiting: [] }),
-      this.projectionReads.run(() => !limited && this.accommodation ? this.accommodation.work(user, schoolId, campusScope) : { needs_me: [], waiting: [] }),
-      this.projectionReads.run(() => !limited && this.dining ? this.dining.work(user, schoolId, campusScope) : { needs_me: [], waiting: [] }),
-      this.projectionReads.run(() => this.visits ? this.visits.work(user, schoolId, campusScope) : { needs_me: [], waiting: [] }),
-      this.projectionReads.run(() => this.gate ? this.gate.approvalWork(user, schoolId) : { needs_me: [], waiting: [] }),
-      this.projectionReads.run(() => this.facilities?.recentVerifiedWork ? this.facilities.recentVerifiedWork(user, schoolId, campusScope) : []),
+      readWork("assignments", [], () => !limited && this.learning ? this.learning.projectWork(user, campusId ? { campusId, localDate } : undefined) : []),
+      readWork("arrangements", { needs_me: [], waiting: [] }, () => !limited && this.financeArrangements ? this.financeArrangements.work(user, schoolId) : { needs_me: [], waiting: [] }),
+      readWork("nativeReviews", { needs_me: [], waiting: [] }, () => !limited && this.nativeFeeReviews ? this.nativeFeeReviews.work(user, schoolId) : { needs_me: [], waiting: [] }),
+      readWork("resources", { needs_me: [], waiting: [] }, () => !limited && this.resources ? this.resources.work(user, schoolId, campusScope) : { needs_me: [], waiting: [] }),
+      readWork("facilities", { needs_me: [], waiting: [] }, () => this.facilities ? this.facilities.work(user, schoolId, campusScope) : { needs_me: [], waiting: [] }),
+      readWork("accommodation", { needs_me: [], waiting: [] }, () => !limited && this.accommodation ? this.accommodation.work(user, schoolId, campusScope) : { needs_me: [], waiting: [] }),
+      readWork("dining", { needs_me: [], waiting: [] }, () => !limited && this.dining ? this.dining.work(user, schoolId, campusScope) : { needs_me: [], waiting: [] }),
+      readWork("visits", { needs_me: [], waiting: [] }, () => this.visits ? this.visits.work(user, schoolId, campusScope) : { needs_me: [], waiting: [] }),
+      readWork("gate", { needs_me: [], waiting: [] }, () => this.gate ? this.gate.approvalWork(user, schoolId) : { needs_me: [], waiting: [] }),
+      readWork("recentRepairs", [], () => this.facilities?.recentVerifiedWork ? this.facilities.recentVerifiedWork(user, schoolId, campusScope) : []),
     ]);
     const diningAvailability = includeAgenda && !limited && this.dining
       ? await this.dining.ownedAvailability(user, schoolId, { from: localDate, until: workspaceHorizon(localDate) }, operatingTimeZone)
@@ -1456,7 +1468,7 @@ export class WorkspaceService {
       return retained && (!item.core_trace || item.core_trace.message_ids.includes(retained.message_id));
     }).map(item => item.source?.kind === "staff_leave_request" && reviewable?.has(item.source.id)
       ? { ...item, source: { ...item.source, revision: reviewable.get(item.source.id)!.revision } } : item);
-    const waiting = !limited && this.staffLeave ? await this.staffLeave.waiting(user, schoolId, at) : [];
+    const waiting = await readWork("staffLeave", [], () => !limited && this.staffLeave ? this.staffLeave.waiting(user, schoolId, at) : []);
     const workItems = mergeWorkItems(
       permittedIncoming.map(item => applyWorkDeadline(item, at)),
       [...additionalWork.filter(item => item.direction === "waiting"), ...waiting.map(item => waitingWork(item, snapshot.institution.timezone)),

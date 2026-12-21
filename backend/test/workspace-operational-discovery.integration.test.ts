@@ -36,9 +36,10 @@ describe.skipIf(!enabled)("Core batched operational discovery",()=>{
         const snapshot=await repository.load({user_id:user.id,school_id:f.schoolId,at:new Date(f.now),execution_environment:environment});
         expect(snapshot.read_authority).toBeTruthy();
         const actual=await runWorkspaceReadAuthority(snapshot.read_authority,()=>Promise.resolve(repository.operationalDiscovery(user,snapshot,new Date(f.now))));
-        expect(actual).toEqual({resources:await f.resources.discovery(user,f.schoolId),facilities:await f.facilities.discovery(user,f.schoolId),
+        expect(actual).toMatchObject({resources:await f.resources.discovery(user,f.schoolId),facilities:await f.facilities.discovery(user,f.schoolId),
           accommodation:await accommodation.discovery(user,f.schoolId),dining:await dining.discovery(user,f.schoolId)});
         expect(actual?.facilities.has_repairs).toBe(true);
+        expect(actual?.workSources).toMatchObject({facilities:true,resources:false,accommodation:false,dining:false,visits:false,gate:false,staffLeave:false});
         expect(actual?.dining.has_services).toBe(true);
         if(user.id===f.borrower.id)expect(actual?.resources.has_loans).toBe(true);
         await repository.assertReadAuthority(snapshot.read_authority!);

@@ -4657,34 +4657,50 @@ export class CampusModelCoreService implements CampusModelCorePort, ObservationI
       responsible_agent_id: input.responsible_agent_id ?? null, class_section_ids: input.class_section_ids ?? null,
       overlap_start: input.overlap?.starts_at ?? null, overlap_end: input.overlap?.ends_at ?? null,
     }));
-    const clock = sql`COALESCE(period_entity.metadata->'operating_clock', period_entity.metadata->'operating_clocks'->occurrence.occurrence_date::text)`;
+    const clock = sql`COALESCE(occurrence.period_metadata->'operating_clock', occurrence.period_metadata->'operating_clocks'->occurrence.occurrence_date::text)`;
     const rows = (await sql<CampusOperatingDayOccurrence & { query_index: number }>`
-      SELECT source.query_index, projected.* FROM jsonb_to_recordset(${JSON.stringify(selected)}::jsonb)
-        AS source(query_index int, school_id uuid, date date, recorded_as_of timestamptz, namespace_id text,
-          responsible_agent_id uuid, class_section_ids text[], overlap_start timestamptz, overlap_end timestamptz)
-      CROSS JOIN LATERAL (
-      SELECT occurrence.id::text,occurrence.logical_occurrence_key::text AS occurrence_id,
-        occurrence.occurrence_date::text,occurrence.period_number,period_entity.domain_id AS period_domain_id,
-        class_entity.id::text AS class_entity_id,class_entity.domain_id AS class_domain_id,
-        class_entity.label AS class_label,subject_entity.id::text AS subject_entity_id,
+      WITH selected(query_index,school_id,date,recorded_as_of,namespace_id,responsible_agent_id,class_section_ids,overlap_start,overlap_end) AS MATERIALIZED (
+        VALUES ${sql.join(selected.map(source=>sql`(${source.query_index}::int,${source.school_id}::uuid,${source.date}::date,
+          ${source.recorded_as_of}::timestamptz,${source.namespace_id}::text,${source.responsible_agent_id}::uuid,
+          ${source.class_section_ids}::text[],${source.overlap_start}::timestamptz,${source.overlap_end}::timestamptz)`))}
+      ), scoped_occurrences AS MATERIALIZED (
+        SELECT source.query_index,source.class_section_ids,occurrence.*
+        FROM selected source JOIN campus_model_schedule_occurrences occurrence ON occurrence.school_id=source.school_id
+          AND occurrence.environment_namespace_id=source.namespace_id
+          AND ((source.overlap_start IS NOT NULL AND
+            tstzrange(occurrence.starts_at,occurrence.ends_at,'[)') && tstzrange(source.overlap_start,source.overlap_end,'[)'))
+            OR (source.overlap_start IS NULL AND occurrence.occurrence_date=source.date))
+          AND occurrence.state='expected' AND occurrence.claim_kind='exclusive'
+          AND occurrence.recorded_from<=source.recorded_as_of
+          AND (occurrence.recorded_until IS NULL OR occurrence.recorded_until>source.recorded_as_of)
+          AND (source.responsible_agent_id IS NULL OR occurrence.responsible_agent_id=source.responsible_agent_id)
+      ), candidates AS MATERIALIZED (
+        SELECT occurrence.*,class_entity.domain_id AS class_domain_id,class_entity.label AS class_label,
+          period_entity.domain_id AS period_domain_id,period_entity.metadata AS period_metadata,
+          basis.payload AS basis_payload,basis.source_domain,basis.source_record_id,basis.source_revision AS basis_source_revision,
+          row_number() OVER(PARTITION BY occurrence.query_index ORDER BY occurrence.starts_at,occurrence.period_number,class_entity.label,occurrence.id) AS position
+        FROM scoped_occurrences occurrence
+        JOIN campus_model_entities class_entity ON class_entity.id=occurrence.class_entity_id
+          AND class_entity.realm_id=occurrence.realm_id AND class_entity.environment_namespace_id=occurrence.environment_namespace_id
+        JOIN campus_model_entities period_entity ON period_entity.id=occurrence.period_entity_id
+          AND period_entity.realm_id=occurrence.realm_id AND period_entity.environment_namespace_id=occurrence.environment_namespace_id
+        JOIN campus_model_events basis ON basis.id=occurrence.basis_event_id
+          AND basis.school_id=occurrence.school_id AND basis.realm_id=occurrence.realm_id
+          AND basis.environment_namespace_id=occurrence.environment_namespace_id
+        WHERE occurrence.class_section_ids IS NULL OR class_entity.domain_id=ANY(occurrence.class_section_ids)
+      )
+      SELECT occurrence.query_index,occurrence.id::text,occurrence.logical_occurrence_key::text AS occurrence_id,
+        occurrence.occurrence_date::text,occurrence.period_number,occurrence.period_domain_id,
+        occurrence.class_entity_id::text,occurrence.class_domain_id,
+        occurrence.class_label,subject_entity.id::text AS subject_entity_id,
         subject_entity.label AS subject_label,space_entity.id::text AS space_entity_id,
         space_entity.label AS space_label,space_entity.domain_id AS space_domain_id,occurrence.responsible_agent_id::text,
-        COALESCE((${clock})->>'timezone',basis.payload->>'timezone',schedule_entity.metadata->>'timezone') AS time_zone,
-        ${teachingCampusAt(sql`occurrence.school_id`, sql`occurrence.occurrence_date`, sql`class_entity.domain_id`, sql`space_entity.domain_id`, clock)} AS campus_id,
+        COALESCE((${clock})->>'timezone',occurrence.basis_payload->>'timezone',schedule_entity.metadata->>'timezone') AS time_zone,
+        ${teachingCampusAt(sql`occurrence.school_id`, sql`occurrence.occurrence_date`, sql`occurrence.class_domain_id`, sql`space_entity.domain_id`, clock)} AS campus_id,
         responsible.label AS responsible_agent_label,occurrence.title,occurrence.slot_type,
-        occurrence.starts_at,occurrence.ends_at,basis.source_domain,basis.source_record_id,
-        basis.source_revision,occurrence.change_kind
-      FROM campus_model_schedule_occurrences occurrence
-      JOIN campus_model_events basis ON basis.id=occurrence.basis_event_id
-        AND basis.school_id=occurrence.school_id
-        AND basis.realm_id=occurrence.realm_id
-        AND basis.environment_namespace_id=occurrence.environment_namespace_id
-      JOIN campus_model_entities class_entity ON class_entity.id=occurrence.class_entity_id
-        AND class_entity.realm_id=occurrence.realm_id
-        AND class_entity.environment_namespace_id=occurrence.environment_namespace_id
-      JOIN campus_model_entities period_entity ON period_entity.id=occurrence.period_entity_id
-        AND period_entity.realm_id=occurrence.realm_id
-        AND period_entity.environment_namespace_id=occurrence.environment_namespace_id
+        occurrence.starts_at,occurrence.ends_at,occurrence.source_domain,occurrence.source_record_id,
+        occurrence.basis_source_revision AS source_revision,occurrence.change_kind
+      FROM candidates occurrence
       LEFT JOIN campus_model_entities schedule_entity ON schedule_entity.id=occurrence.schedule_entity_id
         AND schedule_entity.realm_id=occurrence.realm_id
         AND schedule_entity.environment_namespace_id=occurrence.environment_namespace_id
@@ -4696,23 +4712,8 @@ export class CampusModelCoreService implements CampusModelCorePort, ObservationI
         AND space_entity.environment_namespace_id=occurrence.environment_namespace_id
       LEFT JOIN campus_model_agents responsible ON responsible.id=occurrence.responsible_agent_id
         AND responsible.school_id=occurrence.school_id AND responsible.status='active'
-      WHERE occurrence.school_id=source.school_id
-        AND occurrence.environment_namespace_id=source.namespace_id
-        AND CASE WHEN source.overlap_start IS NOT NULL THEN
-          tstzrange(occurrence.starts_at, occurrence.ends_at, '[)') &&
-          tstzrange(source.overlap_start, source.overlap_end, '[)')
-          ELSE occurrence.occurrence_date=source.date END
-        AND occurrence.state='expected'
-        AND occurrence.claim_kind='exclusive'
-        AND occurrence.recorded_from<=source.recorded_as_of
-        AND (occurrence.recorded_until IS NULL OR occurrence.recorded_until>source.recorded_as_of)
-        AND (source.responsible_agent_id IS NULL
-          OR occurrence.responsible_agent_id=source.responsible_agent_id)
-        AND (source.class_section_ids IS NULL OR class_entity.domain_id=ANY(source.class_section_ids))
-      ORDER BY occurrence.starts_at,occurrence.period_number,class_entity.label,occurrence.id
-      LIMIT 500
-      ) projected
-      ORDER BY source.query_index,projected.starts_at,projected.period_number,projected.class_label,projected.id
+      WHERE occurrence.position<=500
+      ORDER BY occurrence.query_index,occurrence.starts_at,occurrence.period_number,occurrence.class_label,occurrence.id
     `.execute(this.db)).rows;
     const result: CampusOperatingDayOccurrence[][] = inputs.map(() => []);
     for (const { query_index, ...occurrence } of rows) result[query_index]!.push(occurrence);

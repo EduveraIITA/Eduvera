@@ -7,7 +7,7 @@ import type { AuthUser } from "../common/request.js";
 import { DatabaseService } from "../database/database.service.js";
 import type { Database, DepartureMode, TransportDutySwapRequestTable } from "../database/types.js";
 import { SchoolEventService } from "../school/school-event.service.js";
-import { assertActiveSchoolStaffMember, hasScopedSchoolPermission } from "../roles/authorization.js";
+import { assertActiveSchoolStaffMember, hasScopedSchoolPermission, scopedSchoolPermissionPredicate } from "../roles/authorization.js";
 import { assertRiderTransition, assertTripTransition } from "./journey-rules.js";
 import type { ResidentialOutingPickupReceipt } from "../../../packages/contracts/src/wire/features/departure/residential-outings.js";
 import { matchesOutingPickup } from "./residential-outing-movement.js";
@@ -52,12 +52,14 @@ export class DepartureCoordinationService {
     const environment=executionEnvironmentStorage.getStore();
     if(!user.is_active||user.active_school_id!==schoolId||environment&&environment.institution_id!==schoolId)return blank;
     return this.db.transaction().execute(async tx=>{
-      const member=await tx.selectFrom('school_memberships as member').innerJoin('users as account','account.id','member.user_id').select('member.id')
-        .where('member.school_id','=',schoolId).where('member.user_id','=',user.id).where('member.is_active','=',true).where('account.is_active','=',true).executeTakeFirst();
-      if(!member)return blank;
-      const manager=await hasScopedSchoolPermission(tx,user.id,schoolId,'departure.manage','institution',schoolId),at=executionNow();
-      const school=await tx.selectFrom('schools').select('timezone').where('id','=',schoolId).executeTakeFirstOrThrow();
-      const schoolDate=(await sql<{day:string}>`SELECT (${at}::timestamptz AT TIME ZONE ${school.timezone})::date::text AS day`.execute(tx)).rows[0]!.day;
+      const at=executionNow();
+      const scope=(await sql<{day:string;manager:boolean}>`SELECT (${at}::timestamptz AT TIME ZONE campus.timezone)::date::text AS day,
+        ${scopedSchoolPermissionPredicate(user.id,schoolId,'departure.manage','institution',sql`campus.id`,at)} AS manager
+        FROM schools campus WHERE campus.id=${schoolId}::uuid AND EXISTS(
+          SELECT 1 FROM school_memberships member JOIN users account ON account.id=member.user_id AND account.is_active
+          WHERE member.school_id=campus.id AND member.user_id=${user.id}::uuid AND member.is_active)`.execute(tx)).rows[0];
+      if(!scope)return blank;
+      const {manager,day:schoolDate}=scope;
       const related=sql`SELECT student.id,trim(concat_ws(' ',person.first_name,person.last_name)) label,
         CASE WHEN student.user_id=${user.id}::uuid THEN 'self' ELSE 'dependent' END relation
         FROM students student JOIN school_people person ON person.school_id=student.school_id AND person.id=student.person_id
@@ -71,8 +73,8 @@ export class DepartureCoordinationService {
         WHERE e.student_id=${student} AND e.is_active AND placement.is_primary AND placement.effective_from<=${day} AND (placement.effective_until IS NULL OR placement.effective_until>=${day})`;
       const learnerCampus=(student:ReturnType<typeof sql>,day:ReturnType<typeof sql>)=>campusId?sql`(
         NOT EXISTS(${learnerPlacements(student,day)}) OR ${campusId}::uuid IN(${learnerPlacements(student,day)}))` : sql`true`;
-      const familyTrips=(await sql<{id:string;revision:number;student_id:string;student_label:string;relation:'self'|'dependent';route_name:string;direction:'to_institution'|'from_institution';state:'planned'|'boarding'|'in_progress';service_date:string;starts_at:Date;timezone:string;stop_name:string;stop_time_known:boolean}>`
-        WITH related AS (${related}) SELECT t.id,t.revision,related.id student_id,related.label student_label,related.relation,
+      const familyTripsQuery=sql<{id:string;revision:number;student_id:string;student_label:string;relation:'self'|'dependent';route_name:string;direction:'to_institution'|'from_institution';state:'planned'|'boarding'|'in_progress';service_date:string;starts_at:Date;timezone:string;stop_name:string;stop_time_known:boolean}>`
+        SELECT t.id,t.revision,related.id student_id,related.label student_label,related.relation,
           route.name route_name,t.direction,t.state,t.service_date::text,
           (t.service_date+COALESCE(stop.planned_time,t.scheduled_departure_time)) AT TIME ZONE campus.timezone starts_at,campus.timezone,stop.name stop_name,stop.planned_time IS NOT NULL stop_time_known
         FROM related JOIN transport_trip_roster rider ON rider.school_id=${schoolId}::uuid AND rider.student_id=related.id
@@ -84,33 +86,33 @@ export class DepartureCoordinationService {
           AND COALESCE(policy.enabled,true) AND (policy.enabled_modes IS NULL OR 'school_transport'=ANY(policy.enabled_modes))
           AND t.service_date>=${schoolDate}::date AND (((t.service_date+t.scheduled_departure_time) AT TIME ZONE campus.timezone) AT TIME ZONE ${timeZone})::date<=${through}::date
           AND (t.direction='to_institution' OR EXISTS(SELECT 1 FROM departure_plans p WHERE p.school_id=t.school_id AND p.student_id=rider.student_id AND p.trip_id=t.id AND p.is_current AND p.state NOT IN ('completed','cancelled')))
-          AND ${learnerCampus(sql`related.id`,sql`t.service_date`)} ORDER BY starts_at,t.id,related.id`.execute(tx)).rows;
-      const plans=(await sql<{id:string;revision:number;student_id:string;student_label:string;relation:'self'|'dependent';service_date:string;mode:DepartureMode;state:string}>`
-        WITH related AS (${related}) SELECT p.id,p.revision,related.id student_id,related.label student_label,related.relation,p.service_date::text,p.mode,p.state
+          AND ${learnerCampus(sql`related.id`,sql`t.service_date`)}`;
+      const plansQuery=sql<{id:string;revision:number;student_id:string;student_label:string;relation:'self'|'dependent';service_date:string;mode:DepartureMode;state:string}>`
+        SELECT p.id,p.revision,related.id student_id,related.label student_label,related.relation,p.service_date::text,p.mode,p.state
         FROM related JOIN departure_plans p ON p.school_id=${schoolId}::uuid AND p.student_id=related.id
           LEFT JOIN departure_policies policy ON policy.school_id=p.school_id
         WHERE p.is_current AND p.state IN('planned','change_pending','ready','exception') AND p.mode<>'school_transport'
           AND COALESCE(policy.enabled,true) AND p.service_date BETWEEN ${localDate}::date AND ${through}::date
-          AND ${learnerCampus(sql`related.id`,sql`p.service_date`)} ORDER BY p.service_date,p.id`.execute(tx)).rows;
-      const requests=(await sql<{id:string;revision:number;student_id:string;student_label:string;requested_mode:DepartureMode;service_date:string;created_at:Date;waiting:boolean}>`
-        WITH related AS (${related}) SELECT req.id,req.revision,req.student_id,trim(concat_ws(' ',person.first_name,person.last_name)) student_label,
+          AND ${learnerCampus(sql`related.id`,sql`p.service_date`)}`;
+      const requestsQuery=sql<{id:string;revision:number;student_id:string;student_label:string;requested_mode:DepartureMode;service_date:string;created_at:Date;waiting:boolean}>`
+        SELECT req.id,req.revision,req.student_id,trim(concat_ws(' ',person.first_name,person.last_name)) student_label,
           req.requested_mode,req.service_date::text,req.created_at,(req.requester_user_id=${user.id}::uuid AND EXISTS(
             SELECT 1 FROM related WHERE related.id=req.student_id AND related.relation='dependent')) waiting
         FROM departure_change_requests req JOIN students student ON student.id=req.student_id AND student.school_id=req.school_id
           JOIN school_people person ON person.school_id=student.school_id AND person.id=student.person_id
         WHERE req.school_id=${schoolId}::uuid AND req.status='submitted' AND ${learnerCampus(sql`req.student_id`,sql`req.service_date`)}
-          AND (${manager} OR req.requester_user_id=${user.id}::uuid AND EXISTS(SELECT 1 FROM related WHERE related.id=req.student_id AND related.relation='dependent'))
-        ORDER BY req.service_date,req.id`.execute(tx)).rows;
-      const exceptions=manager?(await sql<{id:string;revision:number;student_id:string;student_label:string;service_date:string;mode:DepartureMode;created_at:Date}>`
+          AND (${manager} OR req.requester_user_id=${user.id}::uuid AND EXISTS(SELECT 1 FROM related WHERE related.id=req.student_id AND related.relation='dependent'))`;
+      const exceptionsQuery=sql<{id:string;revision:number;student_id:string;student_label:string;service_date:string;mode:DepartureMode;created_at:Date}>`
         SELECT p.id,p.revision,p.student_id,trim(concat_ws(' ',person.first_name,person.last_name)) student_label,p.service_date::text,p.mode,p.created_at
         FROM departure_plans p JOIN students student ON student.id=p.student_id AND student.school_id=p.school_id
           JOIN school_people person ON person.school_id=student.school_id AND person.id=student.person_id
-        WHERE p.school_id=${schoolId}::uuid AND p.is_current AND p.state='exception' AND p.mode<>'school_transport'
-          AND ${learnerCampus(sql`p.student_id`,sql`p.service_date`)} ORDER BY p.service_date,p.id`.execute(tx)).rows:[];
-      const candidateTrips=(await sql<{id:string;revision:number;route_name:string;state:'planned'|'boarding'|'in_progress';service_date:string;starts_at:Date;
-        assignment:'pending'|'accepted'|'declined';assigned_collector_user_id:string;created_at:Date;direction:'to_institution'|'from_institution';controls_available:boolean;timezone:string;overdue:boolean}>`
+        WHERE ${manager} AND p.school_id=${schoolId}::uuid AND p.is_current AND p.state='exception' AND p.mode<>'school_transport'
+          AND ${learnerCampus(sql`p.student_id`,sql`p.service_date`)}`;
+      const candidateTripsQuery=sql<{id:string;revision:number;route_name:string;state:'planned'|'boarding'|'in_progress';service_date:string;starts_at:Date;
+        assignment:'pending'|'accepted'|'declined';assigned_collector_user_id:string;owns:boolean;created_at:Date;direction:'to_institution'|'from_institution';controls_available:boolean;timezone:string;overdue:boolean}>`
         SELECT t.id,t.revision,route.name route_name,t.state,t.service_date::text,t.created_at,t.direction,t.collector_assignment_status assignment,t.assigned_collector_user_id,
           (t.service_date+t.scheduled_departure_time) AT TIME ZONE campus.timezone starts_at,campus.timezone,t.service_date<${schoolDate}::date AS overdue,
+          COALESCE(t.assigned_collector_user_id=${user.id}::uuid AND ${scopedSchoolPermissionPredicate(user.id,schoolId,'departure.collect','trip',sql`t.id`,at)},false) AS owns,
           t.service_date=${schoolDate}::date AND (t.state IN('boarding','in_progress') OR (
             ${at}>=((t.service_date+t.scheduled_departure_time) AT TIME ZONE campus.timezone)-make_interval(mins=>COALESCE(rules.journey_lead_minutes,30))
             AND COALESCE(policy.enabled,true) AND (policy.enabled_modes IS NULL OR 'school_transport'=ANY(policy.enabled_modes)))) controls_available
@@ -121,21 +123,35 @@ export class DepartureCoordinationService {
           AND (${manager} OR t.assigned_collector_user_id=${user.id}::uuid)
           AND ((((t.service_date+t.scheduled_departure_time) AT TIME ZONE campus.timezone) AT TIME ZONE ${timeZone})::date<=${through}::date
             OR t.assigned_collector_user_id=${user.id}::uuid AND t.collector_assignment_status='pending'
-            OR ${manager} AND (t.state IN('boarding','in_progress') OR t.collector_assignment_status='declined'))
-        ORDER BY starts_at,t.id`.execute(tx)).rows;
-      const trips=[];
-      for(const trip of candidateTrips){
-        const owns=trip.assigned_collector_user_id===user.id&&await hasScopedSchoolPermission(tx,user.id,schoolId,'departure.collect','trip',trip.id);
-        if(owns||manager)trips.push({...trip,owns,manager});
-      }
-      const swaps=(await sql<{id:string;revision:number;status:'submitted'|'accepted';created_at:Date;target_name:string;route_name:string;requester_trip_id:string;target_trip_id:string|null}>`
+            OR ${manager} AND (t.state IN('boarding','in_progress') OR t.collector_assignment_status='declined'))`;
+      const swapsQuery=sql<{id:string;revision:number;status:'submitted'|'accepted';created_at:Date;target_name:string;route_name:string;requester_trip_id:string;target_trip_id:string|null}>`
         SELECT swap.id,swap.revision,swap.status,swap.created_at,trim(concat_ws(' ',target.first_name,target.last_name)) target_name,route.name route_name,
           swap.requester_trip_id,swap.target_trip_id
         FROM transport_duty_swap_requests swap JOIN transport_trips trip ON trip.school_id=swap.school_id AND trip.id=swap.requester_trip_id
           JOIN transport_routes route ON route.school_id=trip.school_id AND route.id=trip.route_id JOIN users target ON target.id=swap.target_user_id
         WHERE swap.school_id=${schoolId}::uuid AND swap.requester_user_id=${user.id}::uuid AND swap.status IN('submitted','accepted')
-          AND EXISTS(SELECT 1 FROM school_memberships m WHERE m.school_id=swap.school_id AND m.user_id=${user.id}::uuid AND m.is_active AND m.role IN('staff','admin'))
-        ORDER BY swap.created_at,swap.id`.execute(tx)).rows;
+          AND EXISTS(SELECT 1 FROM school_memberships m WHERE m.school_id=swap.school_id AND m.user_id=${user.id}::uuid AND m.is_active AND m.role IN('staff','admin'))`;
+      type SourceRow<T> = T extends import("kysely").RawBuilder<infer Row> ? { [Key in keyof Row]: Row[Key] extends Date ? string : Row[Key] } : never;
+      const sources=(await sql<{
+        familyTrips:SourceRow<typeof familyTripsQuery>[]; plans:SourceRow<typeof plansQuery>[];
+        requests:SourceRow<typeof requestsQuery>[]; exceptions:SourceRow<typeof exceptionsQuery>[];
+        candidateTrips:SourceRow<typeof candidateTripsQuery>[]; swaps:SourceRow<typeof swapsQuery>[];
+      }>`WITH related AS MATERIALIZED (${related})
+        SELECT (SELECT COALESCE(jsonb_agg(item ORDER BY starts_at,id,student_id),'[]'::jsonb) FROM (${familyTripsQuery}) item) AS "familyTrips",
+          (SELECT COALESCE(jsonb_agg(item ORDER BY service_date,id),'[]'::jsonb) FROM (${plansQuery}) item) AS plans,
+          (SELECT COALESCE(jsonb_agg(item ORDER BY service_date,id),'[]'::jsonb) FROM (${requestsQuery}) item) AS requests,
+          (SELECT COALESCE(jsonb_agg(item ORDER BY service_date,id),'[]'::jsonb) FROM (${exceptionsQuery}) item) AS exceptions,
+          (SELECT COALESCE(jsonb_agg(item ORDER BY starts_at,id),'[]'::jsonb) FROM (${candidateTripsQuery}) item) AS "candidateTrips",
+          (SELECT COALESCE(jsonb_agg(item ORDER BY created_at,id),'[]'::jsonb) FROM (${swapsQuery}) item) AS swaps`.execute(tx)).rows[0]!;
+      // PostgreSQL JSON is the batched transport format. Preserve the owner
+      // service's typed instants and ordering at its existing boundary.
+      const familyTrips=sources.familyTrips.map(row=>({...row,starts_at:new Date(row.starts_at)}));
+      const plans=sources.plans;
+      const requests=sources.requests.map(row=>({...row,created_at:new Date(row.created_at)}));
+      const exceptions=sources.exceptions.map(row=>({...row,created_at:new Date(row.created_at)}));
+      const trips=sources.candidateTrips.filter(trip=>trip.owns||manager).map(trip=>({...trip,manager,
+        starts_at:new Date(trip.starts_at),created_at:new Date(trip.created_at)}));
+      const swaps=sources.swaps.map(row=>({...row,created_at:new Date(row.created_at)}));
       const pendingSwaps=[];
       for(const swap of swaps) {
         const window = (await this.journeyWindow(tx,swap.requester_trip_id)).duty_change_available
