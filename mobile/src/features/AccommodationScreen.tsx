@@ -127,7 +127,7 @@ function AccommodationList({ school, href, root, params, change, write, onSetup,
   if (data.view === 'rooms' && !data.can_manage) return <Empty title="Room setup belongs to its responsible team" message="Your own arrangements remain available in Stays." />;
   return <>
     {data.view === 'stays' || data.can_offer ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-      {data.view === 'stays' ? <View style={{ flex: 1, minWidth: 160 }}><DomainText>{data.totals.active} active{data.totals.offered ? ` · ${data.totals.offered} awaiting response` : ''}</DomainText></View> : null}
+      <View style={{ flex: 1, minWidth: 120 }}>{data.view === 'stays' ? <DomainText>{data.totals.active} active{data.totals.offered ? ` · ${data.totals.offered} awaiting response` : ''}</DomainText> : null}</View>
       {data.can_offer ? <ControlButton title="Assign room" kind="primary" disabled={write.locked} onPress={() => change({ offer: '1' })} /> : null}
     </View> : null}
     {data.can_manage ? <SegmentedControl label="Accommodation views" value={data.view} options={[{ value: 'stays', label: 'Stays' }, { value: 'rooms', label: 'Rooms' }]} onChange={value => updateFilters({ view: value, page: '1' })} /> : null}

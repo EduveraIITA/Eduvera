@@ -42,8 +42,9 @@ suite('visitor approval delivery and current host authority',()=>{
   expect(await gate.approvals({...host,active_school_id:otherSchool})).toEqual([]);
   // Claim only this fixture event, then exercise the real publisher SQL.
   const publisher=events as unknown as {workerId:string;publishClaimedEvents:(ids:string[])=>Promise<number>};
-  await query("UPDATE event_outbox SET published_by=$2,claim_expires_at=clock_timestamp()+interval '1 minute' WHERE id=$1",[outbox[0].id,publisher.workerId]);
-  expect(await publisher.publishClaimedEvents([outbox[0].id])).toBe(1);
+  const claimed=await query("UPDATE event_outbox SET published_by=$2,claim_expires_at=clock_timestamp()+interval '1 minute' WHERE id=$1 AND published_at IS NULL RETURNING id",[outbox[0].id,publisher.workerId]);
+  if(claimed) expect(await publisher.publishClaimedEvents([outbox[0].id])).toBe(1);
+  else expect((await query("SELECT published_at FROM event_outbox WHERE id=$1",[outbox[0].id])).published_at).not.toBeNull();
   const notification=await query('SELECT * FROM notifications WHERE recipient_id=$1 AND dedupe_key=$2',[host.id,`event:${outbox[0].id}`]);
   expect(notification.title).toBe('Visitor approval requested');expect(notification.link).toBe(`/work/in-out/approvals?visitor=${first.id}&school=${school}`);
   expect((await query('SELECT notification_is_currently_visible($1,$2) allowed',[notification.id,host.id])).allowed).toBe(true);

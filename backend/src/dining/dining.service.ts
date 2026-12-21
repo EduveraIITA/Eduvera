@@ -22,6 +22,7 @@ import {
 } from "../common/campus-space-use.js";
 import { retainOperatingDestination } from "../institution-onboarding/operating-resume.js";
 import type { ActingHumanAgentIdentity, HumanAgentIdentityResolution } from "../campus-model-core/human-agent-identity.port.js";
+import { recordRetainedWrite, retainedWriteState } from "../institution-setup/retained-write.js";
 import { DiningAccess } from "./dining.access.js";
 import { DiningModel, type DiningSourceKind } from "./dining.model.js";
 import { DiningWeeklyService } from "./dining-weekly.service.js";
@@ -1793,6 +1794,22 @@ export class DiningService {
           has_more: history.length > 10,
         },
       };
+    });
+  }
+  async discardWrite(user: AuthUser, school: string, sourceId: string, id: string) {
+    return this.db.transaction().execute(async tx => {
+      const actor = await this.access.campus(tx, user, school);
+      const scope = { schoolId: school, actorId: user.id, domain: "dining" as const, id };
+      const state = await retainedWriteState(tx, scope);
+      const retained = await this.model.retained(tx, user, school, id);
+      if (retained && (retained.actor_agent_id !== actor.agent_id || retained.target.domain_id !== sourceId)) {
+        throw new ConflictException("This confirmation belongs to another dining source or actor.");
+      }
+      if (retained?.state === "pending") throw new ConflictException("This dining action is still being checked.");
+      if (retained?.state === "completed" && retained.receipt.terminal_state === "accepted") return { id, status: "committed" as const };
+      if (state) return { id, status: state };
+      await recordRetainedWrite(tx, scope, "discarded");
+      return { id, status: "discarded" as const };
     });
   }
   async confirmation(

@@ -1,3 +1,5 @@
+import { mutableTransportStop } from "./transport-route.service.js";
+import { currentAccountEndpointsForAccounts } from "../campus-model-core/human-agent-account-projections.js";
 import { executionEnvironmentStorage, executionNow } from "../campus-model-core/execution-time.runtime.js";
 import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
 import { createHash } from "node:crypto";
@@ -466,7 +468,7 @@ export class DepartureCoordinationService {
       const school=await tx.selectFrom("schools").select(["id","name","timezone","institution_kind"]).where("id","=",schoolId).executeTakeFirstOrThrow();
       const [policy,routes,trips,patterns,swaps,requests,students,collectors,authorities,guardianLinks,plans]=await Promise.all([
         tx.selectFrom("departure_policies").selectAll().where("school_id","=",schoolId).executeTakeFirst(),
-        sql<any>`SELECT r.*,COALESCE(jsonb_agg(jsonb_build_object('id',s.id,'direction',s.direction,'sequence',s.sequence,'name',s.name,'planned_time',s.planned_time,'latitude',s.latitude,'longitude',s.longitude) ORDER BY s.direction,s.sequence) FILTER(WHERE s.id IS NOT NULL),'[]') stops FROM transport_routes r LEFT JOIN transport_stops s ON s.route_id=r.id WHERE r.school_id=${schoolId}::uuid GROUP BY r.id ORDER BY r.name`.execute(tx),
+        sql<any>`SELECT r.*,COALESCE(jsonb_agg(jsonb_build_object('id',s.id,'direction',s.direction,'sequence',s.sequence,'name',s.name,'planned_time',s.planned_time,'latitude',s.latitude,'longitude',s.longitude,'editable',${mutableTransportStop('s')}) ORDER BY s.direction,s.sequence) FILTER(WHERE s.id IS NOT NULL),'[]') stops FROM transport_routes r LEFT JOIN transport_stops s ON s.route_id=r.id WHERE r.school_id=${schoolId}::uuid GROUP BY r.id ORDER BY r.name`.execute(tx),
         sql<any>`SELECT t.*,r.name route_name,r.code route_code,r.vehicle_label,concat(u.first_name,' ',u.last_name) collector_name,
           concat(backup.first_name,' ',backup.last_name) backup_collector_name,pattern.label service_pattern_label,
           count(roster.*)::int roster_count,count(*) FILTER(WHERE roster.state='boarded')::int boarded_count,count(*) FILTER(WHERE roster.state='dropped')::int dropped_count,
@@ -494,9 +496,10 @@ export class DepartureCoordinationService {
           WHERE swap.school_id=${schoolId}::uuid AND swap.status IN ('submitted','accepted') ORDER BY swap.created_at`.execute(tx),
         sql<any>`SELECT req.*,concat(person.first_name,' ',person.last_name) student_name FROM departure_change_requests req JOIN students s ON s.id=req.student_id JOIN school_people person ON person.id=s.person_id WHERE req.school_id=${schoolId}::uuid AND req.status='submitted' ORDER BY req.created_at`.execute(tx),
         sql<any>`SELECT s.id,s.admission_number,concat(p.first_name,' ',p.last_name) name FROM students s JOIN school_people p ON p.id=s.person_id WHERE s.school_id=${schoolId}::uuid ORDER BY p.first_name,p.last_name LIMIT 500`.execute(tx),
-        sql<any>`SELECT DISTINCT ON (m.user_id) m.user_id AS id,
-          COALESCE(NULLIF(btrim(concat_ws(' ',u.first_name,u.last_name)),''), NULLIF(u.username,''), 'Campus staff') AS name,m.role
-          FROM school_memberships m JOIN users u ON u.id=m.user_id AND u.is_active
+        sql<any>`WITH preferred AS (${currentAccountEndpointsForAccounts(sql`${schoolId}`,sql`ARRAY(SELECT DISTINCT user_id FROM school_memberships WHERE school_id=${schoolId}::uuid AND is_active AND role IN ('staff','admin'))`,executionNow())})
+          SELECT DISTINCT ON (m.user_id) m.user_id AS id,
+          COALESCE(NULLIF(preferred.label,''), NULLIF(btrim(concat_ws(' ',u.first_name,u.last_name)),''), 'Campus staff') AS name,m.role
+          FROM school_memberships m JOIN users u ON u.id=m.user_id AND u.is_active LEFT JOIN preferred ON preferred.user_id=m.user_id
           WHERE m.school_id=${schoolId}::uuid AND m.is_active AND m.role IN ('staff','admin')
           ORDER BY m.user_id,(m.role='admin') DESC`.execute(tx),
         sql<any>`SELECT a.*,concat(person.first_name,' ',person.last_name) collector_name FROM departure_collection_authorities a LEFT JOIN guardian_relationships gr ON gr.id=a.guardian_relationship_id LEFT JOIN guardian_school_profiles gp ON gp.school_id=a.school_id AND gp.guardian_id=gr.guardian_id JOIN school_people person ON person.id=COALESCE(a.collector_person_id,gp.person_id) WHERE a.school_id=${schoolId}::uuid AND a.status='active' ORDER BY a.created_at DESC`.execute(tx),

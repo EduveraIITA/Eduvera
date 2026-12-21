@@ -68,7 +68,7 @@ export function NativeRoute({ section }: { section: 'areas' | 'work' | 'more' })
   if (canonicalArea !== href) return <Redirect href={canonicalArea as Href} />;
   if (session.environment.unavailable && !path.startsWith('/more/simulation') && !path.startsWith('/more/account')) return <Page title="Your simulation is unavailable"><Notice tone="warning" message="The selected simulation could not be confirmed. Return to Live or recover it before continuing." /><Button title="Open Simulation" onPress={() => onNavigate('/more/simulation')} /></Page>;
   if (!betaDestinationVisible(href) && !(path.startsWith('/more/simulation') && session.environment.mode === 'simulation')) {
-    return <Page title="Unavailable in beta"><Empty title="This workspace is paused" /><Button title="Open Areas" onPress={() => onNavigate('/areas')} /></Page>;
+    return <Page title={path.startsWith('/areas/assistant') ? "Assistant" : "Unavailable in beta"}><Empty title={path.startsWith('/areas/assistant') ? "Assistant is currently unavailable" : "This workspace is paused"} message={path.startsWith('/areas/assistant') ? "Assistant access will be available when the service is enabled. Your campus workflows are available in Areas." : undefined} /><Button title="Open Areas" onPress={() => onNavigate('/areas')} /></Page>;
   }
   const body = path === '/areas/assistant/conversation' ? <AssistantRouteActivation href={href} />
     : path === '/more/app-feedback' ? <AppFeedbackScreen />

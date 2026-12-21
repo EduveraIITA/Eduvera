@@ -2,7 +2,7 @@ import { ConflictException } from "@nestjs/common";
 import { sql, type Transaction } from "kysely";
 import type { Database } from "../database/types.js";
 
-type Scope = { schoolId: string; actorId: string; domain: "setup" | "loan" | "item"; id: string };
+type Scope = { schoolId: string; actorId: string; domain: "setup" | "loan" | "item" | "dining"; id: string };
 type State = "committed" | "discarded";
 type Tx = Transaction<Database>;
 

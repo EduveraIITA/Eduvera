@@ -14,9 +14,9 @@ export function PeopleAcademicRecords({href,onNavigate}:{href:string;onNavigate:
  return <RecordsWorkspace key={session.scopeKey} {...{href,onNavigate}} schoolId={session.schoolId}/>;
 }
 function RecordsWorkspace({href,onNavigate,schoolId}:{href:string;onNavigate:(href:string)=>void;schoolId:string}){
- const params=new URLSearchParams(href.split('?')[1]??''),create=params.get('create')==='student',search=params.get('search')??'',initial=params.get('initial')??'',cursor=params.get('cursor'),[draft,setDraft]=useState(search);
+ const params=new URLSearchParams(href.split('?')[1]??''),create=params.get('create')==='student',search=params.get('search')??'',initial=params.get('initial')??'',cursor=params.get('cursor'),classFilter=params.get('class_section_id')??'',termFilter=params.get('term_id')??'',stateFilter=params.get('enrollment_state')??'',[draft,setDraft]=useState(search);
  useEffect(() => setDraft(search), [search]);
- const options=useApi<{results:EnrollmentOption[]}>(`/api/v1/people/enrollment-options?school_id=${schoolId}`),path=`/api/v1/people/students?${new URLSearchParams({school_id:schoolId,search,...(initial?{initial}:{}),...(cursor?{cursor}:{})})}`,students=useApi<{results:DirectoryStudent[];next_cursor:string|null}>(create?null:path);
+ const options=useApi<{results:EnrollmentOption[]}>(`/api/v1/people/enrollment-options?school_id=${schoolId}`),path=`/api/v1/people/students?${new URLSearchParams({school_id:schoolId,search,...(initial?{initial}:{}),...(cursor?{cursor}:{}),...(classFilter?{class_section_id:classFilter}:{}),...(termFilter?{term_id:termFilter}:{}),...(stateFilter?{enrollment_state:stateFilter}:{})})}`,students=useApi<{results:DirectoryStudent[];next_cursor:string|null}>(create?null:path);
  const hrefWith=(values:Record<string,string>)=>{const next=new URLSearchParams(params);for(const [key,value]of Object.entries(values)){if(value)next.set(key,value);else next.delete(key);}return `/areas/people/records${next.size?`?${next}`:''}`;};
  const authority=options.isSuccess&&!options.isError;
  const nextCursor = students.isSuccess && !students.isError ? students.data.next_cursor : null;
@@ -31,8 +31,12 @@ function RecordsWorkspace({href,onNavigate,schoolId}:{href:string;onNavigate:(hr
      <SearchField label="Find learner" submitLabel="Search learners" placeholder="Name or admission number" value={draft}
        onChangeText={value => setDraft(value.slice(0, 80))} onSubmit={() => onNavigate(hrefWith({ search: draft.trim(), cursor: '' }))}
        onClear={() => { setDraft(''); onNavigate(hrefWith({ search: '', cursor: '' })); }} />
+     <View style={{flexDirection:'row', flexWrap:'wrap',gap:8}}>
      <ChoiceMenu label="Name initial" value={initial} options={[{ value: '', label: 'All names' }, ...Array.from('ABCDEFGHIJKLMNOPQRSTUVWXYZ', value => ({ value, label: value }))]}
        onChange={value => onNavigate(hrefWith({ initial: value, cursor: '' }))} />
+     <ChoiceMenu label="Enrollment status" value={stateFilter} options={[{value:'',label:'All enrollments'},{value:'current',label:'Current enrollment'},{value:'unplaced',label:'No current enrollment'}]} onChange={value=>onNavigate(hrefWith({enrollment_state:value,class_section_id:'',term_id:'',cursor:''}))}/>
+     {stateFilter!=='unplaced'&&authority?<><ChoiceMenu label="Class" value={classFilter} options={[{value:'',label:'All classes'},...Array.from(new Map((options.data?.results??[]).map(item=>[item.class_section_id,{value:item.class_section_id,label:item.class_name}])).values())]} onChange={value=>onNavigate(hrefWith({class_section_id:value,cursor:''}))}/><ChoiceMenu label="Term" value={termFilter} options={[{value:'',label:'All terms'},...Array.from(new Map((options.data?.results??[]).map(item=>[item.term_id,{value:item.term_id,label:item.term_name}])).values())]} onChange={value=>onNavigate(hrefWith({term_id:value,cursor:''}))}/></>:null}
+     </View>
      {students.isPending ? <Loading /> : students.isError || !students.data ? <Empty title="Learner records could not load" message={students.error?.message} onRetry={() => void students.refetch()} />
        : students.data.results.length ? <ListGroup inset>{students.data.results.map((student, index) => {
          const placement = [student.class_name ?? 'No current class', student.term_name, student.roll_number ? `Roll ${student.roll_number}` : null].filter(Boolean).join(' · ');
@@ -41,7 +45,7 @@ function RecordsWorkspace({href,onNavigate,schoolId}:{href:string;onNavigate:(hr
            detail={[`${student.admission_number} · ${placement}`, guardians].filter(Boolean).join('\n')}
            status={student.has_account ? 'App account' : 'No app account'} statusTone="muted"
            attentionHref={`/areas/people/records?student=${student.id}`} onPress={() => onNavigate(`/areas/people/records?student=${student.id}`)} />;
-       })}</ListGroup> : <Empty title={search || initial ? 'No matching learners' : 'No enrolled learners yet'} />}
+       })}</ListGroup> : <Empty title={search || initial || classFilter || termFilter || stateFilter ? 'No matching learners' : 'No enrolled learners yet'} />}
      {cursor || nextCursor ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
        {cursor ? <ControlButton title="First records" onPress={() => onNavigate(hrefWith({ cursor: '' }))} /> : null}
        {nextCursor ? <ControlButton title="More learners" onPress={() => onNavigate(hrefWith({ cursor: nextCursor }))} /> : null}

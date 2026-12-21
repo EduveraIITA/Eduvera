@@ -51,6 +51,13 @@ describe('unified planning contracts and interval semantics', () => {
     expect(activityRangeInput.parse({ from: '2027-01-01', until: '2027-02-04' }).page).toBe(1);
     expect(activityRangeInput.safeParse({ from: '2027-01-01', until: '2027-01-02', page: 0 }).success).toBe(false);
   });
+  it('reserves a declared class even before people are enrolled and preserves disjoint offerings', () => {
+    const first = occurrence({ context_kind: 'academic_class', context_ref: person, participants: [] });
+    const second = occurrence({ id: 'second', class_claim_ids: [person], participants: [] });
+    expect(firstOccurrenceConflict([second], [first])).toMatchObject({ conflict: { kind: 'class', class_section_id: person } });
+    expect(firstOccurrenceConflict([{ ...second, class_claim_ids: [], offering_id: person }], [first])).toBeNull();
+    expect(firstOccurrenceConflict([{ ...second, starts_at: first.ends_at, ends_at: '2027-01-06T02:00:00.000Z' }], [first])).toBeNull();
+  });
   it('does not silently choose an offset during a repeated local time', () => {
     expect(isAmbiguousLocalInstant('2027-11-07T06:30:00.000Z', 'America/New_York')).toBe(true);
     expect(isAmbiguousLocalInstant('2027-11-07T07:30:00.000Z', 'America/New_York')).toBe(false);

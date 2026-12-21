@@ -57,7 +57,7 @@ export function CampusShell() {
     const hidden = Keyboard.addListener('keyboardWillHide',() => setKeyboardTop(null));
     return () => { changed.remove(); hidden.remove(); };
   },[tablet,expanded,layout.axis]);
-  const pathname = usePathname(), currentHref = useUnstableGlobalHref(), desktop = Platform.OS === 'web' ? width >= 960 : layout.sidebar, back = useHeaderBack();
+  const pathname = usePathname(), currentHref = useUnstableGlobalHref(), desktop = Platform.OS === 'web' ? shellWidth >= 960 : layout.sidebar, back = useHeaderBack();
   const sidebarVisible = desktop && !hideWorkspaceNavigation;
   const iosDock = Platform.OS === 'ios', nativeBarVisible = iosDock && !desktop && !hideWorkspaceNavigation;
   const nativeDockInsets = useMemo(() => ({
@@ -116,7 +116,7 @@ export function CampusShell() {
   };
   const root = campusTabForHref(pathname)?.href ?? '/today', detail = back.visible;
   const destination = back.label.replace(/^Back to\s+/i, '').replace(/^./, letter => letter.toLocaleUpperCase());
-  const backTitle = layout.app.width < 350 ? 'Back' : destination;
+  const backTitle = layout.app.width < 350 || layout.app.width < 420 && destination.length > 12 ? 'Back' : destination;
   const brand = <View accessibilityLabel={institution} style={styles.brand}><View style={[styles.crest, { backgroundColor: colors.action }]}><Text style={{ color: colors.onAction, fontSize: 11, fontWeight: '800' }}>{crest}</Text></View>{!detail || desktop || width >= 600 ? <Text numberOfLines={2} style={[styles.institution, { color: colors.ink }]}>{institution}</Text> : null}</View>;
   const nav = <View accessibilityRole="navigation" accessibilityLabel="Workspace" style={desktop ? styles.sideNavigation : [styles.bottomNavigation,{ maxWidth: undefined,paddingHorizontal: 0,gap: dock.gap }]}>{destinations.map(item => {
     const action = item.name === '(assistant)', selected = action ? assistantPresentation.active : root === item.href;
@@ -166,10 +166,10 @@ export function CampusShell() {
 const styles = StyleSheet.create({
   frame: { flex: 1, minHeight: 0, flexDirection: 'row' }, workspace: { flex: 1, minWidth: 0, minHeight: 0 }, operating: { flex: 1,minWidth: 0,minHeight: 0 },
   sidebarFrame: { width: 244, minHeight: 0 }, sidebar: { flex: 1, minHeight: 0, borderRightWidth: StyleSheet.hairlineWidth },
-  sidebarScroll: { flex: 1, minHeight: 0 }, sidebarContents: { flexGrow: 1, padding: 20, gap: 30 },
+  sidebarScroll: { flex: 1, minHeight: 0 }, sidebarContents: { flexGrow: 1, padding: 18, paddingBottom: 24, gap: 22 },
   brand: { flexDirection: 'row', alignItems: 'center', gap: 9, minWidth: 0, flexShrink: 1 }, crest: { width: 37, height: 37, borderRadius: 11, alignItems: 'center', justifyContent: 'center', flexShrink: 0 }, institution: { flexShrink: 1, fontSize: 14, lineHeight: 20, fontWeight: '600' },
   sideNavigation: { gap: 8 }, sideItem: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 14, paddingVertical: 12, minHeight: 52, borderRadius: 16, gap: 12 }, sideLabel: { fontSize: 16, lineHeight: 23, fontWeight: '600' }, scope: { marginTop: 'auto', gap: 8 }, support: { fontSize: 12, lineHeight: 18 },
   backSurface: { maxWidth: '55%', flexShrink: 1, borderRadius: 24 }, back: { minHeight: 44, minWidth: 44, flexShrink: 1, flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10 },
   header: { minHeight: 64, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, gap: 8 }, actions: { flexDirection: 'row', marginLeft: 'auto', gap: 4, paddingHorizontal: 4, borderRadius: 24, flexShrink: 0 }, utility: { minHeight: 44, minWidth: 44, alignItems: 'center', justifyContent: 'center', borderRadius: 22 }, notificationBadge: { position: 'absolute', top: 2, right: 0, minWidth: 17, height: 17, borderRadius: 9, paddingHorizontal: 4, alignItems: 'center', justifyContent: 'center' }, content: { flex: 1, minHeight: 0, ...(Platform.OS === 'web' ? { overflow: 'hidden' as const } : {}) },
-  bottomSafe: { paddingHorizontal: 8 }, dockRow: { width: '100%',alignSelf: 'center',flexDirection: 'row',alignItems: 'flex-end' }, bottomBar: { flex: 1,minWidth: 0,borderRadius: 30, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 6, paddingBottom: 8 }, bottomNavigation: { flexDirection: 'row', alignSelf: 'center', width: '100%', maxWidth: 480, gap: 4, paddingHorizontal: 12 }, tab: { flex: 1,minWidth: 44, minHeight: 52, paddingHorizontal: 4, paddingVertical: 6, alignItems: 'center', justifyContent: 'center', gap: 3, borderRadius: 20 }, tabLabel: { fontSize: 11, lineHeight: 16, fontWeight: '600', maxWidth: '100%', textAlign: 'center' }, badge: { position: 'absolute', minWidth: 16, paddingHorizontal: 4, height: 16, borderRadius: 8, top: -6, right: -10, alignItems: 'center', justifyContent: 'center' },
+  bottomSafe: { paddingHorizontal: 8, flexShrink: 0 }, dockRow: { width: '100%',alignSelf: 'center',flexDirection: 'row',alignItems: 'flex-end' }, bottomBar: { flex: 1,minWidth: 0,borderRadius: 30, borderTopWidth: StyleSheet.hairlineWidth, paddingTop: 6, paddingBottom: 8 }, bottomNavigation: { flexDirection: 'row', alignSelf: 'center', width: '100%', maxWidth: 480, gap: 4, paddingHorizontal: 12 }, tab: { flex: 1,minWidth: 44, minHeight: 52, paddingHorizontal: 4, paddingVertical: 6, alignItems: 'center', justifyContent: 'center', gap: 3, borderRadius: 20 }, tabLabel: { fontSize: 11, lineHeight: 16, fontWeight: '600', maxWidth: '100%', textAlign: 'center' }, badge: { position: 'absolute', minWidth: 16, paddingHorizontal: 4, height: 16, borderRadius: 8, top: -6, right: -10, alignItems: 'center', justifyContent: 'center' },
 });

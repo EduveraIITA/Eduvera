@@ -116,7 +116,7 @@ export function ResidentialOutingReview({ school, href, onNavigate }: { school:s
   return <View style={{gap:12}}>
     <Recovery writer={writer} />
     {queue.isPending ? <Loading /> : queue.isError ? <Empty title="Outings could not load" message={queue.error.message} onRetry={()=>void queue.refetch()} /> :
-      !queue.data?.length ? <Empty title={focused ? "This outing is unavailable" : "No residential outings"} /> : queue.data.map(outing => <View key={outing.id} style={{gap:8}}>
+      !queue.data?.length ? <Empty title={focused ? "This outing is unavailable" : "No residential outing requests"} message={focused ? undefined : "Authorized guardians request outings from Departure. Requests appear here for residential staff to approve or decline."} /> : queue.data.map(outing => <View key={outing.id} style={{gap:8}}>
         <OutingSummary outing={outing} locale={locale} />
         {outing.state === 'approved' ? outing.pickup_href?.startsWith('/areas/departure/manage?') ?
           <Button title={outing.pickup_plan_id ? "Review linked pickup" : "Open pickup preparation"} kind="secondary"

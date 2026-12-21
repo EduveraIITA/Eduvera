@@ -31,6 +31,7 @@ import type { Database } from "../database/types.js";
 import type { AuthUser } from "../common/request.js";
 import type { DiningCoordinationReceipt } from "./dining.types.js";
 import { recordOperationalNotification } from "../school/operational-notification.js";
+import { preventDiscardedWrite } from "../institution-setup/retained-write.js";
 import { diningHref } from "./dining.contracts.js";
 type Tx = Transaction<Database>;
 export type DiningSourceKind = "service" | "session" | "issue" | "plan";
@@ -84,6 +85,7 @@ export class DiningModel {
     capability: string,
     authority: unknown,
   ) {
+    await preventDiscardedWrite(tx, { schoolId: source.school_id, actorId: user.id, domain: "dining", id: body.command_id });
     const hash = createHash("sha256")
       .update(JSON.stringify({ source_id: source.id, kind, action, ...body }))
       .digest("hex");

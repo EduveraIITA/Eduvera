@@ -11,10 +11,21 @@ import {executionNow} from "../campus-model-core/execution-time.runtime.js";
 import {hasScopedSchoolPermission} from "../roles/authorization.js";
 import {createHash} from "node:crypto";
 
+/** An assigned stop or a direction with a dated trip is retained for history. */
+export function mutableTransportStop(alias: string) {
+  return sql<boolean>`NOT EXISTS (SELECT 1 FROM transport_student_assignments assignment
+    WHERE assignment.school_id=${sql.ref(alias+'.school_id')} AND assignment.stop_id=${sql.ref(alias+'.id')})
+    AND NOT EXISTS (SELECT 1 FROM transport_trips trip WHERE trip.school_id=${sql.ref(alias+'.school_id')}
+      AND trip.route_id=${sql.ref(alias+'.route_id')} AND trip.direction=${sql.ref(alias+'.direction')})`;
+}
+const stopChange=z.discriminatedUnion('action',[
+  z.strictObject({action:z.literal('rename'),id:z.uuid(),name:z.string().trim().min(2).max(120)}),
+  z.strictObject({action:z.literal('remove'),id:z.uuid()})
+]);
 const routeChange=z.discriminatedUnion("action",[
   z.strictObject({action:z.literal("edit"),command_id:z.uuid(),expected_revision:z.number().int().positive(),name:z.string().trim().min(2).max(120),
     code:z.string().trim().min(2).max(32).transform(value=>value.toUpperCase()),service_kind:z.enum(["institution_managed","contracted"]),
-    vehicle_label:z.string().trim().max(80),provider_name:z.string().trim().max(120),append_stops:z.array(z.object({name:z.string().trim().min(2).max(120),direction:z.enum(["to_institution","from_institution"])})).max(100).optional()}),
+    vehicle_label:z.string().trim().max(80),provider_name:z.string().trim().max(120),append_stops:z.array(z.object({name:z.string().trim().min(2).max(120),direction:z.enum(["to_institution","from_institution"])})).max(100).optional(),stop_changes:z.array(stopChange).max(500).refine(changes=>new Set(changes.map(change=>change.id)).size===changes.length).optional()}),
   z.strictObject({action:z.enum(["retire","restore"]),command_id:z.uuid(),expected_revision:z.number().int().positive()})
 ]);
 
@@ -65,6 +76,19 @@ export class TransportRouteService {
           .where("school_id","=",schoolId).where("route_id","=",id).where("status","=","active").returning("id").execute();
         endedAssignments=assignments.map(row=>row.id);endedPatterns=patterns.map(row=>row.id);
       }
+      const changedStops: Array<{ id:string; previous_name:string; name:string|null }> = [];
+      if (input.action === 'edit' && input.stop_changes?.length) {
+        const ids = input.stop_changes.map(change=>change.id);
+        const stops = (await sql<{id:string; name:string; editable:boolean}>`SELECT stop.id,stop.name,${mutableTransportStop('stop')} AS editable
+          FROM transport_stops stop WHERE stop.school_id=${schoolId}::uuid AND stop.route_id=${id}::uuid AND stop.id=ANY(${ids}::uuid[]) FOR UPDATE`.execute(tx)).rows;
+        if (stops.length !== ids.length || stops.some(stop=>!stop.editable)) throw new ConflictException('Only unused stops can be edited or removed. Stops in assignments or dated trips retain their history.');
+        for (const change of input.stop_changes) {
+          const previous = stops.find(stop=>stop.id===change.id)!;
+          if (change.action === 'remove') await tx.deleteFrom('transport_stops').where('school_id','=',schoolId).where('route_id','=',id).where('id','=',change.id).execute();
+          else await tx.updateTable('transport_stops').set({name:change.name}).where('school_id','=',schoolId).where('route_id','=',id).where('id','=',change.id).execute();
+          changedStops.push({id:change.id,previous_name:previous.name,name:change.action==='rename'?change.name:null});
+        }
+      }
       let addedStops:string[]=[];
       if(input.action==="edit"&&input.append_stops?.length){
         const existing=await tx.selectFrom("transport_stops").select(["direction","sequence"]).where("school_id","=",schoolId).where("route_id","=",id).execute();
@@ -83,8 +107,8 @@ export class TransportRouteService {
         audience_user_ids:[],notification_user_ids:[],notification_payload:null,payload,idempotency_key:`transport-route-event:${input.command_id}`,created_at:at}).returning("id").executeTakeFirstOrThrow();
       await this.journal.recordAcceptedEvent(tx,{school_id:schoolId,source_outbox_event_id:event.id,event_type:"transport.route.changed",subject:target,context:null,
         actor_user_id:user.id,audience_user_ids:[],occurred_at:at.toISOString(),effective_from:at.toISOString(),effective_until:null,source_domain:"departure_transport",source_record_id:id,source_revision:revision,
-        correlation_id:input.command_id,causation_event_id:null,idempotency_key:`transport-route-core:${input.command_id}`,payload:{route_id:id,revision,action:input.action,previous:{name:route.name,code:route.code,status:route.status},current:{name:saved.name,code:saved.code,status:saved.status},ended_assignment_ids:endedAssignments,ended_pattern_ids:endedPatterns,added_stop_ids:addedStops}});
-      const result={...saved,created_at:saved.created_at.toISOString(),updated_at:saved.updated_at.toISOString(),command_id:input.command_id,added_stop_ids:addedStops,ended_assignment_ids:endedAssignments,ended_pattern_ids:endedPatterns};
+        correlation_id:input.command_id,causation_event_id:null,idempotency_key:`transport-route-core:${input.command_id}`,payload:{route_id:id,revision,action:input.action,previous:{name:route.name,code:route.code,status:route.status},current:{name:saved.name,code:saved.code,status:saved.status},ended_assignment_ids:endedAssignments,ended_pattern_ids:endedPatterns,added_stop_ids:addedStops,stop_changes:changedStops}});
+      const result={...saved,created_at:saved.created_at.toISOString(),updated_at:saved.updated_at.toISOString(),command_id:input.command_id,added_stop_ids:addedStops,stop_changes:changedStops,ended_assignment_ids:endedAssignments,ended_pattern_ids:endedPatterns};
       await this.commands.completeDomainCommand(tx,{school_id:schoolId,command_id:prepared.command_id,terminal_state:"accepted",code:"transport_route_changed",explanation:"Updated the current transport route.",resulting_revision:revision,domain_event_id:event.id,metadata:result,completed_at:at.toISOString()});
       return result;
     });

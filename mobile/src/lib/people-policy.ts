@@ -1,4 +1,4 @@
-export type PeopleAffiliation = 'learner' | 'worker' | 'contractor' | 'visitor' | 'other';
+export type PeopleAffiliation = 'learner' | 'worker' | 'guardian' | 'contractor' | 'visitor' | 'other';
 export type PeopleCapabilities = { can_correct_name?: boolean; can_edit_profile?: boolean; can_manage_connections?: boolean; can_manage_groups?: boolean; can_invite?: boolean; can_enroll?: boolean; can_add_work_profile?: boolean; can_link_guardian?: boolean };
 export type PeopleAccount = { has_account?: boolean; account_state?: 'active' | 'inactive' | 'not_linked'; is_you?: boolean };
 

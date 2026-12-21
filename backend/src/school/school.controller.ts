@@ -373,16 +373,16 @@ export class SchoolController {
   @RequirePermission("attendance.view")
   async classAttendanceReport(@Req() request: AuthenticatedRequest, @Param("classSectionId") classSectionId: string,
     @Query() query: Record<string, string>, @Res({ passthrough: true }) reply: FastifyReply) {
-    const input = z.strictObject({ from: z.iso.date(), to: z.iso.date(), format: z.enum(["json","csv","pdf"]).default("json") }).parse(query);
-    const source = await this.school.classAttendanceReport(request.authUser,classSectionId,input.from,input.to);
+    const input = z.strictObject({ from: z.iso.date(), to: z.iso.date(), format: z.enum(["json","csv","pdf"]).default("json"), scope: z.enum(["daily","session"]).default("daily") }).parse(query);
+    const source = await this.school.classAttendanceReport(request.authUser,classSectionId,input.from,input.to,input.scope);
     if (input.format === "json") return source;
     const report: TabularReport = {
       title: `${source.class_name} attendance`, subtitle: `${source.from} to ${source.to} · Saved attendance decisions`,
-      columns: [{ label:"Learner",width:180 }, { label:"Admission ID",width:105 }, { label:"Counted days",width:68 }, { label:"Present",width:60 },
+      columns: [{ label:"Learner",width:180 }, { label:"Admission ID",width:105 }, { label:input.scope === "session" ? "Counted sessions" : "Counted days",width:68 }, { label:"Present",width:60 },
         { label:"Absent",width:60 }, { label:"Late",width:50 }, { label:"Half day",width:60 }, { label:"Excused",width:60 }, { label:"Attendance %",width:90 }],
       rows: source.learners.map(learner => [learner.name,learner.admission_number,learner.total,learner.present,learner.absent,learner.late,
         learner.half_day,learner.excused,learner.percentage]),
-      note: "Excused days are outside the denominator. Late counts as present; half-day counts as half. Missing records are excluded.",
+      note: "Excused records are outside the denominator. Late counts as present; half-day counts as half. Missing records are excluded.",
     };
     const file = `attendance-${input.from}-${input.to}.${input.format}`;
     reply.header("Cache-Control","private, no-store").header("Content-Disposition",`attachment; filename="${file}"`);

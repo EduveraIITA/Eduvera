@@ -270,8 +270,8 @@ function AssetPickerRow({ preset, divider, disabled, canAddRoom, onAdd, drag }: 
 
 const styles = StyleSheet.create({
   picker: { gap: 8, minHeight: 0, flexGrow: 0, flexShrink: 1 },
-  filters: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  search: { flex: 1, minWidth: 0 },
+  filters: { gap: 8 },
+  search: { minWidth: 0 },
   results: { flexGrow: 0, flexShrink: 1, minHeight: 0 },
   groupLabel: { fontSize: 13, lineHeight: 18, fontWeight: '600', paddingHorizontal: 12, marginBottom: 4 },
   row: { minHeight: 44, flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 12, paddingVertical: 8 },

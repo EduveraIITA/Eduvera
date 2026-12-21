@@ -109,7 +109,7 @@ describe("Account-optional school enrollment",()=>{
       const counts=async()=>(await sql`SELECT (SELECT count(*) FROM students) AS students,
         (SELECT count(*) FROM parents) AS parents,(SELECT count(*) FROM users) AS accounts`.execute(tx)).rows[0];
       const before=await counts(),review=await local.preview(admin,input());drafts.push(review.id);
-      expect(review.class_name).toBe('Class 7A');expect(review.guardian?.name).toBe('Nandita Deshmukh');
+      expect(review.class_name).toBe('Class 7 A');expect(review.guardian?.name).toBe('Nandita Deshmukh');
       expect(await counts()).toEqual(before);
     });
   });

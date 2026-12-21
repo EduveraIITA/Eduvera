@@ -39,7 +39,7 @@ export function academicCatalogueRead(schoolId: string) { return `/api/v1/school
 export function academicCatalogueEndpoint(schoolId: string, kind: AcademicCatalogueKind, id?: string) { return `/api/v1/schools/${encodeURIComponent(schoolId)}/catalog/${kind}/${id ? `${id}/` : ''}`; }
 export function academicCatalogueName(kind: AcademicCatalogueKind, row: AcademicCatalogueRow | AcademicCatalogueValues) {
   return kind === 'classes'
-    ? ['cohort_kind' in row && row.cohort_kind === 'coaching_batch' ? '' : 'Class', 'grade' in row ? row.grade : '', 'section' in row ? row.section : ''].filter(Boolean).join(' ')
+    ? ['cohort_kind' in row && row.cohort_kind === 'coaching_batch' || !('grade' in row) || !/^\d+$/.test(String(row.grade ?? "").trim()) ? '' : 'Class', 'grade' in row ? row.grade : '', 'section' in row ? row.section : ''].filter(Boolean).join(' ')
     : String('name' in row ? row.name : '');
 }
 export function academicCatalogueUsage(kind: AcademicCatalogueKind, row?: AcademicCatalogueRow) {

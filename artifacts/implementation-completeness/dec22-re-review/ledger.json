@@ -1,0 +1,236 @@
+{
+  "source": "22 December re-review pasted findings",
+  "baseline": "61ccd71",
+  "findings": [
+    {
+      "id": "F01",
+      "finding": "Dining session 500 and recovery",
+      "status": "verified",
+      "evidence": [
+        "Production SQLSTATE/RLS error req-1bk; migration 419 grants exact runtime roles, no public access; real role RLS proof and dining discard/late retry/accepted replay tests."
+      ]
+    },
+    {
+      "id": "F02",
+      "finding": "Resource loan 500 and recovery",
+      "status": "verified",
+      "evidence": [
+        "Production SQLSTATE/RLS error req-1df/req-1d7; real non-owner read/write proof and resource loan HTTP and owner lifecycle tests."
+      ]
+    },
+    {
+      "id": "F03",
+      "finding": "Resource equipment detail exact link and retirement",
+      "status": "implemented",
+      "evidence": [
+        "Exact holding resolves its authorized campus; explicit unavailable error for missing source; existing retirement preserves inventory and loan history, no hard delete of historical records."
+      ]
+    },
+    {
+      "id": "F04",
+      "finding": "Assistant entry and feature access",
+      "status": "retained_scope",
+      "evidence": [
+        "Actual Expo conversation route now renders clear paused Assistant screen. Existing documented beta deferral remains; no active provider enablement."
+      ]
+    },
+    {
+      "id": "F05",
+      "finding": "Academic year prepared term activation",
+      "status": "implemented",
+      "evidence": [
+        "Prepared future terms explicitly stay inactive; after preparation the owner can activate the exact term through Academic structure."
+      ]
+    },
+    {
+      "id": "F06",
+      "finding": "Overlapping activity scheduling conflicts",
+      "status": "verified",
+      "evidence": [
+        "Canonical class claims cover explicit class groups and empty enrollments; conflict tests and unified planning integration pass."
+      ]
+    },
+    {
+      "id": "F07",
+      "finding": "Timetable month and calendar time grid",
+      "status": "implemented",
+      "evidence": [
+        "Native shared timed week/day grid; Month calendar links use contributed authorized Calendar access and published session overlay.",
+        "Actual week calendar rendered time-axis and dated session cards in browser. All-day entries collapse when crowded."
+      ]
+    },
+    {
+      "id": "F08",
+      "finding": "Attendance percentages, pre-session and export",
+      "status": "implemented",
+      "evidence": [
+        "Class summary and individual percentages with daily/session scope, exact CSV/PDF export and daily paper register; scheduled academic attendance already opens on selected day; event/exam physical observations retain start windows."
+      ]
+    },
+    {
+      "id": "F09",
+      "finding": "Assessment cycle deletion and report PDF/share",
+      "status": "retained_scope",
+      "evidence": [
+        "Existing approved Assessment cycle Archive and publication PDF/print controls preserved; clearer release navigation/copy. No report packet exists until release publication; historical cycles remain traceable."
+      ]
+    },
+    {
+      "id": "F10",
+      "finding": "Guardian label, person retirement and records filters",
+      "status": "verified",
+      "evidence": [
+        "Descriptive guardian chip and CSV mapping migration; current class, term and enrollment filters; existing unused-person archival preserves canonical identity.",
+        "Actual local demo browser at 1280\u00d7800 and 375\u00d7812; class-filter results checked, mobile Promote a class reachable above dock. Screenshots retained."
+      ]
+    },
+    {
+      "id": "F11",
+      "finding": "Event organizer and departure collector names",
+      "status": "implemented",
+      "evidence": [
+        "Canonical current endpoint display names for organizer and collector; event catalogue tests and source lookups."
+      ]
+    },
+    {
+      "id": "F12",
+      "finding": "Departure stops edit/remove",
+      "status": "verified",
+      "evidence": [
+        "Editable/removable unused stops in the exact route revision and accepted receipt; assigned or dated-trip stops retained; transport route integration passes."
+      ]
+    },
+    {
+      "id": "F13",
+      "finding": "Planned/walk-in visit connection and navigation",
+      "status": "verified",
+      "evidence": [
+        "Planned visits appear on gate operator surface with explicit pass arrival route; early Back navigation; existing gate visitor HTTP desk-to-host-to-desk workflow passes. Planned visit and walk-in have different source lifecycles."
+      ]
+    },
+    {
+      "id": "F14",
+      "finding": "Fees onboarding",
+      "status": "implemented",
+      "evidence": [
+        "Fees capability visible alongside other options instead of nested disclosure."
+      ]
+    },
+    {
+      "id": "F15",
+      "finding": "Payment and leave authority setup",
+      "status": "retained_scope",
+      "evidence": [
+        "Leave route alias corrected; finance/leave authorization retains source-backed separate reviewer where institution has not independently established authority. Existing adoption and confirmation flows verified with owner tests."
+      ]
+    },
+    {
+      "id": "F16",
+      "finding": "Telegram setup",
+      "status": "retained_scope",
+      "evidence": [
+        "Telegram connection status clarifies service setup. Bot credentials/webhook are global service configuration, currently unavailable; no tenant admin secret editor."
+      ]
+    },
+    {
+      "id": "F17",
+      "finding": "Residential outings",
+      "status": "verified",
+      "evidence": [
+        "Residential outing reviewer empty state identifies guardian initiation in Departure; real approved/declined/return lifecycle tests pass."
+      ]
+    },
+    {
+      "id": "F18",
+      "finding": "Dining menu input",
+      "status": "implemented",
+      "evidence": [
+        "Structured per-menu-item authoring replaces textarea, preserving the current owner text contract."
+      ]
+    },
+    {
+      "id": "F19",
+      "finding": "Branded root 404",
+      "status": "verified",
+      "evidence": [
+        "Browser-navigation HTML 404 with safe return link; API remains JSON 404. Local HTTP proof."
+      ]
+    },
+    {
+      "id": "U01",
+      "finding": "Dropdown double chevrons",
+      "status": "implemented",
+      "evidence": [
+        "One native web select arrow; custom caret on native."
+      ]
+    },
+    {
+      "id": "U02",
+      "finding": "Desktop shell viewport",
+      "status": "verified",
+      "evidence": [
+        "Responsive desktop sidebar uses measured shell width on web.",
+        "Actual local demo browser at 1280\u00d7800 and 375\u00d7812; class-filter results checked, mobile Promote a class reachable above dock. Screenshots retained."
+      ]
+    },
+    {
+      "id": "U03",
+      "finding": "Mobile bottom bar overlap",
+      "status": "verified",
+      "evidence": [
+        "Bottom navigation in measured layout flow; native form insets retained.",
+        "Actual local demo browser at 1280\u00d7800 and 375\u00d7812; class-filter results checked, mobile Promote a class reachable above dock. Screenshots retained."
+      ]
+    },
+    {
+      "id": "U04",
+      "finding": "Contextual Back label",
+      "status": "implemented",
+      "evidence": [
+        "Header self-reference normalized to destination, long narrow labels use accessible Back; schedule settings and reports return owners."
+      ]
+    },
+    {
+      "id": "U05",
+      "finding": "Grade, class, dining copy and timezone",
+      "status": "verified",
+      "evidence": [
+        "Classification labels normalized in canonical SQL and chat titles; timezone alias normalized on visible fields; Dining duplicate mode label removed; label and attendance tests pass."
+      ]
+    },
+    {
+      "id": "U06",
+      "finding": "Fee singular copy and stale banners",
+      "status": "implemented",
+      "evidence": [
+        "Fee quantity singular and refund confirmation scoped to invoice action."
+      ]
+    },
+    {
+      "id": "U07",
+      "finding": "Care and event transient banners",
+      "status": "implemented",
+      "evidence": [
+        "Care refresh and retained event banner follow actual loading/action state."
+      ]
+    },
+    {
+      "id": "U08",
+      "finding": "Sidebar, map search and accommodation layout",
+      "status": "implemented",
+      "evidence": [
+        "Sidebar compact footer spacing, map search full width and separate draft status, Assign room alignment."
+      ]
+    }
+  ],
+  "verification": {
+    "mobile_suite": "2512 passed (final)",
+    "backend_fast": "636 passed (98 files)",
+    "domain_focus": "93 passed of 94 initially; stale baseline class formatting expectation corrected; 35 passed on focused rerun, plus 8 gate tests passed after accounting for already delivered event",
+    "secondary": "56 passed with local seed-dependent legacy events suite unavailable, plus 29 passed on secondary rerun; corrected canonical label expectations",
+    "production_role_check": "rls-non-owner-check.txt",
+    "migration": "419, 420, 421 applied to isolated DB",
+    "release": "pending",
+    "visual": "records-desktop.jpg, records-mobile.jpg, records-mobile-bottom.jpg, calendar-week-mobile.jpg (isolated synthetic demo)"
+  }
+}

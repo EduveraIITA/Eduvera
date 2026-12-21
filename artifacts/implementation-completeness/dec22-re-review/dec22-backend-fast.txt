@@ -1,0 +1,12 @@
+ ✓ test/campus-model-temporal-runtime.migration.test.ts (3 tests) 1ms
+ ✓ test/timetable-curriculum-ownership.migration.test.ts (2 tests) 1ms
+ ✓ test/activation-operations-convergence.test.ts (2 tests) 2ms
+ ✓ test/campus-event-finance-realtime.migration.test.ts (2 tests) 2ms
+ ✓ test/work-type-origin-integrity.migration.test.ts (2 tests) 2ms
+ ✓ test/role-duty-planning.migration.test.ts (2 tests) 1ms
+
+ Test Files  98 passed (98)
+      Tests  636 passed (636)
+   Start at  02:55:58
+   Duration  30.12s (transform 7.24s, setup 0ms, collect 36.52s, tests 3.98s, environment 10ms, prepare 4.55s)
+

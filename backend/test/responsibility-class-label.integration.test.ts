@@ -41,7 +41,7 @@ describe.skipIf(!isolated)('responsibility class label upgrade', () => {
       const labels = async () => (await client.query("SELECT domain_id,label FROM campus_model_entities WHERE school_id=$1 AND domain='academic_structure' AND environment_namespace_id='live:'||$1::text", [school])).rows;
       expect(await labels()).toEqual(expect.arrayContaining([
         expect.objectContaining({ domain_id: id('JEE Dropper'), label: 'JEE Dropper Batch A' }),
-        expect.objectContaining({ domain_id: id('Grade 10'), label: 'Class Grade 10 A' }),
+        expect.objectContaining({ domain_id: id('Grade 10'), label: 'Grade 10 A' }),
         expect.objectContaining({ domain_id: id('Custom'), label: 'Class CustomB' }),
         expect.objectContaining({ domain_id: id('Named'), label: 'My custom name' }),
       ]));

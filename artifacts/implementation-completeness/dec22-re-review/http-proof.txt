@@ -1,0 +1,2 @@
+browser 404: 404 text/html; charset=utf-8
+api 404: 404 application/json; charset=utf-8

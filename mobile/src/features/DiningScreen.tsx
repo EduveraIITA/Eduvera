@@ -1,3 +1,5 @@
+import { workspaceTimeZoneLabel } from '../lib/workspace-labels';
+import { DiningMenuInput } from './DiningMenuInput';
 import { DiningParticipation } from './DiningParticipation';
 import { useInstitutionCalendarPreferences } from '../lib/use-institution-calendar-preferences';
 import { ScreenBack, useCampusNavigation, useScreenExitGuard } from '../ui/BackNavigation';
@@ -118,7 +120,7 @@ function DiningList({ root, params, change, onNavigate, write, to }: { root: str
       : view === 'today' && time.pending ? <Loading label="Checking the campus date…" />
       : view === 'today' && (!today || time.error) ? <Empty title="The campus date could not be confirmed" message={time.error} onRetry={() => void time.retry()} /> : selected.isPending ? <Loading /> : selected.error ? <Empty title="Dining could not be loaded" message={selected.error.message} onRetry={() => { void selected.refetch(); }} /> : view === 'today' ? <>
       {availability.data?.warnings?.map(warning => <Notice key={`${warning.plan_id}:${warning.local_date}`} tone="warning" message={`Published dining hours need clock-time review for ${warning.local_date}.`} />)}
-      {availability.data?.items.length ? <ListGroup><View style={{ paddingHorizontal: 16 }}>{availability.data.items.map((item, index) => <Row key={item.id} variant="plain" separator={index > 0} title={`${item.label} · ${item.service_name}`} detail={`${domainDate(item.starts_at, item.timezone, locale)} – ${domainDate(item.ends_at, item.timezone, locale)} · ${item.timezone}${item.space_label ? `\n${item.space_label}` : ''}${item.menu_text ? `\n${item.menu_text}` : ''}`} status={state(item.state)} icon="dining" onPress={() => onNavigate(diningAvailabilityHref(item, to) ?? item.href)} />)}</View></ListGroup> : <><Empty title="No published service for this date" message="Browse dining services to find their menus and serving hours." /><ControlButton title="Browse services" kind="primary" onPress={() => change({ view: 'services', page: undefined })} /></>}
+      {availability.data?.items.length ? <ListGroup><View style={{ paddingHorizontal: 16 }}>{availability.data.items.map((item, index) => <Row key={item.id} variant="plain" separator={index > 0} title={`${item.label} · ${item.service_name}`} detail={`${domainDate(item.starts_at, item.timezone, locale)} – ${domainDate(item.ends_at, item.timezone, locale)} · ${workspaceTimeZoneLabel(item.timezone)}${item.space_label ? `\n${item.space_label}` : ''}${item.menu_text ? `\n${item.menu_text}` : ''}`} status={state(item.state)} icon="dining" onPress={() => onNavigate(diningAvailabilityHref(item, to) ?? item.href)} />)}</View></ListGroup> : <><Empty title="No published service for this date" message="Browse dining services to find their menus and serving hours." /><ControlButton title="Browse services" kind="primary" onPress={() => change({ view: 'services', page: undefined })} /></>}
     </> : list.data?.services.length ? <ListGroup><View style={{ paddingHorizontal: 16 }}>{list.data.services.map((service, index) => <Row key={service.id} variant="plain" separator={index > 0} title={service.name} detail={`${service.place?.label ?? service.coordinator.label}\n${service.menu_mode === 'reference' || service.operations_mode === 'reference' ? 'Includes existing-system reference' : 'Operated here'}`} status={service.active ? 'Active' : 'Inactive'} icon="dining" onPress={() => change({ service_id: service.id })} />)}</View></ListGroup> : <Empty title={search ? 'No matching services' : 'Start with one service'} message="Operate a canteen, lunch club or mess here, or retain an existing-system reference." />}
     <DomainPages page={page} hasMore={hasMore} onChange={page => change({ page: String(page) })} />
   </>;
@@ -137,8 +139,7 @@ function ServiceView({ root, service, write, historyPage, servicePage, change, t
     <Facts items={[
       { label: 'Status', value: service.active ? 'Active' : 'Inactive' }, { label: 'Place', value: service.place?.label ?? 'Chosen per date' },
       { label: 'Coordinator', value: service.coordinator.label },
-      { label: 'Menus', value: service.menu_mode === 'native' ? 'ThatCampus' : 'Existing system' },
-      { label: 'Serving', value: service.operations_mode === 'native' ? 'ThatCampus' : 'Existing system' },
+      ...(service.menu_mode === service.operations_mode ? [{label:'Service records',value:service.menu_mode==='native'?'Managed here':'Existing system'}] : [{label:'Menus',value:service.menu_mode==='native'?'Managed here':'Existing system'},{label:'Serving',value:service.operations_mode==='native'?'Managed here':'Existing system'}]),
     ]} />
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{service.allowed_actions.includes('create_session') ? <ControlButton title="Plan menu & date" kind="primary" disabled={write.locked} onPress={() => change({ action: 'new_session' })} /> : null}{service.allowed_actions.includes('edit') ? <ControlButton title="Edit service" kind="secondary" disabled={write.locked} onPress={() => change({ action: 'edit_service' })} /> : null}</View>
     {service.source ? <Section title="Existing system"><DomainText>{service.source.label ?? 'Recorded source'}{service.source.reference ? ` · ${service.source.reference}` : ''}</DomainText><DomainText>This is a reference, with no live sync.</DomainText>{service.source.url?.startsWith('https://') ? <Button title="Open existing system" kind="secondary" onPress={() => { void openSource(); }} /> : null}</Section> : null}
@@ -239,7 +240,7 @@ function SessionForm({ root, service, write, accepted }: { root: string; service
       onChange={value => { editedTimes.current = true; setEnd(value); setEndFold(''); }}
       timezone={timezone} fold={endFold} onFold={setEndFold} disabled={write.locked} />
     <ControlButton title={`Responsible operator · ${operator.label}`} disabled={write.locked} onPress={() => setPicking('people')} />
-    {service.menu_mode === 'native' ? <Field label="Menu" value={menu} onChangeText={setMenu} maxLength={4000} multiline editable={!write.locked} />
+    {service.menu_mode === 'native' ? <DiningMenuInput value={menu} onChange={setMenu} disabled={write.locked} />
       : <DomainText>Menus stay in the existing system. This date records serving availability only.</DomainText>}
     <Notice message="This saves a draft for review. Publication does not open serving or reserve a venue." />
     {time.error || (!timezone && place) ? <Notice tone="warning" message={time.error || 'Select a current serving place to confirm its time zone.'} /> : null}
@@ -319,8 +320,7 @@ function SessionView({ root, session, write, accepted, readError, onRetry, histo
           <OperationsTimeField now={clock.now} label="Serving ends" value={end}
             onChange={value => { setEnd(value); setConfirmed(false); }} disabled={locked} />
         </>}
-        {basis.menu_mode === 'native' ? <Field label="Menu" value={menu}
-          onChangeText={value => { setMenu(value); setConfirmed(false); }} multiline editable={!locked} maxLength={4000} /> : null}
+        {basis.menu_mode === 'native' ? <DiningMenuInput value={menu} onChange={value => { setMenu(value); setConfirmed(false); }} disabled={locked} /> : null}
       </> : null}
       {counting ? <><Field label="Cumulative meals served" value={count} onChangeText={value => { setCount(value); setConfirmed(false); }} editable={!locked} keyboardType="number-pad" /><OperationsTimeField now={clock.now} label="Observed at" value={observed} maximumDate={clock.now ? new Date(clock.now) : undefined} onChange={value => { setObserved(value); setConfirmed(false); }} disabled={locked || !clock.now} /><Notice message="Record the total for this date, rather than additional meals. A correction retains the earlier count receipt." /></> : null}
       {action === 'report_issue' ? <><Button title={`Shortage handler · ${person.label}`} kind="secondary" disabled={locked} onPress={() => setPicking(true)} />{picking ? <DiningChoices root={root} kind="people" context={{ session_id: session.id }} write={write} onClose={() => setPicking(false)} onSelected={next => { setPerson(next); setConfirmed(false); setPicking(false); }} /> : null}</> : null}

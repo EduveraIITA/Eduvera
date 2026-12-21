@@ -23,6 +23,7 @@ export function CareScreen(props: Props) {
   if (query.isPending) return <Page title="Student care"><Loading /></Page>;
   if (!manifest) return <Page title="Student care"><Empty title="Care access could not be confirmed" message={query.error?.message} onRetry={() => void query.refetch()} /></Page>;
   const concerns = manifest.areas.find(area => area.key === 'care')?.surfaces.find(surface => surface.key === 'concerns' && surface.href.split('?')[0] === '/areas/care/concerns');
+  if (!concerns && query.isFetching) return <Page title="Student care"><Loading /></Page>;
   if (!concerns) return <Page title="Student care"><Empty title="Protected care is unavailable in this workspace" /></Page>;
   const canReviewReports = concerns.capabilities.some(capability => capability === 'safeguarding.review' || capability === 'safeguarding.manage');
   return <CareWorkspaceScope key={session.scopeKey} {...props} schoolId={session.schoolId} scopeKey={session.scopeKey} campusName={manifest.context.institution_label ?? undefined} timeZone={manifest.context.time_zone ?? ''} virtualNow={manifest.context.environment.virtual_now} capabilityAvailable={!query.isError} canReviewReports={canReviewReports} retryCapability={() => void query.refetch()} />;

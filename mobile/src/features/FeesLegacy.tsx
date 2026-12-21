@@ -45,7 +45,7 @@ export function FeesManualReceipt({ schoolId, invoice, href, disabled, onRecorde
   </Disclosure>;
 }
 export function FeesRefund({schoolId,invoice,href,disabled,onRecorded}:{schoolId:string;invoice:Invoice;href:string;disabled:boolean;onRecorded():void}) {
-  const writer=useSetupCommand(schoolId,href);
+  const writer=useSetupCommand(schoolId,`${href}#refund:${invoice.id}`);
   const [amount,setAmount]=useState(''),[method,setMethod]=useState('bank_transfer'),[reference,setReference]=useState(''),[reason,setReason]=useState(''),[confirmed,setConfirmed]=useState(false),[error,setError]=useState('');
   const locked=disabled||writer.locked;
   if(!invoice.can_correct||invoice.refund_due_paise<=0)return null;

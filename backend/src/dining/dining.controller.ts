@@ -266,6 +266,11 @@ export class DiningController {
       r.body,
     );
   }
+  @Post("retained-writes/:sourceId/:key/discard") @HttpCode(200)
+  discardWrite(@Req() r: AuthenticatedRequest, @Param("schoolId") school: string,
+    @Param("sourceId") sourceId: string, @Param("key") key: string) {
+    return this.dining.discardWrite(r.authUser, z.uuid().parse(school), z.uuid().parse(sourceId), z.uuid().parse(key));
+  }
   @Get("confirmation") confirmation(
     @Req() r: AuthenticatedRequest,
     @Param("schoolId") s: string,

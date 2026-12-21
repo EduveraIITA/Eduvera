@@ -80,6 +80,16 @@ export class ApiExceptionFilter implements ExceptionFilter {
       request.log.error({ err: exception, requestId: request.requestId }, "Unhandled request error");
     }
 
+    // A browser navigation to an unknown app route deserves a human-readable
+    // error. API, asset and machine callers retain their normal response.
+    const path = request.url.split('?', 1)[0] ?? '/';
+    if (status === HttpStatus.NOT_FOUND && (request.method === 'GET' || request.method === 'HEAD')
+      && request.headers.accept?.includes('text/html') && !/^\/(?:api|assets|_expo|skia)(?:\/|$)/.test(path) && !/\.[a-z0-9]+$/i.test(path)) {
+      void reply.status(404).type('text/html; charset=utf-8').header('Cache-Control', 'no-store').send(`<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Page unavailable · ThatCampus</title><link rel="icon" href="/favicon.png"><style>html{color-scheme:light dark}body{font:16px system-ui,sans-serif;margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;box-sizing:border-box;background:Canvas;color:CanvasText}main{max-width:420px}h1{font-size:32px;line-height:1.2;letter-spacing:-.5px}p{line-height:1.6}a{display:inline-block;background:#2458bd;color:#fff;text-decoration:none;padding:14px 22px;border-radius:12px;font-weight:600}a:focus-visible{outline:3px solid #5599ff;outline-offset:4px}</style></head><body><main><strong>ThatCampus</strong><h1>Page unavailable</h1><p>The page may have moved or the address may be incorrect.</p><a href="/">Return to ThatCampus</a></main></body></html>`);
+      return;
+    }
+
     void reply.status(status).send({
       error: {
         status,

@@ -271,7 +271,12 @@ export function BackNavigationProvider({ children }: React.PropsWithChildren) {
     const visible = !!declaration?.onPress || !!actual || !!declaration?.fallbackHref && !sameCampusHref(declaration.fallbackHref,entry?.href ?? m.href) || !!fallback;
     const custom = !!declaration?.onPress || !!declaration?.preferFallback || !actual || !!origin && origin.key !== previous?.key;
     const useDeclaredTitle = declaration?.onPress || declaration?.preferFallback || declaration?.titleWhenReturningToFallback && !!declaration.fallbackHref && !!actual && sameCampusHref(actual.href, declaration.fallbackHref);
-    return { hasOrigin: !!actual, visible, label: useDeclaredTitle ? declaration?.title || 'Back' : actual ? entry?.originTitle || actual.title || campusOwnerTitle(actual.href) : declaration?.title || fallback?.title || 'Back', disabled: !!m.tabChange || !!declaration?.disabled || matchingGuards(key).some(item => item.blocked) || Platform.OS === 'web' && browser.pending && !browserEntry(), custom, onPress: () => requestBack(key) };
+    const rawLabel = useDeclaredTitle ? declaration?.title || 'Back' : actual ? entry?.originTitle || actual.title || campusOwnerTitle(actual.href) : declaration?.title || fallback?.title || 'Back';
+    const plainTitle = (value: string | undefined) => value?.replace(/^Back to\s+/i, '').trim().toLowerCase();
+    const destinationHref = useDeclaredTitle ? declaration?.fallbackHref : actual?.href ?? declaration?.fallbackHref ?? fallback?.href;
+    const ownerLabel = destinationHref ? campusOwnerTitle(destinationHref) : 'Back';
+    const label = plainTitle(rawLabel) === plainTitle(entry?.title) ? (plainTitle(ownerLabel) === plainTitle(entry?.title) ? 'Back' : ownerLabel) : rawLabel;
+    return { hasOrigin: !!actual, visible, label, disabled: !!m.tabChange || !!declaration?.disabled || matchingGuards(key).some(item => item.blocked) || Platform.OS === 'web' && browser.pending && !browserEntry(), custom, onPress: () => requestBack(key) };
   };
   const configurationSnapshot = (caller: string, scope: string): TabConfigurationSnapshot | null => {
     const m = model.current, key = focusedCampusRoute(m.state)?.key;

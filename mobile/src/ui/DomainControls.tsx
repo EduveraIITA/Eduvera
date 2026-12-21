@@ -63,13 +63,12 @@ export function ChoiceMenu({ label, placeholder = label, value, options, onChang
     onChange: (event: { target: { value: string } }) => choose(event.target.value),
     onFocus: variant === 'surface' ? () => setFocused(true) : undefined,
     onBlur: variant === 'surface' ? () => setFocused(false) : undefined,
-    style: { width: showLabel ? '100%' : undefined, maxWidth: '100%', minWidth: 72, minHeight: 44, padding: '8px 44px 8px 16px', appearance: 'none', WebkitAppearance: 'none', MozAppearance: 'none', boxSizing: 'border-box', border: `1px solid ${variant === 'surface' ? 'transparent' : colors.border}`, borderRadius: 16, backgroundColor: colors.row, color: colors.ink, fontSize: 16, fontFamily: 'inherit', colorScheme: dark ? 'dark' : 'light', outline: variant === 'surface' && focused ? `2px solid ${colors.link}` : undefined, outlineOffset: variant === 'surface' && focused ? 2 : undefined,
-      ...(wrapSelectedLabel ? { position: 'absolute', inset: 0, width: '100%', height: '100%', color: 'transparent' } : {}),
+    style: { width: showLabel ? '100%' : undefined, maxWidth: '100%', minWidth: 72, minHeight: 42, padding: '8px 20px 8px 15px', appearance: 'auto', boxSizing: 'border-box', border: 'none', borderRadius: 15, backgroundColor: 'transparent', color: colors.ink, fontSize: 16, fontFamily: 'inherit', colorScheme: dark ? 'dark' : 'light', outline: variant === 'surface' && focused ? `2px solid ${colors.link}` : undefined, outlineOffset: variant === 'surface' && focused ? 2 : undefined,
+      ...(wrapSelectedLabel ? { position: 'absolute', top: 0, bottom: 0, left: 0, width: 'calc(100% - 12px)', height: '100%', color: 'transparent' } : {}),
     } }, [!selected ? createElement('option', { key: 'placeholder', value: '', disabled: true, style: wrapSelectedLabel ? { color: colors.ink } : undefined }, placeholder) : null, ...options.map(option => createElement('option', { key: option.value, value: option.value, style: wrapSelectedLabel ? { color: colors.ink } : undefined }, optionLabel(option)))]);
-    const field = <View style={{ position: 'relative', alignSelf: showLabel || wrapSelectedLabel ? 'stretch' : 'flex-start', maxWidth: '100%' }}>
+    const field = <View style={{ position: 'relative', alignSelf: showLabel || wrapSelectedLabel ? 'stretch' : 'flex-start', maxWidth: '100%', paddingRight: 12, backgroundColor: colors.row, borderRadius: 16, borderWidth: 1, borderColor: variant === 'surface' ? 'transparent' : colors.border }}>
       {select}
       {wrapSelectedLabel ? createElement('span', { 'aria-hidden': true, style: { pointerEvents: 'none', position: 'relative', color: colors.ink, opacity: disabled ? .6 : 1, padding: '11px 44px 11px 16px', lineHeight: '22px', fontSize: 16, overflowWrap: 'anywhere' } }, selected ? optionLabel(selected) : placeholder) : null}
-      <View pointerEvents="none" style={{ position: 'absolute', right: 16, top: 0, bottom: 0, justifyContent: 'center' }}><CaretDownIcon color={colors.muted} size={16} /></View>
     </View>;
     return showLabel ? <View style={{ gap: 6 }}>{createElement('label', { htmlFor: inputId, style: { color: colors.ink, fontSize: 14, fontWeight: 600 } }, label)}{field}</View> : field;
   }

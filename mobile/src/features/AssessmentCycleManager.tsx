@@ -52,7 +52,7 @@ export function AssessmentCycleManager({ schoolId, href, cycle, readError, onNav
       <ControlButton title="Cancel" disabled={writer.busy} onPress={() => setEditing(false)} />
     </Section> : null}
     {archiving ? <Section title="Archive cycle">
-      <Notice message="All open assessments must finish or be cancelled. Published results and the cycle's history remain available." />
+      <Notice message="Archive closes this cycle and preserves its history. Open assessments must finish or be cancelled first." />
       <Field label="Reason" placeholder="e.g. Assessment period complete" value={reason} onChangeText={setReason} editable={!locked} maxLength={500} />
       <Button title="Archive cycle" kind="secondary" disabled={locked || reason.trim().length<3} onPress={() => submit('archive')} />
       <ControlButton title="Keep cycle" disabled={writer.busy} onPress={() => {setArchiving(false);setReason('');}} />

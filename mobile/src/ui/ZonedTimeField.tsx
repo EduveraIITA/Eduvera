@@ -5,6 +5,7 @@ import { ClockField } from './ClockField';
 import { ChoiceMenu } from './DomainControls';
 import { TemporalField } from './TemporalField';
 import { useTheme } from './theme';
+import { workspaceTimeZoneLabel } from '../lib/workspace-labels';
 import { themeRadii } from './theme-tokens';
 
 type ZonedTimeFieldProps = {
@@ -41,7 +42,7 @@ export function ZonedTimeField({
       { value: 'earlier', label: 'Earlier occurrence' },
       { value: 'later', label: 'Later occurrence' },
     ]} onChange={onFold} disabled={disabled} /> : null}
-    {timezone ? <Text style={{ color: colors.muted, fontSize: 14, lineHeight: 21 }}>{clockLabel === 'Campus time' && timezone === 'UTC' ? 'Time zone' : clockLabel} · {timezone}</Text> : null}
+    {timezone ? <Text style={{ color: colors.muted, fontSize: 14, lineHeight: 21 }}>{clockLabel === 'Campus time' && timezone === 'UTC' ? 'Time zone' : clockLabel} · {workspaceTimeZoneLabel(timezone)}</Text> : null}
   </View>;
 }
 

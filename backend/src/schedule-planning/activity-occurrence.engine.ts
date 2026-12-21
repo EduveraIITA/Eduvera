@@ -38,6 +38,13 @@ export function activityOccurrenceId(school: string, source: string, reference: 
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
 
+/** A declared whole-class context reserves the class even before enrollment.
+ * Course offerings retain their own person-based claims, allowing legitimate
+ * disjoint electives and lab batches. Explicit whole-class groups also claim it. */
+function classClaims(occurrence: ActivityOccurrence): string[] {
+  return [...new Set([...(occurrence.class_claim_ids ?? []),
+    ...(occurrence.context_kind === 'academic_class' && occurrence.context_ref && !occurrence.offering_id ? [occurrence.context_ref] : [])])];
+}
 export function occurrenceConflict(a: ActivityOccurrence, b: ActivityOccurrence) {
   if (a.id === b.id || a.state !== 'expected' || b.state !== 'expected'
     || a.starts_at >= b.ends_at || b.starts_at >= a.ends_at) return null;
@@ -45,6 +52,8 @@ export function occurrenceConflict(a: ActivityOccurrence, b: ActivityOccurrence)
   const person = b.participants.find(candidate => candidate.requirement === 'required' && people.has(candidate.person_id));
   if (person) return { kind: 'person', person_id: person.person_id, label: person.label };
   if (a.space_id && a.space_id === b.space_id) return { kind: 'space', space_id: a.space_id, label: a.space_label ?? 'Selected place' };
+  const classId = classClaims(b).find(id => classClaims(a).includes(id));
+  if (classId) return { kind: 'class', class_section_id: classId, label: 'The selected class' };
   return null;
 }
 
@@ -55,7 +64,7 @@ export function firstOccurrenceConflict(proposed: ActivityOccurrence[], existing
   const combined=new Map([...existing,...proposed].filter(occurrence=>occurrence.state==='expected').map(occurrence=>[occurrence.id,occurrence]));
   const ordered=[...combined.values()].sort((left,right)=>left.starts_at.localeCompare(right.starts_at)||left.id.localeCompare(right.id));
   const keys=(occurrence:ActivityOccurrence)=>[...occurrence.participants.filter(person=>person.requirement==='required').map(person=>`person:${person.person_id}`),
-    ...(occurrence.space_id?[`space:${occurrence.space_id}`]:[])];
+    ...(occurrence.space_id?[`space:${occurrence.space_id}`]:[]),...classClaims(occurrence).map(id=>`class:${id}`)];
   const claims=new Map<string,Set<ActivityOccurrence>>();
   let active:ActivityOccurrence[]=[];
   for(const occurrence of ordered){
@@ -112,6 +121,8 @@ function scheduledOccurrenceSource(schoolId:string,from:string,until:string,incl
           version.attendance_mode,
           CASE WHEN version.class_section_id IS NULL THEN 'activity' ELSE 'academic_class' END AS context_kind,
           version.class_section_id AS context_ref,version.term_id,period.subject_id,
+          ARRAY(SELECT selected.group_id FROM schedule_plan_groups selected
+            WHERE selected.school_id=version.school_id AND selected.version_id=version.id AND selected.group_kind='class') AS class_claim_ids,
           period.teacher_user_id AS scheduled_teacher_id,NULL::uuid AS teacher_person_id,period.period_number,
           CASE WHEN (version.state='cancelled' AND ((day::date+period.starts_at) AT TIME ZONE version.activity_timezone)>=version.cancelled_at)
             OR EXISTS(SELECT 1 FROM schedule_plan_supersessions supersession WHERE supersession.previous_version_id=version.id
@@ -144,7 +155,7 @@ function scheduledOccurrenceSource(schoolId:string,from:string,until:string,incl
           COALESCE(schedule.operating_timezone,school.timezone) AS timezone,schedule.space_id,space.name AS space_label,
           CASE WHEN rules.attendance_academic_mode='none' OR schedule.slot_type<>'class' THEN 'none' ELSE 'roll_call' END AS attendance_mode,
           'academic_class'::text AS context_kind,schedule.class_section_id AS context_ref,
-          schedule.term_id,schedule.subject_id,schedule.teacher_user_id AS scheduled_teacher_id,schedule.teacher_person_id,schedule.period_number,
+          schedule.term_id,schedule.subject_id,ARRAY[]::uuid[] AS class_claim_ids,schedule.teacher_user_id AS scheduled_teacher_id,schedule.teacher_person_id,schedule.period_number,
           CASE WHEN schedule.cancelled THEN 'cancelled' ELSE 'expected' END AS state,1 AS revision,
           NULL::uuid AS recorder_person_id,NULL::uuid AS reviewer_person_id,
           schedule.operating_timezone IS NULL AND (
@@ -164,11 +175,11 @@ function scheduledOccurrenceSource(schoolId:string,from:string,until:string,incl
       )
       SELECT ${schoolId}::uuid AS school_id,combined.* FROM (
         SELECT activity_id,plan_version_id,offering_id,period_id,source,source_ref,source_revision,title,purpose,local_date,starts_at,ends_at,timezone,
-          space_id,space_label,attendance_mode,context_kind,context_ref,term_id,subject_id,scheduled_teacher_id,teacher_person_id,period_number,state,revision,
+          space_id,space_label,attendance_mode,context_kind,context_ref,term_id,subject_id,class_claim_ids,scheduled_teacher_id,teacher_person_id,period_number,state,revision,
           recorder_person_id,reviewer_person_id,location_kind,location_label,location_url,gap FROM activity
         ${skipAcademic ? sql`` : sql`UNION ALL
         SELECT activity_id,plan_version_id,offering_id,period_id,source,source_ref,source_revision,title,purpose,local_date,starts_at,ends_at,timezone,
-          space_id,space_label,attendance_mode,context_kind,context_ref,term_id,subject_id,scheduled_teacher_id,teacher_person_id,period_number,state,revision,
+          space_id,space_label,attendance_mode,context_kind,context_ref,term_id,subject_id,class_claim_ids,scheduled_teacher_id,teacher_person_id,period_number,state,revision,
           recorder_person_id,reviewer_person_id,location_kind,location_label,location_url,gap FROM academic`}
       ) combined
       WHERE ends_at>(${from}::date::timestamp AT TIME ZONE timezone)

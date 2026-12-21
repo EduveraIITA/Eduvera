@@ -89,6 +89,7 @@ export interface ActivityOccurrence {
   title: string; purpose: string; local_date: string; starts_at: string; ends_at: string;
   timezone: string; space_id: string | null; space_label?: string | null;
   attendance_mode: 'none' | 'roll_call'; context_kind: 'activity' | 'academic_class' | 'event' | 'examination';
+  class_claim_ids?: string[];
   context_ref: string | null; term_id: string | null; subject_id: string | null;
   scheduled_teacher_id: string | null; period_number: number | null;
   state: 'expected' | 'cancelled'; revision: number;

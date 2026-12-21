@@ -765,9 +765,9 @@ describe.skipIf(!enabled)("one person-based participation lifecycle with real Po
         WHERE school_id=${schoolId}::uuid AND id=${classId}::uuid`.execute(db);
       await sql`UPDATE schedule_activity_occurrences SET title='Class Grade 10A daily attendance'
         WHERE school_id=${schoolId}::uuid AND id=${row.occurrence_id}::uuid`.execute(db);
-      expect((await service.detail(user,schoolId,row.id)).register.title).toBe('Class Grade 10 A daily attendance');
+      expect((await service.detail(user,schoolId,row.id)).register.title).toBe('Grade 10 A daily attendance');
       expect((await workspace.list(user,schoolId,{date:today,page_size:8,projection_only:'1'})).registers.find(item => item.id === row.id)?.title)
-        .toBe('Class Grade 10 A daily attendance');
+        .toBe('Grade 10 A daily attendance');
 
       if (process.env.SIMULATION_ATTENDANCE_QUEUE_TEST_TARGET_URL) {
         const sourceUrl = requireIsolatedTestDatabaseUrl(process.env.DATABASE_URL);
@@ -786,7 +786,7 @@ describe.skipIf(!enabled)("one person-based participation lifecycle with real Po
           await sql`UPDATE class_sections SET grade='Changed in Live' WHERE school_id=${schoolId}::uuid AND id=${classId}::uuid`.execute(db);
           expect((await service.detail(user,schoolId,row.id)).register.title).toBe('Class Grade 10A daily attendance');
           const branchDetail=await executionEnvironmentStorage.run(environment,()=>branchService.detail(user,schoolId,row.id));
-          expect(branchDetail.register.title).toBe('Class Grade 10 A daily attendance');
+          expect(branchDetail.register.title).toBe('Grade 10 A daily attendance');
           expect((await sql<{title:string}>`SELECT title FROM schedule_activity_occurrences
             WHERE school_id=${schoolId}::uuid AND id=${row.occurrence_id}::uuid`.execute(db)).rows[0]!.title).toBe('Class Grade 10A daily attendance');
         } finally { await connection?.destroy(); await store.pool.end(); }

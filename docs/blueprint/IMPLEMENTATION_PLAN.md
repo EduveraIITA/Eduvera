@@ -1494,3 +1494,7 @@ test output. Add a new contract only for a genuinely separate maintained concern
 Preserve exact raw evidence under `artifacts/`; old reports remain recoverable
 outside the active project. Do not turn an old passing test count, staging receipt
 or proposed target into current release/physical-workflow acceptance.
+
+### 22 December re-review stabilization
+
+The current re-review is tracked by the [finding ledger](../../artifacts/implementation-completeness/dec22-re-review/ledger.json). Correct the production runtime projection policies and retained-write recovery first, then address timetable conflicts and grids, attendance exports, canonical directory labels and filters, route editing, navigation and responsive controls. Existing source-backed retirement, published reports, protected decisions, visit and residential-outing lifecycle ownership are retained. Assistant remains within the previously paused scope. Release and verification evidence is recorded with the ledger and the deployment receipt.

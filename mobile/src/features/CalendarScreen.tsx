@@ -1,3 +1,4 @@
+import { PublishedScheduleGrid, clockMinute } from './PublishedScheduleGrid';
 import { workspaceClockLabel } from '../lib/workspace-labels';
 import { createElement, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -94,6 +95,16 @@ function CalendarBody({ href, onNavigate, manifest, selected, options, onRefresh
   const groups = new Map<string, CalendarEntry[]>();
   const resultFrom = wholeMonth ? from : date;
   for (const entry of visible) { const day = entry.startsOn < resultFrom ? resultFrom : entry.startsOn; groups.set(day, [...groups.get(day) ?? [], entry]); }
+  const categoryColor: Record<CalendarCategory, string> = { milestones: colors.positive, dates: colors.positive, events: colors.link, assessments: colors.warning, services: colors.danger, sessions: colors.link };
+  const timeGrid = (view === 'week' || view === 'day') && !search;
+  const gridDays = timeGrid ? Array.from({length:view==='week'?7:1},(_,offset)=>{
+    const day=nativeCalendarShiftDay(from,offset);
+    return {key:day,label:dateLabel(day,locale,true),items:shown.filter(entry=>entry.startsOn<=day&&entry.endsOn>=day).map(entry=>({
+      id:entry.id,title:entry.title,detail:entry.location,time:entry.allDay?'All day':entry.startsAt?clock(entry.startsAt,scope.timeZone,locale):'Date',color:categoryColor[entry.category],
+      ...(entry.allDay||!entry.startsAt||!entry.endsAt?{}:{startMinute:day===entry.startsOn?clockMinute(entry.startsAt,scope.timeZone):0,endMinute:day===entry.endsOn?clockMinute(entry.endsAt,scope.timeZone):1440}),
+      onPress:()=>change({entry:entry.id,calendar_page:String(page)})
+    }))};
+  }):[];
   const currentEntry = data.entries.find(entry => entry.id === params.get('entry'));
   const incomplete = data.sources.some(source => source.state !== 'ready');
   const loadingSources = data.sources.some(source => source.state === 'loading');
@@ -102,7 +113,6 @@ function CalendarBody({ href, onNavigate, manifest, selected, options, onRefresh
   const viewChoices = [{ value: 'month', label: 'Month' }, { value: 'week', label: 'Week' }, { value: 'day', label: 'Day' }, { value: 'list', label: 'List' }];
   const stepLabel = view === 'day' ? 'day' : view === 'week' ? 'week' : 'month';
   const shiftDate = (step: number) => view === 'day' || view === 'week' ? nativeCalendarShiftDay(date, step * (view === 'week' ? 7 : 1)) : nativeCalendarShiftMonth(date, step);
-  const categoryColor: Record<CalendarCategory, string> = { milestones: colors.positive, dates: colors.positive, events: colors.link, assessments: colors.warning, services: colors.danger, sessions: colors.link };
   const campus = options.find(option => option.kind === 'assigned') ?? options.find(option => option.kind === 'manage');
   const scopeOptions = options.filter(option => option.kind === 'self' || option.kind === 'dependent' || option === campus || option.kind === 'availability' && !campus);
   const labelFor = (option: NativeScheduleAccess) => option.kind === 'self' ? 'My calendar' : option.kind === 'dependent' ? `${option.relationshipLabel ?? 'Learner'} calendar` : 'Campus dates';
@@ -180,8 +190,8 @@ function CalendarBody({ href, onNavigate, manifest, selected, options, onRefresh
           onNavigate(`${target.pathname}?${target.searchParams}`);
         }} /> : null}
         {loadingSources && groups.size ? <Text accessibilityLiveRegion="polite" style={[styles.body, { color: colors.muted }]}>More dates are loading…</Text> : null}
-        {groups.size ? [...groups].map(([day, entries]) => <View key={day}>{wholeMonth ? <Text accessibilityRole="header" style={[styles.groupDate, { color: colors.muted }]}>{dateLabel(day, locale, true)}</Text> : null}{entries.map((entry, entryIndex) => <CalendarRow key={entry.id} entry={entry} locale={locale} timezone={scope.timeZone} resultFrom={resultFrom} categoryColor={categoryColor[entry.category]} separator={entryIndex > 0} onPress={() => change({ entry: entry.id, calendar_page: String(page) })} />)}</View>) : <Text style={[styles.empty, { color: colors.muted }]}>{loadingSources ? 'Loading dates…' : incomplete ? 'Some dates are unavailable.' : search || category !== 'all' ? 'No dates match these filters.' : `No published dates ${wholeMonth ? (view === 'week' ? 'this week' : 'this month') : 'for this day'}.`}</Text>}
-        {pages > 1 ? <CalendarPagination page={page} pages={pages} total={shown.length} onChange={next => change({ calendar_page: String(next) })} /> : null}
+        {timeGrid && shown.length ? <PublishedScheduleGrid label="Calendar time grid" days={gridDays}/> : groups.size ? [...groups].map(([day, entries]) => <View key={day}>{wholeMonth ? <Text accessibilityRole="header" style={[styles.groupDate, { color: colors.muted }]}>{dateLabel(day, locale, true)}</Text> : null}{entries.map((entry, entryIndex) => <CalendarRow key={entry.id} entry={entry} locale={locale} timezone={scope.timeZone} resultFrom={resultFrom} categoryColor={categoryColor[entry.category]} separator={entryIndex > 0} onPress={() => change({ entry: entry.id, calendar_page: String(page) })} />)}</View>) : <Text style={[styles.empty, { color: colors.muted }]}>{loadingSources ? 'Loading dates…' : incomplete ? 'Some dates are unavailable.' : search || category !== 'all' ? 'No dates match these filters.' : `No published dates ${wholeMonth ? (view === 'week' ? 'this week' : 'this month') : 'for this day'}.`}</Text>}
+        {!timeGrid && pages > 1 ? <CalendarPagination page={page} pages={pages} total={shown.length} onChange={next => change({ calendar_page: String(next) })} /> : null}
       </View>
       <InfoDisclosure title="Calendar sources and time"><Text style={[styles.body, { color: colors.muted }]}>Times use {scope.timeZone}. Scheduled sessions come from published timetable and activity plans.</Text></InfoDisclosure>
     </View>

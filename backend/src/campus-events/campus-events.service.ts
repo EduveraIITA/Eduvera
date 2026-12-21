@@ -1,3 +1,4 @@
+import { currentAccountEndpointsForAccounts } from "../campus-model-core/human-agent-account-projections.js";
 import { workspaceReadIdentity } from "../campus-model-core/workspace-read-authority.js";
 import { executionNow } from "../campus-model-core/execution-time.runtime.js";
 import { eventSessionWindow, eventSessionWindows } from "../operating-rules/campus-event-attendance-window.js";
@@ -757,8 +758,10 @@ export class CampusEventsService {
       ORDER BY name,student.id
     `.execute(this.db)).rows : [];
     const staff = role === "admin" ? (await sql<{ user_id: string; name: string }>`
-      SELECT DISTINCT membership.user_id,COALESCE(NULLIF(btrim(concat_ws(' ',account.first_name,account.last_name)),''), NULLIF(account.username,''), 'Campus staff') AS name
+      WITH preferred AS (${currentAccountEndpointsForAccounts(sql`${schoolId}`,sql`ARRAY(SELECT DISTINCT user_id FROM school_memberships WHERE school_id=${schoolId}::uuid AND is_active AND role IN ('staff','admin'))`,executionNow())})
+      SELECT DISTINCT membership.user_id,COALESCE(NULLIF(preferred.label,''), NULLIF(btrim(concat_ws(' ',account.first_name,account.last_name)),''), 'Campus staff') AS name
       FROM school_memberships membership JOIN users account ON account.id=membership.user_id AND account.is_active
+      LEFT JOIN preferred ON preferred.user_id=membership.user_id
       WHERE membership.school_id=${schoolId}::uuid AND membership.role IN ('staff','admin') AND membership.is_active
       ORDER BY name,membership.user_id
     `.execute(this.db)).rows : [];
@@ -1064,8 +1067,10 @@ export class CampusEventsService {
         ))
     `.execute(db)).rows[0]!;
     const staff = (await sql<{ user_id: string; name: string; role: "organizer" | "duty_staff" | "attendance_taker" }>`
-      SELECT staff.user_id,COALESCE(NULLIF(btrim(concat_ws(' ',account.first_name,account.last_name)),''), NULLIF(account.username,''), 'Campus staff') AS name,staff.role
+      WITH preferred AS (${currentAccountEndpointsForAccounts(sql`${event.school_id}`,sql`ARRAY(SELECT DISTINCT user_id FROM campus_event_staff WHERE event_id=${event.id}::uuid)`,executionNow())})
+      SELECT staff.user_id,COALESCE(NULLIF(preferred.label,''), NULLIF(btrim(concat_ws(' ',account.first_name,account.last_name)),''), 'Campus staff') AS name,staff.role
       FROM campus_event_staff staff JOIN users account ON account.id=staff.user_id
+      LEFT JOIN preferred ON preferred.user_id=staff.user_id
       WHERE staff.event_id=${event.id}::uuid ORDER BY name,staff.role,staff.user_id
     `.execute(db)).rows;
     const familyOpen = eventFamilyResponseOpen(event.status, event.starts_at, executionNow());

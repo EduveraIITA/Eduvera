@@ -5,7 +5,7 @@ export const peopleImportTemplate = {
 
 export const PEOPLE_IMPORT_LIMITS = { bytes: 1024 * 1024, people: 100, columns: 20, sheets: 10 } as const;
 export type PeopleImportSheet = { name: string; rows: unknown[][] };
-export type PeopleImportConnection = "learner" | "worker" | "contractor" | "visitor" | "other";
+export type PeopleImportConnection = "learner" | "worker" | "guardian" | "contractor" | "visitor" | "other";
 export type PeopleImportRow = { row: number; name: string; affiliation?: PeopleImportConnection; contact_email?: string; contact_phone?: string; errors: string[]; repeated: boolean };
 export type PeopleImportMapping = { nameColumn: number; connectionColumn: number | null; emailColumn?: number | null; phoneColumn?: number | null; hasHeader: boolean };
 
@@ -74,7 +74,7 @@ export function mapPeopleImportRows(sheet: PeopleImportSheet, mapping: PeopleImp
   const source = sheet.rows.map((cells, index) => ({ cells, index })).filter(({ cells }) => hasPeopleImportValues(cells));
   if (mapping.hasHeader) source.shift();
   if (source.length > PEOPLE_IMPORT_LIMITS.people) throw new Error("Add up to 100 people at a time.");
-  const connections: Record<string, PeopleImportConnection> = { learner: "learner", employee: "worker", worker: "worker", contractor: "contractor", visitor: "visitor", other: "other" };
+  const connections: Record<string, PeopleImportConnection> = { learner: "learner", employee: "worker", worker: "worker", guardian: "guardian", parent: "guardian", contractor: "contractor", visitor: "visitor", other: "other" };
   const rows = source.map(({ cells, index }) => {
     const errors: string[] = [];
     const raw = cells[mapping.nameColumn];

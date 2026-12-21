@@ -89,7 +89,7 @@ jobs:
       - name: Focused accepted event and Workspace read-model verification
         working-directory: backend
         run: |
-          node --import tsx node_modules/vitest/vitest.mjs run test/accommodation.integration.test.ts test/workspace-operational-discovery.integration.test.ts test/execution-data-plane.test.ts test/execution-realtime-isolation.test.ts
+          node --import tsx node_modules/vitest/vitest.mjs run test/accommodation.integration.test.ts test/workspace-operational-discovery.integration.test.ts test/workspace-runtime-row-policies.integration.test.ts test/dining.integration.test.ts test/resource-loans.integration.test.ts test/transport-route.integration.test.ts test/execution-data-plane.test.ts test/execution-realtime-isolation.test.ts
           CAMPUS_RUNTIME_ROLE=outbox OUTBOX_WORKER_AUDIENCE=https://fixture-outbox.run.app OUTBOX_WORKER_INVOKER_EMAIL=outbox@fixture.iam.gserviceaccount.com node --import tsx node_modules/vitest/vitest.mjs run test/outbox-commit-wakeup.integration.test.ts
       - name: Install the matching PostgreSQL17 capture client
         run: |

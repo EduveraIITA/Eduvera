@@ -1,0 +1,12 @@
+       |                                                                ^
+     47|   const notification=await query('SELECT * FROM notifications WHERE re…
+     48|   expect(notification.title).toBe('Visitor approval requested');expect…
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 3 passed (4)
+      Tests  1 failed | 29 passed | 2 skipped (32)
+   Start at  02:54:36
+   Duration  15.88s (transform 1.17s, setup 0ms, collect 3.27s, tests 12.08s, environment 0ms, prepare 174ms)
+

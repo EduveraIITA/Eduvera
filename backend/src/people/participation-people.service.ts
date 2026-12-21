@@ -28,7 +28,7 @@ const personContactEmail = z.union([z.email(), z.literal("")]).transform(value =
 const personContactPhone = z.string().trim().max(32);
 export const participantCreateSchema = z.object({
   first_name: z.string().trim().min(1).max(150), last_name: z.string().trim().max(150).default(""),
-  affiliation: z.enum(["learner", "worker", "contractor", "visitor", "other"]).optional(),
+  affiliation: z.enum(["learner", "worker", "guardian", "contractor", "visitor", "other"]).optional(),
   // Omitted contact keys remain absent from the retained command payload. Do not
   // default them here: that would change the hash of pre-existing name-only retries.
   contact_email: personContactEmail.optional(), contact_phone: personContactPhone.optional(), idempotency_key: uuid,

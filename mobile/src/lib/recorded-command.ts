@@ -216,10 +216,10 @@ export class RecordedCommandJournal {
       } else this.update({ error: 'The action is still being checked. Check again shortly.' });
     });
   }
-  discardResource(context: RecordedCommandContext, discard: (command: RecordedCommand, guard: RecordedApiContext) => Promise<'discarded' | 'committed'>) {
+  discardRecorded(context: RecordedCommandContext, discard: (command: RecordedCommand, guard: RecordedApiContext) => Promise<'discarded' | 'committed'>) {
     return this.action(context, async guard => {
       const command = this.state.pending;
-      if (command?.domain !== 'resources' || command.phase === 'accepted') return;
+      if (!command || !['resources', 'dining'].includes(command.domain) || command.phase === 'accepted') return;
       const status = await discard(command, guard);
       guard.assertCurrent();
       if (status === 'committed') {
@@ -283,15 +283,16 @@ export function useRecordedCommand({ scopeKey, domain, root, onAccepted, accepts
       });
     } catch (cause) { journal.preparationFailed(cause); return Promise.resolve(); }
   };
-  const discardResource = () => invoke(context => journal.discardResource(context, async (command, guard) => {
+  const discardRecorded = () => invoke(context => journal.discardRecorded(context, async (command, guard) => {
     const { apiFetch } = await import('./api');
-    const path = command.kind === 'item' ? `${root}/items/retained-writes/${command.key}/discard`
+    const path = command.domain === 'dining' ? `${root}/retained-writes/${command.sourceId}/${command.key}/discard`
+      : command.kind === 'item' ? `${root}/items/retained-writes/${command.key}/discard`
       : `${root}/loans/${command.sourceId}/retained-writes/${command.key}/discard`;
     guard.assertCurrent();
     return parseRetainedWriteDisposition(await apiFetch(path, { method: 'POST', body: '{}' }), command.key);
   }));
   return { ...state, locked: !state.ready || state.storageBlocked || state.busy || Boolean(state.pending),
     clearUnretainedError: () => journal.clearUnretainedError(),
-    discardResource, run: (input: RecordedCommandInput) => invoke(context => journal.run(input, context)), check: () => invoke(context => journal.check(context)), retry: () => invoke(context => journal.retry(context)),
+    discardRecorded, run: (input: RecordedCommandInput) => invoke(context => journal.run(input, context)), check: () => invoke(context => journal.check(context)), retry: () => invoke(context => journal.retry(context)),
   };
 }

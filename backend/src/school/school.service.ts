@@ -2703,7 +2703,7 @@ export class SchoolService {
     };
   }
 
-  async classAttendanceReport(user: AuthUser, classSectionId: string, from: string, to: string) {
+  async classAttendanceReport(user: AuthUser, classSectionId: string, from: string, to: string, scope: "daily" | "session" = "daily") {
     z.uuid().parse(classSectionId); z.iso.date().parse(from); z.iso.date().parse(to);
     const days = (Date.parse(to) - Date.parse(from)) / 86_400_000;
     if (days < 0 || days > 366) throw new BadRequestException("Choose an attendance range of up to one year.");
@@ -2713,6 +2713,11 @@ export class SchoolService {
     const membership = await this.requireSchoolRole(user, ["staff", "admin"], schoolId);
     const rows = await sql<{ student_id: string; name: string; admission_number: string; total: number; present: number; absent: number;
       late: number; excused: number; half_day: number }>`
+      WITH record AS (${scope === "session" ? sql`SELECT register.class_section_id, register.session_date AS date, entry.student_id, entry.status
+        FROM attendance_session_registers register JOIN attendance_session_entries entry ON entry.session_id=register.id
+        WHERE register.school_id=${schoolId}::uuid AND register.class_section_id=${classSectionId}::uuid
+          AND register.session_date BETWEEN ${from}::date AND ${to}::date AND register.state IN ('submitted','locked')`
+        : sql`SELECT class_section_id,date,student_id,status FROM attendance_records WHERE class_section_id=${classSectionId}::uuid AND date BETWEEN ${from}::date AND ${to}::date`})
       SELECT student.id AS student_id,trim(concat_ws(' ',person.first_name,person.last_name)) AS name,student.admission_number,
         count(*) FILTER(WHERE record.status<>'excused')::int AS total,
         count(*) FILTER(WHERE record.status='present')::int AS present,
@@ -2720,7 +2725,7 @@ export class SchoolService {
         count(*) FILTER(WHERE record.status='late')::int AS late,
         count(*) FILTER(WHERE record.status='excused')::int AS excused,
         count(*) FILTER(WHERE record.status='half_day')::int AS half_day
-      FROM attendance_records record JOIN students student ON student.id=record.student_id AND student.school_id=${schoolId}::uuid
+      FROM record JOIN students student ON student.id=record.student_id AND student.school_id=${schoolId}::uuid
       JOIN school_people person ON person.id=student.person_id AND person.school_id=student.school_id
       WHERE record.class_section_id=${classSectionId}::uuid AND record.date BETWEEN ${from}::date AND ${to}::date
         AND (${membership.role === "admin"} OR staff_has_class_permission(${schoolId}::uuid,${user.id}::uuid,'attendance.view',${classSectionId}::uuid,record.date)
@@ -2741,7 +2746,7 @@ export class SchoolService {
       total: sum.total + row.total, present: sum.present + row.present, absent: sum.absent + row.absent,
       late: sum.late + row.late, excused: sum.excused + row.excused, half_day: sum.half_day + row.half_day,
     }), { total: 0, present: 0, absent: 0, late: 0, excused: 0, half_day: 0 });
-    return { school_id: schoolId, class_section_id: classSectionId, class_name: screen.class.name, from, to,
+    return { school_id: schoolId, class_section_id: classSectionId, class_name: screen.class.name, from, to, scope,
       summary: { ...totals, percentage: percentage(totals) }, learners };
   }
 

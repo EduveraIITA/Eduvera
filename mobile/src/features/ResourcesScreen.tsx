@@ -185,7 +185,7 @@ function ResourceItemDetail({ href, root, id, locked, onNavigate }: DomainScreen
       { label: 'Tracking', value: pooled ? 'Pooled stock' : 'Exact copy' },
       ...(pooled ? [{ label: 'Borrowing', value: 'Individual copies only' }] : []),
     ]} />
-    <ControlButton title="Edit equipment details" disabled={locked} onPress={()=>onNavigate(`/more/setup/institution/campus?section=equipment&campus_id=${item.campus_id}&holding_id=${item.id}`)}/>
+    <ControlButton title="Edit or retire equipment" disabled={locked} onPress={()=>onNavigate(`/more/setup/institution/campus?section=equipment&campus_id=${item.campus_id}&holding_id=${item.id}`)}/>
     {!pooled&&item.state!=='retired'?<ResourceItemPlans root={root} item={item} disabled={locked}/>:null}
     {activeLoanHref ? <ControlButton title="View active loan" disabled={locked} onPress={() => onNavigate(activeLoanHref)} /> : null}
     {issueHref ? <Button title="Issue this item" disabled={locked} onPress={() => onNavigate(issueHref)} /> : null}

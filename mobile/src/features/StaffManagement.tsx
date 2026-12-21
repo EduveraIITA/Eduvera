@@ -28,7 +28,7 @@ export function useStaffSourceCommands(base: string, refresh: () => Promise<unkn
 }
 export function StaffReadNotice({ error, retry }: { error?: string; retry(): Promise<unknown> }) { return error ? <><Notice tone="warning" message="The latest work source could not refresh. Your edits are kept; saving is paused until this source is confirmed." /><ControlButton title="Retry current work source" onPress={() => void retry()} /></> : null; }
 export function StaffAdminWorkspace({ href, onNavigate, schoolId, data, refreshing, refresh, readPaused, readError }: Props) {
-  const params = new URLSearchParams(href.split('?')[1] ?? ''), coverage = href.split('?')[0].endsWith('/coverage'), section = coverage ? 'coverage' : params.get('section') ?? 'directory', base = `/api/v1/schools/${encodeURIComponent(schoolId)}/staff`, commands = useStaffSourceCommands(base, refresh, href, readPaused);
+  const params = new URLSearchParams(href.split('?')[1] ?? ''), coverage = href.split('?')[0].endsWith('/coverage'), section = coverage ? 'coverage' : params.get('section') === 'leave' ? 'policies' : params.get('section') ?? 'directory', base = `/api/v1/schools/${encodeURIComponent(schoolId)}/staff`, commands = useStaffSourceCommands(base, refresh, href, readPaused);
   const focusedCover = data.coverage_tasks.find(item => item.id === params.get('coverage')), exactCover = !!focusedCover && ['accepted', 'declined'].includes(focusedCover.status) && String(focusedCover.revision) === params.get('coverage_revision');
   useStaffAttention(href, exactCover);
   const [search, setSearch] = useState(''), [page, setPage] = useState(1), [editingPolicy, setEditingPolicy] = useState<string | null>(null);

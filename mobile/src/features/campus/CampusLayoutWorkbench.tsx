@@ -35,10 +35,8 @@ function CampusLayoutHeader({ campus, draftState, action, compact, tools }: {
   return <View style={[styles.header, compact && styles.compactHeader]}>
     <View style={[styles.headingGroup, compact && styles.compactHeadingGroup]}>
       <Text accessibilityRole="header" aria-level={1} style={[styles.heading, compact && styles.compactHeading, { color: colors.ink }]}>Campus layout</Text>
-      {compact ? <>
-        <Text numberOfLines={1} style={[styles.subtitle, { color: colors.muted }]}>{campus}</Text>
-        <Text accessibilityLiveRegion="polite" style={[styles.compactDraftState, { color: colors.muted }]}>{draftState}</Text>
-      </> : <Text numberOfLines={1} accessibilityLiveRegion="polite" style={[styles.subtitle, { color: colors.muted }]}>{campus} · {draftState}</Text>}
+      <Text numberOfLines={2} style={[styles.subtitle, { color: colors.muted }]}>{campus}</Text>
+      <Text accessibilityLiveRegion="polite" style={[styles.compactDraftState, { color: colors.muted }]}>{draftState}</Text>
     </View>
     {!compact ? tools : null}
     {action ? <ControlButton title={compact ? action.compactLabel ?? action.label : action.label} kind="primary" busy={action.busy} disabled={action.disabled} onPress={action.run} /> : null}

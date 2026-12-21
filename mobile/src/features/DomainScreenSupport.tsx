@@ -20,8 +20,8 @@ export function CommandFeedback({ write }: { write: RecordedWrite }) {
       {item ? <Row title={item.name} detail={`${item.quantity ?? 1} separate ${(item.quantity ?? 1) === 1 ? 'copy' : 'copies'} · ${resourceTagLabel(item.asset_tag) || 'Automatic tags'}\nOriginal campus and type choices retained.`} /> : null}
       <Notice message={write.pending.kind === 'item' ? write.pending.phase === 'accepted' ? 'The complete item batch was accepted. Recovery only refreshes its saved first copy.' : 'Your exact item batch is securely retained. Recovery resends only that unchanged idempotent request and verifies every copy.' : 'Your exact action is securely retained on this device. Check its result before recording another action.'} />
       <Button title={write.pending.phase === 'accepted' ? 'Refresh saved record' : write.pending.kind === 'item' ? 'Recover the exact item batch' : 'Check result'} busy={write.busy} onPress={() => { void write.check(); }} />
-      {write.pending.domain === 'resources' && write.pending.phase !== 'accepted' ?
-        <ControlButton title="Discard retained save" kind="danger" busy={write.busy} onPress={() => void write.discardResource()} /> : null}
+      {['resources', 'dining'].includes(write.pending.domain) && write.pending.phase !== 'accepted' ?
+        <ControlButton title="Discard retained save" kind="danger" busy={write.busy} onPress={() => void write.discardRecorded()} /> : null}
       {write.retryAllowed ? <Button title="Retry the same action" kind="secondary" busy={write.busy} onPress={() => { void write.retry(); }} /> : null}
     </Section> : null}
   </>;

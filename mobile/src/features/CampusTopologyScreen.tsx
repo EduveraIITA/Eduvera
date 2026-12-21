@@ -19,7 +19,7 @@ import { CampusPlaceHierarchy } from './CampusPlaceHierarchy';
 import { campusPolicyHref } from '../lib/campus-policy-route';
 import { campusPlaceAncestors, campusPlaceLabel, campusPlaceTypeLabel } from '../lib/campus-place-label';
 import { DiscardRetainedSetupWrite } from './DiscardRetainedSetupWrite';
-import { generatedPlaceCode, placeCodeLabel, workspaceStatusLabel } from '../lib/workspace-labels';
+import { generatedPlaceCode, placeCodeLabel, workspaceStatusLabel, workspaceTimeZoneLabel } from '../lib/workspace-labels';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { useQueryClient } from '@tanstack/react-query';
@@ -60,7 +60,7 @@ function initialCampusView(params: URLSearchParams): CampusView {
   return section && Object.hasOwn(sectionTitles, section) ? section as CampusView : 'home';
 }
 const classes = (row: InstitutionSetup['classes'][number]) =>
-  [row.cohort_kind === 'coaching_batch' ? '' : 'Class', row.grade, row.section, '·', row.academic_year].filter(Boolean).join(' ');
+  [row.grade, row.section, '·', row.academic_year].filter(Boolean).join(' ');
 
 type SetupRow = { section: CampusView; title: string; icon: string; detail?: string; count?: number };
 function SetupLinks({ rows, open, locked }: { rows: SetupRow[]; open(section: CampusView): void; locked: boolean }) {
@@ -153,7 +153,10 @@ function TopologyWorkspace({ href, onNavigate, schoolId, initialCampusId }: Prop
  const data=query.data&&!query.error?query.data:null;let malformed='';if(data)try{currentCampusTopology(data,schoolId);}catch(cause){malformed=cause instanceof Error?cause.message:'Campus setup unavailable.';}
  const reload=async()=>{const assertCurrent=capture();const result=await query.refetch({throwOnError:true});assertCurrent();if(!result.data)throw new Error('The current campus setup is unavailable.');return currentCampusTopology(result.data,schoolId);};
  if(query.isPending)return <Loading/>;if(!data||query.error||malformed)return <Empty title="Campus setup unavailable" message={query.error?.message||malformed} onRetry={()=>void query.refetch()}/>;
- const selected=campus?data.campuses.find(c=>c.id===campus):data.campuses.find(c=>c.is_primary)??data.campuses[0],campusId=selected?.id??'',active=data.campuses.filter(c=>c.status==='active'),locked=write.locked;
+ const requestedHolding=holdingId&&view==='equipment'?data.holdings.find(item=>item.id===holdingId):undefined;
+ if(holdingId&&view==='equipment'&&!requestedHolding)return <Empty title="Equipment unavailable" message="This exact item could not be confirmed in the current institution catalogue." onRetry={()=>void reload()}/>;
+ const selectedCampusId=requestedHolding?.campus_id??campus;
+ const selected=selectedCampusId?data.campuses.find(c=>c.id===selectedCampusId):data.campuses.find(c=>c.is_primary)??data.campuses[0],campusId=selected?.id??'',active=data.campuses.filter(c=>c.status==='active'),locked=write.locked;
  const statusAction=async(source:CampusObservationSource,status:'active'|'suspended'|'revoked')=>{if(locked)return;setError('');try{const assertCurrent=capture(),fresh=await reload();assertCurrent();const current=fresh.observation_sources.find(s=>s.id===source.id&&s.revision===source.revision&&s.status===source.status);if(!current||!(current.status==='active'&&status==='suspended'||current.status==='suspended'&&['active','revoked'].includes(status)))throw new Error('This source changed. Review its exact current status.');await write.run({endpoint:`${root}observation-sources/${source.id}/status/`,method:'PATCH',serverKey:fresh.supports_source_receipts?'command_id':null,replayPolicy:fresh.supports_source_receipts?'same_request':'inspect_only',body:{expected_revision:source.revision,status},source:{kind:'topology_source_status',sourceId:source.id,revision:source.revision}});}catch(cause){setError(cause instanceof Error?cause.message:'The source status could not be reviewed.');}};
  const feedback=<>{error||write.error?<Notice tone="warning" message={error||write.error}/>:null}{!createSpace?<DiscardRetainedSetupWrite writer={write}/>:null}{write.resumeHref?<ControlButton title="Open the retained Resources action" onPress={()=>onNavigate(write.resumeHref!)}/>:write.action?<><Notice message={write.action.replayPolicy==='inspect_only'?write.canDiscardSetup ? 'Discard the retained request or refresh its saved record if it already completed.' : 'Inspect current setup before continuing with this earlier save.':'The exact original request is retained, including its request key.'}/><ControlButton title={write.action.source?.kind==='canonical_space_creation'?'Recover in the original place creator':write.action.phase==='accepted'?'Refresh saved campus setup':write.action.replayPolicy==='same_request'?'Recover identical original request':'Inspect current campus setup'} busy={write.busy} onPress={()=>{if(write.action?.source?.kind==='canonical_space_creation')setCreateSpace(true);else void write.recover();}}/></>:null}</>;
  if(importKind&&selected&&(data.supports_setup_csv||write.action?.source?.kind==='setup_csv_import')){
@@ -243,7 +246,7 @@ function TopologyWorkspace({ href, onNavigate, schoolId, initialCampusId }: Prop
    ]} /></Section>
  </>;
  if (view === 'settings') return <>{back}{feedback}<PageTitle title="Campus settings" />{scope}
-   <Facts items={[{label:'Code',value:selected.code},{label:'Type',value:label(selected.campus_type)},{label:'Time zone',value:selected.timezone}, ...(selected.country_code ? [{label:'Country or territory',value:institutionCountryName(selected.country_code, data.school.operating_locale ?? 'en')}] : [])]} />
+   <Facts items={[{label:'Code',value:selected.code},{label:'Type',value:label(selected.campus_type)},{label:'Time zone',value:workspaceTimeZoneLabel(selected.timezone)}, ...(selected.country_code ? [{label:'Country or territory',value:institutionCountryName(selected.country_code, data.school.operating_locale ?? 'en')}] : [])]} />
    {data.supports_campus_format_locale ? <Row variant="plain" title="Regional date format"
      detail={`${selected.format_locale ? displayLanguage(selected.format_locale) : 'Institution default'} · ${previewWorkspaceDate(selected.format_locale ?? data.school.operating_locale ?? null)}`} /> : null}
    {data.named_calendars?.length ? <Row variant="plain" title="Default academic calendar"

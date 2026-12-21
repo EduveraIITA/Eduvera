@@ -75,6 +75,19 @@ async function detail(f: Fixture, id: string, actor = f.user) {
   return row;
 }
 describe.skipIf(!enabled)("Native Dining commands, facts and recovery", () => {
+  it("discards an unaccepted command and preserves an accepted command", async () => {
+    const f = await fixture();
+    await f.run(async () => {
+      const id = randomUUID();
+      await expect(f.dining.discardWrite(f.user,f.schoolId,id,id)).resolves.toMatchObject({status:"discarded"});
+      await expect(draft(f,{command_id:id})).rejects.toThrow(/discarded/i);
+      const acceptedId = randomUUID();
+      const saved=await draft(f,{command_id:acceptedId});
+      await expect(f.dining.discardWrite(f.user,f.schoolId,saved.id,acceptedId)).resolves.toMatchObject({status:"committed"});
+      await expect(draft(f,{command_id:acceptedId})).resolves.toEqual(saved);
+    });
+  });
+
   it("maintains exact accepted shared Work facts and rebuilds missing or corrupt facts without modifying Dining records", async () => {
     const f = await fixture();
     await f.run(async () => {

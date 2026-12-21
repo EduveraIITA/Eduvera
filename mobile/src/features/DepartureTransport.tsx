@@ -72,10 +72,12 @@ export function DepartureTransportSetup({root,data,write,onJourney,focusTripId,f
 function RouteEdit({route,schoolId,disabled,close}:{route:TransportRoute;schoolId:string;disabled:boolean;close():void}){
   const writer=useSetupCommand(schoolId,`transport-route:${route.id}`);
   const [name,setName]=useState(route.name),[code,setCode]=useState(route.code),[kind,setKind]=useState(route.service_kind),[vehicle,setVehicle]=useState(route.vehicle_label),[provider,setProvider]=useState(route.provider_name),[stopDirection,setStopDirection]=useState("from_institution"),[newStops,setNewStops]=useState("");
+  const [stopNames,setStopNames]=useState<Record<string,string>>({}),[removedStops,setRemovedStops]=useState<string[]>([]);
+  const stopChanges=route.stops.flatMap<{action:string;id:string;name?:string}>(stop=>removedStops.includes(stop.id)?[{action:'remove',id:stop.id}]:stopNames[stop.id]!==undefined&&stopNames[stop.id]!.trim()!==stop.name?[{action:'rename',id:stop.id,name:stopNames[stop.id]!.trim()}]:[]);
   const locked=disabled||writer.locked;
   function save(action:'edit'|'retire'|'restore'){
     void writer.run({operation:'transportRoute',resource:route.id,method:'PATCH',body:{action,command_id:Crypto.randomUUID(),expected_revision:route.revision,
-      ...(action==='edit'?{name:name.trim(),code:code.trim().toUpperCase(),service_kind:kind,vehicle_label:vehicle.trim(),provider_name:provider.trim(),...(newStops.trim()?{append_stops:newStops.split(/\r?\n/).map(name=>name.trim()).filter(Boolean).map(name=>({name,direction:stopDirection}))}:{})}:{})}}).then(result=>{if(result)close();});
+      ...(action==='edit'?{name:name.trim(),code:code.trim().toUpperCase(),service_kind:kind,vehicle_label:vehicle.trim(),provider_name:provider.trim(),...(stopChanges.length?{stop_changes:stopChanges}:{}),...(newStops.trim()?{append_stops:newStops.split(/\r?\n/).map(name=>name.trim()).filter(Boolean).map(name=>({name,direction:stopDirection}))}:{})}:{})}}).then(result=>{if(result)close();});
   }
   return <Section title="Edit route"><SetupCommandStatus writer={writer}/>
     <Field label="Route name" placeholder="e.g. North Loop" value={name} onChangeText={setName} editable={!locked} maxLength={120}/>
@@ -83,10 +85,11 @@ function RouteEdit({route,schoolId,disabled,close}:{route:TransportRoute;schoolI
     <ChoiceMenu label="Service" value={kind} options={[{value:'institution_managed',label:'Institution managed'},{value:'contracted',label:'Contracted'}]} onChange={v=>setKind(v as TransportRoute['service_kind'])} disabled={locked}/>
     <Field label="Vehicle" placeholder="e.g. Bus 4" value={vehicle} onChangeText={setVehicle} editable={!locked} maxLength={80}/>
     <Field label="Provider" placeholder="e.g. Town Transit" value={provider} onChangeText={setProvider} editable={!locked} maxLength={120}/>
-    <DomainText>Existing stops remain in recorded trips. Add stops for future assignments below.</DomainText>
+    <Section title="Existing stops">{route.stops.map(stop=>stop.editable?<View key={stop.id} style={{gap:4}}>{removedStops.includes(stop.id)?<DomainText>{stop.name} · Remove when saved</DomainText>:<Field label={`${stop.direction==='to_institution'?'To campus':'From campus'} · Stop ${stop.sequence}`} value={stopNames[stop.id]??stop.name} onChangeText={value=>setStopNames(previous=>({...previous,[stop.id]:value}))} editable={!locked} maxLength={120}/>}<ControlButton title={removedStops.includes(stop.id)?'Keep stop':'Remove stop'} disabled={locked} onPress={()=>setRemovedStops(previous=>previous.includes(stop.id)?previous.filter(id=>id!==stop.id):[...previous,stop.id])}/></View>:<Row key={stop.id} title={stop.name} detail="Used in assignments or dated trips · retained"/>)}</Section>
+    <DomainText>Add stops for future assignments below.</DomainText>
     <ChoiceMenu label="New stops direction" value={stopDirection} options={[{value:'to_institution',label:'To campus'},{value:'from_institution',label:'From campus'}]} onChange={setStopDirection} disabled={locked}/>
     <Field label="Additional stops · optional" placeholder="One stop per line" value={newStops} onChangeText={setNewStops} multiline editable={!locked} maxLength={2000}/>
-    <ControlButton title="Save route" kind="primary" disabled={locked||name.trim().length<2||code.trim().length<2} onPress={()=>save('edit')}/>
+    <ControlButton title="Save route" kind="primary" disabled={locked||name.trim().length<2||code.trim().length<2||stopChanges.some(change=>change.action==='rename'&&(!change.name||change.name.length<2))} onPress={()=>save('edit')}/>
     <ControlButton title={route.status==='active'?'Retire route':'Restore route'} disabled={locked} onPress={()=>Alert.alert(route.status==='active'?'Retire this route?':'Restore this route?',route.status==='active'?'Existing dated trips must be closed or cancelled first. Retiring ends route assignments and service patterns; their history is retained.':'The route will be available for assignments and planned trips.',[{text:'Cancel',style:'cancel'},{text:route.status==='active'?'Retire':'Restore',onPress:()=>save(route.status==='active'?'retire':'restore')}])}/>
     <ControlButton title="Close" disabled={writer.busy} onPress={close}/>
   </Section>;

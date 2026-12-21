@@ -32,7 +32,7 @@ describe.skipIf(!isolated)('notice audience references', () => {
     const service = new NoticesService(db as never, {} as never);
     const references = (service as unknown as { authoringReferences(db: unknown, user: AuthUser, scope: {school_id: string; role: 'staff' | 'admin'}): Promise<{classes: {id: string; name: string}[]}> }).authoringReferences.bind(service);
     const staff = await references(trx, teacher, { school_id: school, role: 'staff' });
-    expect(staff.classes).toEqual(expect.arrayContaining([{ id: group('Grade 10'), name: 'Class Grade 10 A' }, { id: group('JEE Dropper'), name: 'JEE Dropper Batch A' }]));
+    expect(staff.classes).toEqual(expect.arrayContaining([{ id: group('Grade 10'), name: 'Grade 10 A' }, { id: group('JEE Dropper'), name: 'JEE Dropper Batch A' }]));
     expect(staff.classes.map(item => item.id)).not.toContain(group('Private'));
     expect(staff.classes.map(item => item.id)).not.toContain(group('Other'));
     const admin = await references(trx, teacher, { school_id: school, role: 'admin' });

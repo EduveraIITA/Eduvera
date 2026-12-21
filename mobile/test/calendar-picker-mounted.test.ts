@@ -43,6 +43,7 @@ function mountedCalendar(getPreferences: () => { locale: string; weekStart: numb
     '../ui/components': { Page: Box, Empty: Box, LinkButton: Button, Loading: Box, Notice: Box, SearchField: Box, usePageScroll: () => () => {} },
     '../ui/Icon': { Icon: () => null }, '../ui/theme': { useTheme: () => ({ colors: { ink: '#222', muted: '#555', border: '#aaa', surface: '#fff', positive: '#070', link: '#06c', warning: '#a60', danger: '#a00' }, dark: false }) },
     './calendar/useNativeCampusCalendarSources': { useNativeCampusCalendarSources: () => ({ entries: [], sources: [], campusDays: [], daysLoaded: true, refresh: () => {} }) },
+    './PublishedScheduleGrid': { PublishedScheduleGrid: Box, clockMinute: () => 0 },
     './CalendarDateEditor': { CalendarDateEditor: Box },
   };
   const exports = {} as typeof import('../src/features/CalendarScreen');

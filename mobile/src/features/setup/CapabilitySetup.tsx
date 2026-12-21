@@ -8,7 +8,7 @@ import { useApi } from '../../lib/query';
 import { capabilityDestination, currentSetup, setupDestination } from '../../lib/onboarding-policy';
 import { institutionProfileStart, institutionSettings } from '../../lib/institution-first-setup';
 import { ScreenBack, useCampusNavigation } from '../../ui/BackNavigation';
-import { ControlButton, InfoDisclosure } from '../../ui/DomainControls';
+import { ControlButton } from '../../ui/DomainControls';
 import { Button, Empty, Loading, Notice, Page, Row, Section } from '../../ui/components';
 import type { OnboardingProps } from '../OnboardingScreen';
 import { GateStart } from './GateStart';
@@ -42,7 +42,7 @@ export function CapabilitySetup({ href, onNavigate, workspace, onRefresh }: Onbo
     <ScreenBack preferFallback fallbackHref="/more" title="More" />
     <Row title="Set up the whole campus" detail="Build a campus view and connect useful places." icon="campus" attentionHref={'/more/setup/whole-campus'} onPress={() => onNavigate('/more/setup/whole-campus')} />
     {group('Working now', data.working_now)}{group('Useful next', data.useful_next)}
-    <InfoDisclosure title="More campus options">{group('Available anytime', data.available_anytime)}<ControlButton title="Change my starting points" onPress={() => onNavigate('/onboarding/start')} /></InfoDisclosure>
+    {group('More campus options', data.available_anytime)}<ControlButton title="Change my starting points" onPress={() => onNavigate('/onboarding/start')} />
     {workspace.first_setup?.offer_onboarding ? <Row title="Continue institution setup" detail="Review the saved workspace preferences." icon="settings" attentionHref={institutionProfileStart} onPress={() => onNavigate(institutionProfileStart)} />
       : workspace.workspace ? <Row title="Institution settings" detail={workspace.workspace.display_name} icon="settings" attentionHref={institutionSettings} onPress={() => onNavigate(institutionSettings)} /> : null}
     <ControlButton title="Set up later" onPress={() => onNavigate('/today')} />

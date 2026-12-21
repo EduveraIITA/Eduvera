@@ -1,3 +1,4 @@
+import { workspaceTimeZoneLabel } from '../lib/workspace-labels';
 import { useMemo } from 'react';
 import { assertWorkspaceManifestContext, normalizeWorkspaceManifest } from '../../../packages/contracts/src/workspace-normalizer';
 import { useSession } from '../auth/SessionProvider';
@@ -34,5 +35,5 @@ export function useDiningTime(source: string) {
 }
 
 export function diningTimezoneLabel(timezone: string) {
-  return timezone === 'UTC' ? 'Time zone · UTC' : `Campus time · ${timezone}`;
+  return timezone === 'UTC' ? 'Time zone · UTC' : `Campus time · ${workspaceTimeZoneLabel(timezone)}`;
 }

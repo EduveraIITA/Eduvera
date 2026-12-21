@@ -132,7 +132,7 @@ export class PeopleService {
   }
 
   async list(user: AuthUser, query: Record<string,string>) {
-    const input = z.object({school_id:z.string().uuid(),search:z.string().trim().max(80).default(""),initial:z.string().trim().toUpperCase().regex(/^[A-Z]$/).optional(),cursor:z.string().uuid().optional()}).parse(query);
+    const input = z.object({school_id:z.string().uuid(),search:z.string().trim().max(80).default(""),initial:z.string().trim().toUpperCase().regex(/^[A-Z]$/).optional(),class_section_id:z.string().uuid().optional(),term_id:z.string().uuid().optional(),enrollment_state:z.enum(["current","unplaced"]).optional(),cursor:z.string().uuid().optional()}).parse(query);
     return this.db.transaction().execute(async db => {
     await this.authorize(db,user,input.school_id);
     const pattern=`%${input.search.replace(/[\\%_]/g,"\\$&")}%`;
@@ -157,6 +157,9 @@ export class PeopleService {
         (SELECT lower(cursor_person.first_name),lower(coalesce(cursor_person.last_name,'')),cursor.id FROM students cursor
           JOIN school_people cursor_person ON cursor_person.id=cursor.person_id
           WHERE cursor.id=${input.cursor??null}::uuid AND cursor.school_id=${input.school_id}::uuid))
+        AND (${input.class_section_id??null}::uuid IS NULL OR enrollment.class_section_id=${input.class_section_id??null}::uuid)
+        AND (${input.term_id??null}::uuid IS NULL OR enrollment.term_id=${input.term_id??null}::uuid)
+        AND (${input.enrollment_state??null}::text IS NULL OR (${input.enrollment_state??null}='current' AND enrollment.id IS NOT NULL) OR (${input.enrollment_state??null}='unplaced' AND enrollment.id IS NULL))
         AND (s.admission_number ILIKE ${pattern} OR concat_ws(' ',p.first_name,p.last_name) ILIKE ${pattern})
       ORDER BY lower(p.first_name),lower(coalesce(p.last_name,'')),s.id LIMIT 26`.execute(db)).rows;
     const results = rows.slice(0,25);

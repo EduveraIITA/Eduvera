@@ -302,7 +302,7 @@ export function ResourceTopologyEditor({
       <FormHeading>Availability</FormHeading>
       <ChoiceMenu label="State" variant="surface" wrapSelectedLabel value={state} options={['available', 'unavailable', 'retired'].map(value => ({ value, label: workspaceStatusLabel(value) }))}
         disabled={locked} onChange={edit(value => setState(value as typeof state))} />
-      {id ? <Copy>Saving checks for active loans. It won’t record a return.</Copy> : null}
+      {id ? <Copy>Retire unused equipment to remove it from borrowing choices. Existing loan and maintenance records are retained.</Copy> : null}
       <Disclosure title={original?.notes ? 'Equipment notes' : 'Add notes'} defaultOpen={!!original?.notes}>
         <Field label="Notes" value={notes} placeholder="e.g. Stored in the equipment cupboard" onChangeText={edit(setNotes)} maxLength={500} multiline editable={!locked} />
       </Disclosure>

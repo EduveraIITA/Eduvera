@@ -20,7 +20,7 @@ export interface FamilyJourney extends NonNullable<FamilyDeparture["trip"]> {ser
 
 export interface DeparturePolicy { school_id:string;enabled:boolean;enabled_modes:DepartureMode[];change_cutoff:string;location_retention_hours:number;location_stale_seconds:number;revision:number }
 
-export interface RouteStop {id:string;direction:"to_institution"|"from_institution";sequence:number;name:string;planned_time:string|null;latitude:string|null;longitude:string|null}
+export interface RouteStop {id:string;direction:"to_institution"|"from_institution";sequence:number;name:string;planned_time:string|null;latitude:string|null;longitude:string|null;editable?:boolean}
 
 export interface TransportRoute {id:string;code:string;name:string;service_kind:"institution_managed"|"contracted";vehicle_label:string;provider_name:string;status:string;revision:number;stops:RouteStop[]}
 
