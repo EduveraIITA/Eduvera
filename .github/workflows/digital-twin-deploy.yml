@@ -85,7 +85,7 @@ jobs:
           npm --prefix backend run db:migrate
           npm --prefix backend run test:fast
           cd backend
-          node --import tsx node_modules/vitest/vitest.mjs run test/native-auth.test.ts test/web-assets.test.ts test/simulation-conformance.test.ts test/account-mail-smtp.test.ts
+          node --import tsx node_modules/vitest/vitest.mjs run test/native-auth.test.ts test/web-assets.test.ts test/simulation-conformance.test.ts test/account-mail-smtp.test.ts test/workspace-projection-reads.test.ts
       - name: Install the matching PostgreSQL17 capture client
         run: |
           # Ubuntu24.04 supplies PostgreSQL16. Real COW tests require PG17.
@@ -167,7 +167,7 @@ jobs:
               'facilities-source-bound-report', 'progressive-workspace-creation',
               'account-mail-delivery', 'account-mail-http', 'invitation-queue', 'native-google-locks',
               'learning-elective-change', 'learning-elective-change-worlds',
-              'academic-offering-cycle', 'academic-offering-worlds', 'academic-offering-http',
+              'academic-offering-cycle', 'academic-offering-worlds', 'academic-offering-http', 'analytics', 'insights-campus-http', 'campus-daily-deadline-http',
               'assessments', 'academic-reports', 'academic-history-integrity', 'grading-policy-worlds',
               'assessment-evidence-integrity', 'assessment-result-worlds', 'assessment-correction-worlds',
               'college-governance-finance', 'notices-canonical-learning-http', 'notices-learner-http', 'restricted-care-learner-wellbeing',

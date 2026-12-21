@@ -3,6 +3,7 @@ import { CAMPUS_INSIGHTS_VIEW, isCampusRulePermission } from "../roles/campus-po
 import { DepartureCoordinationService } from "../departure-coordination/departure-coordination.service.js";
 import { BadRequestException, ForbiddenException, Inject, Injectable, Optional, UnprocessableEntityException } from "@nestjs/common";
 import { createHash } from "node:crypto";
+import { config } from "../config.js";
 import type { ExecutionEnvironment } from "../campus-model-core/execution-environment.contracts.js";
 import { EXECUTION_CLOCK_PORT, type ExecutionClockPort } from "../campus-model-core/execution-clock.port.js";
 import {
@@ -1187,7 +1188,10 @@ function manifestRevision(snapshot: WorkspaceRepositorySnapshot, items: readonly
 export class WorkspaceService {
   // Shared across manifests, not one budget per request: concurrent tabs must
   // not multiply native transactions until the Simulation pool is all waiters.
-  private readonly projectionReads = new WorkspaceProjectionReads();
+  // Keep capacity available for session authorization, the bell and owning
+  // commands when the hosted pool has only four clients. Local and larger
+  // installations retain the existing three-operation upper bound.
+  private readonly projectionReads = new WorkspaceProjectionReads(Math.min(3, Math.max(1, config().DATABASE_POOL_MAX - 2)));
 
   constructor(
     private readonly repository: WorkspaceRepository,

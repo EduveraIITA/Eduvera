@@ -585,7 +585,7 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
                 AND calendar.date=class_day.date
             ), true)
             AND EXISTS (
-              SELECT 1 FROM effective_school_schedule(
+              SELECT 1 FROM planned_school_schedule_v2(
                 school.id,
                 class_day.date
               ) slot

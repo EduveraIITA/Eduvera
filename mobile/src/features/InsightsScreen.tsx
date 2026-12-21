@@ -90,6 +90,10 @@ function InsightsContent({ href, onNavigate, schoolId, access, options, timeZone
   const denied = !filters || route.kind === 'invalid' || review && access.kind !== 'institution' || !review && !nativeInsightsAnalyticsPath(schoolId, access, href);
   const institutionOverview = route.kind === 'overview' && access.kind === 'institution';
   const aggregateOverview = institutionOverview || route.kind === 'overview' && access.kind === 'campus';
+  // Establish the current teaching-period and aggregate reads before starting
+  // the additional institution summary. This keeps initial Insights navigation
+  // from competing with its own in-flight authorization and analytics calls.
+  const loadInstitutionSummary = institutionOverview && !waitForChoices && !query.isPending;
   const needsActiveTerm = !review && !family && !denied && (noStartedPeriods || query.error instanceof ApiError
     && query.error.status === 404 && query.error.message === 'Set up an active academic term to view Analytics.');
   const upcoming = choices?.upcoming_teaching_periods ?? [];
@@ -121,7 +125,7 @@ function InsightsContent({ href, onNavigate, schoolId, access, options, timeZone
       {!aggregateOverview && route.topic !== 'institution' ? periodControl : null}
       <ControlButton title="Refresh" disabled={query.isFetching || periods.isFetching} onPress={refresh} />
     </View> : null}
-    {!denied && institutionOverview && !needsActiveTerm ? <InstitutionInsights {...{ schoolId, href, onNavigate }} overview="attention" /> : null}
+    {!denied && loadInstitutionSummary && !needsActiveTerm ? <InstitutionInsights {...{ schoolId, href, onNavigate }} overview="attention" /> : null}
     {denied ? <Empty title="This Insights topic is unavailable" message="Choose an authorized view or return to its overview." />
       : review ? <InstitutionInsights {...{ schoolId, href, onNavigate, selectCampus }} />
       : needsActiveTerm ? <>
@@ -153,7 +157,7 @@ function InsightsContent({ href, onNavigate, schoolId, access, options, timeZone
         </> : <AnalyticsDetail {...{ data, access, href, onNavigate }} onCompare={value => change({ compare: value })} />}
         <DomainText>{updatedTime ? `Updated ${updatedTime} · ` : ''}{access.kind === 'assigned' ? 'Current assignments only' : family ? 'Personal overview' : filters?.campusId ? data.scope_label : 'Institution overview'}</DomainText>
       </>}
-    {!denied && institutionOverview && !needsActiveTerm ? <InstitutionInsights {...{ schoolId, href, onNavigate }} overview="operations" /> : null}
+    {!denied && loadInstitutionSummary && !needsActiveTerm ? <InstitutionInsights {...{ schoolId, href, onNavigate }} overview="operations" /> : null}
   </Page></InsightLocaleContext.Provider>;
 }
 
