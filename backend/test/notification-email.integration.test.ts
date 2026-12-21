@@ -9,7 +9,7 @@ import { sendTransactionalEmail } from "../src/common/email-transport.js";
 
 vi.mock("../src/config.js",async load=>{
   const source=await load<typeof ConfigModule>();
-  return {...source,config:()=>({...source.config(),INVITATION_EMAIL_ENABLED:true})};
+  return {...source,config:()=>({...source.config(),INVITATION_EMAIL_ENABLED:true,PUBLIC_URL:"https://app.example.test"})};
 });
 vi.mock("../src/common/email-transport.js",()=>({sendTransactionalEmail:vi.fn().mockResolvedValue({provider_message_id:"fixture-email"})}));
 const isolated=process.env.TEST_DATABASE_ISOLATED==="true";
@@ -24,6 +24,17 @@ describe.skipIf(!isolated)("Account notification email",()=>{
     expect(await notificationChannelStatus(db,user.id)).toMatchObject({email:{enabled:false,available:true}});
     const old=await db.insertInto("notifications").values({recipient_id:user.id,kind:"general",title:"Older",
       body:"Private",dedupe_key:`synthetic:${randomUUID()}`,created_at:new Date(Date.now()-10000)}).returning("id").executeTakeFirstOrThrow();
+    // An empty opted-in audience must not execute the deeply nested visibility scan,
+    // even when there is a fresh notification for an ordinary active account.
+    const rollback = new Error("rollback empty-audience probe");
+    await expect(db.transaction().execute(async tx=>{
+      await tx.updateTable("notification_preferences").set({email_enabled_at:null}).execute();
+      const queries=vi.spyOn(tx,"executeQuery");
+      expect(await deliverPendingNotificationMail(tx,1)).toBe(0);
+      expect(queries.mock.calls.some(([query])=>typeof query==='object' && 'sql' in query && query.sql.includes('notification_is_currently_visible'))).toBe(false);
+      queries.mockRestore();
+      throw rollback;
+    })).rejects.toBe(rollback);
     const enabled=await changeNotificationEmail(db,user.id,{expected_revision:0,enabled:true});
     expect(enabled).toMatchObject({revision:1,email:{enabled:true}});
     const row=await db.insertInto("notifications").values({recipient_id:user.id,kind:"general",title:"Private learner name",

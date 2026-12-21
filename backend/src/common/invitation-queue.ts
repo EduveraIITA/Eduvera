@@ -69,7 +69,7 @@ export class InvitationEmailWorker implements OnModuleInit, OnModuleDestroy {
   private busy = false;
   private readonly logger = new Logger(InvitationEmailWorker.name);
   constructor(private readonly db: DatabaseService) {}
-  onModuleInit() { this.timer = setInterval(() => void this.deliverPending(), 1000).unref(); }
+  onModuleInit() { this.timer = setInterval(() => void this.deliverPending(), 5000).unref(); }
   onModuleDestroy() { if (this.timer) clearInterval(this.timer); }
   async deliverPending() {
     if (this.busy) return;

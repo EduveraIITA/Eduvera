@@ -23,6 +23,15 @@ describe.skipIf(!isolated)("Account web push",()=>{
     const endpoint="https://fcm.googleapis.com/fcm/send/"+randomUUID();
     const subscription={endpoint,keys:{p256dh:randomBytes(65).toString("base64url"),auth:randomBytes(16).toString("base64url")}};
     await expect(registerNotificationPush(db,user.id,{...subscription,endpoint:"https://127.0.0.1/private"})).rejects.toThrow();
+    const rollback = new Error("rollback empty-subscription probe");
+    await expect(db.transaction().execute(async tx=>{
+      await tx.updateTable("notification_push_subscriptions").set({revoked_at:new Date()}).execute();
+      const queries=vi.spyOn(tx,"executeQuery");
+      expect(await deliverPendingNotificationPush(tx,1)).toBe(0);
+      expect(queries.mock.calls.some(([query])=>typeof query==='object' && 'sql' in query && query.sql.includes('notification_is_currently_visible'))).toBe(false);
+      queries.mockRestore();
+      throw rollback;
+    })).rejects.toBe(rollback);
     expect(await registerNotificationPush(db,user.id,subscription)).toMatchObject({enabled:true});
     const muted=await db.insertInto("notifications").values({recipient_id:user.id,kind:"general",title:"Routine",body:"Routine",routine_category:"fee_activity",
       dedupe_key:"synthetic:"+randomUUID(),created_at:new Date(Date.now()+1000)}).returning("id").executeTakeFirstOrThrow();

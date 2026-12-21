@@ -159,6 +159,7 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
   private heartbeatTimer?: ReturnType<typeof setInterval>;
   private cleanupTimer?: ReturnType<typeof setInterval>;
   private overdueRegisterTimer?: ReturnType<typeof setInterval>;
+  private liveMaintenanceRunning = false;
   private reconnectTimer: ReturnType<typeof setTimeout> | undefined;
   private reconnectAttempt = 0;
   private brokerDrainPromise: Promise<void> | undefined;
@@ -197,13 +198,9 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
     this.heartbeatTimer.unref();
     this.cleanupTimer = setInterval(() => { void this.cleanupExpiredEvents(); }, CLEANUP_MS);
     this.cleanupTimer.unref();
-    this.overdueRegisterTimer = setInterval(() => {
-      void this.enqueueOverdueRegisters();
-      void this.runRegisteredDomainWork().catch(error => this.logger.warn(`Scheduled domain work failed: ${error instanceof Error ? error.message : String(error)}`));
-    }, OVERDUE_REGISTER_CHECK_MS);
+    this.overdueRegisterTimer = setInterval(() => { void this.runLiveMaintenance(); }, OVERDUE_REGISTER_CHECK_MS);
     this.overdueRegisterTimer.unref();
-    void this.enqueueOverdueRegisters();
-    void this.runRegisteredDomainWork().catch(error => this.logger.warn(`Scheduled domain work failed: ${error instanceof Error ? error.message : String(error)}`));
+    void this.runLiveMaintenance();
     void this.cleanupExpiredEvents();
     void this.publishPending();
   }
@@ -936,6 +933,21 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
     if (this.domainWork.has(key)) throw new Error(`Domain work is already registered: ${key}`);
     this.domainWork.set(key, work);
     return () => { if (this.domainWork.get(key) === work) this.domainWork.delete(key); };
+  }
+
+  /** One scheduled Live maintenance pass at a time. Preserve each owning
+   * worker's checks while avoiding simultaneous long-held pool leases. */
+  private async runLiveMaintenance(): Promise<void> {
+    if (this.liveMaintenanceRunning || this.shuttingDown) return;
+    this.liveMaintenanceRunning = true;
+    try {
+      await this.enqueueOverdueRegisters();
+      await this.runRegisteredDomainWork();
+    } catch (error) {
+      this.logger.warn(`Scheduled domain work failed: ${error instanceof Error ? error.message : String(error)}`);
+    } finally {
+      this.liveMaintenanceRunning = false;
+    }
   }
 
   private async runRegisteredDomainWork(): Promise<void> {

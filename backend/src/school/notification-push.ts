@@ -60,9 +60,12 @@ export async function deliverPendingNotificationPush(db:Db,budget:number) {
   const settings=pushSettings();if(!settings||budget<1)return 0;
   await sql`UPDATE notification_push_deliveries SET state='unknown',updated_at=now()
     WHERE state='sending' AND updated_at<now()-interval '2 minutes'`.execute(db);
+  const enabled=await db.selectFrom('notification_push_subscriptions as s').innerJoin('users as u','u.id','s.user_id')
+    .select('s.id').where('s.revoked_at','is',null).where('u.is_active','=',true).limit(1).executeTakeFirst();
+  if(!enabled)return 0;
   let count=0;
   for(let i=0;i<budget;i++){
-    const row=(await sql<{subscription_id:string;notification_id:string}>`WITH candidate AS (
+    const row=(await sql<{subscription_id:string;notification_id:string}>`WITH eligible AS MATERIALIZED (
       SELECT subscription.id AS subscription_id,n.id AS notification_id
       FROM notification_push_subscriptions subscription JOIN notifications n ON n.recipient_id=subscription.user_id
       JOIN users account ON account.id=subscription.user_id AND account.is_active
@@ -70,8 +73,13 @@ export async function deliverPendingNotificationPush(db:Db,budget:number) {
       WHERE subscription.revoked_at IS NULL AND n.created_at>=subscription.enabled_at
         AND n.created_at>now()-interval '24 hours' AND n.read_at IS NULL
         AND (n.attention_eligible OR n.routine_category IS NULL OR p.user_id IS NULL OR NOT n.routine_category=ANY(p.muted_categories))
-        AND notification_is_currently_visible(n.id,subscription.user_id)
         AND NOT EXISTS(SELECT 1 FROM notification_push_deliveries existing WHERE existing.subscription_id=subscription.id AND existing.notification_id=n.id)
+    ), candidate AS (
+      SELECT eligible.subscription_id,eligible.notification_id
+      FROM eligible JOIN notification_push_subscriptions subscription ON subscription.id=eligible.subscription_id
+      JOIN notifications n ON n.id=eligible.notification_id AND n.recipient_id=subscription.user_id
+      WHERE subscription.revoked_at IS NULL AND n.read_at IS NULL
+        AND notification_is_currently_visible(n.id,subscription.user_id)
       ORDER BY n.created_at,n.id,subscription.id LIMIT 1 FOR UPDATE OF subscription SKIP LOCKED
     ) INSERT INTO notification_push_deliveries(subscription_id,notification_id,state)
       SELECT subscription_id,notification_id,'sending' FROM candidate ON CONFLICT DO NOTHING RETURNING subscription_id,notification_id`.execute(db)).rows[0];
