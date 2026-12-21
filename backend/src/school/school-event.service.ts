@@ -1916,12 +1916,33 @@ export class SchoolEventService implements OnApplicationBootstrap, BeforeApplica
             AND (lease.last_claimed_at IS NULL
               OR lease.last_claimed_at <= clock_timestamp() - interval '55 seconds')
           RETURNING lease.task_name
+        ), retained AS MATERIALIZED (
+          -- Restrictive foreign keys pin durable source evidence beyond the
+          -- live replay window. Skip those event rows before the bounded delete.
+          SELECT source_outbox_event_id AS id FROM campus_model_events
+          UNION ALL SELECT source_outbox_event_id FROM campus_model_coordination_exceptions
+          UNION ALL SELECT source_outbox_event_id FROM campus_model_operational_message_outcomes
+          UNION ALL SELECT source_outbox_event_id FROM campus_model_operational_messages
+          UNION ALL SELECT dispatch_outbox_event_id FROM campus_model_operational_messages
+          UNION ALL SELECT source_outbox_event_id FROM campus_model_reactions
+          UNION ALL SELECT response_outbox_event_id FROM assessment_invigilation_commands
+          UNION ALL SELECT response_outbox_event_id FROM assessment_invigilation_offer_bindings
+          UNION ALL SELECT source_outbox_event_id FROM assessment_invigilation_offer_bindings
+          UNION ALL SELECT domain_event_id FROM gate_visit_onboarding_links
+          UNION ALL SELECT domain_event_id FROM gate_visit_onboarding_registrations
+          UNION ALL SELECT outbox_event_id FROM staff_coverage_commands
+          UNION ALL SELECT response_outbox_event_id FROM staff_coverage_offer_routes
+          UNION ALL SELECT source_outbox_event_id FROM staff_coverage_offer_routes
+          UNION ALL SELECT outbox_event_id FROM staff_leave_commands
+          UNION ALL SELECT effective_event_id FROM staff_timetable_substitutions
+          UNION ALL SELECT outbox_event_id FROM transport_duty_change_commands
         ), expired AS MATERIALIZED (
-          SELECT id, delivery_sequence
+          SELECT event.id, event.delivery_sequence
           FROM event_outbox event CROSS JOIN cleanup_claim
           WHERE event.published_at IS NOT NULL
             AND event.delivery_sequence IS NOT NULL
             AND event.expires_at <= now()
+            AND NOT EXISTS (SELECT 1 FROM retained WHERE retained.id=event.id)
           ORDER BY event.expires_at, event.delivery_sequence
           FOR UPDATE SKIP LOCKED
           LIMIT ${limit}
